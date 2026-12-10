@@ -134,7 +134,10 @@ living on their own tabs.
   plus three weight chips (`historyWeightOptions()`): the weight typed in
   the log form's weight field, and the nearest logged weight below and
   above it (preferring weights with 2+ sets, falling back to any logged
-  weight), each with its set count. Tap a chip to filter both the set list
+  weight), each with its set count, plus a second "Most logged" row of up
+  to 3 chips for the exercise's most-logged weights by set count
+  (`historyCommonWeightOptions()`, skipping any already in the first row).
+  Tap a chip to filter both the set list
   and the plot to that weight, tap again to clear. Chips update live as
   the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets

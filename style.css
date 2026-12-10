@@ -1473,6 +1473,19 @@ input, select {
     font-variant-numeric: tabular-nums;
 }
 
+/* Second row: the exercise's most-logged weights. */
+.common-weight-chips {
+    align-items: center;
+    justify-content: flex-end;
+    margin: -4px 0 10px;
+}
+
+.weight-chips-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 2px;
+}
+
 .weight-chip-count {
     margin-left: 4px;
     font-size: 10px;
