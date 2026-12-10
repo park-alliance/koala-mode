@@ -178,7 +178,6 @@
                 <h2 id="log-detail-exercise-name"></h2>
 
                 <form id="log-set-form">
-                    <div id="log-recent-sessions" class="recent-sessions hidden"></div>
                     <div class="form-row form-row-2">
                         <label>Weight (lb)
                             <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="135">
@@ -255,10 +254,14 @@
                 </form>
 
                 <h3>History</h3>
-                <div class="view-toggle hidden" id="log-history-toggle">
-                    <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
-                    <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
+                <div class="history-controls hidden" id="log-history-controls">
+                    <div class="view-toggle" id="log-history-toggle">
+                        <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
+                        <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
+                    </div>
+                    <select id="log-history-weight-filter" class="history-weight-filter" aria-label="Filter by weight"></select>
                 </div>
+                <div class="view-toggle metric-chips hidden" id="log-history-metrics"></div>
                 <div id="log-history-list"></div>
                 <div id="log-history-chart" class="hidden"></div>
             </div>

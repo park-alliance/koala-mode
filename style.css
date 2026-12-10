@@ -1007,6 +1007,7 @@ input, select {
 .history-set {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     padding: 6px 0;
     border-bottom: 1px solid #f0f0f0;
     font-size: 14px;
@@ -1452,31 +1453,94 @@ input, select {
     color: var(--muted);
 }
 
-/* "Last 3 sessions" reference above the weight/reps fields. */
-.recent-sessions {
-    margin-bottom: 12px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-
-.recent-session-row {
+/* Exercise history controls: list/plot toggle + weight filter on one row,
+   metric chips (plot only) below. */
+.history-controls {
     display: flex;
-    gap: 10px;
-    padding: 2px 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
-.recent-session-date {
-    flex-shrink: 0;
-    width: 72px;
+.history-controls .view-toggle {
+    margin-bottom: 0;
+}
+
+.history-weight-filter {
+    width: auto;
+    max-width: 60%;
+    padding: 6px 8px;
+    font-size: 13px;
+}
+
+.metric-chips {
+    flex-wrap: wrap;
+}
+
+.metric-chips .bg-option {
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.chart-caption {
+    margin: 0 0 4px;
+    font-size: 12px;
     color: var(--muted);
 }
 
-.recent-failed {
-    margin-left: 2px;
-    font-size: 10px;
-    color: var(--danger);
-    vertical-align: super;
+.history-set-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* Inline edit form that replaces a set row in history. */
+.history-set-editing {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+}
+
+.history-edit-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.history-edit-fields label {
+    flex: 1;
+    font-size: 12px;
+}
+
+.history-edit-input {
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+    margin: 0;
+}
+
+.history-edit-input::-webkit-outer-spin-button,
+.history-edit-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.history-edit-fields .history-edit-failed {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 10px;
+    font-size: 13px;
+}
+
+.history-edit-failed input {
+    width: auto;
+}
+
+.history-edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
 }

@@ -128,8 +128,21 @@ living on their own tabs.
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- "Last 3 sessions" box above the weight/reps fields
-  (`renderRecentSessions()`), skipping the date currently being logged.
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle
+  plus a weight filter (`<select>` of every weight used, with set counts)
+  that narrows both the set list and the plot. In plot view, metric chips
+  pick what's charted per day from that day's non-failed sets
+  (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
+  Est. 1RM (default, Epley via `estimateOneRepMax()`), Heaviest, Most reps,
+  Volume. Picking a specific weight switches to Most reps and hides
+  Heaviest. Exercises with no weights (bodyweight) get Most reps / Total
+  reps only. Replaced the old "heaviest set per day only" plot, which hid
+  e.g. 149 x 20 behind 150 x 1. A "last 3 sessions" box was tried above
+  the log form and dropped in favor of this filter.
+- Logged sets can be edited inline from the history list (pencil icon):
+  weight, reps, failed, note (`saveHistoryEdit()`).
+- `buildTrendChartHTML()` spaces points by real calendar date, not by
+  index, for every chart (exercise, bodyweight, nutrition).
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact

@@ -208,7 +208,12 @@ function buildTrendChartHTML(points) {
     const scaleMin = originalMin - range * 0.1;
     const scaleMax = originalMax + range * 0.1;
 
-    const xFor = i => padding.left + (points.length === 1 ? innerW / 2 : (i / (points.length - 1)) * innerW);
+    // x is spaced by real calendar time, not by point index, so a 3-week
+    // gap looks like a gap instead of the same distance as back-to-back days.
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    const days = points.map(p => dayNum(p.date));
+    const firstDay = days[0], spanDays = days[days.length - 1] - days[0];
+    const xFor = i => padding.left + (spanDays === 0 ? innerW / 2 : ((days[i] - firstDay) / spanDays) * innerW);
     const yFor = v => padding.top + innerH - ((v - scaleMin) / (scaleMax - scaleMin)) * innerH;
 
     const linePoints = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ');
@@ -221,7 +226,18 @@ function buildTrendChartHTML(points) {
         gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#888" text-anchor="end">${Math.round(v)}</text>`;
     });
 
-    const labelIdxs = [...new Set(points.length <= 2 ? [0, points.length - 1] : [0, Math.floor((points.length - 1) / 2), points.length - 1])];
+    // Date labels at the first and last points, plus whichever point sits
+    // closest to the middle of the time range if it isn't crowding either end.
+    const labelIdxs = [0];
+    if (points.length > 2 && spanDays > 0) {
+        let mid = 1;
+        points.forEach((p, i) => {
+            if (Math.abs(days[i] - firstDay - spanDays / 2) < Math.abs(days[mid] - firstDay - spanDays / 2)) mid = i;
+        });
+        const frac = (days[mid] - firstDay) / spanDays;
+        if (frac > 0.2 && frac < 0.8) labelIdxs.push(mid);
+    }
+    if (points.length > 1) labelIdxs.push(points.length - 1);
     let xLabelsHtml = '';
     labelIdxs.forEach(i => {
         const x = xFor(i);
@@ -233,7 +249,7 @@ function buildTrendChartHTML(points) {
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
         dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#6c5ce7" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
-        if (p.sublabel) {
+        if (p.sublabel && points.length <= 15) {
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="9" fill="#888" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
@@ -273,58 +289,87 @@ function wireTrendChart(containerEl, opts = {}) {
     }
 }
 
-function wireViewToggle(toggleId, listEl, chartEl, points) {
-    const toggle = document.getElementById(toggleId);
-    if (points.length < 2) {
-        toggle.classList.add('hidden');
-        listEl.classList.remove('hidden');
-        chartEl.classList.add('hidden');
-        return;
-    }
+// ============ EXERCISE HISTORY: METRICS, PLOTS, WEIGHT FILTER ============
+// The plot used to show only the heaviest set per day, so 150 x 1 hid
+// 149 x 20. It now has a few metrics (matching what apps like Hevy/Strong
+// chart): estimated 1RM (default - credits high-rep sets), heaviest
+// weight, most reps, and total volume - each computed per day from that
+// day's non-failed sets. A weight filter narrows both the plot and the set
+// list to one weight, which makes "most reps at 150" a progress chart.
 
-    toggle.classList.remove('hidden');
-    toggle.querySelectorAll('.bg-option').forEach(b => b.classList.toggle('selected', b.dataset.view === 'list'));
-    listEl.classList.remove('hidden');
-    chartEl.classList.add('hidden');
-
-    toggle.querySelectorAll('.bg-option').forEach(btn => {
-        btn.onclick = () => {
-            toggle.querySelectorAll('.bg-option').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-            if (btn.dataset.view === 'plot') {
-                listEl.classList.add('hidden');
-                chartEl.classList.remove('hidden');
-                chartEl.innerHTML = buildTrendChartHTML(points);
-                wireTrendChart(chartEl);
-            } else {
-                listEl.classList.remove('hidden');
-                chartEl.classList.add('hidden');
-            }
-        };
-    });
+// Epley formula. Rough above ~10 reps, like every 1RM formula, but it
+// ranks sets sensibly, which is what the plot needs.
+function estimateOneRepMax(weight, reps) {
+    if (weight == null || reps == null || reps <= 0) return null;
+    if (reps === 1) return weight;
+    return weight * (1 + reps / 30);
 }
 
-function computeExerciseTrendPoints(exerciseId) {
-    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed);
-    if (logs.length === 0) return [];
-    const hasWeight = logs.some(l => l.weight !== null && l.weight !== undefined);
-    const metric = hasWeight ? 'weight' : 'reps';
+const HISTORY_METRICS = {
+    e1rm: { label: 'Est. 1RM', caption: 'Best estimated 1 rep max each day (Epley)' },
+    heaviest: { label: 'Heaviest', caption: 'Heaviest set each day' },
+    reps: { label: 'Most reps', caption: 'Most reps in one set each day' },
+    volume: { label: 'Volume', caption: 'Total weight x reps each day' },
+};
+const BODYWEIGHT_HISTORY_METRICS = {
+    reps: { label: 'Most reps', caption: 'Most reps in one set each day' },
+    volume: { label: 'Total reps', caption: 'Total reps each day' },
+};
+
+let historyView = 'list';       // 'list' | 'plot' - kept across exercises
+let historyMetric = 'e1rm';
+let historyWeightFilter = null; // a weight number, or null for all weights - reset per exercise
+let historyExerciseId = null;
+let editingLogId = null;
+
+function exerciseUsesWeight(exerciseId) {
+    return getLogs().some(l => l.exerciseId === exerciseId && l.weight != null);
+}
+
+function setText(l) {
+    return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}` : `${l.reps ?? '?'} reps`;
+}
+
+function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
+    const usesWeight = exerciseUsesWeight(exerciseId);
+    if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.reps != null
+        && (weightFilter == null || l.weight === weightFilter));
 
     const byDate = {};
-    logs.forEach(l => {
-        const v = l[metric];
-        if (v === null || v === undefined) return;
-        if (!byDate[l.date] || v > byDate[l.date][metric]) byDate[l.date] = l;
-    });
+    logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
 
     return Object.keys(byDate).sort().map(date => {
-        const l = byDate[date];
-        const label = metric === 'weight'
-            ? `${formatDate(date)}: ${l.weight} lb x ${l.reps ?? '?'} reps`
-            : `${formatDate(date)}: ${l.reps} reps`;
-        const sublabel = metric === 'weight' && l.reps != null ? `x${l.reps}` : null;
-        return { date, value: l[metric], label, sublabel };
-    });
+        const sets = byDate[date];
+        let value, best, label, sublabel = null;
+        if (metric === 'volume') {
+            value = usesWeight ? sets.reduce((sum, l) => sum + (l.weight || 0) * l.reps, 0) : sets.reduce((sum, l) => sum + l.reps, 0);
+            label = usesWeight
+                ? `${formatDate(date)}: ${Math.round(value).toLocaleString()} lb over ${sets.length} set${sets.length === 1 ? '' : 's'}`
+                : `${formatDate(date)}: ${value} reps over ${sets.length} set${sets.length === 1 ? '' : 's'}`;
+            return { date, value, label, sublabel };
+        }
+        const score = l => metric === 'e1rm' ? (estimateOneRepMax(l.weight, l.reps) ?? -1)
+            : metric === 'heaviest' ? (l.weight ?? -1) * 10000 + l.reps   // ties broken by reps
+            : l.reps * 10000 + (l.weight ?? 0);                          // ties broken by weight
+        best = sets.reduce((a, b) => (score(b) > score(a) ? b : a));
+        if (metric === 'e1rm') {
+            value = estimateOneRepMax(best.weight, best.reps);
+            if (value == null) return null;
+            label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
+            sublabel = setText(best).replace(' x ', 'x');
+        } else if (metric === 'heaviest') {
+            if (best.weight == null) return null;
+            value = best.weight;
+            label = `${formatDate(date)}: ${setText(best)}`;
+            sublabel = `x${best.reps}`;
+        } else {
+            value = best.reps;
+            label = `${formatDate(date)}: ${setText(best)}`;
+            sublabel = best.weight != null ? `${best.weight}` : null;
+        }
+        return { date, value, label, sublabel };
+    }).filter(Boolean);
 }
 
 function computeBodyweightTrendPoints() {
@@ -537,12 +582,14 @@ function populateDetailView(exerciseId) {
         collapseLogComment();
         setLogFailed(false);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
-        renderRecentSessions(exerciseId, dateForToday);
         renderLogHistory(exerciseId);
     }
 
-    const points = isCardio ? [] : computeExerciseTrendPoints(exerciseId);
-    wireViewToggle('log-history-toggle', document.getElementById('log-history-list'), document.getElementById('log-history-chart'), points);
+    document.getElementById('log-history-controls').classList.toggle('hidden', isCardio);
+    if (isCardio) {
+        document.getElementById('log-history-list').classList.remove('hidden');
+        document.getElementById('log-history-chart').classList.add('hidden');
+    }
 }
 
 function selectLogExercise(exerciseId) {
@@ -551,37 +598,6 @@ function selectLogExercise(exerciseId) {
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
     populateDetailView(exerciseId);
-}
-
-// Compact "last 3 sessions" reference shown right above the weight/reps
-// fields, so you can see what you did last time without scrolling to the
-// history list (which the phone keyboard covers). Skips the date currently
-// being logged, so it always shows previous sessions, not today's sets.
-const RECENT_SESSIONS_SHOWN = 3;
-
-function renderRecentSessions(exerciseId, excludeDate) {
-    const container = document.getElementById('log-recent-sessions');
-    const byDate = {};
-    getLogs().forEach(l => {
-        if (l.exerciseId !== exerciseId || l.date === excludeDate) return;
-        (byDate[l.date] = byDate[l.date] || []).push(l);
-    });
-    const dates = Object.keys(byDate).sort().reverse().slice(0, RECENT_SESSIONS_SHOWN);
-    if (dates.length === 0) {
-        container.classList.add('hidden');
-        container.innerHTML = '';
-        return;
-    }
-    const setText = l => {
-        const w = l.weight != null ? `${l.weight}` : 'BW';
-        const r = l.reps != null ? `x${l.reps}` : '';
-        return escapeHtml(`${w}${r}`) + (l.failed ? '<span class="recent-failed">F</span>' : '');
-    };
-    container.innerHTML = dates.map(date => {
-        const sets = byDate[date].sort((a, b) => (a.set || 0) - (b.set || 0));
-        return `<div class="recent-session-row"><span class="recent-session-date">${escapeHtml(friendlyDateLabel(date))}</span><span>${sets.map(setText).join(', ')}</span></div>`;
-    }).join('');
-    container.classList.remove('hidden');
 }
 
 function nextSetNumberForToday(exerciseId, date) {
@@ -642,46 +658,178 @@ function triggerPRBurst() {
 }
 
 function renderLogHistory(exerciseId) {
-    const container = document.getElementById('log-history-list');
-    const logs = getLogs()
-        .filter(l => l.exerciseId === exerciseId)
-        .sort((a, b) => (b.date).localeCompare(a.date) || (b.set || 0) - (a.set || 0));
+    if (historyExerciseId !== exerciseId) {
+        historyExerciseId = exerciseId;
+        historyWeightFilter = null;
+        editingLogId = null;
+        if (historyMetric === 'heaviest' || historyMetric === 'reps') historyMetric = 'e1rm';
+    }
+    const usesWeight = exerciseUsesWeight(exerciseId);
+    const metrics = usesWeight ? HISTORY_METRICS : BODYWEIGHT_HISTORY_METRICS;
+    if (!metrics[historyMetric] || (historyWeightFilter != null && historyMetric === 'heaviest')) {
+        historyMetric = usesWeight && historyWeightFilter == null ? 'e1rm' : 'reps';
+    }
 
-    if (logs.length === 0) {
+    renderHistoryControls(exerciseId, usesWeight, metrics);
+    renderHistorySetList(exerciseId);
+    renderHistoryChart(exerciseId, metrics);
+
+    const isPlot = historyView === 'plot';
+    document.getElementById('log-history-list').classList.toggle('hidden', isPlot);
+    document.getElementById('log-history-chart').classList.toggle('hidden', !isPlot);
+    document.getElementById('log-history-metrics').classList.toggle('hidden', !isPlot);
+}
+
+function renderHistoryControls(exerciseId, usesWeight, metrics) {
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId);
+    const controls = document.getElementById('log-history-controls');
+    controls.classList.toggle('hidden', logs.length === 0);
+
+    document.querySelectorAll('#log-history-toggle .bg-option').forEach(b =>
+        b.classList.toggle('selected', b.dataset.view === historyView));
+
+    // Weight filter: every weight this exercise has been done at, heaviest
+    // first, with how many sets (failed ones included, since the list
+    // shows them too).
+    const select = document.getElementById('log-history-weight-filter');
+    const counts = {};
+    logs.forEach(l => { if (l.weight != null) counts[l.weight] = (counts[l.weight] || 0) + 1; });
+    const weights = Object.keys(counts).map(Number).sort((a, b) => b - a);
+    if (historyWeightFilter != null && !counts[historyWeightFilter]) historyWeightFilter = null;
+    select.classList.toggle('hidden', !usesWeight || weights.length < 2);
+    select.innerHTML = `<option value="">All weights</option>` + weights.map(w =>
+        `<option value="${w}"${w === historyWeightFilter ? ' selected' : ''}>${w} lb (${counts[w]} set${counts[w] === 1 ? '' : 's'})</option>`).join('');
+
+    const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && historyWeightFilter != null));
+    document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
+        `<button type="button" class="bg-option${k === historyMetric ? ' selected' : ''}" data-metric="${k}">${metrics[k].label}</button>`).join('');
+}
+
+function historySetRowHtml(l, prIds) {
+    if (l.id === editingLogId) {
+        return `<div class="history-set history-set-editing" data-id="${l.id}">
+            <div class="history-edit-fields">
+                <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
+                <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
+                <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
+            </div>
+            <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
+            <div class="history-edit-actions">
+                <button type="button" class="link-btn history-edit-cancel">Cancel</button>
+                <button type="button" class="small-btn primary-btn history-edit-save">Save</button>
+            </div>
+        </div>`;
+    }
+    const parts = [];
+    if (l.weight !== null && l.weight !== undefined && l.weight !== '') parts.push(`${l.weight} lb`);
+    if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} reps`);
+    const main = parts.length ? parts.join(' × ') : '';
+    const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
+    const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
+    const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
+    return `<div class="history-set${l.failed ? ' failed-set' : ''}">
+        <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
+        <span class="history-set-actions">
+            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
+            <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
+        </span>
+    </div>`;
+}
+
+function renderHistorySetList(exerciseId) {
+    const container = document.getElementById('log-history-list');
+    const all = getLogs().filter(l => l.exerciseId === exerciseId);
+    if (all.length === 0) {
         container.innerHTML = '<p class="no-data">No history yet. Log your first set above.</p>';
         return;
     }
+    const logs = all
+        .filter(l => historyWeightFilter == null || l.weight === historyWeightFilter)
+        .sort((a, b) => (b.date).localeCompare(a.date) || (b.set || 0) - (a.set || 0));
 
     const prIds = computeExercisePRIds(exerciseId);
-
     const byDate = {};
-    logs.forEach(l => {
-        if (!byDate[l.date]) byDate[l.date] = [];
-        byDate[l.date].push(l);
-    });
+    logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
 
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
         html += `<div class="history-date-group"><div class="history-date-label">${formatDate(date)}</div>`;
-        byDate[date].forEach(l => {
-            const parts = [];
-            if (l.weight !== null && l.weight !== undefined && l.weight !== '') parts.push(`${l.weight} lb`);
-            if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} reps`);
-            const main = parts.length ? parts.join(' × ') : '';
-            const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
-            const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
-            const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
-            html += `<div class="history-set${l.failed ? ' failed-set' : ''}">
-                <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
-                <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
-            </div>`;
-        });
+        byDate[date].forEach(l => { html += historySetRowHtml(l, prIds); });
         html += `</div>`;
     });
-
     container.innerHTML = html;
-    container.querySelectorAll('.danger-btn').forEach(btn => {
-        btn.addEventListener('click', () => deleteLogEntry(parseInt(btn.dataset.id, 10)));
+}
+
+function renderHistoryChart(exerciseId, metrics) {
+    const chartEl = document.getElementById('log-history-chart');
+    if (historyView !== 'plot') { chartEl.innerHTML = ''; return; }
+    const points = computeExerciseTrendPoints(exerciseId, historyMetric, historyWeightFilter);
+    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${historyWeightFilter != null ? ` at ${historyWeightFilter} lb` : ''}</p>`;
+    if (points.length === 0) {
+        chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
+        return;
+    }
+    chartEl.innerHTML = caption + buildTrendChartHTML(points);
+    wireTrendChart(chartEl);
+}
+
+function saveHistoryEdit(row) {
+    const id = parseInt(row.dataset.id, 10);
+    const field = f => row.querySelector(`[data-field="${f}"]`);
+    const weightVal = field('weight').value;
+    const repsVal = field('reps').value;
+    if (repsVal === '') { alert('Please enter reps.'); return; }
+    const logs = getLogs();
+    const entry = logs.find(l => l.id === id);
+    if (!entry) return;
+    entry.weight = weightVal !== '' ? parseFloat(weightVal) : null;
+    entry.reps = parseFloat(repsVal);
+    entry.comment = field('comment').value.trim() || null;
+    if (field('failed').checked) entry.failed = true;
+    else delete entry.failed;
+    saveLogs(logs);
+    editingLogId = null;
+    renderLogHistory(logCurrentExerciseId);
+}
+
+// Delegated once - the list/controls are re-rendered on every change.
+function initLogHistoryControls() {
+    document.querySelectorAll('#log-history-toggle .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            historyView = btn.dataset.view;
+            renderLogHistory(logCurrentExerciseId);
+        });
+    });
+    document.getElementById('log-history-weight-filter').addEventListener('change', e => {
+        historyWeightFilter = e.target.value === '' ? null : parseFloat(e.target.value);
+        // At one fixed weight, "most reps" is the progress line worth seeing.
+        historyMetric = historyWeightFilter != null ? 'reps' : 'e1rm';
+        renderLogHistory(logCurrentExerciseId);
+    });
+    document.getElementById('log-history-metrics').addEventListener('click', e => {
+        const btn = e.target.closest('[data-metric]');
+        if (!btn) return;
+        historyMetric = btn.dataset.metric;
+        renderLogHistory(logCurrentExerciseId);
+    });
+    const list = document.getElementById('log-history-list');
+    list.addEventListener('click', e => {
+        // Cardio history wires its own delete buttons.
+        const exercise = getExercises().find(x => x.id === logCurrentExerciseId);
+        if (exercise && exercise.category === getCardioCategory()) return;
+        const del = e.target.closest('.danger-btn');
+        if (del) { deleteLogEntry(parseInt(del.dataset.id, 10)); return; }
+        const edit = e.target.closest('.history-edit-btn');
+        if (edit) { editingLogId = parseInt(edit.dataset.id, 10); renderHistorySetList(logCurrentExerciseId); return; }
+        const row = e.target.closest('.history-set-editing');
+        if (!row) return;
+        if (e.target.closest('.history-edit-cancel')) { editingLogId = null; renderHistorySetList(logCurrentExerciseId); }
+        else if (e.target.closest('.history-edit-save')) saveHistoryEdit(row);
+    });
+    list.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const row = e.target.closest('.history-set-editing');
+        if (row) { e.preventDefault(); saveHistoryEdit(row); }
     });
 }
 
@@ -750,10 +898,10 @@ function initLogCommentToggle() {
 }
 
 function initLogTab() {
+    initLogHistoryControls();
     document.getElementById('log-date').addEventListener('change', e => {
         if (!logCurrentExerciseId) return;
         updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, e.target.value));
-        renderRecentSessions(logCurrentExerciseId, e.target.value);
     });
     initLogSetPicker();
     initLogCommentToggle();
@@ -2747,7 +2895,6 @@ function handleDayRollover() {
         if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
             const dateInput = document.getElementById('log-date');
             updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, dateInput.value));
-            renderRecentSessions(logCurrentExerciseId, dateInput.value);
         }
     }
     lastSeenDay = today;
