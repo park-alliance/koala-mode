@@ -150,7 +150,10 @@ living on their own tabs.
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools:
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools,
+  switched by a full-width iOS-style segmented control (`#tools-subtabs`:
+  grey track, white raised selected segment) styled deliberately unlike the
+  purple-outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
     exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
     non-cardio exercises) plus "Enter manually", and prefills weight/reps

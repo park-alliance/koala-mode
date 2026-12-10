@@ -1570,8 +1570,34 @@ input, select {
     margin-bottom: 16px;
 }
 
-.tools-subtabs .bg-option {
-    min-width: 72px;
+/* 1RM / Plates switcher: an iOS-style segmented control (grey track, white
+   raised selected segment, full width) so it reads as navigation and not as
+   one more row of the purple-outlined option chips used inside each tool. */
+.view-toggle.tools-subtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    padding: 3px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    background: #e4e4ea;
+}
+
+.tools-subtabs .bg-option,
+.tools-subtabs .bg-option.selected {
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 9px 0;
+}
+
+.tools-subtabs .bg-option.selected {
+    background: var(--card-bg);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
 .tool-number-input {
@@ -1711,7 +1737,7 @@ form.plates-target-form {
 }
 
 .plates-target-form input {
-    width: 92px;
+    width: 124px;
 }
 
 .bar-hit {
