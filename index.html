@@ -178,6 +178,7 @@
                 <h2 id="log-detail-exercise-name"></h2>
 
                 <form id="log-set-form">
+                    <div id="log-recent-sessions" class="recent-sessions hidden"></div>
                     <div class="form-row form-row-2">
                         <label>Weight (lb)
                             <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="135">
@@ -187,7 +188,10 @@
                         </label>
                     </div>
                     <div class="form-row">
-                        <label>Set #</label>
+                        <div class="set-label-row">
+                            <label>Set #</label>
+                            <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Mark as failed</button>
+                        </div>
                         <div class="button-group" id="log-set-picker">
                             <button type="button" class="bg-option" data-set="1">1</button>
                             <button type="button" class="bg-option" data-set="2">2</button>
@@ -380,7 +384,9 @@
             <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></span>
             <span class="tab-btn-label">Weight &amp; Nutrition</span>
         </button>
-        <button class="tab-btn" data-tab="review">
+        <!-- Review tab hidden from the nav for now (not in use). Its code,
+             data and settings are untouched - remove .hidden to bring it back. -->
+        <button class="tab-btn hidden" data-tab="review">
             <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="m7 12 3 3 7-7"></path></svg></span>
             <span class="tab-btn-label">Review</span>
         </button>

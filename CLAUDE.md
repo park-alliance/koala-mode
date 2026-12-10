@@ -86,7 +86,9 @@ Important behaviors:
 ## Features (as of last update)
 
 Only 3 nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
-Weight & Nutrition, Review. The bar is a normal flex child at the
+Weight & Nutrition, Review. The Review tab's nav button is currently hidden
+(`.hidden` on its `.tab-btn` in `index.html`) because it isn't in use - its
+code, data and settings are untouched, so removing that class restores it. The bar is a normal flex child at the
 bottom of a full-height flex column (`#app-shell { display:flex;
 flex-direction:column; height:100dvh }`, `main { flex:1; overflow-y:auto }`),
 **not** `position:fixed` - iOS Safari's fixed positioning jitters/floats
@@ -119,6 +121,15 @@ living on their own tabs.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
+- Failed sets: a "Mark as failed" toggle on the Set # row stores
+  `failed: true` on that log entry (field only present when true, so old
+  sets read as not failed). Turning it on opens the note field. Failed sets
+  show a "Failed" tag in history but are excluded from PRs
+  (`computeExercisePRIds()`) and the trend plot
+  (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
+  fine for a failed set).
+- "Last 3 sessions" box above the weight/reps fields
+  (`renderRecentSessions()`), skipping the date currently being logged.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact
@@ -189,6 +200,12 @@ living on their own tabs.
   the third is re-added on every render of
   `renderExerciseListManagerPanel()` since that panel's innerHTML is fully
   replaced each time.
+- Every date picker button shows the selected date next to its calendar
+  icon ("Today", "Yesterday", "Dec 9"), accent-colored when it isn't today
+  (`syncDateLabel()`; set dates in code via `setDateValue()` so the label
+  stays in sync). `handleDayRollover()` runs when the app returns to the
+  foreground and moves any date still on the old "today" to the new day,
+  since iOS keeps the PWA alive overnight.
 - Date fields no longer show a "Date" label anywhere (the date picker
   itself makes that obvious) - just the bare `<input type="date">`, usually
   paired with that form's submit button via `.log-submit-row`.

@@ -305,7 +305,7 @@ function wireViewToggle(toggleId, listEl, chartEl, points) {
 }
 
 function computeExerciseTrendPoints(exerciseId) {
-    const logs = getLogs().filter(l => l.exerciseId === exerciseId);
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed);
     if (logs.length === 0) return [];
     const hasWeight = logs.some(l => l.weight !== null && l.weight !== undefined);
     const metric = hasWeight ? 'weight' : 'reps';
@@ -524,18 +524,20 @@ function populateDetailView(exerciseId) {
     if (isCardio) {
         resetCardioForm();
         document.getElementById('cardio-date-row').classList.toggle('hidden', !!activeSession);
-        if (activeSession) document.getElementById('cardio-date').value = activeSession.date;
+        if (activeSession) setDateValue('cardio-date', activeSession.date);
         renderCardioHistory(exerciseId);
     } else {
         const dateForToday = activeSession ? activeSession.date : todayStr();
         document.getElementById('log-date-row').classList.toggle('hidden', !!activeSession);
-        document.getElementById('log-date').value = dateForToday;
+        setDateValue('log-date', dateForToday);
 
         const mostRecentLog = mostRecentLoggedWeight(exerciseId);
         document.getElementById('log-weight').value = mostRecentLog ? mostRecentLog.weight : '';
         document.getElementById('log-reps').value = '';
         collapseLogComment();
+        setLogFailed(false);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
+        renderRecentSessions(exerciseId, dateForToday);
         renderLogHistory(exerciseId);
     }
 
@@ -549,6 +551,37 @@ function selectLogExercise(exerciseId) {
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
     populateDetailView(exerciseId);
+}
+
+// Compact "last 3 sessions" reference shown right above the weight/reps
+// fields, so you can see what you did last time without scrolling to the
+// history list (which the phone keyboard covers). Skips the date currently
+// being logged, so it always shows previous sessions, not today's sets.
+const RECENT_SESSIONS_SHOWN = 3;
+
+function renderRecentSessions(exerciseId, excludeDate) {
+    const container = document.getElementById('log-recent-sessions');
+    const byDate = {};
+    getLogs().forEach(l => {
+        if (l.exerciseId !== exerciseId || l.date === excludeDate) return;
+        (byDate[l.date] = byDate[l.date] || []).push(l);
+    });
+    const dates = Object.keys(byDate).sort().reverse().slice(0, RECENT_SESSIONS_SHOWN);
+    if (dates.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+    }
+    const setText = l => {
+        const w = l.weight != null ? `${l.weight}` : 'BW';
+        const r = l.reps != null ? `x${l.reps}` : '';
+        return escapeHtml(`${w}${r}`) + (l.failed ? '<span class="recent-failed">F</span>' : '');
+    };
+    container.innerHTML = dates.map(date => {
+        const sets = byDate[date].sort((a, b) => (a.set || 0) - (b.set || 0));
+        return `<div class="recent-session-row"><span class="recent-session-date">${escapeHtml(friendlyDateLabel(date))}</span><span>${sets.map(setText).join(', ')}</span></div>`;
+    }).join('');
+    container.classList.remove('hidden');
 }
 
 function nextSetNumberForToday(exerciseId, date) {
@@ -574,8 +607,10 @@ function mostRecentLoggedWeight(exerciseId) {
 // order against only earlier sets, so history reflects what was actually a
 // PR at the time it was logged rather than being judged against later sets.
 function computeExercisePRIds(exerciseId) {
+    // Failed sets (l.failed) are logged and shown but never count as a PR,
+    // and don't raise the bar that later sets are judged against.
     const sets = getLogs()
-        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null)
+        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && !l.failed)
         .sort((a, b) => a.date.localeCompare(b.date) || (a.set || 0) - (b.set || 0));
 
     const prIds = new Set();
@@ -635,8 +670,9 @@ function renderLogHistory(exerciseId) {
             const main = parts.length ? parts.join(' × ') : '';
             const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
             const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
-            html += `<div class="history-set">
-                <span>Set ${l.set || '-'}: ${main}${prBadge}${comment}</span>
+            const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
+            html += `<div class="history-set${l.failed ? ' failed-set' : ''}">
+                <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
                 <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
             </div>`;
         });
@@ -682,6 +718,29 @@ function collapseLogComment() {
     document.getElementById('log-comment-toggle').classList.remove('hidden');
 }
 
+// Failed-set toggle: per set, never carried over to the next set. Turning
+// it on also opens the note field, since a failed set usually wants a
+// reason ("lost lockout", "grip gave out").
+let logSetFailed = false;
+
+function setLogFailed(on) {
+    logSetFailed = on;
+    const btn = document.getElementById('log-failed-toggle');
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? 'Failed set' : 'Mark as failed';
+    const comment = document.getElementById('log-comment');
+    comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
+    if (on && comment.classList.contains('hidden')) {
+        document.getElementById('log-comment-toggle').classList.add('hidden');
+        comment.classList.remove('hidden');
+    }
+}
+
+function initLogFailedToggle() {
+    document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
+}
+
 function initLogCommentToggle() {
     document.getElementById('log-comment-toggle').addEventListener('click', () => {
         document.getElementById('log-comment-toggle').classList.add('hidden');
@@ -691,8 +750,14 @@ function initLogCommentToggle() {
 }
 
 function initLogTab() {
+    document.getElementById('log-date').addEventListener('change', e => {
+        if (!logCurrentExerciseId) return;
+        updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, e.target.value));
+        renderRecentSessions(logCurrentExerciseId, e.target.value);
+    });
     initLogSetPicker();
     initLogCommentToggle();
+    initLogFailedToggle();
 
     document.getElementById('log-back-to-category').addEventListener('click', () => {
         document.getElementById('log-step-exercise').classList.add('hidden');
@@ -712,6 +777,11 @@ function initLogTab() {
         const comment = document.getElementById('log-comment').value.trim();
 
         if (!date) { alert('Please choose a date.'); return; }
+        if (repsVal === '') {
+            alert(logSetFailed ? 'Enter how many reps you got (0 is fine).' : 'Please enter reps.');
+            document.getElementById('log-reps').focus();
+            return;
+        }
 
         const logs = getLogs();
         const newEntry = {
@@ -723,6 +793,8 @@ function initLogTab() {
             reps: repsVal ? parseFloat(repsVal) : null,
             comment: comment || null,
         };
+        // Only stored when true, so existing sets (no field) read as not failed.
+        if (logSetFailed) newEntry.failed = true;
         logs.push(newEntry);
         saveLogs(logs);
 
@@ -735,6 +807,7 @@ function initLogTab() {
         // Weight (and reps) carry over instead of clearing - most sets of an
         // exercise use the same weight, so re-typing it each set is friction.
         collapseLogComment();
+        setLogFailed(false);
         updateLogSetNumberUI(nextSet);
 
         renderLogHistory(logCurrentExerciseId);
@@ -773,7 +846,7 @@ function resetCardioSegments() {
 }
 
 function resetCardioForm() {
-    document.getElementById('cardio-date').value = todayStr();
+    setDateValue('cardio-date', todayStr());
     document.getElementById('cardio-total-time').value = '';
     document.getElementById('cardio-distance').value = '';
     document.getElementById('cardio-comment').value = '';
@@ -1952,8 +2025,8 @@ function resetNutritionMealPicker() {
 }
 
 function initBodyTab() {
-    document.getElementById('bw-date').value = todayStr();
-    document.getElementById('nutrition-date').value = todayStr();
+    setDateValue('bw-date', todayStr());
+    setDateValue('nutrition-date', todayStr());
 
     initBodyViewToggle();
     initNutritionMealPicker();
@@ -2069,7 +2142,7 @@ function renderReviewFormFields() {
 }
 
 function resetReviewForm() {
-    document.getElementById('review-date').value = todayStr();
+    setDateValue('review-date', todayStr());
     document.getElementById('review-note').value = '';
     renderReviewFormFields();
 }
@@ -2555,12 +2628,23 @@ function applyRestTimerPicker() {
     if (total > 0) {
         restTimerDefault = total;
         restTimerRemaining = total;
+        saveRestTimerState();
     }
     updateRestTimerDisplay();
     closeRestTimerPicker();
 }
 
 function initRestTimer() {
+    // Restore whatever was running/set before the app was closed or reloaded.
+    loadRestTimerState();
+    if (restTimerEndAt && restTimerRemaining > 0) {
+        setRestTimerToggleIcon(true);
+        restTimerInterval = setInterval(tickRestTimer, 1000);
+    } else if (restTimerEndAt) {
+        // Ran out while the app was closed - show the finished state.
+        restTimerEndAt = null;
+        saveRestTimerState();
+    }
     updateRestTimerDisplay();
     buildRestTimerWheel('rest-timer-minutes-wheel', REST_TIMER_MAX_MINUTES);
     buildRestTimerWheel('rest-timer-seconds-wheel', 59);
@@ -2603,11 +2687,71 @@ function renderEverything() {
 function initDatePickerButtons() {
     document.querySelectorAll('.date-picker-btn').forEach(btn => {
         const input = btn.nextElementSibling;
+        btn.insertAdjacentHTML('beforeend', '<span class="date-picker-label"></span>');
         btn.addEventListener('click', () => {
             if (input.showPicker) input.showPicker();
             else input.focus();
         });
+        input.addEventListener('change', () => syncDateLabel(input));
+        input.addEventListener('input', () => syncDateLabel(input));
+        syncDateLabel(input);
     });
+}
+
+// "Today" / "Yesterday" / "Dec 9" (plus the year if it isn't this year).
+function friendlyDateLabel(iso) {
+    if (!iso) return 'Pick date';
+    const today = todayStr();
+    if (iso === today) return 'Today';
+    const [y, m, d] = iso.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    const opts = { month: 'short', day: 'numeric' };
+    if (String(y) !== today.slice(0, 4)) opts.year = 'numeric';
+    return date.toLocaleDateString(undefined, opts);
+}
+
+// Programmatic .value assignments don't fire change/input events, so every
+// place that sets a date input in code goes through setDateValue() to keep
+// the visible label next to the calendar icon in sync.
+function syncDateLabel(input) {
+    const btn = input.previousElementSibling;
+    if (!btn || !btn.classList.contains('date-picker-btn')) return;
+    const label = btn.querySelector('.date-picker-label');
+    if (label) label.textContent = friendlyDateLabel(input.value);
+    btn.classList.toggle('not-today', !!input.value && input.value !== todayStr());
+}
+
+function setDateValue(id, value) {
+    const input = document.getElementById(id);
+    input.value = value;
+    syncDateLabel(input);
+}
+
+// iOS keeps a home-screen PWA alive in the background for a long time, so
+// the app can be reopened on a new day with every form's date still set to
+// yesterday. When the app comes back to the foreground on a new day, any
+// date input still sitting on the old "today" moves to the new today (a
+// deliberately backdated date is left alone), and today-based views refresh.
+let lastSeenDay = null;
+
+function handleDayRollover() {
+    const today = todayStr();
+    if (lastSeenDay && lastSeenDay !== today) {
+        document.querySelectorAll('input[type="date"]').forEach(input => {
+            if (input.value === lastSeenDay) input.value = today;
+        });
+        renderNutritionToday();
+        if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
+            const dateInput = document.getElementById('log-date');
+            updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, dateInput.value));
+            renderRecentSessions(logCurrentExerciseId, dateInput.value);
+        }
+    }
+    lastSeenDay = today;
+    document.querySelectorAll('input[type="date"]').forEach(syncDateLabel);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -2622,6 +2766,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initReviewTab();
     initDatePickerButtons();
     initAuthUI();
+
+    handleDayRollover();
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        handleDayRollover();
+        if (restTimerInterval) tickRestTimer();
+    });
 
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js').catch(() => {});
