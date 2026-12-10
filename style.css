@@ -1399,3 +1399,84 @@ input, select {
     width: auto;
 }
 
+
+/* Date-picker buttons show the selected date next to the calendar icon
+   ("Today", "Yesterday", or e.g. "Dec 9") so a backdated or stale date is
+   never invisible. Anything other than today is tinted with the accent
+   color to stand out. Label text is set by syncDateLabel() in app.js. */
+.date-picker-btn {
+    gap: 4px;
+}
+
+.date-picker-label {
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.date-picker-btn.not-today {
+    color: var(--accent);
+    font-weight: bold;
+}
+
+/* "Set #" label row with the failed-set toggle on the right. */
+.set-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.failed-toggle {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.failed-toggle.active {
+    color: var(--danger);
+    font-weight: bold;
+}
+
+/* Small tag on a failed set in history - failed sets are logged and shown,
+   but never count toward PRs or the trend plot. */
+.failed-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    color: var(--danger);
+    border: 1px solid currentColor;
+    vertical-align: 1px;
+}
+
+.history-set.failed-set > span:first-child {
+    color: var(--muted);
+}
+
+/* "Last 3 sessions" reference above the weight/reps fields. */
+.recent-sessions {
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.recent-session-row {
+    display: flex;
+    gap: 10px;
+    padding: 2px 0;
+}
+
+.recent-session-date {
+    flex-shrink: 0;
+    width: 72px;
+    color: var(--muted);
+}
+
+.recent-failed {
+    margin-left: 2px;
+    font-size: 10px;
+    color: var(--danger);
+    vertical-align: super;
+}
