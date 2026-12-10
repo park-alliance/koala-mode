@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 ACCENT = (108, 92, 231)  # #6c5ce7
@@ -54,6 +56,7 @@ def make_icon(size):
 
 for size in (192, 512):
     icon = make_icon(size)
-    icon.save(rf"C:\Users\josep\coding projects\workout-tracker-app\icon-{size}.png")
+    # Writes next to index.html (repo root), wherever the repo is checked out.
+    icon.save(Path(__file__).resolve().parent.parent / f"icon-{size}.png")
 
 print("done")

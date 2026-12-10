@@ -7,7 +7,7 @@ app itself, GitHub repo, and Firebase project are all named `koala-mode`.
 
 - GitHub: `park-alliance/koala-mode` (https://github.com/park-alliance/koala-mode), branch `master`
 - Firebase project: `koala-mode` (Auth + Firestore), config in `firebase-init.js`
-- Owner account (real data, treat carefully): `joseph.vanacore@gmail.com` - see `OWNER_EMAIL` in `app.js`
+- Owner account (real data, treat carefully): the repo owner's own sign-in. No email or personal data is kept in this repo (it's public).
 - Local `gh` CLI is authenticated as `park-alliance`
 
 ## Structure
@@ -17,12 +17,12 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `style.css` - styles
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
-- `data-seed.js` - `SEED_DATA` used only to seed brand-new users
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
-- `scripts/extract_seed.py`, `scripts/generate_icon.py` - one-off local helper scripts
-- `data/Workout_Tracker_V1.xlsx` - original spreadsheet this app was based on
+- `scripts/generate_icon.py` - one-off local helper script
+- `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
+- The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
 - `.gitignore` ignores `server.log` (local dev server log, not committed)
 
 ## Data storage (Firestore) - READ BEFORE CHANGING DATA SHAPES
@@ -57,9 +57,10 @@ Important behaviors:
 - `syncWrite(key, value)` does a full `.set({ value })` - **whole-doc overwrite,
   not a merge**. Any write path must include the entire current array/object
   for that key or it will silently drop the rest of that user's data.
-- `ensureSeeded()` runs once per user, gated by a `seeded` doc - editing
-  `data-seed.js` is safe and only affects brand-new (unseeded) users, never
-  existing accounts.
+- `ensureSeeded()` runs once per user, gated by a `seeded` doc - new
+  accounts start empty (the setup wizard fills in exercises). If the
+  `seeded` doc is missing but categories/exercises/logs already exist, it
+  only restores the marker and never overwrites data.
 - `cloudData` is an in-memory cache kept live via Firestore `onSnapshot`
   listeners; `save*()` functions update the cache optimistically then write
   through to Firestore in the background.
@@ -81,7 +82,7 @@ Important behaviors:
 2. Renaming a `DATA_KEYS` entry or a field name breaks reads for existing
    users until a migration is written - avoid unless necessary.
 3. Test structural/destructive-feeling changes against a second, non-owner
-   test account rather than `joseph.vanacore@gmail.com`.
+   test account rather than the owner's real account.
 
 ## Features (as of last update)
 
@@ -267,8 +268,8 @@ living on their own tabs.
   red) instead of the old solid `.danger-btn` "Delete" text button. Moving
   an exercise to another category uses a plain `<select>`, not an icon.
 - No number input in the app shows the browser's up/down spinner arrows
-  (`-webkit-appearance:none` + `-moz-appearance:textfield`, applied per
-  input class as each new number field's been added) - typing the exact
+  (global `input[type="number"]` rule at the end of `style.css`; older
+  per-class copies of it are redundant) - typing the exact
   value beats nudging it by 1 with tiny arrows, especially on mobile.
 - No em dashes in any generated text (UI copy, code strings, docs) - use a
   regular hyphen.
