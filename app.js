@@ -318,7 +318,7 @@ const BODYWEIGHT_HISTORY_METRICS = {
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
 let historyMetric = 'e1rm';
-let historyWeightOnly = false;  // "Only <weight field> lb" checkbox - kept across exercises
+let historyWeightSel = null;    // weight chip currently selected as the filter, or null - reset per exercise
 let historyExerciseId = null;
 let editingLogId = null;
 
@@ -660,16 +660,19 @@ function renderLogHistory(exerciseId) {
     if (historyExerciseId !== exerciseId) {
         historyExerciseId = exerciseId;
         editingLogId = null;
+        historyWeightSel = null;
     }
     const usesWeight = exerciseUsesWeight(exerciseId);
     const metrics = usesWeight ? HISTORY_METRICS : BODYWEIGHT_HISTORY_METRICS;
-    const weightFilter = currentHistoryWeightFilter(usesWeight);
+    const weightOptions = usesWeight ? historyWeightOptions(exerciseId) : [];
+    if (!weightOptions.some(o => o.weight === historyWeightSel)) historyWeightSel = null;
+    const weightFilter = historyWeightSel;
     // Heaviest is a flat line at one fixed weight, so Est. 1RM takes over.
     if (!metrics[historyMetric] || (weightFilter != null && historyMetric === 'heaviest')) {
         historyMetric = usesWeight ? 'e1rm' : 'reps';
     }
 
-    renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter);
+    renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions);
     renderHistorySetList(exerciseId, weightFilter);
     renderHistoryChart(exerciseId, metrics, weightFilter);
 
@@ -680,14 +683,30 @@ function renderLogHistory(exerciseId) {
     metricChips.classList.toggle('hidden', !isPlot || metricChips.children.length < 2);
 }
 
-// The weight currently typed in the log form, when the "Only" box is on.
-function currentHistoryWeightFilter(usesWeight) {
-    if (!historyWeightOnly || !usesWeight) return null;
-    const w = parseFloat(document.getElementById('log-weight').value);
-    return w > 0 ? w : null;
+// Three weight-filter chips: the weight typed in the log form, plus the
+// nearest logged weight below and above it. "Nearest" prefers weights with
+// at least 2 sets logged (a lone set is a thin basis for comparison) and
+// falls back to any logged weight. Returns [{ weight, count }] low to high.
+function historyWeightOptions(exerciseId) {
+    const typed = parseFloat(document.getElementById('log-weight').value);
+    if (!(typed > 0)) return [];
+    const counts = {};
+    getLogs().forEach(l => {
+        if (l.exerciseId === exerciseId && l.weight != null) counts[l.weight] = (counts[l.weight] || 0) + 1;
+    });
+    const weights = Object.keys(counts).map(Number);
+    const nearest = (pick, cmp) => {
+        const pool = weights.filter(cmp);
+        const solid = pool.filter(w => counts[w] >= 2);
+        const from = solid.length ? solid : pool;
+        return from.length ? pick(...from) : null;
+    };
+    const below = nearest(Math.max, w => w < typed);
+    const above = nearest(Math.min, w => w > typed);
+    return [below, typed, above].filter(w => w != null).map(w => ({ weight: w, count: counts[w] || 0 }));
 }
 
-function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter) {
+function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions) {
     const logs = getLogs().filter(l => l.exerciseId === exerciseId);
     const controls = document.getElementById('log-history-controls');
     controls.classList.toggle('hidden', logs.length === 0);
@@ -695,17 +714,13 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter) {
     document.querySelectorAll('#log-history-toggle .bg-option').forEach(b =>
         b.classList.toggle('selected', b.dataset.view === historyView));
 
-    // "Only <weight> lb" follows whatever is typed in the weight field above,
-    // so changing the weight you're about to lift re-filters live.
-    const typed = parseFloat(document.getElementById('log-weight').value);
-    document.getElementById('log-history-weight-only-wrap').classList.toggle('hidden', !usesWeight);
-    const cb = document.getElementById('log-history-weight-only');
-    cb.checked = historyWeightOnly;
-    cb.disabled = !(typed > 0);
-    const count = typed > 0 ? logs.filter(l => l.weight === typed).length : 0;
-    document.getElementById('log-history-weight-only-label').textContent = typed > 0
-        ? `Only ${typed} lb (${count})`
-        : 'Only this weight';
+    // Weight chips follow whatever is typed in the weight field above, so
+    // changing the weight you're about to lift updates the choices live.
+    // Tap one to filter to it, tap it again to clear.
+    const chips = document.getElementById('log-history-weight-chips');
+    chips.classList.toggle('hidden', weightOptions.length === 0);
+    chips.innerHTML = weightOptions.map(o =>
+        `<button type="button" class="bg-option weight-chip${o.weight === weightFilter ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`).join('');
 
     const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && weightFilter != null));
     document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
@@ -807,12 +822,14 @@ function initLogHistoryControls() {
             renderLogHistory(logCurrentExerciseId);
         });
     });
-    document.getElementById('log-history-weight-only').addEventListener('change', e => {
-        historyWeightOnly = e.target.checked;
+    document.getElementById('log-history-weight-chips').addEventListener('click', e => {
+        const btn = e.target.closest('[data-weight]');
+        if (!btn) return;
+        const w = parseFloat(btn.dataset.weight);
+        historyWeightSel = historyWeightSel === w ? null : w;
         renderLogHistory(logCurrentExerciseId);
     });
-    // Keep the checkbox label (and the filter, when on) in step with the
-    // weight being typed.
+    // Keep the weight chips in step with the weight being typed.
     document.getElementById('log-weight').addEventListener('input', () => {
         if (logCurrentExerciseId && !document.getElementById('log-history-controls').classList.contains('hidden')) {
             renderLogHistory(logCurrentExerciseId);

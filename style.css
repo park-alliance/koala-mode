@@ -1461,24 +1461,23 @@ input, select {
     margin-bottom: 0;
 }
 
-.history-weight-only {
-    flex-direction: row;
-    align-items: center;
+/* Weight filter chips (lower / typed / higher), right of the list-plot toggle. */
+.weight-chips {
+    display: flex;
     gap: 6px;
-    font-size: 13px;
-    color: var(--text);
-    white-space: nowrap;
 }
 
-.history-weight-only input {
-    width: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--accent);
+.weight-chips .weight-chip {
+    padding: 6px 9px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
 }
 
-.history-weight-only:has(input:disabled) {
+.weight-chip-count {
+    margin-left: 4px;
+    font-size: 10px;
     color: var(--muted);
+    vertical-align: super;
 }
 
 .plates-hint {

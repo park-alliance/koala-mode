@@ -129,10 +129,12 @@ living on their own tabs.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle
-  plus an "Only <weight> lb (count)" checkbox that filters both the set
-  list and the plot to whatever weight is typed in the log form's weight
-  field (live - retyping the weight re-filters; disabled when the field is
-  empty; `currentHistoryWeightFilter()`). In plot view, metric chips pick
+  plus three weight chips (`historyWeightOptions()`): the weight typed in
+  the log form's weight field, and the nearest logged weight below and
+  above it (preferring weights with 2+ sets, falling back to any logged
+  weight), each with its set count. Tap a chip to filter both the set list
+  and the plot to that weight, tap again to clear. Chips update live as
+  the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
   Est. 1RM (default, Epley via `estimateOneRepMax()`) and Heaviest
@@ -141,7 +143,8 @@ living on their own tabs.
   set can't inflate the line and hide a real heavy single. Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
   weight `<select>` dropdown were tried and dropped as not useful; a "last
-  3 sessions" box above the log form was dropped in favor of the filter.
+  3 sessions" box above the log form and a single "Only <weight>"
+  checkbox were dropped in favor of the chips.
 - Logged sets can be edited inline from the history list (pencil icon):
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
