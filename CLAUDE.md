@@ -155,12 +155,15 @@ living on their own tabs.
     Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader.
-  - **Plates**: bar choice (45 default/35/25/15/None), tap a plate to add a
-    pair, SVG of the loaded bar (plates heaviest-inside, auto-sorted),
-    total including the bar, tap a plate on the drawing to remove that pair
-    (transparent `.bar-plate-hit` rects, min 12 units wide so thin plates
-    are tappable), "Remove last" (outermost), Clear, and a
-    target-weight box that fills plates greedily. Bar/plates persist in
+  - **Plates**: total (incl. bar) top-left with a "Desired weight" box
+    top-right that fills plates greedily. Tap the bar on the drawing
+    (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
+    no separate bar picker. Add-plate buttons are circles sized roughly in
+    proportion to the plate (`PLATE_BUTTON_SIZE`); each tap adds a pair.
+    SVG shows the loaded bar (plates heaviest-inside, auto-sorted); tap a
+    plate on it to remove that pair (transparent `.bar-plate-hit` rects,
+    min 12 units wide so thin plates are tappable). Clear empties it. A
+    "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a

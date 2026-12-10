@@ -420,33 +420,24 @@
             </div>
 
             <div id="tool-plates" class="hidden">
-                <div class="form-row">
-                    <label>Bar</label>
-                    <div class="button-group" id="plates-bar-picker">
-                        <button type="button" class="bg-option" data-bar="45">45</button>
-                        <button type="button" class="bg-option" data-bar="35">35</button>
-                        <button type="button" class="bg-option" data-bar="25">25</button>
-                        <button type="button" class="bg-option" data-bar="15">15</button>
-                        <button type="button" class="bg-option" data-bar="0">None</button>
+                <div class="plates-top-row">
+                    <div class="plates-total">
+                        <span class="plates-total-value" id="plates-total">45 lb</span>
+                        <span class="card-sub" id="plates-per-side">Empty bar</span>
                     </div>
-                </div>
-                <div class="plates-total">
-                    <span class="plates-total-value" id="plates-total">45 lb</span>
-                    <span class="card-sub" id="plates-per-side">Empty bar</span>
+                    <form id="plates-target-form" class="plates-target-form">
+                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Desired weight">
+                        <button type="submit" class="small-btn primary-btn">Load</button>
+                    </form>
                 </div>
                 <div id="plates-visual" class="plates-visual"></div>
-                <p class="chart-caption plates-hint">Tap a plate on the bar to take it off.</p>
+                <p class="chart-caption plates-hint">Tap a plate to take it off. Tap the bar to change it.</p>
                 <div class="form-row">
                     <label>Tap to add a pair (one per side)</label>
                     <div class="plates-buttons" id="plates-buttons"></div>
                 </div>
                 <div class="plates-actions">
-                    <button type="button" class="small-btn" id="plates-undo">Remove last</button>
                     <button type="button" class="small-btn" id="plates-clear">Clear</button>
-                    <form id="plates-target-form" class="plates-target-form">
-                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Target">
-                        <button type="submit" class="small-btn primary-btn">Load</button>
-                    </form>
                 </div>
             </div>
         </section>

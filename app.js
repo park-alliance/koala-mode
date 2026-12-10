@@ -2991,6 +2991,10 @@ function initOneRmTool() {
 
 const PLATE_LOADER_STORAGE_KEY = 'koala-mode-plate-loader';
 const PLATE_WEIGHTS = [45, 35, 25, 10, 5, 2.5];
+// Tapping the bar on the drawing cycles through these (no separate picker).
+const BAR_WEIGHTS = [45, 35, 25, 15, 0];
+// Add-plate button diameters (px), roughly proportional to real plates.
+const PLATE_BUTTON_SIZE = { 45: 58, 35: 53, 25: 47, 10: 40, 5: 35, 2.5: 31 };
 const PLATE_DRAW = { // height / thickness in SVG units
     45: [118, 16], 35: [104, 14], 25: [88, 12], 10: [64, 9], 5: [50, 7], 2.5: [40, 6],
 };
@@ -3006,7 +3010,7 @@ function loadPlateLoaderState() {
     try {
         const saved = JSON.parse(localStorage.getItem(PLATE_LOADER_STORAGE_KEY) || 'null');
         if (!saved) return;
-        if (typeof saved.bar === 'number') plateBar = saved.bar;
+        if (BAR_WEIGHTS.includes(saved.bar)) plateBar = saved.bar;
         if (Array.isArray(saved.plates)) platesPerSide = saved.plates.filter(p => PLATE_WEIGHTS.includes(p));
     } catch (e) { /* ignore corrupt storage */ }
 }
@@ -3059,7 +3063,10 @@ function buildBarSvg() {
         }
         offset += t + 2 * squeeze;
     });
-    svg += `<text x="${width / 2}" y="${cy + 22}" font-size="11" fill="#888" text-anchor="middle">${plateBar ? `${plateBar} lb bar` : 'no bar'}</text>`;
+    svg += `<text x="${width / 2}" y="${cy + 24}" font-size="11" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
+    // Whole bar (shaft, sleeves and its label) is one tap target that cycles
+    // the bar weight; plate hit areas are drawn after it so they win.
+    svg += `<rect class="bar-hit" x="0" y="${cy - 14}" width="${width}" height="44" fill="transparent"/>`;
     svg += hitAreas;
     svg += `</svg>`;
     return svg;
@@ -3077,15 +3084,12 @@ function groupPlates(plates) {
 }
 
 function renderPlateLoader() {
-    document.querySelectorAll('#plates-bar-picker .bg-option').forEach(b =>
-        b.classList.toggle('selected', parseFloat(b.dataset.bar) === plateBar));
     document.getElementById('plates-total').textContent = `${formatLb(plateTotal())} lb`;
     const perSide = platesPerSide.reduce((sum, p) => sum + p, 0);
     document.getElementById('plates-per-side').textContent = platesPerSide.length
         ? `Per side: ${groupPlates(platesPerSide)} = ${formatLb(perSide)} lb`
         : (plateBar ? 'Empty bar' : 'No plates');
     document.getElementById('plates-visual').innerHTML = buildBarSvg();
-    document.getElementById('plates-undo').disabled = platesPerSide.length === 0;
     document.getElementById('plates-clear').disabled = platesPerSide.length === 0;
 }
 
@@ -3120,28 +3124,23 @@ function loadPlatesForTarget(target) {
 function initPlateLoader() {
     loadPlateLoaderState();
     document.getElementById('plates-buttons').innerHTML = PLATE_WEIGHTS.map(p =>
-        `<button type="button" class="plate-btn" data-plate="${p}">${formatLb(p)}</button>`).join('');
+        `<button type="button" class="plate-btn" data-plate="${p}" style="width:${PLATE_BUTTON_SIZE[p]}px;height:${PLATE_BUTTON_SIZE[p]}px">${formatLb(p)}</button>`).join('');
     document.getElementById('plates-buttons').addEventListener('click', e => {
         const btn = e.target.closest('[data-plate]');
         if (btn) addPlate(parseFloat(btn.dataset.plate));
     });
-    document.querySelectorAll('#plates-bar-picker .bg-option').forEach(btn => {
-        btn.addEventListener('click', () => {
-            plateBar = parseFloat(btn.dataset.bar);
+    // Tap a plate on the drawn bar to take that pair off, or the bar itself
+    // to cycle its weight.
+    document.getElementById('plates-visual').addEventListener('click', e => {
+        if (e.target.closest('.bar-hit')) {
+            plateBar = BAR_WEIGHTS[(BAR_WEIGHTS.indexOf(plateBar) + 1) % BAR_WEIGHTS.length];
             savePlateLoaderState();
             renderPlateLoader();
-        });
-    });
-    // Tap any plate on the drawn bar to take that pair off.
-    document.getElementById('plates-visual').addEventListener('click', e => {
+            return;
+        }
         const hit = e.target.closest('.bar-plate-hit');
         if (!hit) return;
         platesPerSide.splice(parseInt(hit.dataset.idx, 10), 1);
-        savePlateLoaderState();
-        renderPlateLoader();
-    });
-    document.getElementById('plates-undo').addEventListener('click', () => {
-        platesPerSide.pop();
         savePlateLoaderState();
         renderPlateLoader();
     });
