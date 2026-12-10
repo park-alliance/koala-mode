@@ -4,7 +4,6 @@
 // listeners, and save*() updates the cache immediately (optimistic) then
 // writes through to Firestore in the background.
 
-const OWNER_EMAIL = 'joseph.vanacore@gmail.com';
 const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile'];
 const DEFAULT_REVIEW_QUESTIONS = [
     { id: 'activity', label: 'Activity level', options: ['Not Active', 'Light', 'Moderate', 'High'] },
@@ -68,11 +67,22 @@ async function ensureSeeded() {
     const snap = await seededRef.get();
     if (snap.exists) return;
 
-    const isOwner = currentUser.email === OWNER_EMAIL;
+    // Safety net: if this account already has data but somehow lost its
+    // "seeded" marker, just restore the marker - never overwrite real data
+    // with empty defaults.
+    const existing = await Promise.all(['categories', 'exercises', 'logs'].map(k => userDoc(k).get()));
+    if (existing.some(d => d.exists)) {
+        await seededRef.set({ value: true });
+        return;
+    }
+
+    // Every new account starts empty; the first-run setup wizard fills in
+    // categories/exercises. (A spreadsheet import of the owner's original
+    // history used to live in data-seed.js - removed so it isn't public.)
     const batch = db.batch();
-    batch.set(userDoc('categories'), { value: isOwner ? SEED_DATA.categories : [] });
-    batch.set(userDoc('exercises'), { value: isOwner ? SEED_DATA.exercises : [] });
-    batch.set(userDoc('logs'), { value: isOwner ? SEED_DATA.logs : [] });
+    batch.set(userDoc('categories'), { value: [] });
+    batch.set(userDoc('exercises'), { value: [] });
+    batch.set(userDoc('logs'), { value: [] });
     batch.set(userDoc('bodyweight'), { value: [] });
     batch.set(userDoc('nutrition'), { value: [] });
     batch.set(userDoc('reviews'), { value: [] });

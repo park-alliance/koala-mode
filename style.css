@@ -1717,3 +1717,18 @@ form.plates-target-form {
 .bar-hit {
     cursor: pointer;
 }
+
+/* No number input anywhere shows the browser's up/down spinner arrows -
+   typing the exact value beats nudging by 1, especially on a phone. Global
+   rule so new number fields can't miss it (the older per-class rules above
+   are now redundant but harmless). */
+input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
