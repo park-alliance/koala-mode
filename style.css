@@ -1419,16 +1419,10 @@ input, select {
     font-weight: bold;
 }
 
-/* "Set #" label row with the failed-set toggle on the right. */
-.set-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
+/* Failed-set toggle sits next to "+ Note" in the Log Set row. */
 .failed-toggle {
     color: var(--muted);
-    text-decoration: none;
+    white-space: nowrap;
 }
 
 .failed-toggle.active {

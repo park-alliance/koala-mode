@@ -888,7 +888,7 @@ function setLogFailed(on) {
     const btn = document.getElementById('log-failed-toggle');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? 'Failed set' : 'Mark as failed';
+    btn.textContent = on ? 'Failed' : 'Mark failed';
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
     if (on && comment.classList.contains('hidden')) {

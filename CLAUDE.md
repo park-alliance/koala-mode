@@ -121,7 +121,7 @@ living on their own tabs.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
-- Failed sets: a "Mark as failed" toggle on the Set # row stores
+- Failed sets: a "Mark failed" link next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
   show a "Failed" tag in history but are excluded from PRs
