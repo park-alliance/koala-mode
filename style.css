@@ -1007,6 +1007,7 @@ input, select {
 .history-set {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     padding: 6px 0;
     border-bottom: 1px solid #f0f0f0;
     font-size: 14px;
@@ -1418,16 +1419,10 @@ input, select {
     font-weight: bold;
 }
 
-/* "Set #" label row with the failed-set toggle on the right. */
-.set-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
+/* Failed-set toggle sits next to "+ Note" in the Log Set row. */
 .failed-toggle {
     color: var(--muted);
-    text-decoration: none;
+    white-space: nowrap;
 }
 
 .failed-toggle.active {
@@ -1452,31 +1447,273 @@ input, select {
     color: var(--muted);
 }
 
-/* "Last 3 sessions" reference above the weight/reps fields. */
-.recent-sessions {
-    margin-bottom: 12px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 13px;
+/* Exercise history controls: list/plot toggle + weight filter on one row,
+   metric chips (plot only) below. */
+.history-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.history-controls .view-toggle {
+    margin-bottom: 0;
+}
+
+/* Weight filter chips (lower / typed / higher), right of the list-plot toggle. */
+.weight-chips {
+    display: flex;
+    gap: 6px;
+}
+
+.weight-chips .weight-chip {
+    padding: 6px 9px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
 }
 
-.recent-session-row {
-    display: flex;
-    gap: 10px;
-    padding: 2px 0;
+.weight-chip-count {
+    margin-left: 4px;
+    font-size: 10px;
+    color: var(--muted);
+    vertical-align: super;
 }
 
-.recent-session-date {
-    flex-shrink: 0;
-    width: 72px;
+.plates-hint {
+    text-align: center;
+    margin-top: -6px;
+}
+
+.bar-plate-hit {
+    cursor: pointer;
+}
+
+.metric-chips {
+    flex-wrap: wrap;
+}
+
+.metric-chips .bg-option {
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.chart-caption {
+    margin: 0 0 4px;
+    font-size: 12px;
     color: var(--muted);
 }
 
-.recent-failed {
-    margin-left: 2px;
-    font-size: 10px;
-    color: var(--danger);
-    vertical-align: super;
+.history-set-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+/* Inline edit form that replaces a set row in history. */
+.history-set-editing {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 0;
+}
+
+.history-edit-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.history-edit-fields label {
+    flex: 1;
+    font-size: 12px;
+}
+
+.history-edit-input {
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+    margin: 0;
+}
+
+.history-edit-input::-webkit-outer-spin-button,
+.history-edit-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.history-edit-fields .history-edit-failed {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 10px;
+    font-size: 13px;
+}
+
+.history-edit-failed input {
+    width: auto;
+}
+
+.history-edit-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+}
+
+/* ============ TOOLS TAB ============ */
+.tool-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 16px;
+}
+
+.tools-subtabs .bg-option {
+    min-width: 72px;
+}
+
+.tool-number-input {
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+    margin: 0;
+}
+
+.tool-number-input::-webkit-outer-spin-button,
+.tool-number-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.onerm-result {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 8px;
+}
+
+.onerm-result-label {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.onerm-result-value {
+    font-size: 28px;
+    font-weight: bold;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.onerm-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.onerm-table th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
+    padding: 4px 6px;
+}
+
+.onerm-table td {
+    padding: 8px 6px;
+    border-top: 1px solid var(--border);
+}
+
+.onerm-table tr[data-load] {
+    cursor: pointer;
+}
+
+.onerm-table tr[data-load]:active {
+    background: var(--accent-tint);
+}
+
+.onerm-table td.onerm-weight {
+    font-weight: bold;
+}
+
+/* Plate loader */
+.plates-top-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 8px;
+}
+
+.plates-total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.plates-total-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.plates-visual svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin-bottom: 12px;
+}
+
+.plates-buttons {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.plate-btn {
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--card-bg);
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0;
+}
+
+.plate-btn:active {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.plates-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+form.plates-target-form {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+}
+
+.plates-target-form input {
+    width: 92px;
+}
+
+.bar-hit {
+    cursor: pointer;
 }

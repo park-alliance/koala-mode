@@ -178,7 +178,6 @@
                 <h2 id="log-detail-exercise-name"></h2>
 
                 <form id="log-set-form">
-                    <div id="log-recent-sessions" class="recent-sessions hidden"></div>
                     <div class="form-row form-row-2">
                         <label>Weight (lb)
                             <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="135">
@@ -188,10 +187,7 @@
                         </label>
                     </div>
                     <div class="form-row">
-                        <div class="set-label-row">
-                            <label>Set #</label>
-                            <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Mark as failed</button>
-                        </div>
+                        <label>Set #</label>
                         <div class="button-group" id="log-set-picker">
                             <button type="button" class="bg-option" data-set="1">1</button>
                             <button type="button" class="bg-option" data-set="2">2</button>
@@ -208,6 +204,7 @@
                             <input type="date" id="log-date" class="visually-hidden-date" required>
                         </div>
                         <button type="button" class="link-btn" id="log-comment-toggle">+ Note</button>
+                        <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Mark failed</button>
                         <span class="pr-burst-wrap">
                             <button type="submit" class="primary-btn">Log Set</button>
                             <span class="pr-burst" id="pr-burst" aria-hidden="true">
@@ -255,10 +252,14 @@
                 </form>
 
                 <h3>History</h3>
-                <div class="view-toggle hidden" id="log-history-toggle">
-                    <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
-                    <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
+                <div class="history-controls hidden" id="log-history-controls">
+                    <div class="view-toggle" id="log-history-toggle">
+                        <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
+                        <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
+                    </div>
+                    <div class="weight-chips hidden" id="log-history-weight-chips" aria-label="Filter by weight"></div>
                 </div>
+                <div class="view-toggle metric-chips hidden" id="log-history-metrics"></div>
                 <div id="log-history-list"></div>
                 <div id="log-history-chart" class="hidden"></div>
             </div>
@@ -373,6 +374,73 @@
             </div>
             <div id="review-grid"></div>
         </section>
+        <!-- TOOLS TAB -->
+        <section id="tab-tools" class="tab-panel">
+            <h2>Tools</h2>
+            <div class="view-toggle tools-subtabs" id="tools-subtabs">
+                <button type="button" class="bg-option selected" data-tool="onerm">1RM</button>
+                <button type="button" class="bg-option" data-tool="plates">Plates</button>
+            </div>
+
+            <div id="tool-onerm">
+                <div class="view-toggle metric-chips" id="onerm-lift-chips">
+                    <button type="button" class="bg-option selected" data-lift="bench">Bench</button>
+                    <button type="button" class="bg-option" data-lift="squat">Squat</button>
+                    <button type="button" class="bg-option" data-lift="deadlift">Deadlift</button>
+                    <button type="button" class="bg-option" data-lift="other">Other</button>
+                </div>
+                <div class="log-group tool-card">
+                    <div class="form-row">
+                        <label>From your log
+                            <select id="onerm-exercise"></select>
+                        </label>
+                    </div>
+                    <div class="form-row form-row-2">
+                        <label>Weight (lb)
+                            <input type="number" id="onerm-weight" class="tool-number-input" step="0.5" inputmode="decimal" placeholder="185">
+                        </label>
+                        <label>Reps
+                            <input type="number" id="onerm-reps" class="tool-number-input" step="1" inputmode="numeric" placeholder="5">
+                        </label>
+                    </div>
+                    <p class="card-sub" id="onerm-source"></p>
+                    <div class="onerm-result">
+                        <span class="onerm-result-label">Estimated 1RM</span>
+                        <span class="onerm-result-value" id="onerm-result">-</span>
+                    </div>
+                    <p class="chart-caption">Epley formula. Most accurate at 10 reps or fewer.</p>
+                </div>
+                <h3>Percent chart</h3>
+                <p class="chart-caption">Tap a row to load that weight on the Plates tool.</p>
+                <table class="onerm-table" id="onerm-table"></table>
+                <div id="onerm-trend-section" class="hidden">
+                    <h3>Your estimated 1RM over time</h3>
+                    <div id="onerm-trend-chart"></div>
+                </div>
+            </div>
+
+            <div id="tool-plates" class="hidden">
+                <div class="plates-top-row">
+                    <div class="plates-total">
+                        <span class="plates-total-value" id="plates-total">45 lb</span>
+                        <span class="card-sub" id="plates-per-side">Empty bar</span>
+                    </div>
+                    <form id="plates-target-form" class="plates-target-form">
+                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Desired weight">
+                        <button type="submit" class="small-btn primary-btn">Load</button>
+                    </form>
+                </div>
+                <div id="plates-visual" class="plates-visual"></div>
+                <p class="chart-caption plates-hint">Tap a plate to take it off. Tap the bar to change it.</p>
+                <div class="form-row">
+                    <label>Tap to add a pair (one per side)</label>
+                    <div class="plates-buttons" id="plates-buttons"></div>
+                </div>
+                <div class="plates-actions">
+                    <button type="button" class="small-btn" id="plates-clear">Clear</button>
+                </div>
+            </div>
+        </section>
     </main>
 
     <nav id="tab-nav">
@@ -383,6 +451,10 @@
         <button class="tab-btn" data-tab="body">
             <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></span>
             <span class="tab-btn-label">Weight &amp; Nutrition</span>
+        </button>
+        <button class="tab-btn" data-tab="tools">
+            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="20" height="12" rx="2"></rect><path d="M9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"></path><line x1="2" y1="13" x2="22" y2="13"></line><line x1="8" y1="11.5" x2="8" y2="14.5"></line><line x1="16" y1="11.5" x2="16" y2="14.5"></line></svg></span>
+            <span class="tab-btn-label">Tools</span>
         </button>
         <!-- Review tab hidden from the nav for now (not in use). Its code,
              data and settings are untouched - remove .hidden to bring it back. -->

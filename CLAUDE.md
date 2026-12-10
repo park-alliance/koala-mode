@@ -85,8 +85,8 @@ Important behaviors:
 
 ## Features (as of last update)
 
-Only 3 nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
-Weight & Nutrition, Review. The Review tab's nav button is currently hidden
+Nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
+Weight & Nutrition, Tools (plus Review, hidden). The Review tab's nav button is currently hidden
 (`.hidden` on its `.tab-btn` in `index.html`) because it isn't in use - its
 code, data and settings are untouched, so removing that class restores it. The bar is a normal flex child at the
 bottom of a full-height flex column (`#app-shell { display:flex;
@@ -121,15 +121,53 @@ living on their own tabs.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
-- Failed sets: a "Mark as failed" toggle on the Set # row stores
+- Failed sets: a "Mark failed" link next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
   show a "Failed" tag in history but are excluded from PRs
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- "Last 3 sessions" box above the weight/reps fields
-  (`renderRecentSessions()`), skipping the date currently being logged.
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle
+  plus three weight chips (`historyWeightOptions()`): the weight typed in
+  the log form's weight field, and the nearest logged weight below and
+  above it (preferring weights with 2+ sets, falling back to any logged
+  weight), each with its set count. Tap a chip to filter both the set list
+  and the plot to that weight, tap again to clear. Chips update live as
+  the weight field changes; the selection resets per exercise. In plot view, metric chips pick
+  what's charted per day from that day's non-failed sets
+  (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
+  Est. 1RM (default, Epley via `estimateOneRepMax()`) and Heaviest
+  (hidden while the weight filter is on, since it'd be a flat line). Est.
+  1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
+  set can't inflate the line and hide a real heavy single. Bodyweight
+  exercises (no weight) only get Most reps. Most reps / Volume plots and a
+  weight `<select>` dropdown were tried and dropped as not useful; a "last
+  3 sessions" box above the log form and a single "Only <weight>"
+  checkbox were dropped in favor of the chips.
+- Logged sets can be edited inline from the history list (pencil icon):
+  weight, reps, failed, note (`saveHistoryEdit()`).
+- `buildTrendChartHTML()` spaces points by real calendar date, not by
+  index, for every chart (exercise, bodyweight, nutrition).
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools:
+  - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
+    exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
+    non-cardio exercises) plus "Enter manually", and prefills weight/reps
+    from that exercise's best estimated-1RM set in its last 30 days of
+    logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
+    Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
+    with approximate reps), and the exercise's e1RM trend chart. Tapping a
+    percent row loads that weight in the plate loader.
+  - **Plates**: total (incl. bar) top-left with a "Desired weight" box
+    top-right that fills plates greedily. Tap the bar on the drawing
+    (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
+    no separate bar picker. Add-plate buttons are circles sized roughly in
+    proportion to the plate (`PLATE_BUTTON_SIZE`); each tap adds a pair.
+    SVG shows the loaded bar (plates heaviest-inside, auto-sorted); tap a
+    plate on it to remove that pair (transparent `.bar-plate-hit` rects,
+    min 12 units wide so thin plates are tappable). Clear empties it. A
+    "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
+    localStorage (`koala-mode-plate-loader`), not Firestore.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact

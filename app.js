@@ -208,7 +208,12 @@ function buildTrendChartHTML(points) {
     const scaleMin = originalMin - range * 0.1;
     const scaleMax = originalMax + range * 0.1;
 
-    const xFor = i => padding.left + (points.length === 1 ? innerW / 2 : (i / (points.length - 1)) * innerW);
+    // x is spaced by real calendar time, not by point index, so a 3-week
+    // gap looks like a gap instead of the same distance as back-to-back days.
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    const days = points.map(p => dayNum(p.date));
+    const firstDay = days[0], spanDays = days[days.length - 1] - days[0];
+    const xFor = i => padding.left + (spanDays === 0 ? innerW / 2 : ((days[i] - firstDay) / spanDays) * innerW);
     const yFor = v => padding.top + innerH - ((v - scaleMin) / (scaleMax - scaleMin)) * innerH;
 
     const linePoints = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ');
@@ -221,7 +226,18 @@ function buildTrendChartHTML(points) {
         gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#888" text-anchor="end">${Math.round(v)}</text>`;
     });
 
-    const labelIdxs = [...new Set(points.length <= 2 ? [0, points.length - 1] : [0, Math.floor((points.length - 1) / 2), points.length - 1])];
+    // Date labels at the first and last points, plus whichever point sits
+    // closest to the middle of the time range if it isn't crowding either end.
+    const labelIdxs = [0];
+    if (points.length > 2 && spanDays > 0) {
+        let mid = 1;
+        points.forEach((p, i) => {
+            if (Math.abs(days[i] - firstDay - spanDays / 2) < Math.abs(days[mid] - firstDay - spanDays / 2)) mid = i;
+        });
+        const frac = (days[mid] - firstDay) / spanDays;
+        if (frac > 0.2 && frac < 0.8) labelIdxs.push(mid);
+    }
+    if (points.length > 1) labelIdxs.push(points.length - 1);
     let xLabelsHtml = '';
     labelIdxs.forEach(i => {
         const x = xFor(i);
@@ -233,7 +249,7 @@ function buildTrendChartHTML(points) {
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
         dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#6c5ce7" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
-        if (p.sublabel) {
+        if (p.sublabel && points.length <= 15) {
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="9" fill="#888" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
@@ -273,58 +289,84 @@ function wireTrendChart(containerEl, opts = {}) {
     }
 }
 
-function wireViewToggle(toggleId, listEl, chartEl, points) {
-    const toggle = document.getElementById(toggleId);
-    if (points.length < 2) {
-        toggle.classList.add('hidden');
-        listEl.classList.remove('hidden');
-        chartEl.classList.add('hidden');
-        return;
-    }
+// ============ EXERCISE HISTORY: METRICS, PLOTS, WEIGHT FILTER ============
+// The plot used to show only the heaviest set per day, so 150 x 1 hid
+// 149 x 20. It now has a few metrics (matching what apps like Hevy/Strong
+// chart): estimated 1RM (default - credits high-rep sets), heaviest
+// weight - each computed per day from that day's non-failed sets (most
+// reps / volume were tried and dropped as not useful). An "Only <weight>"
+// checkbox narrows both the plot and the set list to whatever weight is
+// currently typed in the log form's weight field.
 
-    toggle.classList.remove('hidden');
-    toggle.querySelectorAll('.bg-option').forEach(b => b.classList.toggle('selected', b.dataset.view === 'list'));
-    listEl.classList.remove('hidden');
-    chartEl.classList.add('hidden');
-
-    toggle.querySelectorAll('.bg-option').forEach(btn => {
-        btn.onclick = () => {
-            toggle.querySelectorAll('.bg-option').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-            if (btn.dataset.view === 'plot') {
-                listEl.classList.add('hidden');
-                chartEl.classList.remove('hidden');
-                chartEl.innerHTML = buildTrendChartHTML(points);
-                wireTrendChart(chartEl);
-            } else {
-                listEl.classList.remove('hidden');
-                chartEl.classList.add('hidden');
-            }
-        };
-    });
+// Epley formula. Rough above ~10 reps, like every 1RM formula, but it
+// ranks sets sensibly, which is what the plot needs.
+function estimateOneRepMax(weight, reps) {
+    if (weight == null || reps == null || reps <= 0) return null;
+    if (reps === 1) return weight;
+    return weight * (1 + reps / 30);
 }
 
-function computeExerciseTrendPoints(exerciseId) {
-    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed);
-    if (logs.length === 0) return [];
-    const hasWeight = logs.some(l => l.weight !== null && l.weight !== undefined);
-    const metric = hasWeight ? 'weight' : 'reps';
+const HISTORY_METRICS = {
+    e1rm: { label: 'Est. 1RM', caption: 'Best estimated 1 rep max each day (Epley)' },
+    heaviest: { label: 'Heaviest', caption: 'Heaviest set each day' },
+};
+// Bodyweight exercises (no weight logged) have nothing to estimate or
+// weigh, so reps is their only line.
+const BODYWEIGHT_HISTORY_METRICS = {
+    reps: { label: 'Most reps', caption: 'Most reps in one set each day' },
+};
+
+let historyView = 'list';       // 'list' | 'plot' - kept across exercises
+let historyMetric = 'e1rm';
+let historyWeightSel = null;    // weight chip currently selected as the filter, or null - reset per exercise
+let historyExerciseId = null;
+let editingLogId = null;
+
+function exerciseUsesWeight(exerciseId) {
+    return getLogs().some(l => l.exerciseId === exerciseId && l.weight != null);
+}
+
+function setText(l) {
+    return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}` : `${l.reps ?? '?'} reps`;
+}
+
+function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
+    const usesWeight = exerciseUsesWeight(exerciseId);
+    if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.reps != null
+        && (weightFilter == null || l.weight === weightFilter));
 
     const byDate = {};
-    logs.forEach(l => {
-        const v = l[metric];
-        if (v === null || v === undefined) return;
-        if (!byDate[l.date] || v > byDate[l.date][metric]) byDate[l.date] = l;
-    });
+    logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
 
     return Object.keys(byDate).sort().map(date => {
-        const l = byDate[date];
-        const label = metric === 'weight'
-            ? `${formatDate(date)}: ${l.weight} lb x ${l.reps ?? '?'} reps`
-            : `${formatDate(date)}: ${l.reps} reps`;
-        const sublabel = metric === 'weight' && l.reps != null ? `x${l.reps}` : null;
-        return { date, value: l[metric], label, sublabel };
-    });
+        const sets = byDate[date];
+        let value, best, label, sublabel = null;
+        // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
+        // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
+        // and would hide a real heavy single like 225 x 1.
+        const pool = metric === 'e1rm' && sets.some(l => l.reps <= 10) ? sets.filter(l => l.reps <= 10) : sets;
+        const score = l => metric === 'e1rm' ? (estimateOneRepMax(l.weight, l.reps) ?? -1)
+            : metric === 'heaviest' ? (l.weight ?? -1) * 10000 + l.reps   // ties broken by reps
+            : l.reps * 10000 + (l.weight ?? 0);                          // ties broken by weight
+        best = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
+        if (metric === 'e1rm') {
+            value = estimateOneRepMax(best.weight, best.reps);
+            if (value == null) return null;
+            label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
+            sublabel = setText(best).replace(' x ', 'x');
+        } else if (metric === 'heaviest') {
+            if (best.weight == null) return null;
+            value = best.weight;
+            label = `${formatDate(date)}: ${setText(best)}`;
+            sublabel = `x${best.reps}`;
+        } else {
+            value = best.reps;
+            label = `${formatDate(date)}: ${setText(best)}`;
+            sublabel = best.weight != null ? `${best.weight}` : null;
+        }
+        return { date, value, label, sublabel };
+    }).filter(Boolean);
 }
 
 function computeBodyweightTrendPoints() {
@@ -396,6 +438,8 @@ function initTabs() {
 function switchTab(tab) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    // Tools reads live log data - refresh it on open (keeps typed weight/reps).
+    if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
 }
 
 // ============ LOG TAB ============
@@ -537,12 +581,14 @@ function populateDetailView(exerciseId) {
         collapseLogComment();
         setLogFailed(false);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
-        renderRecentSessions(exerciseId, dateForToday);
         renderLogHistory(exerciseId);
     }
 
-    const points = isCardio ? [] : computeExerciseTrendPoints(exerciseId);
-    wireViewToggle('log-history-toggle', document.getElementById('log-history-list'), document.getElementById('log-history-chart'), points);
+    document.getElementById('log-history-controls').classList.toggle('hidden', isCardio);
+    if (isCardio) {
+        document.getElementById('log-history-list').classList.remove('hidden');
+        document.getElementById('log-history-chart').classList.add('hidden');
+    }
 }
 
 function selectLogExercise(exerciseId) {
@@ -551,37 +597,6 @@ function selectLogExercise(exerciseId) {
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
     populateDetailView(exerciseId);
-}
-
-// Compact "last 3 sessions" reference shown right above the weight/reps
-// fields, so you can see what you did last time without scrolling to the
-// history list (which the phone keyboard covers). Skips the date currently
-// being logged, so it always shows previous sessions, not today's sets.
-const RECENT_SESSIONS_SHOWN = 3;
-
-function renderRecentSessions(exerciseId, excludeDate) {
-    const container = document.getElementById('log-recent-sessions');
-    const byDate = {};
-    getLogs().forEach(l => {
-        if (l.exerciseId !== exerciseId || l.date === excludeDate) return;
-        (byDate[l.date] = byDate[l.date] || []).push(l);
-    });
-    const dates = Object.keys(byDate).sort().reverse().slice(0, RECENT_SESSIONS_SHOWN);
-    if (dates.length === 0) {
-        container.classList.add('hidden');
-        container.innerHTML = '';
-        return;
-    }
-    const setText = l => {
-        const w = l.weight != null ? `${l.weight}` : 'BW';
-        const r = l.reps != null ? `x${l.reps}` : '';
-        return escapeHtml(`${w}${r}`) + (l.failed ? '<span class="recent-failed">F</span>' : '');
-    };
-    container.innerHTML = dates.map(date => {
-        const sets = byDate[date].sort((a, b) => (a.set || 0) - (b.set || 0));
-        return `<div class="recent-session-row"><span class="recent-session-date">${escapeHtml(friendlyDateLabel(date))}</span><span>${sets.map(setText).join(', ')}</span></div>`;
-    }).join('');
-    container.classList.remove('hidden');
 }
 
 function nextSetNumberForToday(exerciseId, date) {
@@ -642,46 +657,208 @@ function triggerPRBurst() {
 }
 
 function renderLogHistory(exerciseId) {
-    const container = document.getElementById('log-history-list');
-    const logs = getLogs()
-        .filter(l => l.exerciseId === exerciseId)
-        .sort((a, b) => (b.date).localeCompare(a.date) || (b.set || 0) - (a.set || 0));
+    if (historyExerciseId !== exerciseId) {
+        historyExerciseId = exerciseId;
+        editingLogId = null;
+        historyWeightSel = null;
+    }
+    const usesWeight = exerciseUsesWeight(exerciseId);
+    const metrics = usesWeight ? HISTORY_METRICS : BODYWEIGHT_HISTORY_METRICS;
+    const weightOptions = usesWeight ? historyWeightOptions(exerciseId) : [];
+    if (!weightOptions.some(o => o.weight === historyWeightSel)) historyWeightSel = null;
+    const weightFilter = historyWeightSel;
+    // Heaviest is a flat line at one fixed weight, so Est. 1RM takes over.
+    if (!metrics[historyMetric] || (weightFilter != null && historyMetric === 'heaviest')) {
+        historyMetric = usesWeight ? 'e1rm' : 'reps';
+    }
 
-    if (logs.length === 0) {
+    renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions);
+    renderHistorySetList(exerciseId, weightFilter);
+    renderHistoryChart(exerciseId, metrics, weightFilter);
+
+    const isPlot = historyView === 'plot';
+    document.getElementById('log-history-list').classList.toggle('hidden', isPlot);
+    document.getElementById('log-history-chart').classList.toggle('hidden', !isPlot);
+    const metricChips = document.getElementById('log-history-metrics');
+    metricChips.classList.toggle('hidden', !isPlot || metricChips.children.length < 2);
+}
+
+// Three weight-filter chips: the weight typed in the log form, plus the
+// nearest logged weight below and above it. "Nearest" prefers weights with
+// at least 2 sets logged (a lone set is a thin basis for comparison) and
+// falls back to any logged weight. Returns [{ weight, count }] low to high.
+function historyWeightOptions(exerciseId) {
+    const typed = parseFloat(document.getElementById('log-weight').value);
+    if (!(typed > 0)) return [];
+    const counts = {};
+    getLogs().forEach(l => {
+        if (l.exerciseId === exerciseId && l.weight != null) counts[l.weight] = (counts[l.weight] || 0) + 1;
+    });
+    const weights = Object.keys(counts).map(Number);
+    const nearest = (pick, cmp) => {
+        const pool = weights.filter(cmp);
+        const solid = pool.filter(w => counts[w] >= 2);
+        const from = solid.length ? solid : pool;
+        return from.length ? pick(...from) : null;
+    };
+    const below = nearest(Math.max, w => w < typed);
+    const above = nearest(Math.min, w => w > typed);
+    return [below, typed, above].filter(w => w != null).map(w => ({ weight: w, count: counts[w] || 0 }));
+}
+
+function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions) {
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId);
+    const controls = document.getElementById('log-history-controls');
+    controls.classList.toggle('hidden', logs.length === 0);
+
+    document.querySelectorAll('#log-history-toggle .bg-option').forEach(b =>
+        b.classList.toggle('selected', b.dataset.view === historyView));
+
+    // Weight chips follow whatever is typed in the weight field above, so
+    // changing the weight you're about to lift updates the choices live.
+    // Tap one to filter to it, tap it again to clear.
+    const chips = document.getElementById('log-history-weight-chips');
+    chips.classList.toggle('hidden', weightOptions.length === 0);
+    chips.innerHTML = weightOptions.map(o =>
+        `<button type="button" class="bg-option weight-chip${o.weight === weightFilter ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`).join('');
+
+    const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && weightFilter != null));
+    document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
+        `<button type="button" class="bg-option${k === historyMetric ? ' selected' : ''}" data-metric="${k}">${metrics[k].label}</button>`).join('');
+}
+
+function historySetRowHtml(l, prIds) {
+    if (l.id === editingLogId) {
+        return `<div class="history-set history-set-editing" data-id="${l.id}">
+            <div class="history-edit-fields">
+                <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
+                <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
+                <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
+            </div>
+            <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
+            <div class="history-edit-actions">
+                <button type="button" class="link-btn history-edit-cancel">Cancel</button>
+                <button type="button" class="small-btn primary-btn history-edit-save">Save</button>
+            </div>
+        </div>`;
+    }
+    const parts = [];
+    if (l.weight !== null && l.weight !== undefined && l.weight !== '') parts.push(`${l.weight} lb`);
+    if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} reps`);
+    const main = parts.length ? parts.join(' × ') : '';
+    const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
+    const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
+    const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
+    return `<div class="history-set${l.failed ? ' failed-set' : ''}">
+        <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
+        <span class="history-set-actions">
+            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
+            <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
+        </span>
+    </div>`;
+}
+
+function renderHistorySetList(exerciseId, weightFilter = null) {
+    const container = document.getElementById('log-history-list');
+    const all = getLogs().filter(l => l.exerciseId === exerciseId);
+    if (all.length === 0) {
         container.innerHTML = '<p class="no-data">No history yet. Log your first set above.</p>';
         return;
     }
+    const logs = all
+        .filter(l => weightFilter == null || l.weight === weightFilter)
+        .sort((a, b) => (b.date).localeCompare(a.date) || (b.set || 0) - (a.set || 0));
 
     const prIds = computeExercisePRIds(exerciseId);
-
     const byDate = {};
-    logs.forEach(l => {
-        if (!byDate[l.date]) byDate[l.date] = [];
-        byDate[l.date].push(l);
-    });
+    logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
 
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
         html += `<div class="history-date-group"><div class="history-date-label">${formatDate(date)}</div>`;
-        byDate[date].forEach(l => {
-            const parts = [];
-            if (l.weight !== null && l.weight !== undefined && l.weight !== '') parts.push(`${l.weight} lb`);
-            if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} reps`);
-            const main = parts.length ? parts.join(' × ') : '';
-            const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
-            const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
-            const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
-            html += `<div class="history-set${l.failed ? ' failed-set' : ''}">
-                <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
-                <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
-            </div>`;
-        });
+        byDate[date].forEach(l => { html += historySetRowHtml(l, prIds); });
         html += `</div>`;
     });
-
     container.innerHTML = html;
-    container.querySelectorAll('.danger-btn').forEach(btn => {
-        btn.addEventListener('click', () => deleteLogEntry(parseInt(btn.dataset.id, 10)));
+}
+
+function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
+    const chartEl = document.getElementById('log-history-chart');
+    if (historyView !== 'plot') { chartEl.innerHTML = ''; return; }
+    const points = computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter);
+    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilter != null ? ` at ${weightFilter} lb` : ''}</p>`;
+    if (points.length === 0) {
+        chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
+        return;
+    }
+    chartEl.innerHTML = caption + buildTrendChartHTML(points);
+    wireTrendChart(chartEl);
+}
+
+function saveHistoryEdit(row) {
+    const id = parseInt(row.dataset.id, 10);
+    const field = f => row.querySelector(`[data-field="${f}"]`);
+    const weightVal = field('weight').value;
+    const repsVal = field('reps').value;
+    if (repsVal === '') { alert('Please enter reps.'); return; }
+    const logs = getLogs();
+    const entry = logs.find(l => l.id === id);
+    if (!entry) return;
+    entry.weight = weightVal !== '' ? parseFloat(weightVal) : null;
+    entry.reps = parseFloat(repsVal);
+    entry.comment = field('comment').value.trim() || null;
+    if (field('failed').checked) entry.failed = true;
+    else delete entry.failed;
+    saveLogs(logs);
+    editingLogId = null;
+    renderLogHistory(logCurrentExerciseId);
+}
+
+// Delegated once - the list/controls are re-rendered on every change.
+function initLogHistoryControls() {
+    document.querySelectorAll('#log-history-toggle .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            historyView = btn.dataset.view;
+            renderLogHistory(logCurrentExerciseId);
+        });
+    });
+    document.getElementById('log-history-weight-chips').addEventListener('click', e => {
+        const btn = e.target.closest('[data-weight]');
+        if (!btn) return;
+        const w = parseFloat(btn.dataset.weight);
+        historyWeightSel = historyWeightSel === w ? null : w;
+        renderLogHistory(logCurrentExerciseId);
+    });
+    // Keep the weight chips in step with the weight being typed.
+    document.getElementById('log-weight').addEventListener('input', () => {
+        if (logCurrentExerciseId && !document.getElementById('log-history-controls').classList.contains('hidden')) {
+            renderLogHistory(logCurrentExerciseId);
+        }
+    });
+    document.getElementById('log-history-metrics').addEventListener('click', e => {
+        const btn = e.target.closest('[data-metric]');
+        if (!btn) return;
+        historyMetric = btn.dataset.metric;
+        renderLogHistory(logCurrentExerciseId);
+    });
+    const list = document.getElementById('log-history-list');
+    list.addEventListener('click', e => {
+        // Cardio history wires its own delete buttons.
+        const exercise = getExercises().find(x => x.id === logCurrentExerciseId);
+        if (exercise && exercise.category === getCardioCategory()) return;
+        const del = e.target.closest('.danger-btn');
+        if (del) { deleteLogEntry(parseInt(del.dataset.id, 10)); return; }
+        const edit = e.target.closest('.history-edit-btn');
+        if (edit) { editingLogId = parseInt(edit.dataset.id, 10); renderHistorySetList(logCurrentExerciseId); return; }
+        const row = e.target.closest('.history-set-editing');
+        if (!row) return;
+        if (e.target.closest('.history-edit-cancel')) { editingLogId = null; renderHistorySetList(logCurrentExerciseId); }
+        else if (e.target.closest('.history-edit-save')) saveHistoryEdit(row);
+    });
+    list.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const row = e.target.closest('.history-set-editing');
+        if (row) { e.preventDefault(); saveHistoryEdit(row); }
     });
 }
 
@@ -728,7 +905,7 @@ function setLogFailed(on) {
     const btn = document.getElementById('log-failed-toggle');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? 'Failed set' : 'Mark as failed';
+    btn.textContent = on ? 'Failed' : 'Mark failed';
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
     if (on && comment.classList.contains('hidden')) {
@@ -750,10 +927,10 @@ function initLogCommentToggle() {
 }
 
 function initLogTab() {
+    initLogHistoryControls();
     document.getElementById('log-date').addEventListener('change', e => {
         if (!logCurrentExerciseId) return;
         updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, e.target.value));
-        renderRecentSessions(logCurrentExerciseId, e.target.value);
     });
     initLogSetPicker();
     initLogCommentToggle();
@@ -2663,6 +2840,341 @@ function initRestTimer() {
     document.getElementById('rest-timer-reset').addEventListener('click', resetRestTimer);
 }
 
+// ============ TOOLS TAB ============
+// Two sub-tools: a 1RM calculator/percent chart and a visual plate loader.
+// Nothing here is synced - the plate loader's bar/plates are device-local UI
+// state in localStorage (like the rest timer), and the 1RM tool only reads logs.
+
+let activeTool = 'onerm';
+
+function initToolsTab() {
+    document.querySelectorAll('#tools-subtabs .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => showTool(btn.dataset.tool));
+    });
+    initOneRmTool();
+    initPlateLoader();
+}
+
+function showTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll('#tools-subtabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.tool === tool));
+    document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
+    document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
+    if (tool === 'onerm') renderOneRmTool(false);
+    else renderPlateLoader();
+}
+
+// ---- 1RM ----
+
+const ONERM_LIFTS = {
+    bench: { match: /bench/i, preferred: /^(barbell )?bench( press)?$/i },
+    squat: { match: /squat/i, preferred: /^(barbell |back )?squat$/i },
+    deadlift: { match: /deadlift|\bdl\b/i, preferred: /^(conventional |barbell )?deadlift$/i },
+    other: { match: /.*/, preferred: null },
+};
+const ONERM_PERCENTS = [100, 90, 80, 70, 60, 50];
+
+let oneRmLift = 'bench';
+// Last-chosen exercise per lift (null = manual entry), so switching lifts
+// back and forth doesn't lose your pick. Not persisted.
+const oneRmExerciseByLift = {};
+
+function roundToPlate(weight) {
+    return Math.round(weight / 5) * 5;
+}
+
+// Reps you could expect at a given % of 1RM - the Epley formula solved for reps.
+function repsAtPercent(pct) {
+    if (pct >= 100) return 1;
+    return Math.max(1, Math.round(30 * (100 / pct - 1)));
+}
+
+function oneRmCandidateExercises(lift) {
+    const cardio = getCardioCategory();
+    const liftDef = ONERM_LIFTS[lift];
+    return getExercises().filter(e => e.category !== cardio && liftDef.match.test(e.name));
+}
+
+// Best estimated-1RM set from the exercise's last 30 days of logging
+// (relative to its most recent session, so a break doesn't empty it) -
+// "current" strength rather than an all-time best from a year ago.
+function recentBestOneRmSet(exerciseId) {
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps > 0);
+    if (sets.length === 0) return null;
+    const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
+    const cutoff = new Date(lastDate);
+    cutoff.setDate(cutoff.getDate() - 30);
+    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const recent = sets.filter(l => l.date >= cutoffStr);
+    // Prefer sets of 10 reps or fewer, where the estimate is trustworthy -
+    // a 20-rep set inflates it. Fall back to any set if that's all there is.
+    const reliable = recent.filter(l => l.reps <= 10);
+    return (reliable.length ? reliable : recent)
+        .reduce((best, l) => (!best || estimateOneRepMax(l.weight, l.reps) > estimateOneRepMax(best.weight, best.reps) ? l : best), null);
+}
+
+// prefill=true pulls weight/reps from the selected exercise's log
+// (when the lift or exercise changes); false just redraws.
+function renderOneRmTool(prefill) {
+    document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.lift === oneRmLift));
+
+    const select = document.getElementById('onerm-exercise');
+    const candidates = oneRmCandidateExercises(oneRmLift);
+    if (!(oneRmLift in oneRmExerciseByLift)) {
+        const pref = ONERM_LIFTS[oneRmLift].preferred;
+        const withData = candidates.filter(e => recentBestOneRmSet(e.id));
+        const pick = (pref && withData.find(e => pref.test(e.name))) || (oneRmLift !== 'other' && withData[0]) || null;
+        oneRmExerciseByLift[oneRmLift] = pick ? pick.id : null;
+        prefill = true;
+    }
+    let selectedId = oneRmExerciseByLift[oneRmLift];
+    if (selectedId && !candidates.some(e => e.id === selectedId)) selectedId = oneRmExerciseByLift[oneRmLift] = null;
+
+    select.innerHTML = `<option value="">Enter manually</option>` + candidates.map(e =>
+        `<option value="${escapeHtml(e.id)}"${e.id === selectedId ? ' selected' : ''}>${escapeHtml(e.name)}${oneRmLift === 'other' ? ` (${escapeHtml(e.category)})` : ''}</option>`).join('');
+
+    const source = document.getElementById('onerm-source');
+    if (prefill) {
+        const best = selectedId ? recentBestOneRmSet(selectedId) : null;
+        if (best) {
+            document.getElementById('onerm-weight').value = best.weight;
+            document.getElementById('onerm-reps').value = best.reps;
+            source.textContent = `Your best recent set: ${best.weight} x ${best.reps} on ${formatDate(best.date)}`;
+        } else {
+            document.getElementById('onerm-weight').value = '';
+            document.getElementById('onerm-reps').value = '';
+            source.textContent = selectedId ? 'No sets logged for this exercise yet.' : '';
+        }
+    }
+
+    renderOneRmResult();
+
+    const trendSection = document.getElementById('onerm-trend-section');
+    const points = selectedId ? computeExerciseTrendPoints(selectedId, 'e1rm') : [];
+    trendSection.classList.toggle('hidden', points.length < 2);
+    if (points.length >= 2) {
+        const chartEl = document.getElementById('onerm-trend-chart');
+        chartEl.innerHTML = buildTrendChartHTML(points);
+        wireTrendChart(chartEl);
+    }
+}
+
+function renderOneRmResult() {
+    const weight = parseFloat(document.getElementById('onerm-weight').value);
+    const reps = parseInt(document.getElementById('onerm-reps').value, 10);
+    const oneRm = weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
+    document.getElementById('onerm-result').textContent = oneRm ? `${Math.round(oneRm)} lb` : '-';
+
+    const table = document.getElementById('onerm-table');
+    if (!oneRm) {
+        table.innerHTML = '<tr><td class="no-data">Enter a weight and reps to see the chart.</td></tr>';
+        return;
+    }
+    table.innerHTML = `<tr><th>%</th><th>Weight</th><th>Reps</th></tr>` + ONERM_PERCENTS.map(pct => {
+        const w = roundToPlate(oneRm * pct / 100);
+        return `<tr data-load="${w}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
+    }).join('');
+}
+
+function initOneRmTool() {
+    document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            oneRmLift = btn.dataset.lift;
+            renderOneRmTool(true);
+        });
+    });
+    document.getElementById('onerm-exercise').addEventListener('change', e => {
+        oneRmExerciseByLift[oneRmLift] = e.target.value || null;
+        renderOneRmTool(true);
+    });
+    ['onerm-weight', 'onerm-reps'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+            document.getElementById('onerm-source').textContent = '';
+            renderOneRmResult();
+        });
+    });
+    document.getElementById('onerm-table').addEventListener('click', e => {
+        const row = e.target.closest('tr[data-load]');
+        if (!row) return;
+        loadPlatesForTarget(parseFloat(row.dataset.load));
+        showTool('plates');
+    });
+}
+
+// ---- Plate loader ----
+// Plates are stored per side, heaviest first (how a bar is actually loaded:
+// big plates inside, small ones outside). Adding a plate re-sorts; "Remove
+// last" takes off the outermost (smallest) one, like you would on the bar.
+
+const PLATE_LOADER_STORAGE_KEY = 'koala-mode-plate-loader';
+const PLATE_WEIGHTS = [45, 35, 25, 10, 5, 2.5];
+// Tapping the bar on the drawing cycles through these (no separate picker).
+const BAR_WEIGHTS = [45, 35, 25, 15, 0];
+// Add-plate button diameters (px), roughly proportional to real plates.
+const PLATE_BUTTON_SIZE = { 45: 58, 35: 53, 25: 47, 10: 40, 5: 35, 2.5: 31 };
+const PLATE_DRAW = { // height / thickness in SVG units
+    45: [118, 16], 35: [104, 14], 25: [88, 12], 10: [64, 9], 5: [50, 7], 2.5: [40, 6],
+};
+
+let plateBar = 45;
+let platesPerSide = [];
+
+function savePlateLoaderState() {
+    try { localStorage.setItem(PLATE_LOADER_STORAGE_KEY, JSON.stringify({ bar: plateBar, plates: platesPerSide })); } catch (e) { /* ignore */ }
+}
+
+function loadPlateLoaderState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PLATE_LOADER_STORAGE_KEY) || 'null');
+        if (!saved) return;
+        if (BAR_WEIGHTS.includes(saved.bar)) plateBar = saved.bar;
+        if (Array.isArray(saved.plates)) platesPerSide = saved.plates.filter(p => PLATE_WEIGHTS.includes(p));
+    } catch (e) { /* ignore corrupt storage */ }
+}
+
+function plateTotal() {
+    return plateBar + 2 * platesPerSide.reduce((sum, p) => sum + p, 0);
+}
+
+function formatLb(n) {
+    return `${Number.isInteger(n) ? n : n.toFixed(1)}`;
+}
+
+function buildBarSvg() {
+    const width = 360, height = 140, cy = height / 2;
+    const collarX = 112; // where plates start on each side (distance from the edge)
+    const sleeveEnd = 6;
+    let totalThickness = platesPerSide.reduce((sum, p) => sum + PLATE_DRAW[p][1] + 2, 0);
+    const room = collarX - sleeveEnd - 4;
+    const squeeze = totalThickness > room ? room / totalThickness : 1;
+
+    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Loaded bar">`;
+    // shaft + sleeves
+    svg += `<rect x="${collarX}" y="${cy - 3}" width="${width - collarX * 2}" height="6" rx="2" fill="#b8b8c0"/>`;
+    svg += `<rect x="${sleeveEnd}" y="${cy - 6}" width="${collarX - sleeveEnd}" height="12" rx="3" fill="#d0d0d6"/>`;
+    svg += `<rect x="${width - collarX}" y="${cy - 6}" width="${collarX - sleeveEnd}" height="12" rx="3" fill="#d0d0d6"/>`;
+    svg += `<rect x="${collarX - 4}" y="${cy - 12}" width="6" height="24" rx="2" fill="#8d8d96"/>`;
+    svg += `<rect x="${width - collarX - 2}" y="${cy - 12}" width="6" height="24" rx="2" fill="#8d8d96"/>`;
+
+    let offset = 0;
+    let hitAreas = '';
+    platesPerSide.forEach((p, idx) => {
+        const [h, t0] = PLATE_DRAW[p];
+        const t = t0 * squeeze;
+        const fill = p >= 25 ? 'var(--accent)' : p >= 10 ? '#8f84ee' : '#b9b2f5';
+        const leftX = collarX - 4 - offset - t;
+        const rightX = width - collarX + 4 + offset;
+        svg += `<rect x="${leftX.toFixed(1)}" y="${cy - h / 2}" width="${t.toFixed(1)}" height="${h}" rx="2" fill="${fill}"/>`;
+        svg += `<rect x="${rightX.toFixed(1)}" y="${cy - h / 2}" width="${t.toFixed(1)}" height="${h}" rx="2" fill="${fill}"/>`;
+        // Invisible, slightly wider tap targets so thin plates are still
+        // tappable; drawn later so they sit on top.
+        const hitW = Math.max(t, 12);
+        [leftX, rightX].forEach(x => {
+            hitAreas += `<rect class="bar-plate-hit" data-idx="${idx}" x="${(x + t / 2 - hitW / 2).toFixed(1)}" y="${cy - h / 2}" width="${hitW.toFixed(1)}" height="${h}" fill="transparent"/>`;
+        });
+        if (t >= 9) {
+            [leftX, rightX].forEach(x => {
+                const tx = (x + t / 2).toFixed(1);
+                svg += `<text x="${tx}" y="${cy}" font-size="8" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${formatLb(p)}</text>`;
+            });
+        }
+        offset += t + 2 * squeeze;
+    });
+    svg += `<text x="${width / 2}" y="${cy + 24}" font-size="11" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
+    // Whole bar (shaft, sleeves and its label) is one tap target that cycles
+    // the bar weight; plate hit areas are drawn after it so they win.
+    svg += `<rect class="bar-hit" x="0" y="${cy - 14}" width="${width}" height="44" fill="transparent"/>`;
+    svg += hitAreas;
+    svg += `</svg>`;
+    return svg;
+}
+
+// [45, 45, 25, 10] -> "45 x2 + 25 + 10"
+function groupPlates(plates) {
+    const counts = [];
+    plates.forEach(p => {
+        const last = counts[counts.length - 1];
+        if (last && last.p === p) last.n++;
+        else counts.push({ p, n: 1 });
+    });
+    return counts.map(c => `${formatLb(c.p)}${c.n > 1 ? ` x${c.n}` : ''}`).join(' + ');
+}
+
+function renderPlateLoader() {
+    document.getElementById('plates-total').textContent = `${formatLb(plateTotal())} lb`;
+    const perSide = platesPerSide.reduce((sum, p) => sum + p, 0);
+    document.getElementById('plates-per-side').textContent = platesPerSide.length
+        ? `Per side: ${groupPlates(platesPerSide)} = ${formatLb(perSide)} lb`
+        : (plateBar ? 'Empty bar' : 'No plates');
+    document.getElementById('plates-visual').innerHTML = buildBarSvg();
+    document.getElementById('plates-clear').disabled = platesPerSide.length === 0;
+}
+
+function addPlate(p) {
+    platesPerSide.push(p);
+    platesPerSide.sort((a, b) => b - a);
+    savePlateLoaderState();
+    renderPlateLoader();
+}
+
+// Fill the bar for a target total, heaviest plates first. If the exact
+// number can't be made with these plates, loads the closest lighter total
+// and says so.
+function loadPlatesForTarget(target) {
+    let perSide = (target - plateBar) / 2;
+    platesPerSide = [];
+    if (perSide > 0) {
+        PLATE_WEIGHTS.forEach(p => {
+            while (perSide >= p - 1e-9) { platesPerSide.push(p); perSide -= p; }
+        });
+    }
+    savePlateLoaderState();
+    renderPlateLoader();
+    const total = plateTotal();
+    if (Math.abs(total - target) > 1e-9) {
+        showToast(escapeHtml(target < plateBar
+            ? `${formatLb(target)} lb is lighter than the bar.`
+            : `Can't make exactly ${formatLb(target)} lb - loaded ${formatLb(total)} lb.`));
+    }
+}
+
+function initPlateLoader() {
+    loadPlateLoaderState();
+    document.getElementById('plates-buttons').innerHTML = PLATE_WEIGHTS.map(p =>
+        `<button type="button" class="plate-btn" data-plate="${p}" style="width:${PLATE_BUTTON_SIZE[p]}px;height:${PLATE_BUTTON_SIZE[p]}px">${formatLb(p)}</button>`).join('');
+    document.getElementById('plates-buttons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-plate]');
+        if (btn) addPlate(parseFloat(btn.dataset.plate));
+    });
+    // Tap a plate on the drawn bar to take that pair off, or the bar itself
+    // to cycle its weight.
+    document.getElementById('plates-visual').addEventListener('click', e => {
+        if (e.target.closest('.bar-hit')) {
+            plateBar = BAR_WEIGHTS[(BAR_WEIGHTS.indexOf(plateBar) + 1) % BAR_WEIGHTS.length];
+            savePlateLoaderState();
+            renderPlateLoader();
+            return;
+        }
+        const hit = e.target.closest('.bar-plate-hit');
+        if (!hit) return;
+        platesPerSide.splice(parseInt(hit.dataset.idx, 10), 1);
+        savePlateLoaderState();
+        renderPlateLoader();
+    });
+    document.getElementById('plates-clear').addEventListener('click', () => {
+        platesPerSide = [];
+        savePlateLoaderState();
+        renderPlateLoader();
+    });
+    document.getElementById('plates-target-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const target = parseFloat(document.getElementById('plates-target').value);
+        if (target > 0) loadPlatesForTarget(target);
+        document.getElementById('plates-target').blur();
+    });
+    renderPlateLoader();
+}
+
 // ============ INIT ============
 
 function renderEverything() {
@@ -2747,7 +3259,6 @@ function handleDayRollover() {
         if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
             const dateInput = document.getElementById('log-date');
             updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, dateInput.value));
-            renderRecentSessions(logCurrentExerciseId, dateInput.value);
         }
     }
     lastSeenDay = today;
@@ -2764,6 +3275,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initExerciseManagerPanels();
     initBodyTab();
     initReviewTab();
+    initToolsTab();
     initDatePickerButtons();
     initAuthUI();
 
