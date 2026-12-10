@@ -376,6 +376,81 @@
             </div>
             <div id="review-grid"></div>
         </section>
+        <!-- TOOLS TAB -->
+        <section id="tab-tools" class="tab-panel">
+            <h2>Tools</h2>
+            <div class="view-toggle tools-subtabs" id="tools-subtabs">
+                <button type="button" class="bg-option selected" data-tool="onerm">1RM</button>
+                <button type="button" class="bg-option" data-tool="plates">Plates</button>
+            </div>
+
+            <div id="tool-onerm">
+                <div class="view-toggle metric-chips" id="onerm-lift-chips">
+                    <button type="button" class="bg-option selected" data-lift="bench">Bench</button>
+                    <button type="button" class="bg-option" data-lift="squat">Squat</button>
+                    <button type="button" class="bg-option" data-lift="deadlift">Deadlift</button>
+                    <button type="button" class="bg-option" data-lift="other">Other</button>
+                </div>
+                <div class="log-group tool-card">
+                    <div class="form-row">
+                        <label>From your log
+                            <select id="onerm-exercise"></select>
+                        </label>
+                    </div>
+                    <div class="form-row form-row-2">
+                        <label>Weight (lb)
+                            <input type="number" id="onerm-weight" class="tool-number-input" step="0.5" inputmode="decimal" placeholder="185">
+                        </label>
+                        <label>Reps
+                            <input type="number" id="onerm-reps" class="tool-number-input" step="1" inputmode="numeric" placeholder="5">
+                        </label>
+                    </div>
+                    <p class="card-sub" id="onerm-source"></p>
+                    <div class="onerm-result">
+                        <span class="onerm-result-label">Estimated 1RM</span>
+                        <span class="onerm-result-value" id="onerm-result">-</span>
+                    </div>
+                    <p class="chart-caption">Epley formula. Most accurate at 10 reps or fewer.</p>
+                </div>
+                <h3>Percent chart</h3>
+                <p class="chart-caption">Tap a row to load that weight on the Plates tool.</p>
+                <table class="onerm-table" id="onerm-table"></table>
+                <div id="onerm-trend-section" class="hidden">
+                    <h3>Your estimated 1RM over time</h3>
+                    <div id="onerm-trend-chart"></div>
+                </div>
+            </div>
+
+            <div id="tool-plates" class="hidden">
+                <div class="form-row">
+                    <label>Bar</label>
+                    <div class="button-group" id="plates-bar-picker">
+                        <button type="button" class="bg-option" data-bar="45">45</button>
+                        <button type="button" class="bg-option" data-bar="35">35</button>
+                        <button type="button" class="bg-option" data-bar="25">25</button>
+                        <button type="button" class="bg-option" data-bar="15">15</button>
+                        <button type="button" class="bg-option" data-bar="0">None</button>
+                    </div>
+                </div>
+                <div class="plates-total">
+                    <span class="plates-total-value" id="plates-total">45 lb</span>
+                    <span class="card-sub" id="plates-per-side">Empty bar</span>
+                </div>
+                <div id="plates-visual" class="plates-visual"></div>
+                <div class="form-row">
+                    <label>Tap to add a pair (one per side)</label>
+                    <div class="plates-buttons" id="plates-buttons"></div>
+                </div>
+                <div class="plates-actions">
+                    <button type="button" class="small-btn" id="plates-undo">Remove last</button>
+                    <button type="button" class="small-btn" id="plates-clear">Clear</button>
+                    <form id="plates-target-form" class="plates-target-form">
+                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Target">
+                        <button type="submit" class="small-btn primary-btn">Load</button>
+                    </form>
+                </div>
+            </div>
+        </section>
     </main>
 
     <nav id="tab-nav">
@@ -386,6 +461,10 @@
         <button class="tab-btn" data-tab="body">
             <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></span>
             <span class="tab-btn-label">Weight &amp; Nutrition</span>
+        </button>
+        <button class="tab-btn" data-tab="tools">
+            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg></span>
+            <span class="tab-btn-label">Tools</span>
         </button>
         <!-- Review tab hidden from the nav for now (not in use). Its code,
              data and settings are untouched - remove .hidden to bring it back. -->

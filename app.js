@@ -441,6 +441,8 @@ function initTabs() {
 function switchTab(tab) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    // Tools reads live log data - refresh it on open (keeps typed weight/reps).
+    if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
 }
 
 // ============ LOG TAB ============
@@ -2811,6 +2813,326 @@ function initRestTimer() {
     document.getElementById('rest-timer-reset').addEventListener('click', resetRestTimer);
 }
 
+// ============ TOOLS TAB ============
+// Two sub-tools: a 1RM calculator/percent chart and a visual plate loader.
+// Nothing here is synced - the plate loader's bar/plates are device-local UI
+// state in localStorage (like the rest timer), and the 1RM tool only reads logs.
+
+let activeTool = 'onerm';
+
+function initToolsTab() {
+    document.querySelectorAll('#tools-subtabs .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => showTool(btn.dataset.tool));
+    });
+    initOneRmTool();
+    initPlateLoader();
+}
+
+function showTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll('#tools-subtabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.tool === tool));
+    document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
+    document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
+    if (tool === 'onerm') renderOneRmTool(false);
+    else renderPlateLoader();
+}
+
+// ---- 1RM ----
+
+const ONERM_LIFTS = {
+    bench: { match: /bench/i, preferred: /^(barbell )?bench( press)?$/i },
+    squat: { match: /squat/i, preferred: /^(barbell |back )?squat$/i },
+    deadlift: { match: /deadlift|\bdl\b/i, preferred: /^(conventional |barbell )?deadlift$/i },
+    other: { match: /.*/, preferred: null },
+};
+const ONERM_PERCENTS = [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50];
+
+let oneRmLift = 'bench';
+// Last-chosen exercise per lift (null = manual entry), so switching lifts
+// back and forth doesn't lose your pick. Not persisted.
+const oneRmExerciseByLift = {};
+
+function roundToPlate(weight) {
+    return Math.round(weight / 5) * 5;
+}
+
+// Reps you could expect at a given % of 1RM - the Epley formula solved for reps.
+function repsAtPercent(pct) {
+    if (pct >= 100) return 1;
+    return Math.max(1, Math.round(30 * (100 / pct - 1)));
+}
+
+function oneRmCandidateExercises(lift) {
+    const cardio = getCardioCategory();
+    const liftDef = ONERM_LIFTS[lift];
+    return getExercises().filter(e => e.category !== cardio && liftDef.match.test(e.name));
+}
+
+// Best estimated-1RM set from the exercise's last 30 days of logging
+// (relative to its most recent session, so a break doesn't empty it) -
+// "current" strength rather than an all-time best from a year ago.
+function recentBestOneRmSet(exerciseId) {
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps > 0);
+    if (sets.length === 0) return null;
+    const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
+    const cutoff = new Date(lastDate);
+    cutoff.setDate(cutoff.getDate() - 30);
+    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const recent = sets.filter(l => l.date >= cutoffStr);
+    // Prefer sets of 10 reps or fewer, where the estimate is trustworthy -
+    // a 20-rep set inflates it. Fall back to any set if that's all there is.
+    const reliable = recent.filter(l => l.reps <= 10);
+    return (reliable.length ? reliable : recent)
+        .reduce((best, l) => (!best || estimateOneRepMax(l.weight, l.reps) > estimateOneRepMax(best.weight, best.reps) ? l : best), null);
+}
+
+// prefill=true pulls weight/reps from the selected exercise's log
+// (when the lift or exercise changes); false just redraws.
+function renderOneRmTool(prefill) {
+    document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.lift === oneRmLift));
+
+    const select = document.getElementById('onerm-exercise');
+    const candidates = oneRmCandidateExercises(oneRmLift);
+    if (!(oneRmLift in oneRmExerciseByLift)) {
+        const pref = ONERM_LIFTS[oneRmLift].preferred;
+        const withData = candidates.filter(e => recentBestOneRmSet(e.id));
+        const pick = (pref && withData.find(e => pref.test(e.name))) || (oneRmLift !== 'other' && withData[0]) || null;
+        oneRmExerciseByLift[oneRmLift] = pick ? pick.id : null;
+        prefill = true;
+    }
+    let selectedId = oneRmExerciseByLift[oneRmLift];
+    if (selectedId && !candidates.some(e => e.id === selectedId)) selectedId = oneRmExerciseByLift[oneRmLift] = null;
+
+    select.innerHTML = `<option value="">Enter manually</option>` + candidates.map(e =>
+        `<option value="${escapeHtml(e.id)}"${e.id === selectedId ? ' selected' : ''}>${escapeHtml(e.name)}${oneRmLift === 'other' ? ` (${escapeHtml(e.category)})` : ''}</option>`).join('');
+
+    const source = document.getElementById('onerm-source');
+    if (prefill) {
+        const best = selectedId ? recentBestOneRmSet(selectedId) : null;
+        if (best) {
+            document.getElementById('onerm-weight').value = best.weight;
+            document.getElementById('onerm-reps').value = best.reps;
+            source.textContent = `Your best recent set: ${best.weight} x ${best.reps} on ${formatDate(best.date)}`;
+        } else {
+            document.getElementById('onerm-weight').value = '';
+            document.getElementById('onerm-reps').value = '';
+            source.textContent = selectedId ? 'No sets logged for this exercise yet.' : '';
+        }
+    }
+
+    renderOneRmResult();
+
+    const trendSection = document.getElementById('onerm-trend-section');
+    const points = selectedId ? computeExerciseTrendPoints(selectedId, 'e1rm') : [];
+    trendSection.classList.toggle('hidden', points.length < 2);
+    if (points.length >= 2) {
+        const chartEl = document.getElementById('onerm-trend-chart');
+        chartEl.innerHTML = buildTrendChartHTML(points);
+        wireTrendChart(chartEl);
+    }
+}
+
+function renderOneRmResult() {
+    const weight = parseFloat(document.getElementById('onerm-weight').value);
+    const reps = parseInt(document.getElementById('onerm-reps').value, 10);
+    const oneRm = weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
+    document.getElementById('onerm-result').textContent = oneRm ? `${Math.round(oneRm)} lb` : '-';
+
+    const table = document.getElementById('onerm-table');
+    if (!oneRm) {
+        table.innerHTML = '<tr><td class="no-data">Enter a weight and reps to see the chart.</td></tr>';
+        return;
+    }
+    table.innerHTML = `<tr><th>%</th><th>Weight</th><th>Reps</th></tr>` + ONERM_PERCENTS.map(pct => {
+        const w = roundToPlate(oneRm * pct / 100);
+        return `<tr data-load="${w}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
+    }).join('');
+}
+
+function initOneRmTool() {
+    document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            oneRmLift = btn.dataset.lift;
+            renderOneRmTool(true);
+        });
+    });
+    document.getElementById('onerm-exercise').addEventListener('change', e => {
+        oneRmExerciseByLift[oneRmLift] = e.target.value || null;
+        renderOneRmTool(true);
+    });
+    ['onerm-weight', 'onerm-reps'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+            document.getElementById('onerm-source').textContent = '';
+            renderOneRmResult();
+        });
+    });
+    document.getElementById('onerm-table').addEventListener('click', e => {
+        const row = e.target.closest('tr[data-load]');
+        if (!row) return;
+        loadPlatesForTarget(parseFloat(row.dataset.load));
+        showTool('plates');
+    });
+}
+
+// ---- Plate loader ----
+// Plates are stored per side, heaviest first (how a bar is actually loaded:
+// big plates inside, small ones outside). Adding a plate re-sorts; "Remove
+// last" takes off the outermost (smallest) one, like you would on the bar.
+
+const PLATE_LOADER_STORAGE_KEY = 'koala-mode-plate-loader';
+const PLATE_WEIGHTS = [45, 35, 25, 10, 5, 2.5];
+const PLATE_DRAW = { // height / thickness in SVG units
+    45: [118, 16], 35: [104, 14], 25: [88, 12], 10: [64, 9], 5: [50, 7], 2.5: [40, 6],
+};
+
+let plateBar = 45;
+let platesPerSide = [];
+
+function savePlateLoaderState() {
+    try { localStorage.setItem(PLATE_LOADER_STORAGE_KEY, JSON.stringify({ bar: plateBar, plates: platesPerSide })); } catch (e) { /* ignore */ }
+}
+
+function loadPlateLoaderState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PLATE_LOADER_STORAGE_KEY) || 'null');
+        if (!saved) return;
+        if (typeof saved.bar === 'number') plateBar = saved.bar;
+        if (Array.isArray(saved.plates)) platesPerSide = saved.plates.filter(p => PLATE_WEIGHTS.includes(p));
+    } catch (e) { /* ignore corrupt storage */ }
+}
+
+function plateTotal() {
+    return plateBar + 2 * platesPerSide.reduce((sum, p) => sum + p, 0);
+}
+
+function formatLb(n) {
+    return `${Number.isInteger(n) ? n : n.toFixed(1)}`;
+}
+
+function buildBarSvg() {
+    const width = 360, height = 140, cy = height / 2;
+    const collarX = 112; // where plates start on each side (distance from the edge)
+    const sleeveEnd = 6;
+    let totalThickness = platesPerSide.reduce((sum, p) => sum + PLATE_DRAW[p][1] + 2, 0);
+    const room = collarX - sleeveEnd - 4;
+    const squeeze = totalThickness > room ? room / totalThickness : 1;
+
+    let svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Loaded bar">`;
+    // shaft + sleeves
+    svg += `<rect x="${collarX}" y="${cy - 3}" width="${width - collarX * 2}" height="6" rx="2" fill="#b8b8c0"/>`;
+    svg += `<rect x="${sleeveEnd}" y="${cy - 6}" width="${collarX - sleeveEnd}" height="12" rx="3" fill="#d0d0d6"/>`;
+    svg += `<rect x="${width - collarX}" y="${cy - 6}" width="${collarX - sleeveEnd}" height="12" rx="3" fill="#d0d0d6"/>`;
+    svg += `<rect x="${collarX - 4}" y="${cy - 12}" width="6" height="24" rx="2" fill="#8d8d96"/>`;
+    svg += `<rect x="${width - collarX - 2}" y="${cy - 12}" width="6" height="24" rx="2" fill="#8d8d96"/>`;
+
+    let offset = 0;
+    platesPerSide.forEach(p => {
+        const [h, t0] = PLATE_DRAW[p];
+        const t = t0 * squeeze;
+        const fill = p >= 25 ? 'var(--accent)' : p >= 10 ? '#8f84ee' : '#b9b2f5';
+        const leftX = collarX - 4 - offset - t;
+        const rightX = width - collarX + 4 + offset;
+        svg += `<rect x="${leftX.toFixed(1)}" y="${cy - h / 2}" width="${t.toFixed(1)}" height="${h}" rx="2" fill="${fill}"/>`;
+        svg += `<rect x="${rightX.toFixed(1)}" y="${cy - h / 2}" width="${t.toFixed(1)}" height="${h}" rx="2" fill="${fill}"/>`;
+        if (t >= 9) {
+            [leftX, rightX].forEach(x => {
+                const tx = (x + t / 2).toFixed(1);
+                svg += `<text x="${tx}" y="${cy}" font-size="8" fill="#fff" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${tx} ${cy})">${formatLb(p)}</text>`;
+            });
+        }
+        offset += t + 2 * squeeze;
+    });
+    svg += `<text x="${width / 2}" y="${cy + 22}" font-size="11" fill="#888" text-anchor="middle">${plateBar ? `${plateBar} lb bar` : 'no bar'}</text>`;
+    svg += `</svg>`;
+    return svg;
+}
+
+// [45, 45, 25, 10] -> "45 x2 + 25 + 10"
+function groupPlates(plates) {
+    const counts = [];
+    plates.forEach(p => {
+        const last = counts[counts.length - 1];
+        if (last && last.p === p) last.n++;
+        else counts.push({ p, n: 1 });
+    });
+    return counts.map(c => `${formatLb(c.p)}${c.n > 1 ? ` x${c.n}` : ''}`).join(' + ');
+}
+
+function renderPlateLoader() {
+    document.querySelectorAll('#plates-bar-picker .bg-option').forEach(b =>
+        b.classList.toggle('selected', parseFloat(b.dataset.bar) === plateBar));
+    document.getElementById('plates-total').textContent = `${formatLb(plateTotal())} lb`;
+    const perSide = platesPerSide.reduce((sum, p) => sum + p, 0);
+    document.getElementById('plates-per-side').textContent = platesPerSide.length
+        ? `Per side: ${groupPlates(platesPerSide)} = ${formatLb(perSide)} lb`
+        : (plateBar ? 'Empty bar' : 'No plates');
+    document.getElementById('plates-visual').innerHTML = buildBarSvg();
+    document.getElementById('plates-undo').disabled = platesPerSide.length === 0;
+    document.getElementById('plates-clear').disabled = platesPerSide.length === 0;
+}
+
+function addPlate(p) {
+    platesPerSide.push(p);
+    platesPerSide.sort((a, b) => b - a);
+    savePlateLoaderState();
+    renderPlateLoader();
+}
+
+// Fill the bar for a target total, heaviest plates first. If the exact
+// number can't be made with these plates, loads the closest lighter total
+// and says so.
+function loadPlatesForTarget(target) {
+    let perSide = (target - plateBar) / 2;
+    platesPerSide = [];
+    if (perSide > 0) {
+        PLATE_WEIGHTS.forEach(p => {
+            while (perSide >= p - 1e-9) { platesPerSide.push(p); perSide -= p; }
+        });
+    }
+    savePlateLoaderState();
+    renderPlateLoader();
+    const total = plateTotal();
+    if (Math.abs(total - target) > 1e-9) {
+        showToast(escapeHtml(target < plateBar
+            ? `${formatLb(target)} lb is lighter than the bar.`
+            : `Can't make exactly ${formatLb(target)} lb - loaded ${formatLb(total)} lb.`));
+    }
+}
+
+function initPlateLoader() {
+    loadPlateLoaderState();
+    document.getElementById('plates-buttons').innerHTML = PLATE_WEIGHTS.map(p =>
+        `<button type="button" class="plate-btn" data-plate="${p}">${formatLb(p)}</button>`).join('');
+    document.getElementById('plates-buttons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-plate]');
+        if (btn) addPlate(parseFloat(btn.dataset.plate));
+    });
+    document.querySelectorAll('#plates-bar-picker .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            plateBar = parseFloat(btn.dataset.bar);
+            savePlateLoaderState();
+            renderPlateLoader();
+        });
+    });
+    document.getElementById('plates-undo').addEventListener('click', () => {
+        platesPerSide.pop();
+        savePlateLoaderState();
+        renderPlateLoader();
+    });
+    document.getElementById('plates-clear').addEventListener('click', () => {
+        platesPerSide = [];
+        savePlateLoaderState();
+        renderPlateLoader();
+    });
+    document.getElementById('plates-target-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const target = parseFloat(document.getElementById('plates-target').value);
+        if (target > 0) loadPlatesForTarget(target);
+        document.getElementById('plates-target').blur();
+    });
+    renderPlateLoader();
+}
+
 // ============ INIT ============
 
 function renderEverything() {
@@ -2911,6 +3233,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initExerciseManagerPanels();
     initBodyTab();
     initReviewTab();
+    initToolsTab();
     initDatePickerButtons();
     initAuthUI();
 

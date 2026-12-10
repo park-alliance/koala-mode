@@ -85,8 +85,8 @@ Important behaviors:
 
 ## Features (as of last update)
 
-Only 3 nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
-Weight & Nutrition, Review. The Review tab's nav button is currently hidden
+Nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
+Weight & Nutrition, Tools (plus Review, hidden). The Review tab's nav button is currently hidden
 (`.hidden` on its `.tab-btn` in `index.html`) because it isn't in use - its
 code, data and settings are untouched, so removing that class restores it. The bar is a normal flex child at the
 bottom of a full-height flex column (`#app-shell { display:flex;
@@ -143,6 +143,20 @@ living on their own tabs.
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
+- Tools tab (`#tab-tools`, wrench icon, `initToolsTab()`), two sub-tools:
+  - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
+    exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
+    non-cardio exercises) plus "Enter manually", and prefills weight/reps
+    from that exercise's best estimated-1RM set in its last 30 days of
+    logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
+    Shows the Epley estimate, a percent chart (100-50%, rounded to 5 lb,
+    with approximate reps), and the exercise's e1RM trend chart. Tapping a
+    percent row loads that weight in the plate loader.
+  - **Plates**: bar choice (45 default/35/25/15/None), tap a plate to add a
+    pair, SVG of the loaded bar (plates heaviest-inside, auto-sorted),
+    total including the bar, "Remove last" (outermost), Clear, and a
+    target-weight box that fills plates greedily. Bar/plates persist in
+    localStorage (`koala-mode-plate-loader`), not Firestore.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact

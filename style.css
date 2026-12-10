@@ -1544,3 +1544,148 @@ input, select {
     align-items: center;
     gap: 16px;
 }
+
+/* ============ TOOLS TAB ============ */
+.tool-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 16px;
+}
+
+.tools-subtabs .bg-option {
+    min-width: 72px;
+}
+
+.tool-number-input {
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+    margin: 0;
+}
+
+.tool-number-input::-webkit-outer-spin-button,
+.tool-number-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.onerm-result {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 8px;
+}
+
+.onerm-result-label {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.onerm-result-value {
+    font-size: 28px;
+    font-weight: bold;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.onerm-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.onerm-table th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
+    padding: 4px 6px;
+}
+
+.onerm-table td {
+    padding: 8px 6px;
+    border-top: 1px solid var(--border);
+}
+
+.onerm-table tr[data-load] {
+    cursor: pointer;
+}
+
+.onerm-table tr[data-load]:active {
+    background: var(--accent-tint);
+}
+
+.onerm-table td.onerm-weight {
+    font-weight: bold;
+}
+
+/* Plate loader */
+.plates-total {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 4px 0 8px;
+}
+
+.plates-total-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.plates-visual svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin-bottom: 12px;
+}
+
+.plates-buttons {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+}
+
+.plate-btn {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--card-bg);
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0;
+}
+
+.plate-btn:active {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.plates-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+form.plates-target-form {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+}
+
+.plates-target-form input {
+    width: 80px;
+}
