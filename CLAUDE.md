@@ -72,7 +72,8 @@ Important behaviors:
   non-synced bits of UI state: the rest timer (`koala-mode-rest-timer` - an
   end timestamp, not a tick count, so it recovers correctly after the tab is
   backgrounded/closed and reopened - see `saveRestTimerState()`/
-  `loadRestTimerState()`) and the Review tab's one-time gear-icon hint
+  `loadRestTimerState()`; a timer that already ran out comes back at its
+  default, 2:00 unless changed in the picker, not 0:00) and the Review tab's one-time gear-icon hint
   banner (`koala-mode-review-gear-hint-dismissed`).
 
 **Rules of thumb to avoid corrupting real user data:**

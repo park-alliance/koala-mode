@@ -2832,9 +2832,12 @@ function initRestTimer() {
     if (restTimerEndAt && restTimerRemaining > 0) {
         setRestTimerToggleIcon(true);
         restTimerInterval = setInterval(tickRestTimer, 1000);
-    } else if (restTimerEndAt) {
-        // Ran out while the app was closed - show the finished state.
+    } else {
+        // Not running. A timer that ran out (while open or closed) would
+        // otherwise come back as 0:00 - start from the default (2:00 unless
+        // the user picked another time) instead.
         restTimerEndAt = null;
+        if (restTimerRemaining <= 0) restTimerRemaining = restTimerDefault;
         saveRestTimerState();
     }
     updateRestTimerDisplay();
@@ -3299,6 +3302,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (document.visibilityState !== 'visible') return;
         handleDayRollover();
         if (restTimerInterval) tickRestTimer();
+        else if (restTimerRemaining <= 0) resetRestTimer(); // finished while away - back to the default, not 0:00
     });
 
     if ('serviceWorker' in navigator) {
