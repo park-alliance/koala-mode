@@ -129,16 +129,19 @@ living on their own tabs.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle
-  plus a weight filter (`<select>` of every weight used, with set counts)
-  that narrows both the set list and the plot. In plot view, metric chips
-  pick what's charted per day from that day's non-failed sets
+  plus an "Only <weight> lb (count)" checkbox that filters both the set
+  list and the plot to whatever weight is typed in the log form's weight
+  field (live - retyping the weight re-filters; disabled when the field is
+  empty; `currentHistoryWeightFilter()`). In plot view, metric chips pick
+  what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
-  Est. 1RM (default, Epley via `estimateOneRepMax()`), Heaviest, Most reps,
-  Volume. Picking a specific weight switches to Most reps and hides
-  Heaviest. Exercises with no weights (bodyweight) get Most reps / Total
-  reps only. Replaced the old "heaviest set per day only" plot, which hid
-  e.g. 149 x 20 behind 150 x 1. A "last 3 sessions" box was tried above
-  the log form and dropped in favor of this filter.
+  Est. 1RM (default, Epley via `estimateOneRepMax()`) and Heaviest
+  (hidden while the weight filter is on, since it'd be a flat line). Est.
+  1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
+  set can't inflate the line and hide a real heavy single. Bodyweight
+  exercises (no weight) only get Most reps. Most reps / Volume plots and a
+  weight `<select>` dropdown were tried and dropped as not useful; a "last
+  3 sessions" box above the log form was dropped in favor of the filter.
 - Logged sets can be edited inline from the history list (pencil icon):
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
@@ -149,12 +152,14 @@ living on their own tabs.
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
-    Shows the Epley estimate, a percent chart (100-50%, rounded to 5 lb,
+    Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader.
   - **Plates**: bar choice (45 default/35/25/15/None), tap a plate to add a
     pair, SVG of the loaded bar (plates heaviest-inside, auto-sorted),
-    total including the bar, "Remove last" (outermost), Clear, and a
+    total including the bar, tap a plate on the drawing to remove that pair
+    (transparent `.bar-plate-hit` rects, min 12 units wide so thin plates
+    are tappable), "Remove last" (outermost), Clear, and a
     target-weight box that fills plates greedily. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if

@@ -259,7 +259,7 @@
                         <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
                         <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
                     </div>
-                    <select id="log-history-weight-filter" class="history-weight-filter" aria-label="Filter by weight"></select>
+                    <label class="history-weight-only hidden" id="log-history-weight-only-wrap"><input type="checkbox" id="log-history-weight-only"> <span id="log-history-weight-only-label">Only this weight</span></label>
                 </div>
                 <div class="view-toggle metric-chips hidden" id="log-history-metrics"></div>
                 <div id="log-history-list"></div>
@@ -437,6 +437,7 @@
                     <span class="card-sub" id="plates-per-side">Empty bar</span>
                 </div>
                 <div id="plates-visual" class="plates-visual"></div>
+                <p class="chart-caption plates-hint">Tap a plate on the bar to take it off.</p>
                 <div class="form-row">
                     <label>Tap to add a pair (one per side)</label>
                     <div class="plates-buttons" id="plates-buttons"></div>
