@@ -188,7 +188,10 @@ living on their own tabs.
   they contain (e.g. a plan mixing Push and Legs exercises groups under
   "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
-  opens the full plan editor as its own screen.
+  opens the full plan editor as its own screen. Opening the plan picker
+  closes any open Log Directly step (category grid, exercise list, or set
+  log form) - the two are never shown at once; backing out of the picker
+  returns to the Log Directly category grid.
 - Rest timer sits inline next to "Start/Plan Workout" when idle, or next to
   "Exit planned workout" + the plan name during an active session. Its
   Start/Pause and reset controls are compact icon-only buttons (not text) so

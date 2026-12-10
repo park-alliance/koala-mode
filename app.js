@@ -1292,8 +1292,13 @@ function removeCurrentFromSession() {
 
 function initSessionControls() {
     document.getElementById('start-planned-btn').addEventListener('click', () => {
+        // Start/Plan and Log Directly are never open together: opening the
+        // plan picker closes whatever Log Directly step was showing (category
+        // grid, a category's exercises, or an exercise's log form).
         document.getElementById('log-start-row').classList.add('hidden');
         document.getElementById('log-step-category').classList.add('hidden');
+        document.getElementById('log-step-exercise').classList.add('hidden');
+        document.getElementById('log-step-detail').classList.add('hidden');
         document.getElementById('plan-editor').classList.add('hidden');
         document.getElementById('log-plan-picker').classList.remove('hidden');
         renderLogPlanPickerList();
