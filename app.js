@@ -675,14 +675,15 @@ function renderLogHistory(exerciseId) {
     const usesWeight = exerciseUsesWeight(exerciseId);
     const metrics = usesWeight ? HISTORY_METRICS : BODYWEIGHT_HISTORY_METRICS;
     const weightOptions = usesWeight ? historyWeightOptions(exerciseId) : [];
-    if (!weightOptions.some(o => o.weight === historyWeightSel)) historyWeightSel = null;
+    const commonOptions = usesWeight ? historyCommonWeightOptions(exerciseId, weightOptions) : [];
+    if (![...weightOptions, ...commonOptions].some(o => o.weight === historyWeightSel)) historyWeightSel = null;
     const weightFilter = historyWeightSel;
     // Heaviest is a flat line at one fixed weight, so Est. 1RM takes over.
     if (!metrics[historyMetric] || (weightFilter != null && historyMetric === 'heaviest')) {
         historyMetric = usesWeight ? 'e1rm' : 'reps';
     }
 
-    renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions);
+    renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions);
     renderHistorySetList(exerciseId, weightFilter);
     renderHistoryChart(exerciseId, metrics, weightFilter);
 
@@ -716,7 +717,29 @@ function historyWeightOptions(exerciseId) {
     return [below, typed, above].filter(w => w != null).map(w => ({ weight: w, count: counts[w] || 0 }));
 }
 
-function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions) {
+// The exercise's most-logged weights (by set count), shown as a second chip
+// row under the typed-weight chips so the usual working weights are one tap
+// away even when the weight field holds something else. Skips weights the
+// first row already shows. Up to 3, returned low to high.
+function historyCommonWeightOptions(exerciseId, shownOptions) {
+    const counts = {};
+    getLogs().forEach(l => {
+        if (l.exerciseId === exerciseId && l.weight != null && l.weight !== '') counts[l.weight] = (counts[l.weight] || 0) + 1;
+    });
+    const shown = new Set(shownOptions.map(o => o.weight));
+    return Object.keys(counts).map(Number)
+        .filter(w => !shown.has(w))
+        .sort((a, b) => counts[b] - counts[a] || b - a)
+        .slice(0, 3)
+        .sort((a, b) => a - b)
+        .map(w => ({ weight: w, count: counts[w] }));
+}
+
+function weightChipHtml(o, weightFilter) {
+    return `<button type="button" class="bg-option weight-chip${o.weight === weightFilter ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`;
+}
+
+function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions = []) {
     const logs = getLogs().filter(l => l.exerciseId === exerciseId);
     const controls = document.getElementById('log-history-controls');
     controls.classList.toggle('hidden', logs.length === 0);
@@ -729,8 +752,12 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
     // Tap one to filter to it, tap it again to clear.
     const chips = document.getElementById('log-history-weight-chips');
     chips.classList.toggle('hidden', weightOptions.length === 0);
-    chips.innerHTML = weightOptions.map(o =>
-        `<button type="button" class="bg-option weight-chip${o.weight === weightFilter ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`).join('');
+    chips.innerHTML = weightOptions.map(o => weightChipHtml(o, weightFilter)).join('');
+
+    const common = document.getElementById('log-history-common-chips');
+    common.classList.toggle('hidden', logs.length === 0 || commonOptions.length === 0);
+    common.innerHTML = '<span class="weight-chips-label">Most logged</span>' +
+        commonOptions.map(o => weightChipHtml(o, weightFilter)).join('');
 
     const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && weightFilter != null));
     document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
@@ -832,13 +859,14 @@ function initLogHistoryControls() {
             renderLogHistory(logCurrentExerciseId);
         });
     });
-    document.getElementById('log-history-weight-chips').addEventListener('click', e => {
-        const btn = e.target.closest('[data-weight]');
-        if (!btn) return;
-        const w = parseFloat(btn.dataset.weight);
-        historyWeightSel = historyWeightSel === w ? null : w;
-        renderLogHistory(logCurrentExerciseId);
-    });
+    ['log-history-weight-chips', 'log-history-common-chips'].forEach(id =>
+        document.getElementById(id).addEventListener('click', e => {
+            const btn = e.target.closest('[data-weight]');
+            if (!btn) return;
+            const w = parseFloat(btn.dataset.weight);
+            historyWeightSel = historyWeightSel === w ? null : w;
+            renderLogHistory(logCurrentExerciseId);
+        }));
     // Keep the weight chips in step with the weight being typed.
     document.getElementById('log-weight').addEventListener('input', () => {
         if (logCurrentExerciseId && !document.getElementById('log-history-controls').classList.contains('hidden')) {
@@ -1292,8 +1320,13 @@ function removeCurrentFromSession() {
 
 function initSessionControls() {
     document.getElementById('start-planned-btn').addEventListener('click', () => {
+        // Start/Plan and Log Directly are never open together: opening the
+        // plan picker closes whatever Log Directly step was showing (category
+        // grid, a category's exercises, or an exercise's log form).
         document.getElementById('log-start-row').classList.add('hidden');
         document.getElementById('log-step-category').classList.add('hidden');
+        document.getElementById('log-step-exercise').classList.add('hidden');
+        document.getElementById('log-step-detail').classList.add('hidden');
         document.getElementById('plan-editor').classList.add('hidden');
         document.getElementById('log-plan-picker').classList.remove('hidden');
         renderLogPlanPickerList();
@@ -2827,9 +2860,12 @@ function initRestTimer() {
     if (restTimerEndAt && restTimerRemaining > 0) {
         setRestTimerToggleIcon(true);
         restTimerInterval = setInterval(tickRestTimer, 1000);
-    } else if (restTimerEndAt) {
-        // Ran out while the app was closed - show the finished state.
+    } else {
+        // Not running. A timer that ran out (while open or closed) would
+        // otherwise come back as 0:00 - start from the default (2:00 unless
+        // the user picked another time) instead.
         restTimerEndAt = null;
+        if (restTimerRemaining <= 0) restTimerRemaining = restTimerDefault;
         saveRestTimerState();
     }
     updateRestTimerDisplay();
@@ -3294,6 +3330,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (document.visibilityState !== 'visible') return;
         handleDayRollover();
         if (restTimerInterval) tickRestTimer();
+        else if (restTimerRemaining <= 0) resetRestTimer(); // finished while away - back to the default, not 0:00
     });
 
     if ('serviceWorker' in navigator) {

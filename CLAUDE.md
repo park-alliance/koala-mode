@@ -72,7 +72,8 @@ Important behaviors:
   non-synced bits of UI state: the rest timer (`koala-mode-rest-timer` - an
   end timestamp, not a tick count, so it recovers correctly after the tab is
   backgrounded/closed and reopened - see `saveRestTimerState()`/
-  `loadRestTimerState()`) and the Review tab's one-time gear-icon hint
+  `loadRestTimerState()`; a timer that already ran out comes back at its
+  default, 2:00 unless changed in the picker, not 0:00) and the Review tab's one-time gear-icon hint
   banner (`koala-mode-review-gear-hint-dismissed`).
 
 **Rules of thumb to avoid corrupting real user data:**
@@ -133,7 +134,10 @@ living on their own tabs.
   plus three weight chips (`historyWeightOptions()`): the weight typed in
   the log form's weight field, and the nearest logged weight below and
   above it (preferring weights with 2+ sets, falling back to any logged
-  weight), each with its set count. Tap a chip to filter both the set list
+  weight), each with its set count, plus a second "Most logged" row of up
+  to 3 chips for the exercise's most-logged weights by set count
+  (`historyCommonWeightOptions()`, skipping any already in the first row).
+  Tap a chip to filter both the set list
   and the plot to that weight, tap again to clear. Chips update live as
   the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets
@@ -150,7 +154,10 @@ living on their own tabs.
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools:
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools,
+  switched by a full-width iOS-style segmented control (`#tools-subtabs`:
+  grey track, white raised selected segment) styled deliberately unlike the
+  purple-outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
     exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
@@ -185,7 +192,10 @@ living on their own tabs.
   they contain (e.g. a plan mixing Push and Legs exercises groups under
   "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
-  opens the full plan editor as its own screen.
+  opens the full plan editor as its own screen. Opening the plan picker
+  closes any open Log Directly step (category grid, exercise list, or set
+  log form) - the two are never shown at once; backing out of the picker
+  returns to the Log Directly category grid.
 - Rest timer sits inline next to "Start/Plan Workout" when idle, or next to
   "Exit planned workout" + the plan name during an active session. Its
   Start/Pause and reset controls are compact icon-only buttons (not text) so
