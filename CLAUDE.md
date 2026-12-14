@@ -123,9 +123,9 @@ filters and options.
 - Exercises are always listed A to Z (`byExerciseName()`, applied at
   render time - the stored array order is unchanged). Categories keep
   their own order.
-- Workout tab opens on Log Directly, or on Plan Workout if a planned
+- Workout tab opens on Log, or on Plan Workout if a planned
   workout is in progress (`resumeSessionIfAny()`). An active session
-  survives switching to Log Directly and back; only Exit/Finish ends it.
+  survives switching to Log and back; only Exit/Finish ends it.
   There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged
@@ -234,9 +234,9 @@ filters and options.
   "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
   opens the full plan editor as its own screen. Opening the plan picker
-  closes any open Log Directly step (category grid, exercise list, or set
+  closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
-  returns to the Log Directly category grid.
+  returns to the Log category grid.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
   `#tool-timer`): one big centered clock with round Start/Pause and reset
   icon buttons under it. It used to sit in the Workout tab's header. The
