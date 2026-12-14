@@ -138,7 +138,7 @@ filters and options.
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
-  `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, sitting right above the Set/Today/Note/Failed row. The two rows are equal-width grids (5 and 4 columns) in `.log-actions-left` so their edges line up, and one tall Log Set button (koala above the label) spans both rows on the right (`.log-actions`); "lb" is hidden under 430px wide so 5 fit. Percents are 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
+  `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
   Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field. Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.

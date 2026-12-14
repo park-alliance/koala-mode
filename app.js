@@ -751,7 +751,7 @@ function renderLogPercentRow(exerciseId) {
         ONERM_PERCENTS.map(p => {
             const w = Math.round(oneRm * p / 100 / 5) * 5;
             const key = p === 100 ? '1' : `.${p / 10}`;
-            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}"><span class="log-percent-pct">${key}:</span>${w}<span class="log-percent-unit">lb</span></button>`;
+            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}"><span class="log-percent-pct">${key}:</span>${w}lb</button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
 }
