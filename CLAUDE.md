@@ -251,7 +251,7 @@ filters and options.
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
     Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
-    with approximate reps), and the exercise's e1RM trend chart. Tapping a
+    with approximate reps), and the exercise's e1RM trend chart (tapping a point opens the same day panel + mini plot of every set that day as the Workout history charts). Tapping a
     percent row jumps to that exercise's set log on the Workout tab with
     the weight filled in (it used to load the plate loader; with "Enter
     manually" selected there's no exercise, so it still loads Plates). No caption text

@@ -3425,7 +3425,14 @@ function renderOneRmTool(prefill) {
     if (points.length >= 2) {
         const chartEl = document.getElementById('onerm-trend-chart');
         chartEl.innerHTML = buildTrendChartHTML(points);
-        wireTrendChart(chartEl);
+        // Tap a point: that day's sets for the exercise, same panel and mini
+        // plot as the Workout tab's history chart.
+        const byDate = Object.fromEntries(computeExerciseDaySets(selectedId).map(d => [d.date, d]));
+        wireTrendChart(chartEl, {
+            tooltipHtml: (date, label) => byDate[date]
+                ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
+                : escapeHtml(label || ''),
+        });
     }
 }
 
