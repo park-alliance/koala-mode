@@ -302,9 +302,8 @@ and options.
   koala mascot is an inline SVG (`.koala-mark`) at the top left of the
   Workout tab and on the sign-in screen (which also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
-  draws the same cap on the app icon. Christmas lights run along the top
-  of the bottom tab bar (`#tab-nav::before` = wire + bulbs as a repeating
-  SVG data URI, `::after` = a slow twinkle glow, off under reduced motion). "Over
+  draws the same cap on the app icon. Christmas lights along the top of the
+  bottom tab bar were tried and removed. "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
   (`#11233f`, a darker shade of the same navy), never red - tried red
   first and it read as an alarming error state rather than "you went a bit
