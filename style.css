@@ -2370,6 +2370,7 @@ input:focus, select:focus, textarea:focus {
 
 .log-actions .log-effort-items {
     grid-column: 2;
+    justify-self: start; /* width set from the Attributes chips, syncEffortRowWidth() */
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
@@ -2392,7 +2393,8 @@ input:focus, select:focus, textarea:focus {
     display: flex;
     align-items: center;
     gap: 5px;
-    justify-content: space-between; /* Set N on the left edge, Failed on the right, lined up with the rows above */
+    justify-self: start; /* content width - the Effort row is sized to match it */
+    max-width: 100%;
     min-width: 0;
 }
 

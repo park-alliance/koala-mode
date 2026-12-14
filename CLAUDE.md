@@ -163,9 +163,11 @@ filters and options.
   user staring at the now-populated-but-still-open management panel.
 - Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
   actions, between "% of Max" and "Attributes") with Warmup / Working /
-  Max chips, one always selected, laid out as 3 equal rectangles ending at
-  the Log Set column like the % pills (the Attributes chips are spread
-  edge to edge, Set N left and Failed right, to match). Stored as an
+  Max chips, one always selected, laid out as 3 equal rectangles spanning
+  exactly the Attributes chips' width (Set N left edge to Failed right
+  edge; a ResizeObserver on `.log-attr-chips` sets it, since that row's
+  width changes with the date label). Spreading the Attributes chips out
+  to the Log Set column instead was tried and reverted. Stored as an
   optional `effort` on the log entry (`'warmup'` or `'max'`; absent =
   Working, so old sets read as Working - see `setEffort()`). Per set like
   Failed: it resets to Working after each logged set, so a forgotten

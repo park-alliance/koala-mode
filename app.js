@@ -1299,6 +1299,14 @@ function setLogEffort(effort) {
 
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
+    // Effort row spans exactly the Attributes chips (Set N left edge to
+    // Failed right edge), which change width with the date label.
+    const attrChips = document.querySelector('.log-attr-chips');
+    const syncEffortRowWidth = () => {
+        const w = attrChips.getBoundingClientRect().width;
+        if (w > 0) document.querySelector('.log-effort-items').style.width = `${w}px`;
+    };
+    if (window.ResizeObserver) new ResizeObserver(syncEffortRowWidth).observe(attrChips);
     document.getElementById('log-effort-row').addEventListener('click', e => {
         const chip = e.target.closest('.log-effort-chip');
         if (chip) setLogEffort(chip.dataset.effort || null);
