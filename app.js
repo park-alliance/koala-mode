@@ -767,6 +767,7 @@ function renderLogPercentRow(exerciseId) {
             return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
+    if (window.syncLogChipWidths) window.syncLogChipWidths();
 }
 
 function renderLogHistory(exerciseId) {
@@ -1342,11 +1343,26 @@ function initLogFailedToggle() {
     // Effort row spans exactly the Attributes chips (Set N left edge to
     // Failed right edge), which change width with the date label.
     const attrChips = document.querySelector('.log-attr-chips');
+    // The % of Max chips are the same size as the effort chips, the row
+    // just carrying on for two more to the right - shrunk only as far as
+    // needed when five don't fit (narrow phones).
+    const logActions = document.querySelector('.log-actions');
+    const CHIP_GAP = 5;
     const syncEffortRowWidth = () => {
-        const w = attrChips.getBoundingClientRect().width;
-        if (w > 0) document.querySelector('.log-effort-items').style.width = `${w}px`;
+        const a = attrChips.getBoundingClientRect();
+        if (a.width <= 0) return;
+        document.querySelector('.log-effort-items').style.width = `${a.width}px`;
+        const avail = logActions.getBoundingClientRect().right - a.left;
+        const chipW = Math.min((a.width - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        const pct = document.querySelector('.log-actions .log-percent-items');
+        if (pct) pct.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
     };
-    if (window.ResizeObserver) new ResizeObserver(syncEffortRowWidth).observe(attrChips);
+    window.syncLogChipWidths = syncEffortRowWidth; // re-run after the % row re-renders
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncEffortRowWidth);
+        ro.observe(attrChips);
+        ro.observe(logActions);
+    }
     document.getElementById('log-effort-row').addEventListener('click', e => {
         const chip = e.target.closest('.log-effort-chip');
         if (!chip) return;

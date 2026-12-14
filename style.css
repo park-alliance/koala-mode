@@ -2408,6 +2408,7 @@ input:focus, select:focus, textarea:focus {
 
 .log-actions .log-percent-items {
     grid-column: 2 / -1; /* runs on under Log Set - no need to match the rows below */
+    justify-self: start; /* width set in JS: 5 effort-chip widths, syncEffortRowWidth() */
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
@@ -2492,7 +2493,7 @@ input:focus, select:focus, textarea:focus {
         column-gap: 6px;
     }
     .log-actions .log-percent-items {
-        gap: 4px;
+        gap: 5px;
     }
     .log-actions .log-percent-chip {
         gap: 0;
