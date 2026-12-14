@@ -184,20 +184,54 @@ body {
     margin: 0;
 }
 
-/* Weight logging sits next to the Log/History view toggle, same idea as
-   #rest-timer next to "Start/Plan Workout" - just a bit bigger, since this
-   is the tab's only weight-entry point rather than a secondary widget. */
-#body-view-toggle-row {
+/* Shared top-of-tab header, same on every tab: the tab's title on the left,
+   tab-wide actions (Workout's rest timer + gear) on the right, then a
+   full-width .subtabs segmented control directly underneath for switching
+   the tab's sub-pages. Deeper levels inside a sub-page use a back link plus
+   a regular h2, so the tab title is always the only large heading. */
+.tab-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
+    min-height: 44px;
+    margin-bottom: 10px;
 }
 
-#body-view-toggle-row .view-toggle {
-    margin-bottom: 0;
+.tab-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.tab-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Bodyweight entry: its own compact card at the top of the Log view. */
+.bodyweight-log-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 10px 16px;
+    margin-bottom: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+}
+
+.bodyweight-log-label {
+    font-weight: 600;
+}
+
+.bodyweight-log-card .header-weight-log {
+    padding: 0;
+    border: none;
+    box-shadow: none;
 }
 
 .header-weight-log {
@@ -1077,14 +1111,6 @@ input, select {
     border-color: var(--accent);
 }
 
-#log-start-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 16px;
-}
-
 .log-session-header-row {
     display: flex;
     align-items: center;
@@ -1255,6 +1281,26 @@ input, select {
 
 .trend-tooltip.visible {
     display: block;
+}
+
+.trend-tooltip.anchor-left {
+    transform: translate(-12px, -115%);
+}
+
+.trend-tooltip.anchor-right {
+    transform: translate(calc(-100% + 12px), -115%);
+}
+
+/* "All sets" day tooltip: the day's sets wrap instead of running off screen. */
+.tooltip-sets {
+    white-space: normal;
+    width: max-content;
+    max-width: 220px;
+}
+
+.tooltip-set-failed {
+    text-decoration: line-through;
+    opacity: 0.7;
 }
 
 .tooltip-date-label {
@@ -1464,6 +1510,7 @@ input, select {
 /* Weight filter chips (lower / typed / higher), right of the list-plot toggle. */
 .weight-chips {
     display: flex;
+    align-items: center;
     gap: 6px;
 }
 
@@ -1491,11 +1538,6 @@ input, select {
     font-size: 10px;
     color: var(--muted);
     vertical-align: super;
-}
-
-.plates-hint {
-    text-align: center;
-    margin-top: -6px;
 }
 
 .bar-plate-hit {
@@ -1583,10 +1625,12 @@ input, select {
     margin-bottom: 16px;
 }
 
-/* 1RM / Plates switcher: an iOS-style segmented control (grey track, white
-   raised selected segment, full width) so it reads as navigation and not as
-   one more row of the purple-outlined option chips used inside each tool. */
-.view-toggle.tools-subtabs {
+/* Sub-page switcher used under every tab's header (Log Directly / Start/Plan
+   Workout, Log / History, 1RM / Plates): an iOS-style segmented control
+   (grey track, white raised selected segment, full width) so it reads as
+   navigation and not as one more row of the purple-outlined option chips
+   used for in-page filters and options. */
+.view-toggle.subtabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px;
@@ -1596,8 +1640,8 @@ input, select {
     background: #e4e4ea;
 }
 
-.tools-subtabs .bg-option,
-.tools-subtabs .bg-option.selected {
+.subtabs .bg-option,
+.subtabs .bg-option.selected {
     border: none;
     border-radius: 8px;
     background: transparent;
@@ -1607,7 +1651,7 @@ input, select {
     padding: 9px 0;
 }
 
-.tools-subtabs .bg-option.selected {
+.subtabs .bg-option.selected {
     background: var(--card-bg);
     color: var(--text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);

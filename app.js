@@ -122,6 +122,12 @@ function getCategories() { return cloudData.categories; }
 function saveCategories(v) { cloudData.categories = v; syncWrite('categories', v); }
 
 function getExercises() { return cloudData.exercises; }
+// Display order for any exercise list: A to Z, case-insensitive, with
+// numbers compared as numbers. Sorting happens at render time only - the
+// stored array keeps its insertion order.
+function byExerciseName(a, b) {
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+}
 function saveExercises(v) { cloudData.exercises = v; syncWrite('exercises', v); }
 
 function getLogs() { return cloudData.logs; }
@@ -290,6 +296,10 @@ function wireTrendChart(containerEl, opts = {}) {
             tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date) : escapeHtml(pt.dataset.label);
             tooltip.style.left = pt.dataset.xPct + '%';
             tooltip.style.top = pt.dataset.yPct + '%';
+            // Near either edge, hang the tooltip inward so it stays on screen.
+            const xPct = parseFloat(pt.dataset.xPct);
+            tooltip.classList.toggle('anchor-left', xPct < 30);
+            tooltip.classList.toggle('anchor-right', xPct > 70);
             tooltip.classList.add('visible');
         });
     });
@@ -317,8 +327,10 @@ function estimateOneRepMax(weight, reps) {
 }
 
 const HISTORY_METRICS = {
-    e1rm: { label: 'Est. 1RM', caption: 'Best estimated 1 rep max each day (Epley)' },
+    e1rm: { label: 'Est. 1RM', caption: 'Estimated 1 rep max' },
     heaviest: { label: 'Heaviest', caption: 'Heaviest set each day' },
+    sets: { label: 'All sets', caption: 'Every set: bigger dot = more reps, hollow = failed' },
+    range: { label: 'All sets (B)', caption: 'Each day from lightest to heaviest set: longer tick = more reps' },
 };
 // Bodyweight exercises (no weight logged) have nothing to estimate or
 // weigh, so reps is their only line.
@@ -328,7 +340,7 @@ const BODYWEIGHT_HISTORY_METRICS = {
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
 let historyMetric = 'e1rm';
-let historyWeightSel = null;    // weight chip currently selected as the filter, or null - reset per exercise
+let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
 let editingLogId = null;
 
@@ -340,11 +352,26 @@ function setText(l) {
     return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}` : `${l.reps ?? '?'} reps`;
 }
 
+// weightFilter: null for all sets, or an array of weights - a set matches
+// if its weight is any of them.
+function matchesWeightFilter(l, weightFilter) {
+    return weightFilter == null || weightFilter.includes(l.weight);
+}
+
+// Heaviest is a flat line when only one weight is in play.
+function isSingleWeightFilter(weightFilter) {
+    return weightFilter != null && weightFilter.length === 1;
+}
+
+function weightFilterCaption(weightFilter) {
+    return weightFilter == null ? '' : ` at ${weightFilter.slice().sort((a, b) => a - b).join(', ')} lb`;
+}
+
 function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
     const usesWeight = exerciseUsesWeight(exerciseId);
     if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
     const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.reps != null
-        && (weightFilter == null || l.weight === weightFilter));
+        && matchesWeightFilter(l, weightFilter));
 
     const byDate = {};
     logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
@@ -411,7 +438,7 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick) {
 
     let html = '';
     categories.forEach(cat => {
-        const list = exercises.filter(e => e.category === cat && !excludeIds.includes(e.id));
+        const list = exercises.filter(e => e.category === cat && !excludeIds.includes(e.id)).sort(byExerciseName);
         if (list.length === 0) return;
         const isOpen = openSet.has(cat);
         html += `<div class="category-header" data-cat="${escapeHtml(cat)}"><span class="category-header-title">${escapeHtml(cat)}</span></div>`;
@@ -512,7 +539,7 @@ function renderLogExerciseStepContent(category) {
     document.getElementById('log-exercise-category-title').textContent = category;
 
     const container = document.getElementById('log-exercise-list');
-    const exercises = getExercises().filter(e => e.category === category);
+    const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
     container.innerHTML = exercises.map(ex =>
         `<button class="grid-btn" data-id="${ex.id}">${escapeHtml(ex.name)}</button>`
     ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-exercise-btn">+ New Exercise</button>`;
@@ -531,7 +558,7 @@ function renderLogExerciseStepContent(category) {
 
 function renderExerciseListManagerPanel(category) {
     const panel = document.getElementById('exercise-list-manager-panel');
-    const exercises = getExercises().filter(e => e.category === category);
+    const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
     const otherCategories = getCategories().filter(c => c !== category);
     const rowsHtml = exercises.map(ex => `
         <div class="exercise-row">
@@ -670,16 +697,19 @@ function renderLogHistory(exerciseId) {
     if (historyExerciseId !== exerciseId) {
         historyExerciseId = exerciseId;
         editingLogId = null;
-        historyWeightSel = null;
+        historyWeightSel = [];
     }
     const usesWeight = exerciseUsesWeight(exerciseId);
     const metrics = usesWeight ? HISTORY_METRICS : BODYWEIGHT_HISTORY_METRICS;
     const weightOptions = usesWeight ? historyWeightOptions(exerciseId) : [];
     const commonOptions = usesWeight ? historyCommonWeightOptions(exerciseId, weightOptions) : [];
-    if (![...weightOptions, ...commonOptions].some(o => o.weight === historyWeightSel)) historyWeightSel = null;
-    const weightFilter = historyWeightSel;
+    // Drop any selected weight whose chip is no longer shown (the chips
+    // follow the weight field, so they can change under the selection).
+    const shownWeights = new Set([...weightOptions, ...commonOptions].map(o => o.weight));
+    historyWeightSel = historyWeightSel.filter(w => shownWeights.has(w));
+    const weightFilter = historyWeightSel.length ? historyWeightSel : null;
     // Heaviest is a flat line at one fixed weight, so Est. 1RM takes over.
-    if (!metrics[historyMetric] || (weightFilter != null && historyMetric === 'heaviest')) {
+    if (!metrics[historyMetric] || (isSingleWeightFilter(weightFilter) && historyMetric === 'heaviest')) {
         historyMetric = usesWeight ? 'e1rm' : 'reps';
     }
 
@@ -736,7 +766,8 @@ function historyCommonWeightOptions(exerciseId, shownOptions) {
 }
 
 function weightChipHtml(o, weightFilter) {
-    return `<button type="button" class="bg-option weight-chip${o.weight === weightFilter ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`;
+    const selected = weightFilter != null && weightFilter.includes(o.weight);
+    return `<button type="button" class="bg-option weight-chip${selected ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`;
 }
 
 function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions = []) {
@@ -752,14 +783,15 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
     // Tap one to filter to it, tap it again to clear.
     const chips = document.getElementById('log-history-weight-chips');
     chips.classList.toggle('hidden', weightOptions.length === 0);
-    chips.innerHTML = weightOptions.map(o => weightChipHtml(o, weightFilter)).join('');
+    chips.innerHTML = '<span class="weight-chips-label">Similar weights</span>' +
+        weightOptions.map(o => weightChipHtml(o, weightFilter)).join('');
 
     const common = document.getElementById('log-history-common-chips');
     common.classList.toggle('hidden', logs.length === 0 || commonOptions.length === 0);
     common.innerHTML = '<span class="weight-chips-label">Most logged</span>' +
         commonOptions.map(o => weightChipHtml(o, weightFilter)).join('');
 
-    const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && weightFilter != null));
+    const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && isSingleWeightFilter(weightFilter)));
     document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
         `<button type="button" class="bg-option${k === historyMetric ? ' selected' : ''}" data-metric="${k}">${metrics[k].label}</button>`).join('');
 }
@@ -803,7 +835,7 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
         return;
     }
     const logs = all
-        .filter(l => weightFilter == null || l.weight === weightFilter)
+        .filter(l => matchesWeightFilter(l, weightFilter))
         .sort((a, b) => (b.date).localeCompare(a.date) || (b.set || 0) - (a.set || 0));
 
     const prIds = computeExercisePRIds(exerciseId);
@@ -819,11 +851,131 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
     container.innerHTML = html;
 }
 
+// Every logged set (failed ones included) grouped by day, for the "All sets"
+// plots - the line charts keep one value per day, these show the whole
+// workout. Returns [{ date, sets }] oldest first, sets in set order.
+function computeExerciseDaySets(exerciseId, weightFilter = null) {
+    const byDate = {};
+    getLogs()
+        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
+        .forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
+    return Object.keys(byDate).sort().map(date => ({
+        date,
+        sets: byDate[date].sort((a, b) => (a.set || 0) - (b.set || 0)),
+    }));
+}
+
+function daySetsLabel(day) {
+    return `${formatDate(day.date)}: ` + day.sets.map(l => `${l.weight}x${l.reps}${l.failed ? ' (failed)' : ''}`).join(', ');
+}
+
+// Shared frame for both "All sets" plots: same size, padding, calendar-date
+// x spacing and grid as buildTrendChartHTML(). style 'scatter' draws a dot
+// per set sized by reps; 'range' draws a lightest-to-heaviest bar per day
+// with a tick per set whose length follows reps. Each day gets a tall
+// invisible .trend-point column so tapping anywhere near it shows the
+// day's sets via the existing wireTrendChart() tooltip.
+function buildAllSetsChartHTML(days, style) {
+    const width = 600, height = 240;
+    const padding = { top: 16, right: 16, bottom: 28, left: 40 };
+    const innerW = width - padding.left - padding.right;
+    const innerH = height - padding.top - padding.bottom;
+
+    const weights = days.flatMap(d => d.sets.map(l => l.weight));
+    const minW = Math.min(...weights), maxW = Math.max(...weights);
+    const range = maxW - minW || 10;
+    const scaleMin = minW - range * 0.08, scaleMax = maxW + range * 0.08;
+    const maxReps = Math.max(...days.flatMap(d => d.sets.map(l => l.reps)), 1);
+
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    const nums = days.map(d => dayNum(d.date));
+    const first = nums[0], span = nums[nums.length - 1] - first;
+    const xFor = i => padding.left + (span === 0 ? innerW / 2 : ((nums[i] - first) / span) * innerW);
+    const yFor = w => padding.top + innerH - ((w - scaleMin) / (scaleMax - scaleMin)) * innerH;
+    // Spacing between neighbouring days, so marks shrink when days crowd.
+    const gap = days.length > 1 ? innerW / Math.max(days.length - 1, 1) : innerW;
+
+    let grid = '';
+    [maxW, (minW + maxW) / 2, minW].forEach(v => {
+        const y = yFor(v);
+        grid += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="#e5e5e5" stroke-width="1"/>`;
+        grid += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#888" text-anchor="end">${Math.round(v)}</text>`;
+    });
+    const labelIdxs = [...new Set([0, Math.round((days.length - 1) / 2), days.length - 1])];
+    let xLabels = '';
+    labelIdxs.forEach(i => {
+        const [, m, d] = days[i].date.split('-');
+        xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="10" fill="#888" text-anchor="middle">${m}/${d}</text>`;
+    });
+
+    let marks = '', hits = '';
+    days.forEach((day, i) => {
+        const x = xFor(i);
+        if (style === 'scatter') {
+            const rMax = Math.max(3, Math.min(9, gap * 0.45));
+            // Sets at the same weight on the same day fan out sideways
+            // instead of hiding behind each other.
+            const seen = {};
+            day.sets.forEach(l => {
+                const k = seen[l.weight] = (seen[l.weight] || 0) + 1;
+                // 0, +o, -o, +2o, -2o, ...
+                const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
+                const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
+                const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
+                marks += l.failed
+                    ? `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#fff" stroke="#6c5ce7" stroke-width="1.5"/>`
+                    : `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
+            });
+        } else {
+            const ws = day.sets.map(l => l.weight);
+            const top = yFor(Math.max(...ws)), bottom = yFor(Math.min(...ws));
+            marks += `<line x1="${x.toFixed(1)}" y1="${top.toFixed(1)}" x2="${x.toFixed(1)}" y2="${bottom.toFixed(1)}" stroke="#c9c3f5" stroke-width="3" stroke-linecap="round"/>`;
+            const tickMax = Math.max(4, Math.min(14, gap * 0.7));
+            day.sets.forEach(l => {
+                const len = 2 + (tickMax - 2) * (l.reps / maxReps);
+                const y = yFor(l.weight).toFixed(1);
+                marks += `<line x1="${x.toFixed(1)}" y1="${y}" x2="${(x + len).toFixed(1)}" y2="${y}" stroke="${l.failed ? '#b9b3e8' : '#6c5ce7'}" stroke-width="2" stroke-linecap="round"${l.failed ? ' stroke-dasharray="2 2"' : ''}/>`;
+            });
+        }
+        const hitW = Math.max(8, Math.min(30, gap));
+        const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
+        hits += `<rect class="trend-point all-sets-hit" x="${(x - hitW / 2).toFixed(1)}" y="${padding.top}" width="${hitW.toFixed(1)}" height="${innerH}" fill="transparent" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(yTop / height * 100).toFixed(2)}" data-label="${escapeHtml(daySetsLabel(day))}" data-date="${escapeHtml(day.date)}"></rect>`;
+    });
+
+    return `
+        <div class="trend-chart-wrap">
+            <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
+                ${grid}${marks}${hits}${xLabels}
+            </svg>
+            <div class="trend-tooltip"></div>
+        </div>`;
+}
+
+function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
+    const days = computeExerciseDaySets(exerciseId, weightFilter);
+    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilterCaption(weightFilter)}</p>`;
+    if (days.length === 0) {
+        chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
+        return;
+    }
+    chartEl.innerHTML = caption + buildAllSetsChartHTML(days, historyMetric === 'sets' ? 'scatter' : 'range');
+    const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+    wireTrendChart(chartEl, {
+        tooltipHtml: date => `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>
+            <div class="tooltip-sets">${byDate[date].sets.map(l =>
+                `<span${l.failed ? ' class="tooltip-set-failed"' : ''}>${l.weight}x${l.reps}</span>`).join(', ')}</div>`,
+    });
+}
+
 function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
     const chartEl = document.getElementById('log-history-chart');
     if (historyView !== 'plot') { chartEl.innerHTML = ''; return; }
+    if (historyMetric === 'sets' || historyMetric === 'range') {
+        renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter);
+        return;
+    }
     const points = computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter);
-    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilter != null ? ` at ${weightFilter} lb` : ''}</p>`;
+    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilterCaption(weightFilter)}</p>`;
     if (points.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
@@ -864,7 +1016,7 @@ function initLogHistoryControls() {
             const btn = e.target.closest('[data-weight]');
             if (!btn) return;
             const w = parseFloat(btn.dataset.weight);
-            historyWeightSel = historyWeightSel === w ? null : w;
+            historyWeightSel = historyWeightSel.includes(w) ? historyWeightSel.filter(x => x !== w) : [...historyWeightSel, w];
             renderLogHistory(logCurrentExerciseId);
         }));
     // Keep the weight chips in step with the weight being typed.
@@ -1177,7 +1329,7 @@ function startSessionFromPlan(planId) {
 
 function enterSessionMode() {
     openSessionRowMenuIdx = null;
-    document.getElementById('log-start-row').classList.add('hidden');
+    setWorkoutSubtab('plan');
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.add('hidden');
     document.getElementById('log-step-category').classList.add('hidden');
@@ -1187,8 +1339,7 @@ function enterSessionMode() {
 
     document.getElementById('log-session-view').classList.remove('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
-
-    document.querySelector('.log-session-header-row').appendChild(document.getElementById('rest-timer'));
+    syncWorkoutHeaderGear();
 
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
@@ -1197,14 +1348,42 @@ function enterSessionMode() {
 function exitSessionMode() {
     activeSession = null;
     saveActiveSession(null);
-    document.getElementById('log-session-view').classList.add('hidden');
-    document.getElementById('log-step-detail').classList.add('hidden');
-    document.getElementById('log-plan-picker').classList.add('hidden');
-    document.getElementById('plan-editor').classList.add('hidden');
-    document.getElementById('log-start-row').classList.remove('hidden');
-    document.getElementById('log-step-category').classList.remove('hidden');
+    showWorkoutPane('log');
+}
 
-    document.getElementById('log-start-row').appendChild(document.getElementById('rest-timer'));
+// ============ WORKOUT TAB SUB-PAGES ============
+// "Log Directly" and "Start/Plan Workout" are the Workout tab's two sub-pages
+// (#workout-subtabs, same segmented control as Tools and Weight & Nutrition).
+// They're never open together: switching to one closes whatever step of the
+// other was showing. Log Directly is the default. An active planned workout
+// lives under Start/Plan Workout and survives a trip to Log Directly - it's
+// only ended by Exit/Finish.
+
+function setWorkoutSubtab(pane) {
+    document.querySelectorAll('#workout-subtabs .bg-option').forEach(b =>
+        b.classList.toggle('selected', b.dataset.pane === pane));
+}
+
+function showWorkoutPane(pane) {
+    setWorkoutSubtab(pane);
+    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view']
+        .forEach(id => document.getElementById(id).classList.add('hidden'));
+    if (pane === 'log') {
+        document.getElementById('log-step-category').classList.remove('hidden');
+    } else if (activeSession) {
+        enterSessionMode();
+    } else {
+        document.getElementById('log-plan-picker').classList.remove('hidden');
+        renderLogPlanPickerList();
+    }
+    syncWorkoutHeaderGear();
+}
+
+// The header gear manages categories, so it only shows on the Log Directly
+// category grid - a category's own exercise list has its own gear.
+function syncWorkoutHeaderGear() {
+    const onCategoryGrid = !document.getElementById('log-step-category').classList.contains('hidden');
+    document.getElementById('exercise-manager-gear-btn').classList.toggle('hidden', !onCategoryGrid);
 }
 
 const SESSION_GEAR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`;
@@ -1319,23 +1498,13 @@ function removeCurrentFromSession() {
 }
 
 function initSessionControls() {
-    document.getElementById('start-planned-btn').addEventListener('click', () => {
-        // Start/Plan and Log Directly are never open together: opening the
-        // plan picker closes whatever Log Directly step was showing (category
-        // grid, a category's exercises, or an exercise's log form).
-        document.getElementById('log-start-row').classList.add('hidden');
-        document.getElementById('log-step-category').classList.add('hidden');
-        document.getElementById('log-step-exercise').classList.add('hidden');
-        document.getElementById('log-step-detail').classList.add('hidden');
-        document.getElementById('plan-editor').classList.add('hidden');
-        document.getElementById('log-plan-picker').classList.remove('hidden');
-        renderLogPlanPickerList();
+    document.querySelectorAll('#workout-subtabs .bg-option').forEach(btn => {
+        btn.addEventListener('click', () => showWorkoutPane(btn.dataset.pane));
     });
-    document.getElementById('log-plan-picker-back').addEventListener('click', () => {
-        document.getElementById('log-plan-picker').classList.add('hidden');
-        document.getElementById('log-start-row').classList.remove('hidden');
-        document.getElementById('log-step-category').classList.remove('hidden');
-    });
+    // Any step change inside Log Directly (category grid <-> a category's
+    // exercises <-> an exercise's log form) shows/hides the header gear.
+    new MutationObserver(syncWorkoutHeaderGear)
+        .observe(document.getElementById('log-step-category'), { attributes: true, attributeFilter: ['class'] });
 
     document.getElementById('log-session-exit').addEventListener('click', () => {
         if (confirm('Exit this planned workout? Anything already logged stays saved.')) exitSessionMode();
@@ -1353,12 +1522,7 @@ function resumeSessionIfAny() {
     const saved = getActiveSession();
     if (!saved) {
         activeSession = null;
-        document.getElementById('log-session-view').classList.add('hidden');
-        document.getElementById('log-step-detail').classList.add('hidden');
-        document.getElementById('log-plan-picker').classList.add('hidden');
-        document.getElementById('plan-editor').classList.add('hidden');
-        document.getElementById('log-start-row').classList.remove('hidden');
-        document.getElementById('log-step-category').classList.remove('hidden');
+        showWorkoutPane('log');
         return;
     }
     if (!Array.isArray(saved.completed)) saved.completed = saved.exerciseIds.map(() => false);
@@ -2005,7 +2169,6 @@ function initBodyViewToggle() {
             const isHistory = btn.dataset.view === 'history';
             document.getElementById('body-log-view').classList.toggle('hidden', isHistory);
             document.getElementById('body-history-view').classList.toggle('hidden', !isHistory);
-            document.getElementById('log-weight-form').classList.toggle('hidden', isHistory);
             if (isHistory) {
                 renderBodyweightChart();
                 renderNutritionChart();
@@ -2938,7 +3101,7 @@ function repsAtPercent(pct) {
 function oneRmCandidateExercises(lift) {
     const cardio = getCardioCategory();
     const liftDef = ONERM_LIFTS[lift];
-    return getExercises().filter(e => e.category !== cardio && liftDef.match.test(e.name));
+    return getExercises().filter(e => e.category !== cardio && liftDef.match.test(e.name)).sort(byExerciseName);
 }
 
 // Best estimated-1RM set from the exercise's last 30 days of logging
