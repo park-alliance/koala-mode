@@ -2314,3 +2314,125 @@ input:focus, select:focus, textarea:focus {
 .log-set-meta-row .date-picker-label {
     font-size: inherit;
 }
+
+/* Shown only when showPicker() isn't allowed - see initDatePickerButtons(). */
+.date-fallback-input {
+    width: auto;
+    padding: 4px 6px;
+    font-size: 13px;
+}
+
+/* ---- Set-log action grid (matches the mockup) ----
+   Columns: row label | pills | Log Set. Row 1 = % of Max (pills stop at the
+   Log Set column), row 2 = note field (when open), row 3 = Attributes with
+   Log Set beside it at the same height. Chips are small rounded rectangles,
+   not ovals. */
+.log-actions {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.log-actions #log-percent-row,
+.log-actions .log-set-meta-row {
+    display: contents;
+}
+
+.log-actions #log-percent-row.hidden {
+    display: none !important;
+}
+
+.log-actions .log-row-label {
+    grid-column: 1;
+}
+
+.log-actions #log-percent-row .log-row-label,
+.log-actions .log-percent-items {
+    grid-row: 1;
+}
+
+.log-actions .log-percent-items {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.log-actions #log-comment {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+}
+
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    grid-row: 3;
+}
+
+.log-actions .log-attr-chips {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.log-actions .pr-burst-wrap {
+    grid-column: 3;
+    margin-left: 0 !important;
+}
+
+/* Rectangles, one height, for every chip in both rows. */
+.log-actions .log-percent-chip,
+.log-actions .log-attr-chips .link-btn,
+.log-actions .log-attr-chips .date-picker-btn {
+    height: 32px;
+    border-radius: 6px;
+    justify-content: center;
+    padding: 0 7px;
+    min-width: 0;
+}
+
+.log-actions .log-percent-chip {
+    width: 100%;
+}
+
+/* Log Set: same height as the chips, on the Attributes row. */
+.log-actions .log-set-btn {
+    height: 32px;
+    min-height: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    border-radius: 6px;
+}
+
+.log-actions .log-set-btn .koala-in-btn {
+    width: 20px;
+    height: 20px;
+}
+
+/* Phones: the pill column is narrow, so each % pill stacks "90%" over the
+   weight instead of shrinking the text. */
+@media (max-width: 430px) {
+    .log-actions {
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        column-gap: 6px;
+    }
+    .log-actions .log-percent-items {
+        gap: 4px;
+    }
+    .log-actions .log-percent-chip {
+        flex-direction: column;
+        height: 38px;
+        gap: 0;
+        padding: 0 2px;
+        line-height: 1.1;
+    }
+    .log-actions .log-attr-chips {
+        gap: 4px;
+    }
+}

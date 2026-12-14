@@ -3570,9 +3570,25 @@ function initDatePickerButtons() {
         const input = btn.nextElementSibling;
         btn.insertAdjacentHTML('beforeend', '<span class="date-picker-label"></span>');
         btn.addEventListener('click', () => {
-            if (input.showPicker) input.showPicker();
-            else input.focus();
+            // showPicker() throws in some contexts (e.g. a cross-origin
+            // iframe like the preview page, or older browsers). Fall back to
+            // showing the native date field itself until a date is picked.
+            try {
+                if (!input.showPicker) throw new Error('no showPicker');
+                input.showPicker();
+            } catch (err) {
+                input.classList.remove('visually-hidden-date');
+                input.classList.add('date-fallback-input');
+                input.focus();
+            }
         });
+        const restore = () => {
+            if (!input.classList.contains('date-fallback-input')) return;
+            input.classList.remove('date-fallback-input');
+            input.classList.add('visually-hidden-date');
+        };
+        input.addEventListener('change', restore);
+        input.addEventListener('blur', restore);
         input.addEventListener('change', () => syncDateLabel(input));
         input.addEventListener('input', () => syncDateLabel(input));
         syncDateLabel(input);

@@ -140,7 +140,7 @@ filters and options.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
   `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and prefill reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). Pills read "90% 270lb" (lb hidden on phones). Row labels "% of Max" / "Attributes" (`.log-row-label`) sit in one left column; Log Set stays at the right of the Attributes row. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and prefill reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). Pills read "90% 270lb" (lb hidden on phones). Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills stop at the Log Set column, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals; on phones each % pill stacks "90%" over the weight. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
 - Exercise/category management lives on the Log tab: "+ New Category" /
@@ -168,7 +168,7 @@ filters and options.
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- Exercise history (`renderLogHistory()` and helpers): list/plot toggle
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = a stock-style trend line, not bars)
   plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
@@ -325,6 +325,7 @@ filters and options.
   the third is re-added on every render of
   `renderExerciseListManagerPanel()` since that panel's innerHTML is fully
   replaced each time.
+- Date picker buttons call `showPicker()`; where that's blocked (e.g. the preview runs in a cross-origin iframe) they fall back to showing the native date field until a date is picked (`.date-fallback-input`).
 - Every date picker button shows the selected date next to its calendar
   icon ("Today", "Yesterday", "Dec 9"), accent-colored when it isn't today
   (`syncDateLabel()`; set dates in code via `setDateValue()` so the label
