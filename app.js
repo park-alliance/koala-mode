@@ -206,6 +206,8 @@ function escapeHtml(str) {
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
+// Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
+const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
 // ============ TREND CHARTS (shared by exercise history and bodyweight) ============
@@ -264,12 +266,19 @@ function buildTrendChartHTML(points) {
         xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
+    // Heaviest points carry a rep band - color them like the All sets plot
+    // and add the same legend; the line goes light so the dots read first.
+    const banded = points.some(p => p.band != null);
     let dotsHtml = '';
+    let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--accent)" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
-        if (p.sublabel && points.length <= 15) {
-            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
+        // Tiny rep-count labels ("x3") above points, only while they have
+        // room (Heaviest / Most reps; Est. 1RM sets none).
+        if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
+            lastLabelX = x;
+            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
 
@@ -277,12 +286,12 @@ function buildTrendChartHTML(points) {
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
-                <polyline points="${linePoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 ${dotsHtml}
                 ${xLabelsHtml}
             </svg>
             <div class="trend-tooltip"></div>
-        </div>`;
+        </div>${banded ? allSetsLegendHtml() : ''}`;
 }
 
 // opts.tooltipHtml(date) - if given, returns HTML for the tooltip instead of
@@ -293,20 +302,35 @@ function buildTrendChartHTML(points) {
 function wireTrendChart(containerEl, opts = {}) {
     const tooltip = containerEl.querySelector('.trend-tooltip');
     const svg = containerEl.querySelector('svg');
+    // The tapped day's detail opens as a panel UNDER the chart (never on
+    // top of the data), and a faint vertical guide marks the tapped day.
+    const vb = svg.viewBox.baseVal;
+    const guide = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    guide.setAttribute('class', 'trend-guide');
+    // Stop above the date labels along the bottom.
+    guide.setAttribute('y1', '8');
+    guide.setAttribute('y2', String(vb.height - 22));
+    svg.insertBefore(guide, svg.firstChild);
+    let openDate = null;
+    const hide = () => {
+        tooltip.classList.remove('visible');
+        guide.classList.remove('visible');
+        openDate = null;
+    };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
         pt.addEventListener('click', e => {
             e.stopPropagation();
-            tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date) : escapeHtml(pt.dataset.label);
-            tooltip.style.left = pt.dataset.xPct + '%';
-            tooltip.style.top = pt.dataset.yPct + '%';
-            // Near either edge, hang the tooltip inward so it stays on screen.
-            const xPct = parseFloat(pt.dataset.xPct);
-            tooltip.classList.toggle('anchor-left', xPct < 30);
-            tooltip.classList.toggle('anchor-right', xPct > 70);
+            if (openDate === pt.dataset.date) { hide(); return; } // tap again to close
+            openDate = pt.dataset.date;
+            tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date, pt.dataset.label) : escapeHtml(pt.dataset.label);
+            const x = (parseFloat(pt.dataset.xPct) / 100 * vb.width).toFixed(1);
+            guide.setAttribute('x1', x);
+            guide.setAttribute('x2', x);
+            guide.classList.add('visible');
             tooltip.classList.add('visible');
         });
     });
-    svg.addEventListener('click', () => tooltip.classList.remove('visible'));
+    svg.addEventListener('click', hide);
     if (opts.onTooltipClick) {
         tooltip.addEventListener('click', e => opts.onTooltipClick(e, tooltip));
     }
@@ -369,6 +393,18 @@ function weightFilterCaption(weightFilter) {
     return weightFilter == null ? '' : ` at ${weightFilter.slice().sort((a, b) => a - b).join(', ')} lb`;
 }
 
+// Set effort: optional `effort` on a log entry - 'warmup', 'working' or
+// 'max'; absent = not marked (all old sets). Warmups are plotted like any
+// set, but never count toward PRs or the recent-best 1RM.
+const EFFORT_OPTIONS = ['warmup', 'working', 'max'];
+const EFFORT_LABELS = { warmup: 'Warmup', working: 'Working', max: 'Max' };
+function setEffort(l) {
+    return EFFORT_OPTIONS.includes(l.effort) ? l.effort : null;
+}
+function countsTowardStats(l) { // PRs + recent-best 1RM
+    return !l.failed && setEffort(l) !== 'warmup';
+}
+
 function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
     const usesWeight = exerciseUsesWeight(exerciseId);
     if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
@@ -380,7 +416,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null;
+        let value, best, label, sublabel = null, band = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -393,18 +429,19 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            sublabel = setText(best).replace(' x ', 'x');
+            // No point labels on the Est. 1RM line - tap a point for its set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
+            band = repBand(best.reps);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel };
+        return { date, value, label, sublabel, band };
     }).filter(Boolean);
 }
 
@@ -631,9 +668,10 @@ function populateDetailView(exerciseId) {
 
         const mostRecentLog = mostRecentLoggedWeight(exerciseId);
         document.getElementById('log-weight').value = mostRecentLog ? mostRecentLog.weight : '';
-        document.getElementById('log-reps').value = '';
+        setLogRepsSuggestion(null);
         collapseLogComment();
         setLogFailed(false);
+        setLogEffort(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
         renderLogHistory(exerciseId);
     }
@@ -679,7 +717,7 @@ function computeExercisePRIds(exerciseId) {
     // Failed sets (l.failed) are logged and shown but never count as a PR,
     // and don't raise the bar that later sets are judged against.
     const sets = getLogs()
-        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && !l.failed)
+        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && countsTowardStats(l))
         .sort((a, b) => a.date.localeCompare(b.date) || (a.set || 0) - (b.set || 0));
 
     const prIds = new Set();
@@ -710,7 +748,29 @@ function triggerPRBurst() {
     burst.classList.add('active');
 }
 
+// "% of 1RM" chips under the set-log weight field: 100/90/80/70/60% of the
+// exercise's recent best estimated 1RM (same source as the Tools 1RM tab,
+// recentBestOneRmSet()), rounded to 5 lb. Tap one to fill the weight field.
+// Hidden for exercises with no weighted sets.
+function renderLogPercentRow(exerciseId) {
+    const row = document.getElementById('log-percent-row');
+    const best = exerciseId ? recentBestOneRmSet(exerciseId) : null;
+    const oneRm = best ? estimateOneRepMax(best.weight, best.reps) : null;
+    if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
+    const typed = parseFloat(document.getElementById('log-weight').value);
+    // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
+    // Row label on the left ("% of Max", lined up with "Attributes" below),
+    // then "1 - 300lb", ".9 - 270lb" ... pills.
+    row.innerHTML = `<span class="log-row-label">% of Max</span><div class="log-percent-items">` +
+        ONERM_PERCENTS.map(p => {
+            const w = Math.round(oneRm * p / 100 / 5) * 5;
+            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
+        }).join('') + `</div>`;
+    row.classList.remove('hidden');
+}
+
 function renderLogHistory(exerciseId) {
+    renderLogPercentRow(exerciseId);
     if (historyExerciseId !== exerciseId) {
         historyExerciseId = exerciseId;
         editingLogId = null;
@@ -820,6 +880,8 @@ function historySetRowHtml(l, prIds) {
                 <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
                 <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
                 <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
+                <select class="history-edit-effort" data-field="effort" aria-label="Effort"><option value="">Effort -</option>${EFFORT_OPTIONS.map(e =>
+                    `<option value="${e}"${setEffort(l) === e ? ' selected' : ''}>${EFFORT_LABELS[e]}</option>`).join('')}</select>
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
             <div class="history-edit-actions">
@@ -835,8 +897,10 @@ function historySetRowHtml(l, prIds) {
     const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
     const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
     const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
-    return `<div class="history-set${l.failed ? ' failed-set' : ''}">
-        <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
+    const effort = setEffort(l);
+    const effortBadge = effort ? `<span class="effort-badge effort-${effort}">${EFFORT_LABELS[effort]}</span>` : '';
+    return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
+        <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
             <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
             <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
@@ -893,6 +957,57 @@ function daySetsLabel(day) {
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
+// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is a
+// color (singles in berry so they stand out, then dark to light navy);
+// every dot is the same size. Size-by-reps was tried and was too subtle.
+const REP_BANDS = ['1', '2-4', '5-10', '11+'];
+const REP_BAND_COLORS = ['var(--berry)', 'var(--accent-dark)', 'var(--accent-mid)', 'var(--accent-light)'];
+function repBand(reps) {
+    return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
+}
+
+// Mini plot of one day's sets for the tap-a-day panel under the exercise
+// charts: x = set order, y = weight, dot color = rep band, rep count above
+// each dot - a plain scatter, no connecting line.
+function buildDaySetsMiniPlot(sets, weightFilter = null) {
+    const width = 320, height = 112;
+    const pad = { top: 18, right: 14, bottom: 18, left: 34 };
+    const innerW = width - pad.left - pad.right, innerH = height - pad.top - pad.bottom;
+    const ws = sets.map(l => l.weight);
+    const minW = Math.min(...ws), maxW = Math.max(...ws);
+    const xFor = i => pad.left + (sets.length === 1 ? innerW / 2 : (i / (sets.length - 1)) * innerW);
+    const yFor = w => maxW === minW ? pad.top + innerH / 2 : pad.top + innerH - ((w - minW) / (maxW - minW)) * innerH;
+    let svg = '';
+    [...new Set([maxW, minW])].forEach(w => {
+        const y = yFor(w).toFixed(1);
+        svg += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="var(--border)" stroke-width="1"/>`;
+        svg += `<text x="${pad.left - 6}" y="${(+y + 3.5).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end">${formatLb(w)}</text>`;
+    });
+    sets.forEach((l, i) => {
+        const x = xFor(i).toFixed(1), y = yFor(l.weight).toFixed(1);
+        // Sets outside the weight filter still show (the day in full), faded.
+        const dim = !matchesWeightFilter(l, weightFilter);
+        svg += `<g${dim ? ' opacity="0.35"' : ''}><circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" stroke="#fff" stroke-width="1.2"/>`;
+        svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
+        svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
+    });
+    return `<svg class="day-mini-plot" viewBox="0 0 ${width} ${height}">${svg}</svg>`;
+}
+
+// Panel body for a tapped day on an exercise chart: date, an optional
+// summary line (e.g. the day's est. 1RM), then the mini plot.
+// `day` is the unfiltered day; sets outside weightFilter are drawn faded.
+function daySetsPanelHtml(day, summary = '', weightFilter = null) {
+    return `<div class="tooltip-date-label">${escapeHtml(formatDate(day.date))}${summary ? ` <span class="tooltip-summary">${escapeHtml(summary)}</span>` : ''}</div>
+        ${buildDaySetsMiniPlot(day.sets, weightFilter)}`;
+}
+
+// Legend under the All sets plot: one colored dot per rep band.
+function allSetsLegendHtml() {
+    return `<div class="all-sets-legend"><span class="all-sets-legend-title">Reps</span>${REP_BANDS.map((lbl, b) =>
+        `<span class="all-sets-legend-item"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="${REP_BAND_COLORS[b]}"/></svg>${lbl}</span>`).join('')}</div>`;
+}
+
 function buildAllSetsChartHTML(days) {
     const width = 360, height = 250;
     const padding = { top: 14, right: 20, bottom: 24, left: 34 };
@@ -903,7 +1018,6 @@ function buildAllSetsChartHTML(days) {
     const minW = Math.min(...weights), maxW = Math.max(...weights);
     const range = maxW - minW || 10;
     const scaleMin = minW - range * 0.08, scaleMax = maxW + range * 0.08;
-    const maxReps = Math.max(...days.flatMap(d => d.sets.map(l => l.reps)), 1);
 
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const nums = days.map(d => dayNum(d.date));
@@ -926,6 +1040,22 @@ function buildAllSetsChartHTML(days) {
         xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
+    // Alternate days get a faint shaded column so each day's cluster of
+    // dots reads as one group. Every column is the same width, centered on
+    // its day (as wide as the closest pair of days allows, capped), so
+    // uneven gaps between days - e.g. after a weight filter - don't make
+    // some columns huge and others slivers.
+    let minDx = Infinity;
+    for (let i = 1; i < days.length; i++) minDx = Math.min(minDx, xFor(i) - xFor(i - 1));
+    const bandW = Math.max(4, Math.min(22, minDx === Infinity ? 22 : minDx));
+    let bands = '';
+    days.forEach((day, i) => {
+        if (i % 2 === 1) return;
+        const left = Math.max(padding.left, xFor(i) - bandW / 2);
+        const right = Math.min(width - padding.right, xFor(i) + bandW / 2);
+        bands += `<rect x="${left.toFixed(1)}" y="${padding.top}" width="${Math.max(0, right - left).toFixed(1)}" height="${innerH}" fill="var(--track)" fill-opacity="0.7"/>`;
+    });
+
     let marks = '', hits = '';
     days.forEach((day, i) => {
         const x = xFor(i);
@@ -937,9 +1067,10 @@ function buildAllSetsChartHTML(days) {
             const k = seen[l.weight] = (seen[l.weight] || 0) + 1;
             // 0, +o, -o, +2o, -2o, ...
             const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
-            const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="var(--accent)" fill-opacity="0.4" stroke="var(--accent)" stroke-width="1"/>`;
+            const b = repBand(l.reps);
+            const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -949,10 +1080,10 @@ function buildAllSetsChartHTML(days) {
     return `
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-                ${grid}${marks}${hits}${xLabels}
+                ${bands}${grid}${marks}${hits}${xLabels}
             </svg>
             <div class="trend-tooltip"></div>
-        </div>`;
+        </div>${allSetsLegendHtml()}`;
 }
 
 function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
@@ -963,11 +1094,10 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
         return;
     }
     chartEl.innerHTML = caption + buildAllSetsChartHTML(days);
-    const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+    // Panel shows the whole day (every weight), with filtered-out sets faded.
+    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
-        tooltipHtml: date => `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>
-            <div class="tooltip-sets">${byDate[date].sets.map(l =>
-                `${l.weight}x${l.reps}`).join(', ')}</div>`,
+        tooltipHtml: date => daySetsPanelHtml(byDate[date], '', weightFilter),
     });
 }
 
@@ -985,7 +1115,13 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         return;
     }
     chartEl.innerHTML = caption + buildTrendChartHTML(points);
-    wireTrendChart(chartEl);
+    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
+    wireTrendChart(chartEl, {
+        // Summary = the point's own label minus its "Dec 9: " date prefix.
+        tooltipHtml: (date, label) => byDate[date]
+            ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''), weightFilter)
+            : escapeHtml(label || ''),
+    });
 }
 
 function saveHistoryEdit(row) {
@@ -1002,6 +1138,8 @@ function saveHistoryEdit(row) {
     entry.comment = field('comment').value.trim() || null;
     if (field('failed').checked) entry.failed = true;
     else delete entry.failed;
+    if (field('effort').value) entry.effort = field('effort').value;
+    else delete entry.effort;
     saveLogs(logs);
     editingLogId = null;
     renderLogHistory(logCurrentExerciseId);
@@ -1023,6 +1161,21 @@ function initLogHistoryControls() {
             historyWeightSel = historyWeightSel.includes(w) ? historyWeightSel.filter(x => x !== w) : [...historyWeightSel, w];
             renderLogHistory(logCurrentExerciseId);
         }));
+    document.getElementById('log-percent-row').addEventListener('click', e => {
+        const btn = e.target.closest('[data-weight]');
+        if (!btn) return;
+        const input = document.getElementById('log-weight');
+        if (btn.classList.contains('selected')) {
+            // Tapped again: uncheck - clear the weight and suggested reps it filled.
+            input.value = '';
+            setLogRepsSuggestion(null);
+        } else {
+            input.value = btn.dataset.weight;
+            // Reps suggestion: what you should get at that % (1 at 100%), in grey.
+            setLogRepsSuggestion(presetRepsForPercent(parseInt(btn.dataset.pct, 10)));
+        }
+        input.dispatchEvent(new Event('input'));
+    });
     // Keep the weight chips in step with the weight being typed.
     document.getElementById('log-weight').addEventListener('input', () => {
         if (logCurrentExerciseId && !document.getElementById('log-history-controls').classList.contains('hidden')) {
@@ -1093,10 +1246,23 @@ function initLogSetPicker() {
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
 }
 
+// The Note chip stays visible and toggles: tap it again to close the
+// note field and drop what was typed (backs out of an accidental tap).
 function collapseLogComment() {
     document.getElementById('log-comment').value = '';
     document.getElementById('log-comment').classList.add('hidden');
-    document.getElementById('log-comment-toggle').classList.remove('hidden');
+    const toggle = document.getElementById('log-comment-toggle');
+    toggle.classList.remove('active');
+    toggle.textContent = '+ Note';
+}
+
+function expandLogComment(focus) {
+    const comment = document.getElementById('log-comment');
+    comment.classList.remove('hidden');
+    const toggle = document.getElementById('log-comment-toggle');
+    toggle.classList.add('active');
+    toggle.textContent = 'Note \u00d7';
+    if (focus) comment.focus();
 }
 
 // Failed-set toggle: per set, never carried over to the next set. Turning
@@ -1109,24 +1275,74 @@ function setLogFailed(on) {
     const btn = document.getElementById('log-failed-toggle');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? 'Failed' : 'Mark failed';
+    btn.textContent = 'Failed';
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
     if (on && comment.classList.contains('hidden')) {
-        document.getElementById('log-comment-toggle').classList.add('hidden');
-        comment.classList.remove('hidden');
+        expandLogComment(false);
+        logNoteOpenedByFailed = true;
+    } else if (!on && logNoteOpenedByFailed && !comment.value.trim()) {
+        // Tapped Failed by accident: turning it off also closes the empty
+        // note field it opened.
+        collapseLogComment();
     }
+    if (!on) logNoteOpenedByFailed = false;
+}
+let logNoteOpenedByFailed = false;
+
+// Effort row (Warmup / Working / Max, optional - tap again to uncheck).
+// Per set like Failed, cleared after each logged set, so a forgotten
+// Warmup can't silently drop working sets from PRs.
+let logSetEffort = null;
+
+// Reps suggested by a % of Max preset (or a Tools 1RM row) show as grey
+// placeholder text, not a typed value; logging with the field empty uses
+// the suggestion. Typing a number overrides it.
+const LOG_REPS_DEFAULT_PLACEHOLDER = '10';
+function setLogRepsSuggestion(reps) {
+    const input = document.getElementById('log-reps');
+    input.value = '';
+    if (reps == null) {
+        input.placeholder = LOG_REPS_DEFAULT_PLACEHOLDER;
+        delete input.dataset.suggested;
+    } else {
+        input.placeholder = String(reps);
+        input.dataset.suggested = String(reps);
+    }
+}
+
+function setLogEffort(effort) {
+    logSetEffort = effort;
+    document.querySelectorAll('#log-effort-row .log-effort-chip').forEach(b => {
+        const on = (b.dataset.effort || null) === effort;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
 }
 
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
+    // Effort row spans exactly the Attributes chips (Set N left edge to
+    // Failed right edge), which change width with the date label.
+    const attrChips = document.querySelector('.log-attr-chips');
+    const syncEffortRowWidth = () => {
+        const w = attrChips.getBoundingClientRect().width;
+        if (w > 0) document.querySelector('.log-effort-items').style.width = `${w}px`;
+    };
+    if (window.ResizeObserver) new ResizeObserver(syncEffortRowWidth).observe(attrChips);
+    document.getElementById('log-effort-row').addEventListener('click', e => {
+        const chip = e.target.closest('.log-effort-chip');
+        if (!chip) return;
+        const effort = chip.dataset.effort || null;
+        // Tapping the selected chip again unchecks it (no effort marked).
+        setLogEffort(effort === logSetEffort ? null : effort);
+    });
 }
 
 function initLogCommentToggle() {
     document.getElementById('log-comment-toggle').addEventListener('click', () => {
-        document.getElementById('log-comment-toggle').classList.add('hidden');
-        document.getElementById('log-comment').classList.remove('hidden');
-        document.getElementById('log-comment').focus();
+        if (document.getElementById('log-comment').classList.contains('hidden')) expandLogComment(true);
+        else { collapseLogComment(); logNoteOpenedByFailed = false; }
     });
 }
 
@@ -1153,7 +1369,8 @@ function initLogTab() {
         e.preventDefault();
         const date = document.getElementById('log-date').value;
         const weightVal = document.getElementById('log-weight').value;
-        const repsVal = document.getElementById('log-reps').value;
+        const repsInput = document.getElementById('log-reps');
+        const repsVal = repsInput.value !== '' ? repsInput.value : (repsInput.dataset.suggested ?? '');
         const setVal = document.getElementById('log-set-number').value;
         const comment = document.getElementById('log-comment').value.trim();
 
@@ -1176,6 +1393,7 @@ function initLogTab() {
         };
         // Only stored when true, so existing sets (no field) read as not failed.
         if (logSetFailed) newEntry.failed = true;
+        if (logSetEffort) newEntry.effort = logSetEffort;
         logs.push(newEntry);
         saveLogs(logs);
 
@@ -1189,6 +1407,7 @@ function initLogTab() {
         // exercise use the same weight, so re-typing it each set is friction.
         collapseLogComment();
         setLogFailed(false);
+        setLogEffort(null);
         updateLogSetNumberUI(nextSet);
 
         renderLogHistory(logCurrentExerciseId);
@@ -1538,17 +1757,16 @@ function resumeSessionIfAny() {
 let planEditorId = null;
 let planEditorExerciseIds = [];
 
-let planListOpenGroups = null;
-
-function planCardHtml(p, exercises) {
+function planCardHtml(p, exercises, categoryLabel = '') {
     const names = p.exerciseIds.map(id => {
         const ex = exercises.find(e => e.id === id);
         return ex ? ex.name : '(deleted exercise)';
     }).join(', ');
+    const fav = isFavoritePlan(p);
     return `
     <div class="card card-row plan-row">
         <div>
-            <div class="card-title">${escapeHtml(p.name)}</div>
+            <div class="card-title"><button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>${escapeHtml(p.name)}${categoryLabel ? ` <span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</div>
             <div class="card-sub">${escapeHtml(names)}</div>
         </div>
         <span>
@@ -1573,6 +1791,9 @@ function wirePlanListActions(container) {
     container.querySelectorAll('[data-copy]').forEach(btn => {
         btn.addEventListener('click', () => copyPlan(btn.dataset.copy));
     });
+    container.querySelectorAll('[data-fav]').forEach(btn => {
+        btn.addEventListener('click', () => toggleFavoritePlan(btn.dataset.fav));
+    });
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
             if (!confirm('Delete this plan? (Your logged history is not affected.)')) return;
@@ -1596,12 +1817,36 @@ function planCategoryLabel(plan, exercises) {
     return cats.length ? cats.join(' + ') : 'Uncategorized';
 }
 
+// Favorite plans: an optional `favorite: true` on the plan object, only
+// present when on, so plans saved before this existed read as not favorite.
+function isFavoritePlan(plan) {
+    return plan.favorite === true;
+}
+
+function toggleFavoritePlan(planId) {
+    // savePlans is a whole-doc overwrite, so write back the full array.
+    const plans = getPlans().map(p => {
+        if (p.id !== planId) return p;
+        const next = { ...p };
+        if (isFavoritePlan(p)) delete next.favorite;
+        else next.favorite = true;
+        return next;
+    });
+    savePlans(plans);
+    renderPlanList();
+}
+
+// "Favorites" chip in the plan toolbar. ANDed with the category chips:
+// Favorites + Push = favorite plans that include a Push exercise.
+let planFilterFavorites = false;
+
 // Live filter for the plan picker: which categories are toggled on. Empty
 // set means no filter - show everything. A plan matches if any of its
 // exercises belong to a selected category (OR, not AND).
 let planFilterCategories = new Set();
 
 function planMatchesFilter(plan, exercises) {
+    if (planFilterFavorites && !isFavoritePlan(plan)) return false;
     if (planFilterCategories.size === 0) return true;
     return plan.exerciseIds.some(id => {
         const ex = exercises.find(e => e.id === id);
@@ -1616,19 +1861,20 @@ function renderPlanFilterChips() {
     [...planFilterCategories].forEach(cat => {
         if (!categories.includes(cat)) planFilterCategories.delete(cat);
     });
-    if (categories.length === 0) {
-        container.innerHTML = '';
-        return;
-    }
-    container.innerHTML = categories.map(cat =>
+    const favChip = `<button type="button" class="bg-option fav-chip${planFilterFavorites ? ' selected' : ''}" data-fav-filter="1">${ICON_STAR}Favorites</button>`;
+    container.innerHTML = favChip + categories.map(cat =>
         `<button type="button" class="bg-option${planFilterCategories.has(cat) ? ' selected' : ''}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
     ).join('');
-    container.querySelectorAll('.bg-option').forEach(btn => {
+    container.querySelector('[data-fav-filter]').addEventListener('click', () => {
+        planFilterFavorites = !planFilterFavorites;
+        renderPlanFilterChips();
+        renderPlanList();
+    });
+    container.querySelectorAll('.bg-option[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => {
             const cat = btn.dataset.cat;
             if (planFilterCategories.has(cat)) planFilterCategories.delete(cat);
             else planFilterCategories.add(cat);
-            planListOpenGroups = null;
             renderPlanFilterChips();
             renderPlanList();
         });
@@ -1640,55 +1886,27 @@ function renderPlanList() {
     const allPlans = getPlans();
     const exercises = getExercises();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data">No saved plans yet. Tap + New Plan above.</p>';
+        container.innerHTML = '<p class="no-data">No saved plans yet. Tap + New Plan.</p>';
         return;
     }
 
     const plans = allPlans.filter(p => planMatchesFilter(p, exercises));
     if (plans.length === 0) {
-        container.innerHTML = '<p class="no-data">No plans match the selected filter.</p>';
+        container.innerHTML = planFilterFavorites && planFilterCategories.size === 0
+            ? '<p class="no-data">No favorites yet. Tap the star on a plan.</p>'
+            : '<p class="no-data">No plans match the selected filter.</p>';
         return;
     }
 
-    const byGroup = {};
-    plans.forEach(p => {
-        const label = planCategoryLabel(p, exercises);
-        if (!byGroup[label]) byGroup[label] = [];
-        byGroup[label].push(p);
-    });
-    const activeGroups = Object.keys(byGroup);
-
-    if (activeGroups.length <= 1) {
-        // Everything lands in the same group so far - skip the grouping UI
-        // entirely and just show a plain list of plans.
-        container.innerHTML = plans.map(p => planCardHtml(p, exercises)).join('');
-        wirePlanListActions(container);
-        return;
-    }
-
-    if (!planListOpenGroups) planListOpenGroups = new Set(activeGroups);
-
-    container.innerHTML = activeGroups.map(g => {
-        const open = planListOpenGroups.has(g);
-        return `
-        <div class="category-block">
-            <div class="category-header" data-plan-group="${escapeHtml(g)}">
-                <span class="category-header-title">${escapeHtml(g)} (${byGroup[g].length})</span>
-            </div>
-            <div class="category-body ${open ? 'open' : ''}">
-                ${byGroup[g].map(p => planCardHtml(p, exercises)).join('')}
-            </div>
-        </div>`;
-    }).join('');
-
-    container.querySelectorAll('.category-header').forEach(header => {
-        header.addEventListener('click', () => {
-            const g = header.dataset.planGroup;
-            if (planListOpenGroups.has(g)) planListOpenGroups.delete(g);
-            else planListOpenGroups.add(g);
-            renderPlanList();
-        });
-    });
+    // One flat list - no group headers. Each plan's category label
+    // ("Push", "Push + Legs") sits right after its name instead, and the
+    // list is ordered by that label then name so same-category plans stay
+    // together. Favorites come first.
+    const labelOf = new Map(plans.map(p => [p.id, planCategoryLabel(p, exercises)]));
+    const sorted = [...plans].sort((a, b) =>
+        (isFavoritePlan(b) - isFavoritePlan(a)) ||
+        labelOf.get(a.id).localeCompare(labelOf.get(b.id)) || a.name.localeCompare(b.name));
+    container.innerHTML = sorted.map(p => planCardHtml(p, exercises, labelOf.get(p.id))).join('');
     wirePlanListActions(container);
 }
 
@@ -1785,7 +2003,8 @@ function initPlanTab() {
 
         const plans = getPlans();
         const idx = plans.findIndex(p => p.id === planEditorId);
-        const plan = { id: planEditorId || `plan-${Date.now()}`, name, exerciseIds: [...planEditorExerciseIds] };
+        // Spread the existing plan so fields like `favorite` survive an edit.
+        const plan = { ...(idx >= 0 ? plans[idx] : {}), id: planEditorId || `plan-${Date.now()}`, name, exerciseIds: [...planEditorExerciseIds] };
         if (idx >= 0) plans[idx] = plan;
         else plans.push(plan);
         savePlans(plans);
@@ -3084,7 +3303,8 @@ const ONERM_LIFTS = {
     deadlift: { match: /deadlift|\bdl\b/i, preferred: /^(conventional |barbell )?deadlift$/i },
     other: { match: /.*/, preferred: null },
 };
-const ONERM_PERCENTS = [100, 90, 80, 70, 60, 50];
+// Nothing below 60% - lighter than that is warm-up territory, not a working set.
+const ONERM_PERCENTS = [100, 90, 80, 70, 60];
 
 let oneRmLift = 'bench';
 // Last-chosen exercise per lift (null = manual entry), so switching lifts
@@ -3096,6 +3316,11 @@ function roundToPlate(weight) {
 }
 
 // Reps you could expect at a given % of 1RM - the Epley formula solved for reps.
+// Reps to prefill when a % of max preset is picked (log chips, Tools table).
+function presetRepsForPercent(pct) {
+    return pct >= 100 ? 1 : repsAtPercent(pct);
+}
+
 function repsAtPercent(pct) {
     if (pct >= 100) return 1;
     return Math.max(1, Math.round(30 * (100 / pct - 1)));
@@ -3111,7 +3336,7 @@ function oneRmCandidateExercises(lift) {
 // (relative to its most recent session, so a break doesn't empty it) -
 // "current" strength rather than an all-time best from a year ago.
 function recentBestOneRmSet(exerciseId) {
-    const sets = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps > 0);
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps > 0);
     if (sets.length === 0) return null;
     const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
     const cutoff = new Date(lastDate);
@@ -3184,7 +3409,7 @@ function renderOneRmResult() {
     }
     table.innerHTML = `<tr><th>%</th><th>Weight</th><th>Reps</th></tr>` + ONERM_PERCENTS.map(pct => {
         const w = roundToPlate(oneRm * pct / 100);
-        return `<tr data-load="${w}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
+        return `<tr data-load="${w}" data-pct="${pct}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
     }).join('');
 }
 
@@ -3205,11 +3430,28 @@ function initOneRmTool() {
             renderOneRmResult();
         });
     });
+    // Tapping a percent row opens that exercise's set log on the Workout
+    // tab with the weight filled in. With "Enter manually" there's no
+    // exercise to open, so it loads the weight on the Plates tool instead.
     document.getElementById('onerm-table').addEventListener('click', e => {
         const row = e.target.closest('tr[data-load]');
         if (!row) return;
-        loadPlatesForTarget(parseFloat(row.dataset.load));
-        showTool('plates');
+        const weight = parseFloat(row.dataset.load);
+        const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
+        if (!exercise) {
+            loadPlatesForTarget(weight);
+            showTool('plates');
+            return;
+        }
+        switchTab('log');
+        showWorkoutPane('log');
+        selectLogCategory(exercise.category);
+        selectLogExercise(exercise.id);
+        const input = document.getElementById('log-weight');
+        input.value = weight;
+        setLogRepsSuggestion(presetRepsForPercent(parseInt(row.dataset.pct, 10)));
+        input.dispatchEvent(new Event('input'));
+        document.querySelector('main').scrollTop = 0;
     });
 }
 
@@ -3292,7 +3534,7 @@ function buildBarSvg() {
         }
         offset += t + 2 * squeeze;
     });
-    svg += `<text x="${width / 2}" y="${cy + 24}" font-size="11" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
+    svg += `<text x="${width / 2}" y="${cy + 20}" font-size="7" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
     // Whole bar (shaft, sleeves and its label) is one tap target that cycles
     // the bar weight; plate hit areas are drawn after it so they win.
     svg += `<rect class="bar-hit" x="0" y="${cy - 14}" width="${width}" height="44" fill="transparent"/>`;
@@ -3301,23 +3543,8 @@ function buildBarSvg() {
     return svg;
 }
 
-// [45, 45, 25, 10] -> "45 x2 + 25 + 10"
-function groupPlates(plates) {
-    const counts = [];
-    plates.forEach(p => {
-        const last = counts[counts.length - 1];
-        if (last && last.p === p) last.n++;
-        else counts.push({ p, n: 1 });
-    });
-    return counts.map(c => `${formatLb(c.p)}${c.n > 1 ? ` x${c.n}` : ''}`).join(' + ');
-}
-
 function renderPlateLoader() {
     document.getElementById('plates-total').textContent = `${formatLb(plateTotal())} lb`;
-    const perSide = platesPerSide.reduce((sum, p) => sum + p, 0);
-    document.getElementById('plates-per-side').textContent = platesPerSide.length
-        ? `Per side: ${groupPlates(platesPerSide)} = ${formatLb(perSide)} lb`
-        : (plateBar ? 'Empty bar' : 'No plates');
     document.getElementById('plates-visual').innerHTML = buildBarSvg();
     document.getElementById('plates-clear').disabled = platesPerSide.length === 0;
 }
@@ -3413,9 +3640,25 @@ function initDatePickerButtons() {
         const input = btn.nextElementSibling;
         btn.insertAdjacentHTML('beforeend', '<span class="date-picker-label"></span>');
         btn.addEventListener('click', () => {
-            if (input.showPicker) input.showPicker();
-            else input.focus();
+            // showPicker() throws in some contexts (e.g. a cross-origin
+            // iframe like the preview page, or older browsers). Fall back to
+            // showing the native date field itself until a date is picked.
+            try {
+                if (!input.showPicker) throw new Error('no showPicker');
+                input.showPicker();
+            } catch (err) {
+                input.classList.remove('visually-hidden-date');
+                input.classList.add('date-fallback-input');
+                input.focus();
+            }
         });
+        const restore = () => {
+            if (!input.classList.contains('date-fallback-input')) return;
+            input.classList.remove('date-fallback-input');
+            input.classList.add('visually-hidden-date');
+        };
+        input.addEventListener('change', restore);
+        input.addEventListener('blur', restore);
         input.addEventListener('change', () => syncDateLabel(input));
         input.addEventListener('input', () => syncDateLabel(input));
         syncDateLabel(input);

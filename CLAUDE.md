@@ -134,9 +134,15 @@ filters and options.
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
   the same weight. The set number auto-advances and shows as plain text
-  ("Set 3", `#log-set-label`); tapping it swaps in a small number input
+  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
+- Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
+  `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
+  exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9" stacks over "270", no lb). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills stop at the Log Set column, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals; on phones each % pill stacks "90%" over the weight. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
+  1RM plot itself was tried first and moved here.)
 - Exercise/category management lives on the Log tab: "+ New Category" /
   "+ New Exercise" ghost tiles are always visible in the plain grids (no
   gear needed to add). An "Edit categories" ghost tile (gear icon,
@@ -155,14 +161,32 @@ filters and options.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
-- Failed sets: a "Mark failed" link next to "+ Note" in the Log Set row stores
+- Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
+  actions, between "% of Max" and "Attributes") with Warmup / Working /
+  Max chips, laid out as 3 equal rectangles spanning exactly the
+  Attributes chips' width (Set N left edge to Failed right edge; a
+  ResizeObserver on `.log-attr-chips` sets it, since that row's width
+  changes with the date label). Spreading the Attributes chips out to the
+  Log Set column instead was tried and reverted. Optional: nothing is
+  selected by default and tapping the selected chip again unchecks it.
+  Stored as an optional `effort` on the log entry (`'warmup'`, `'working'`
+  or `'max'`; absent = not marked, which is every old set - see
+  `setEffort()`). Per set like Failed: cleared after each logged set, so a
+  forgotten Warmup can't silently drop working sets from PRs. Warmups are
+  plotted like any set but excluded from PRs and the recent-best 1RM
+  (`countsTowardStats()`). History shows Warmup / Working / Max tags and
+  the inline edit has an effort select. Tried and dropped: a single chip
+  cycling Mod -> Max -> Warmup in the Attributes row, "Moderate" as the
+  middle label, Working as an always-selected default, and effort styling
+  on plot dots (paler warmups, outlined max, with a legend line).
+- Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
   show a "Failed" tag in history but are excluded from PRs
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- Exercise history (`renderLogHistory()` and helpers): list/plot toggle
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = a plain zigzag trend line, no arrowhead, not bars)
   plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
@@ -183,10 +207,17 @@ filters and options.
   Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
   "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
   selected, since it'd be a flat line; caption "Heaviest set from
-  workout"), and All sets
+  workout"; its dots use the same rep-band colors and legend as All sets,
+  on a lighter line), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  size = reps; tap a day for its full set list - a
-  per-day lightest-to-heaviest range bar was previewed and dropped). Est.
+  color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
+  11+ light navy, with a legend under the chart; size-by-reps, size+color
+  and tick-mark versions were previewed and dropped); tap a day for its full set list; every other day gets a
+  faint shaded column so each day's dots read as one group - a
+  per-day lightest-to-heaviest range bar was previewed and dropped).
+  Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
+  ("x3", 8px) above each point while there are 20 or fewer points,
+  skipping any that would overlap the previous label. Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
   set can't inflate the line and hide a real heavy single. Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
@@ -195,6 +226,15 @@ filters and options.
   checkbox were dropped in favor of the chips.
 - Logged sets can be edited inline from the history list (pencil icon):
   weight, reps, failed, note (`saveHistoryEdit()`).
+- Tapping a chart point opens its detail as a panel UNDER the chart
+  (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
+  dashed guide line at that day (`wireTrendChart()`); tap again or tap the
+  chart background to close. On exercise charts the panel is the date
+  (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
+  sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
+  colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
+  every weight; sets outside the current weight filter are faded. All sets
+  day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
@@ -206,13 +246,16 @@ filters and options.
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
-    Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
+    Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
-    percent row loads that weight in the plate loader.
+    percent row jumps to that exercise's set log on the Workout tab with
+    the weight filled in (it used to load the plate loader; with "Enter
+    manually" selected there's no exercise, so it still loads Plates). No caption text
+    (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
   - **Plates**: no instruction text (the tap hints and "tap to add a
-    pair" label were removed as obvious). Total (incl. bar) top-left with a "Target lb" box
+    pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
-    (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
+    (`.bar-hit`) (its tiny "45 lb bar" label) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
     no separate bar picker. Add-plate buttons are circles sized roughly in
     proportion to the plate (`PLATE_BUTTON_SIZE`); each tap adds a pair.
     SVG shows the loaded bar (plates heaviest-inside, auto-sorted); tap a
@@ -228,13 +271,20 @@ filters and options.
   badge (`ICON_TROPHY`) next to that set in history, plus a one-time toast
   and a radiating-lines CSS burst around the Log Set button
   (`triggerPRBurst()`, `#pr-burst`) at the moment it's logged.
-- Plans: saved/planned workouts, managed from the "Start / Plan a Workout"
-  picker screen - always-visible "+ New Plan" button, a row of toggleable
-  category filter chips that live-filter the list (OR match: a plan shows
-  if any of its exercises are in a selected category), and Start/Edit/Copy/
-  Delete per plan. Plans are auto-grouped by the categories of the exercises
-  they contain (e.g. a plan mixing Push and Legs exercises groups under
-  "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
+- Plans: saved/planned workouts, managed from the Plan Workout
+  sub-page - a row of toggleable category filter chips that live-filter
+  the list (OR match: a plan shows if any of its exercises are in a
+  selected category) with "+ New Plan" as a ghost chip at the end of the
+  same row (`.plan-toolbar`), and Start (solid) / Edit / Copy / Delete per
+  plan. A star before each plan name toggles an optional `favorite: true`
+  on the plan (only stored when on; `isFavoritePlan()`), favorites sort
+  first, and a "Favorites" chip leads the filter row (ANDed with the
+  category chips). The plan editor spreads the existing plan on save so
+  `favorite` survives an edit. Start / Edit / Copy / Delete per
+  plan. One flat list, no group headers: each plan's category label (e.g.
+  "Push + Legs" for a plan mixing those) sits in small muted text right
+  after its name, and the list is sorted by that label then name - see
+  `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
   opens the full plan editor as its own screen. Opening the plan picker
   closes any open Log step (category grid, exercise list, or set
@@ -293,6 +343,7 @@ filters and options.
   the third is re-added on every render of
   `renderExerciseListManagerPanel()` since that panel's innerHTML is fully
   replaced each time.
+- Date picker buttons call `showPicker()`; where that's blocked (e.g. the preview runs in a cross-origin iframe) they fall back to showing the native date field until a date is picked (`.date-fallback-input`).
 - Every date picker button shows the selected date next to its calendar
   icon ("Today", "Yesterday", "Dec 9"), accent-colored when it isn't today
   (`syncDateLabel()`; set dates in code via `setDateValue()` so the label
@@ -312,7 +363,7 @@ filters and options.
   (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
   `style.css` notes how to go back. Charts and plates read `var(--accent)`
   etc. instead of hardcoded hex, so the palette lives in one place. The
-  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen (which also gets a gentle CSS snowfall,
+  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-in-btn`), inside the Log Set button (`.log-set-btn`; it sat at the right of the set-log nav row briefly first) (the sign-in screen also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
   bottom tab bar were tried and removed. "Over
