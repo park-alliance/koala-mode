@@ -170,7 +170,10 @@ filters and options.
   to any logged weight), plus up to 3 of the exercise's most-logged
   weights by set count (`historyCommonWeightOptions()`), de-duplicated,
   each with its set count. These used to be two rows ("Similar weights" /
-  "Most logged").
+  "Most logged"). The row is labeled "Filter", and the metric chips row
+  under it is labeled "Plot"; both labels share one width so the chips
+  line up left. Plots have no caption above them - the selected Plot chip
+  says what's charted.
   Chips are multi-select (`historyWeightSel` is an array): tap several to
   filter both the set list and the plot to any of those weights, tap again
   to remove one. Chips update live as

@@ -1578,6 +1578,14 @@ input, select {
     margin-right: 2px;
 }
 
+/* "Filter" and "Plot" row labels share one width so both chip rows start
+   in the same left-aligned column. */
+#log-history-common-chips .weight-chips-label,
+#log-history-metrics .weight-chips-label {
+    width: 40px;
+    flex-shrink: 0;
+}
+
 .weight-chip-count {
     margin-left: 4px;
     font-size: 10px;
@@ -1591,6 +1599,8 @@ input, select {
 
 .metric-chips {
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 
 .metric-chips .bg-option {

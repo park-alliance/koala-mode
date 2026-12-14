@@ -805,11 +805,11 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
         .sort((a, b) => a.weight - b.weight);
     const row = document.getElementById('log-history-common-chips');
     row.classList.toggle('hidden', logs.length === 0 || merged.length === 0);
-    row.innerHTML = '<span class="weight-chips-label">Weights</span>' +
+    row.innerHTML = '<span class="weight-chips-label">Filter</span>' +
         merged.map(o => weightChipHtml(o, weightFilter)).join('');
 
     const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && isSingleWeightFilter(weightFilter)));
-    document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
+    document.getElementById('log-history-metrics').innerHTML = '<span class="weight-chips-label">Plot</span>' + metricKeys.map(k =>
         `<button type="button" class="bg-option${k === historyMetric ? ' selected' : ''}" data-metric="${k}">${metrics[k].label}</button>`).join('');
 }
 
@@ -957,7 +957,7 @@ function buildAllSetsChartHTML(days) {
 
 function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
     const days = computeExerciseDaySets(exerciseId, weightFilter);
-    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilterCaption(weightFilter)}</p>`;
+    const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (days.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
@@ -979,7 +979,7 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         return;
     }
     const points = computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter);
-    const caption = `<p class="chart-caption">${escapeHtml(metrics[historyMetric].caption)}${weightFilterCaption(weightFilter)}</p>`;
+    const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (points.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
