@@ -324,7 +324,7 @@ filters and options.
   (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
   `style.css` notes how to go back. Charts and plates read `var(--accent)`
   etc. instead of hardcoded hex, so the palette lives in one place. The
-  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-corner`), at the right end of the set-log page's nav row (the sign-in screen also gets a gentle CSS snowfall,
+  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-in-btn`), inside the Log Set button (`.log-set-btn`; it sat at the right of the set-log nav row briefly first) (the sign-in screen also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
   bottom tab bar were tried and removed. "Over
