@@ -1553,9 +1553,7 @@ function resumeSessionIfAny() {
 let planEditorId = null;
 let planEditorExerciseIds = [];
 
-let planListOpenGroups = null;
-
-function planCardHtml(p, exercises) {
+function planCardHtml(p, exercises, categoryLabel = '') {
     const names = p.exerciseIds.map(id => {
         const ex = exercises.find(e => e.id === id);
         return ex ? ex.name : '(deleted exercise)';
@@ -1563,7 +1561,7 @@ function planCardHtml(p, exercises) {
     return `
     <div class="card card-row plan-row">
         <div>
-            <div class="card-title">${escapeHtml(p.name)}</div>
+            <div class="card-title">${escapeHtml(p.name)}${categoryLabel ? ` <span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</div>
             <div class="card-sub">${escapeHtml(names)}</div>
         </div>
         <span>
@@ -1643,7 +1641,6 @@ function renderPlanFilterChips() {
             const cat = btn.dataset.cat;
             if (planFilterCategories.has(cat)) planFilterCategories.delete(cat);
             else planFilterCategories.add(cat);
-            planListOpenGroups = null;
             renderPlanFilterChips();
             renderPlanList();
         });
@@ -1655,7 +1652,7 @@ function renderPlanList() {
     const allPlans = getPlans();
     const exercises = getExercises();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data">No saved plans yet. Tap + New Plan above.</p>';
+        container.innerHTML = '<p class="no-data">No saved plans yet. Tap + New Plan.</p>';
         return;
     }
 
@@ -1665,45 +1662,14 @@ function renderPlanList() {
         return;
     }
 
-    const byGroup = {};
-    plans.forEach(p => {
-        const label = planCategoryLabel(p, exercises);
-        if (!byGroup[label]) byGroup[label] = [];
-        byGroup[label].push(p);
-    });
-    const activeGroups = Object.keys(byGroup);
-
-    if (activeGroups.length <= 1) {
-        // Everything lands in the same group so far - skip the grouping UI
-        // entirely and just show a plain list of plans.
-        container.innerHTML = plans.map(p => planCardHtml(p, exercises)).join('');
-        wirePlanListActions(container);
-        return;
-    }
-
-    if (!planListOpenGroups) planListOpenGroups = new Set(activeGroups);
-
-    container.innerHTML = activeGroups.map(g => {
-        const open = planListOpenGroups.has(g);
-        return `
-        <div class="category-block">
-            <div class="category-header" data-plan-group="${escapeHtml(g)}">
-                <span class="category-header-title">${escapeHtml(g)} (${byGroup[g].length})</span>
-            </div>
-            <div class="category-body ${open ? 'open' : ''}">
-                ${byGroup[g].map(p => planCardHtml(p, exercises)).join('')}
-            </div>
-        </div>`;
-    }).join('');
-
-    container.querySelectorAll('.category-header').forEach(header => {
-        header.addEventListener('click', () => {
-            const g = header.dataset.planGroup;
-            if (planListOpenGroups.has(g)) planListOpenGroups.delete(g);
-            else planListOpenGroups.add(g);
-            renderPlanList();
-        });
-    });
+    // One flat list - no group headers. Each plan's category label
+    // ("Push", "Push + Legs") sits right after its name instead, and the
+    // list is ordered by that label then name so same-category plans stay
+    // together.
+    const labelOf = new Map(plans.map(p => [p.id, planCategoryLabel(p, exercises)]));
+    const sorted = [...plans].sort((a, b) =>
+        labelOf.get(a.id).localeCompare(labelOf.get(b.id)) || a.name.localeCompare(b.name));
+    container.innerHTML = sorted.map(p => planCardHtml(p, exercises, labelOf.get(p.id))).join('');
     wirePlanListActions(container);
 }
 

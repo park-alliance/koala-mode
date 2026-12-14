@@ -607,10 +607,6 @@ h3 {
     transition: opacity 0.15s ease;
 }
 
-#new-plan-btn {
-    display: block;
-    margin-bottom: 14px;
-}
 
 .primary-btn:active {
     opacity: 0.85;
@@ -1134,8 +1130,36 @@ input, select {
     padding-right: 6px;
 }
 
-#plan-filter-chips {
+/* Plan Workout toolbar: category filter chips with "+ New Plan" as a
+   dashed ghost chip at the end of the same row. */
+.plan-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-bottom: 12px;
+}
+
+#plan-filter-chips {
+    display: contents;
+}
+
+.plan-toolbar .bg-option {
+    padding: 7px 11px;
+    font-size: 14px;
+}
+
+.plan-toolbar .add-chip {
+    border-style: dashed;
+    color: var(--muted);
+    background: transparent;
+}
+
+/* Category label after a plan's name (replaces the old group headers). */
+.plan-category-label {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
 }
 
 .bg-option {
@@ -1887,6 +1911,9 @@ input[type="number"]::-webkit-inner-spin-button {
 
 .plan-row .primary-btn.small-btn {
     padding: 7px 14px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
 }
 
 /* Koala mascot (wearing a Santa cap for the winter theme), shown next to

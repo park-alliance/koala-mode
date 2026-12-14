@@ -232,13 +232,15 @@ filters and options.
   badge (`ICON_TROPHY`) next to that set in history, plus a one-time toast
   and a radiating-lines CSS burst around the Log Set button
   (`triggerPRBurst()`, `#pr-burst`) at the moment it's logged.
-- Plans: saved/planned workouts, managed from the "Start / Plan a Workout"
-  picker screen - always-visible "+ New Plan" button, a row of toggleable
-  category filter chips that live-filter the list (OR match: a plan shows
-  if any of its exercises are in a selected category), and Start/Edit/Copy/
-  Delete per plan. Plans are auto-grouped by the categories of the exercises
-  they contain (e.g. a plan mixing Push and Legs exercises groups under
-  "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
+- Plans: saved/planned workouts, managed from the Plan Workout
+  sub-page - a row of toggleable category filter chips that live-filter
+  the list (OR match: a plan shows if any of its exercises are in a
+  selected category) with "+ New Plan" as a ghost chip at the end of the
+  same row (`.plan-toolbar`), and Start (solid) / Edit / Copy / Delete per
+  plan. One flat list, no group headers: each plan's category label (e.g.
+  "Push + Legs" for a plan mixing those) sits in small muted text right
+  after its name, and the list is sorted by that label then name - see
+  `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
   opens the full plan editor as its own screen. Opening the plan picker
   closes any open Log step (category grid, exercise list, or set
