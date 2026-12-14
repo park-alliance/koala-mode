@@ -1996,3 +1996,27 @@ input:focus, select:focus, textarea:focus {
     display: flex;
     gap: 16px;
 }
+
+/* A category's exercise page: back link and the category name share one
+   row (no separate heading row); "Done" sits at the right of it only
+   while the exercise manager is open. */
+.step-nav-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.step-nav-row .back-btn {
+    margin-bottom: 0;
+}
+
+.step-nav-row h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.step-nav-row .step-nav-done {
+    margin-left: auto;
+    font-weight: 600;
+}

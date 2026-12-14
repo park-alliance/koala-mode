@@ -542,6 +542,7 @@ function selectLogCategory(category) {
 function syncLogExerciseGridVisibility() {
     const panelOpen = !document.getElementById('exercise-list-manager-panel').classList.contains('hidden');
     document.getElementById('log-exercise-list').classList.toggle('hidden', panelOpen);
+    document.getElementById('exercise-list-gear-btn').classList.toggle('hidden', !panelOpen);
 }
 
 function renderLogExerciseStepContent(category) {
@@ -551,10 +552,17 @@ function renderLogExerciseStepContent(category) {
     const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
     container.innerHTML = exercises.map(ex =>
         `<button class="grid-btn" data-id="${ex.id}">${escapeHtml(ex.name)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-exercise-btn">+ New Exercise</button>`;
+    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-exercise-btn">+ New Exercise</button>`
+        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-exercises-btn">${ICON_GEAR} Edit exercises</button>`;
 
     container.querySelectorAll('.grid-btn[data-id]').forEach(btn => {
         btn.addEventListener('click', () => selectLogExercise(btn.dataset.id));
+    });
+    // Opens this category's exercise manager (rename/move/delete); the
+    // "Done" link in the row above (#exercise-list-gear-btn) closes it.
+    document.getElementById('log-edit-exercises-btn').addEventListener('click', () => {
+        document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
+        syncLogExerciseGridVisibility();
     });
     document.getElementById('log-add-exercise-btn').addEventListener('click', () => {
         const name = prompt('New exercise name:');

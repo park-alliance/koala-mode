@@ -112,8 +112,10 @@ sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
-the plan editor, an active session) use a "<- Back" link plus a plain h2,
-so there's no competing large heading. The underline tabs are only
+the plan editor, an active session) use a "<- Back" link plus a plain h2;
+for a category's exercises and an exercise's log form the two share one
+`.step-nav-row` ("<- Categories  Push", "<- Change exercise  Bench Press")
+instead of stacking. The underline tabs are only
 for switching sub-pages; outlined `.bg-option` chips are for in-page
 filters and options.
 
@@ -123,7 +125,7 @@ filters and options.
 - Workout tab opens on Log Directly, or on Start/Plan Workout if a planned
   workout is in progress (`resumeSessionIfAny()`). An active session
   survives switching to Log Directly and back; only Exit/Finish ends it.
-  A category's exercise list has its own gear next to its title.
+  There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged
   set - "most recent" is by workout date then set number
@@ -136,9 +138,11 @@ filters and options.
   gear needed to add). An "Edit categories" ghost tile (gear icon,
   `#log-edit-categories-btn`) next to "+ New Category" opens a flat
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
-  or move-to there anymore. A gear icon on a category's own exercise list
-  (e.g. under "Legs") is where individual exercises get renamed, deleted,
-  or moved to another category (pencil / arrow+select / x, all on one row
+  or move-to there anymore. An "Edit exercises" ghost tile (`#log-edit-exercises-btn`)
+  next to "+ New Exercise" on a category's own exercise list (e.g. under
+  "Legs") opens the panel where individual exercises get renamed, deleted,
+  or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
+  appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
   per exercise) - `renderExerciseListManagerPanel()` in `app.js`. First-run
   setup wizard (exercise templates by muscle group) auto-shows in the
   category gear panel when a user has zero categories, and now leads with a
