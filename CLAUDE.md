@@ -208,7 +208,9 @@ filters and options.
   chart background to close. On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
-  colors, "x5" above each dot).
+  colors, "x5" above each dot). The mini plot always shows the whole day,
+  every weight; sets outside the current weight filter are faded. All sets
+  day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools

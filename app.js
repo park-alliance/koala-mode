@@ -930,7 +930,7 @@ function repBand(reps) {
 // Mini plot of one day's sets for the tap-a-day panel under the exercise
 // charts: x = set order, y = weight, dot color = rep band, rep count above
 // each dot, the dots joined by a faint line.
-function buildDaySetsMiniPlot(sets) {
+function buildDaySetsMiniPlot(sets, weightFilter = null) {
     const width = 320, height = 112;
     const pad = { top: 18, right: 14, bottom: 18, left: 34 };
     const innerW = width - pad.left - pad.right, innerH = height - pad.top - pad.bottom;
@@ -949,8 +949,10 @@ function buildDaySetsMiniPlot(sets) {
     }
     sets.forEach((l, i) => {
         const x = xFor(i).toFixed(1), y = yFor(l.weight).toFixed(1);
-        svg += `<circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" stroke="#fff" stroke-width="1.2"/>`;
-        svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text>`;
+        // Sets outside the weight filter still show (the day in full), faded.
+        const dim = !matchesWeightFilter(l, weightFilter);
+        svg += `<g${dim ? ' opacity="0.35"' : ''}><circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" stroke="#fff" stroke-width="1.2"/>`;
+        svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
         svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
     });
     return `<svg class="day-mini-plot" viewBox="0 0 ${width} ${height}">${svg}</svg>`;
@@ -958,9 +960,10 @@ function buildDaySetsMiniPlot(sets) {
 
 // Panel body for a tapped day on an exercise chart: date, an optional
 // summary line (e.g. the day's est. 1RM), then the mini plot.
-function daySetsPanelHtml(day, summary = '') {
+// `day` is the unfiltered day; sets outside weightFilter are drawn faded.
+function daySetsPanelHtml(day, summary = '', weightFilter = null) {
     return `<div class="tooltip-date-label">${escapeHtml(formatDate(day.date))}${summary ? ` <span class="tooltip-summary">${escapeHtml(summary)}</span>` : ''}</div>
-        ${buildDaySetsMiniPlot(day.sets)}`;
+        ${buildDaySetsMiniPlot(day.sets, weightFilter)}`;
 }
 
 // Legend under the All sets plot: one colored dot per rep band.
@@ -1001,14 +1004,19 @@ function buildAllSetsChartHTML(days) {
         xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
-    // Alternate days get a faint shaded column (edges halfway to the
-    // neighbouring days) so each day's cluster of dots reads as one group.
+    // Alternate days get a faint shaded column so each day's cluster of
+    // dots reads as one group. Every column is the same width, centered on
+    // its day (as wide as the closest pair of days allows, capped), so
+    // uneven gaps between days - e.g. after a weight filter - don't make
+    // some columns huge and others slivers.
+    let minDx = Infinity;
+    for (let i = 1; i < days.length; i++) minDx = Math.min(minDx, xFor(i) - xFor(i - 1));
+    const bandW = Math.max(4, Math.min(22, minDx === Infinity ? 22 : minDx));
     let bands = '';
     days.forEach((day, i) => {
         if (i % 2 === 1) return;
-        const x = xFor(i);
-        const left = i === 0 ? padding.left : (xFor(i - 1) + x) / 2;
-        const right = i === days.length - 1 ? width - padding.right : (x + xFor(i + 1)) / 2;
+        const left = Math.max(padding.left, xFor(i) - bandW / 2);
+        const right = Math.min(width - padding.right, xFor(i) + bandW / 2);
         bands += `<rect x="${left.toFixed(1)}" y="${padding.top}" width="${Math.max(0, right - left).toFixed(1)}" height="${innerH}" fill="var(--track)" fill-opacity="0.7"/>`;
     });
 
@@ -1050,9 +1058,10 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
         return;
     }
     chartEl.innerHTML = caption + buildAllSetsChartHTML(days);
-    const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+    // Panel shows the whole day (every weight), with filtered-out sets faded.
+    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
-        tooltipHtml: date => daySetsPanelHtml(byDate[date]),
+        tooltipHtml: date => daySetsPanelHtml(byDate[date], '', weightFilter),
     });
 }
 
@@ -1070,11 +1079,11 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         return;
     }
     chartEl.innerHTML = caption + buildTrendChartHTML(points);
-    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId, weightFilter).map(d => [d.date, d]));
+    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         // Summary = the point's own label minus its "Dec 9: " date prefix.
         tooltipHtml: (date, label) => byDate[date]
-            ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
+            ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''), weightFilter)
             : escapeHtml(label || ''),
     });
 }
