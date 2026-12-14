@@ -102,10 +102,11 @@ management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
 No tab shows a page title (the bottom bar already says where you are).
-Workout keeps a `.tab-header` row with the Santa-cap koala (`.koala-mark`,
-the app's logo) on the left and its tab-wide actions on the right (rest
-timer, category gear); Weight & Nutrition and Tools start straight with
-their segmented control. Every tab has a full-width `.subtabs` segmented
+Every tab starts with the same `.tab-header` brand row: the Santa-cap
+koala (`.koala-mark`, the app's logo) plus "Koala Mode" (`.brand`) on the
+left; only Workout has tab-wide actions on the right (rest timer,
+category gear). A koala-only header on Workout and a full-width navy
+header band were previewed and not picked. Every tab has a full-width `.subtabs` segmented
 control (grey track, white raised selected segment) for the tab's
 sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History

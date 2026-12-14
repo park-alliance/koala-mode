@@ -1883,6 +1883,20 @@ input[type="number"]::-webkit-inner-spin-button {
     height: 40px;
 }
 
+/* Shared brand row at the top of every tab: koala + app name. No page
+   titles - the bottom tab bar already says which tab you're on. */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.brand-name {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
 .auth-box .koala-mark {
     display: block;
     width: 72px;
