@@ -1660,25 +1660,33 @@ input, select {
     flex-shrink: 0;
 }
 
-/* Inline edit form that replaces a set row in history. */
+/* Inline edit form that replaces a set row in history - same pieces as
+   the log form: two equal fields, a chip row (effort + Failed), the note,
+   then Delete on the left and Cancel / Save on the right. */
 .history-set-editing {
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 0;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 0;
 }
 
 .history-edit-fields {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
 }
 
 .history-edit-fields label {
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
     font-size: 12px;
+    color: var(--muted);
 }
 
 .history-edit-input {
+    width: 100%;
     -webkit-appearance: none;
     -moz-appearance: textfield;
     margin: 0;
@@ -1690,24 +1698,67 @@ input, select {
     margin: 0;
 }
 
-.history-edit-fields .history-edit-failed {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    padding-bottom: 10px;
-    font-size: 13px;
+.history-edit-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
 }
 
-.history-edit-failed input {
-    width: auto;
+.history-edit-chip {
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 0 4px;
+    min-width: 0;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.history-edit-chip.selected {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    font-weight: 600;
+}
+
+.history-edit-failed-chip.selected {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: transparent;
+}
+
+.history-edit-note {
+    width: 100%;
+    margin: 0;
 }
 
 .history-edit-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.history-edit-actions-right {
+    display: inline-flex;
     align-items: center;
     gap: 16px;
+}
+
+.history-edit-delete {
+    color: var(--danger);
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.history-edit-save {
+    height: 34px;
+    padding: 0 18px;
+    border-radius: 6px;
+    font-size: 14px;
 }
 
 /* ============ TOOLS TAB ============ */
@@ -2356,7 +2407,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .log-actions .log-percent-items {
-    grid-column: 2;
+    grid-column: 2 / -1; /* runs on under Log Set - no need to match the rows below */
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
@@ -2432,9 +2483,9 @@ input:focus, select:focus, textarea:focus {
     height: 20px;
 }
 
-/* Phones: the pill column is narrow, so each % pill is ".9 270" on one
-   line (no " - ", no lb) in slightly smaller text. Stacking ".9" over the
-   weight on two lines was tried and dropped. */
+/* Phones: the % pills run the full width (under Log Set too), so ".9 - 270"
+   fits on one line; only "lb" is dropped. Stacking ".9" over the weight,
+   and a squashed ".9 270" that stopped at the Log Set column, were dropped. */
 @media (max-width: 430px) {
     .log-actions {
         grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -2444,13 +2495,8 @@ input:focus, select:focus, textarea:focus {
         gap: 4px;
     }
     .log-actions .log-percent-chip {
-        gap: 2px;
-        padding: 0 1px;
-        font-size: 11.5px;
-        letter-spacing: -0.2px;
-    }
-    .log-actions .log-percent-pct {
-        font-size: 9.5px;
+        gap: 0;
+        padding: 0 2px;
     }
     .log-actions .log-attr-chips {
         gap: 4px;
@@ -2474,12 +2520,7 @@ input:focus, select:focus, textarea:focus {
     margin-top: 20px;
 }
 
-/* Phones: ".9 270" - the " - " separator goes. */
-@media (max-width: 430px) {
-    .log-percent-sep {
-        display: none;
-    }
-}
+
 
 /* Effort row (Warmup / Working / Max): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
@@ -2524,10 +2565,6 @@ input:focus, select:focus, textarea:focus {
     border-style: dashed;
 }
 
-.history-edit-effort {
-    height: 30px;
-    font-size: 13px;
-}
 
 /* No % of Max row (bodyweight exercises): Effort is the first row. */
 .log-actions #log-percent-row.hidden + #log-effort-row .log-row-label,
@@ -2549,4 +2586,9 @@ input:focus, select:focus, textarea:focus {
 
 .log-actions .log-set-meta-row .log-row-label {
     line-height: 32px;
+}
+
+/* Keep the spaces around "-" in ".9 - 270" (a flex item trims its edges). */
+.log-percent-sep {
+    white-space: pre;
 }

@@ -875,18 +875,25 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
 
 function historySetRowHtml(l, prIds) {
     if (l.id === editingLogId) {
+        // Same pieces as the log form: weight/reps fields, then effort +
+        // Failed as toggle chips, the note, and Delete / Cancel / Save.
+        const effortNow = setEffort(l);
         return `<div class="history-set history-set-editing" data-id="${l.id}">
             <div class="history-edit-fields">
-                <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
+                <label>Weight (lb)<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
                 <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
-                <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
-                <select class="history-edit-effort" data-field="effort" aria-label="Effort"><option value="">Effort -</option>${EFFORT_OPTIONS.map(e =>
-                    `<option value="${e}"${setEffort(l) === e ? ' selected' : ''}>${EFFORT_LABELS[e]}</option>`).join('')}</select>
+            </div>
+            <div class="history-edit-chips">
+                ${EFFORT_OPTIONS.map(e => `<button type="button" class="history-edit-chip${effortNow === e ? ' selected' : ''}" data-effort="${e}">${EFFORT_LABELS[e]}</button>`).join('')}
+                <button type="button" class="history-edit-chip history-edit-failed-chip${l.failed ? ' selected' : ''}" data-failed="1">Failed</button>
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
             <div class="history-edit-actions">
-                <button type="button" class="link-btn history-edit-cancel">Cancel</button>
-                <button type="button" class="small-btn primary-btn history-edit-save">Save</button>
+                <button type="button" class="link-btn history-edit-delete" data-id="${l.id}">Delete set</button>
+                <span class="history-edit-actions-right">
+                    <button type="button" class="link-btn history-edit-cancel">Cancel</button>
+                    <button type="button" class="primary-btn history-edit-save">Save</button>
+                </span>
             </div>
         </div>`;
     }
@@ -902,8 +909,7 @@ function historySetRowHtml(l, prIds) {
     return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
         <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
-            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
-            <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
+            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit or delete" aria-label="Edit or delete">${ICON_PENCIL}</button>
         </span>
     </div>`;
 }
@@ -1136,9 +1142,10 @@ function saveHistoryEdit(row) {
     entry.weight = weightVal !== '' ? parseFloat(weightVal) : null;
     entry.reps = parseFloat(repsVal);
     entry.comment = field('comment').value.trim() || null;
-    if (field('failed').checked) entry.failed = true;
+    if (row.querySelector('.history-edit-failed-chip.selected')) entry.failed = true;
     else delete entry.failed;
-    if (field('effort').value) entry.effort = field('effort').value;
+    const effortChip = row.querySelector('.history-edit-chip.selected[data-effort]');
+    if (effortChip) entry.effort = effortChip.dataset.effort;
     else delete entry.effort;
     saveLogs(logs);
     editingLogId = null;
@@ -1193,8 +1200,18 @@ function initLogHistoryControls() {
         // Cardio history wires its own delete buttons.
         const exercise = getExercises().find(x => x.id === logCurrentExerciseId);
         if (exercise && exercise.category === getCardioCategory()) return;
-        const del = e.target.closest('.danger-btn');
+        const del = e.target.closest('.history-edit-delete');
         if (del) { deleteLogEntry(parseInt(del.dataset.id, 10)); return; }
+        const chip = e.target.closest('.history-edit-chip');
+        if (chip) {
+            // Effort chips: one at a time, tap again to uncheck. Failed: on/off.
+            if (chip.dataset.effort) {
+                const on = !chip.classList.contains('selected');
+                chip.parentElement.querySelectorAll('[data-effort]').forEach(c => c.classList.remove('selected'));
+                chip.classList.toggle('selected', on);
+            } else chip.classList.toggle('selected');
+            return;
+        }
         const edit = e.target.closest('.history-edit-btn');
         if (edit) { editingLogId = parseInt(edit.dataset.id, 10); renderHistorySetList(logCurrentExerciseId); return; }
         const row = e.target.closest('.history-set-editing');
