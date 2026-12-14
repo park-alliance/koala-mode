@@ -134,7 +134,7 @@ filters and options.
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
   the same weight. The set number auto-advances and shows as plain text
-  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
+  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the top right of the action block, level with the "% of Max" label (`.log-actions` grid; a tall Log Set spanning both pill rows was tried and dropped) (`.log-set-meta-row`); tapping it swaps in a small number input
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,

@@ -163,17 +163,9 @@
                             <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="10">
                         </label>
                     </div>
-                    <div id="log-percent-row" class="log-percent-row hidden"></div>
-                    <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
-                    <div class="form-row log-submit-row log-set-meta-row">
-                        <button type="button" class="link-btn set-number-btn" id="log-set-label" title="Change set number">Set 1</button>
-                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="set-number-input hidden" aria-label="Set number">
-                        <div class="date-row" id="log-date-row">
-                            <button type="button" class="icon-btn date-picker-btn" id="log-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
-                            <input type="date" id="log-date" class="visually-hidden-date" required>
-                        </div>
-                        <button type="button" class="link-btn" id="log-comment-toggle">+ Note</button>
-                        <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Failed</button>
+                    <!-- Grid: "% of Max" label + Log Set on top (button top right),
+                         then the % pills, then Set/Today/Note/Failed. -->
+                    <div class="log-actions">
                         <span class="pr-burst-wrap">
                             <button type="submit" class="primary-btn log-set-btn"><svg class="koala-mark koala-in-btn" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>Log Set</button>
                             <span class="pr-burst" id="pr-burst" aria-hidden="true">
@@ -191,6 +183,18 @@
                                 <span class="pr-burst-line" style="transform:rotate(330deg)"><span class="pr-burst-line-inner"></span></span>
                             </span>
                         </span>
+                    <div id="log-percent-row" class="log-percent-row hidden"></div>
+                    <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
+                    <div class="form-row log-submit-row log-set-meta-row">
+                        <button type="button" class="link-btn set-number-btn" id="log-set-label" title="Change set number">Set 1</button>
+                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="set-number-input hidden" aria-label="Set number">
+                        <div class="date-row" id="log-date-row">
+                            <button type="button" class="icon-btn date-picker-btn" id="log-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
+                            <input type="date" id="log-date" class="visually-hidden-date" required>
+                        </div>
+                        <button type="button" class="link-btn" id="log-comment-toggle">+ Note</button>
+                        <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Failed</button>
+                    </div>
                     </div>
                 </form>
 
