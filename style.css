@@ -2392,6 +2392,7 @@ input:focus, select:focus, textarea:focus {
     display: flex;
     align-items: center;
     gap: 5px;
+    justify-content: space-between; /* Set N on the left edge, Failed on the right, lined up with the rows above */
     min-width: 0;
 }
 
@@ -2475,7 +2476,7 @@ input:focus, select:focus, textarea:focus {
     }
 }
 
-/* Effort row (Warmup / Moderate / Max): row 2 of the set-log actions,
+/* Effort row (Warmup / Working / Max): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills, one always selected. */
 .log-effort-chip {
     height: 32px;

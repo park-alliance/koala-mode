@@ -162,17 +162,20 @@ filters and options.
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
 - Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
-  actions, between "% of Max" and "Attributes") with Warmup / Moderate /
+  actions, between "% of Max" and "Attributes") with Warmup / Working /
   Max chips, one always selected, laid out as 3 equal rectangles ending at
-  the Log Set column like the % pills. Stored as an optional `effort` on
-  the log entry (`'warmup'` or `'max'`; absent = Moderate, so old sets read
-  as Moderate - see `setEffort()`). Per set like Failed: it resets to
-  Moderate after each logged set, so a forgotten Warmup can't silently drop
-  working sets. Warmups are excluded from PRs, plots and the 1RM estimate
-  the same way failed sets are (`countsTowardStats()`); Max is only a tag.
-  History shows "Max" / "Warmup" tags and the inline edit has an effort
-  select. A single chip cycling Mod -> Max -> Warmup in the Attributes row
-  was built first and swapped for the separate row.
+  the Log Set column like the % pills (the Attributes chips are spread
+  edge to edge, Set N left and Failed right, to match). Stored as an
+  optional `effort` on the log entry (`'warmup'` or `'max'`; absent =
+  Working, so old sets read as Working - see `setEffort()`). Per set like
+  Failed: it resets to Working after each logged set, so a forgotten
+  Warmup can't silently drop working sets from PRs. Warmups are plotted
+  like any set but excluded from PRs and the recent-best 1RM
+  (`countsTowardStats()`); Max is only a tag. History shows "Max" /
+  "Warmup" tags and the inline edit has an effort select. A single chip
+  cycling Mod -> Max -> Warmup in the Attributes row was built first and
+  swapped for the separate row; the middle chip was "Moderate" before
+  "Working".
 - Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets

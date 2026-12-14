@@ -394,22 +394,21 @@ function weightFilterCaption(weightFilter) {
 }
 
 // Set effort: optional `effort` on a log entry - 'max' or 'warmup', absent
-// = moderate (the default, so old sets read as moderate). Warmups, like
-// failed sets, are logged and shown but never count toward PRs, plots or
-// the 1RM estimate.
+// = Working (the default, so old sets read as Working). Warmups are plotted
+// like any set, but never count toward PRs or the recent-best 1RM.
 const EFFORT_OPTIONS = ['warmup', null, 'max'];
-const EFFORT_LABELS = { warmup: 'Warmup', null: 'Moderate', max: 'Max' };
+const EFFORT_LABELS = { warmup: 'Warmup', null: 'Working', max: 'Max' };
 function setEffort(l) {
     return l.effort === 'max' || l.effort === 'warmup' ? l.effort : null;
 }
-function countsTowardStats(l) {
+function countsTowardStats(l) { // PRs + recent-best 1RM
     return !l.failed && setEffort(l) !== 'warmup';
 }
 
 function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
     const usesWeight = exerciseUsesWeight(exerciseId);
     if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
-    const logs = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.reps != null
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.reps != null
         && matchesWeightFilter(l, weightFilter));
 
     const byDate = {};
@@ -939,7 +938,7 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
 function computeExerciseDaySets(exerciseId, weightFilter = null) {
     const byDate = {};
     getLogs()
-        .filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
+        .filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
         .forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
     return Object.keys(byDate).sort().map(date => ({
         date,
@@ -1285,8 +1284,8 @@ function setLogFailed(on) {
 }
 let logNoteOpenedByFailed = false;
 
-// Effort row (Warmup / Moderate / Max, one always selected). Per set like
-// Failed, back to Moderate after each logged set, so a forgotten Warmup
+// Effort row (Warmup / Working / Max, one always selected). Per set like
+// Failed, back to Working after each logged set, so a forgotten Warmup
 // can't silently drop working sets from PRs and plots.
 let logSetEffort = null;
 function setLogEffort(effort) {
