@@ -101,6 +101,27 @@ tag has `viewport-fit=cover` for that to resolve correctly. Exercise/category
 management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
+Every tab uses the same header pattern: a `.tab-header` row (`.tab-title`
+on the left, tab-wide actions on the right - only Workout has any: the rest
+timer and the category gear), then a full-width `.subtabs` segmented
+control (grey track, white raised selected segment) for the tab's
+sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
+`showWorkoutPane()`), Weight & Nutrition = Log / History
+(`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
+levels inside a sub-page (a category's exercises, an exercise's log form,
+the plan editor, an active session) use a "<- Back" link plus a plain h2,
+so the tab title is the only large heading. The segmented control is only
+for switching sub-pages; purple `.bg-option` chips are for in-page filters
+and options.
+
+- Exercises are always listed A to Z (`byExerciseName()`, applied at
+  render time - the stored array order is unchanged). Categories keep
+  their own order.
+- Workout tab opens on Log Directly, or on Start/Plan Workout if a planned
+  workout is in progress (`resumeSessionIfAny()`). An active session
+  survives switching to Log Directly and back; only Exit/Finish ends it.
+  The header gear only shows on the Log Directly category grid
+  (`syncWorkoutHeaderGear()`); a category's exercise list has its own gear.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged
   set - "most recent" is by workout date then set number
@@ -131,19 +152,24 @@ living on their own tabs.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle
-  plus three weight chips (`historyWeightOptions()`): the weight typed in
+  plus a "Similar weights" row of three chips (`historyWeightOptions()`): the weight typed in
   the log form's weight field, and the nearest logged weight below and
   above it (preferring weights with 2+ sets, falling back to any logged
   weight), each with its set count, plus a second "Most logged" row of up
   to 3 chips for the exercise's most-logged weights by set count
   (`historyCommonWeightOptions()`, skipping any already in the first row).
-  Tap a chip to filter both the set list
-  and the plot to that weight, tap again to clear. Chips update live as
+  Chips are multi-select (`historyWeightSel` is an array): tap several to
+  filter both the set list and the plot to any of those weights, tap again
+  to remove one. Chips update live as
   the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
-  Est. 1RM (default, Epley via `estimateOneRepMax()`) and Heaviest
-  (hidden while the weight filter is on, since it'd be a flat line). Est.
+  Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
+  "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
+  selected, since it'd be a flat line), and All sets
+  (`buildAllSetsChartHTML()`: a dot per set incl. failed, y = weight, dot
+  size = reps, hollow = failed; tap a day for its full set list - a
+  per-day lightest-to-heaviest range bar was previewed and dropped). Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
   set can't inflate the line and hide a real heavy single. Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
@@ -166,7 +192,8 @@ living on their own tabs.
     Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader.
-  - **Plates**: total (incl. bar) top-left with a "Desired weight" box
+  - **Plates**: no instruction text (the tap hints and "tap to add a
+    pair" label were removed as obvious). Total (incl. bar) top-left with a "Desired weight" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
     no separate bar picker. Add-plate buttons are circles sized roughly in
@@ -209,7 +236,7 @@ living on their own tabs.
   Log/History segmented toggle (reusing the `.view-toggle`/`.bg-option`
   chip pattern) splits it into two views instead of one long scroll -
   History was previously always visible below the forms.
-  - **Log**: the weight and nutrition forms, plus a "Today" strip
+  - **Log**: a Bodyweight card (`.bodyweight-log-card`) and the nutrition form, plus a "Today" strip
     (`renderNutritionToday()`) with Calories/Protein/Fat/Carbs progress
     bars against `nutritionGoals` - tap directly on a bar's row to edit
     that target inline (no gear icon/panel for this one). Nutrition
