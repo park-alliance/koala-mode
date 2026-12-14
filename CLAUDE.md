@@ -202,6 +202,13 @@ filters and options.
   checkbox were dropped in favor of the chips.
 - Logged sets can be edited inline from the history list (pencil icon):
   weight, reps, failed, note (`saveHistoryEdit()`).
+- Tapping a chart point opens its detail as a panel UNDER the chart
+  (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
+  dashed guide line at that day (`wireTrendChart()`); tap again or tap the
+  chart background to close. On exercise charts the panel is the date
+  (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
+  sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
+  colors, "x5" above each dot).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools

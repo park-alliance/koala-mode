@@ -302,20 +302,35 @@ function buildTrendChartHTML(points) {
 function wireTrendChart(containerEl, opts = {}) {
     const tooltip = containerEl.querySelector('.trend-tooltip');
     const svg = containerEl.querySelector('svg');
+    // The tapped day's detail opens as a panel UNDER the chart (never on
+    // top of the data), and a faint vertical guide marks the tapped day.
+    const vb = svg.viewBox.baseVal;
+    const guide = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    guide.setAttribute('class', 'trend-guide');
+    // Stop above the date labels along the bottom.
+    guide.setAttribute('y1', '8');
+    guide.setAttribute('y2', String(vb.height - 22));
+    svg.insertBefore(guide, svg.firstChild);
+    let openDate = null;
+    const hide = () => {
+        tooltip.classList.remove('visible');
+        guide.classList.remove('visible');
+        openDate = null;
+    };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
         pt.addEventListener('click', e => {
             e.stopPropagation();
-            tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date) : escapeHtml(pt.dataset.label);
-            tooltip.style.left = pt.dataset.xPct + '%';
-            tooltip.style.top = pt.dataset.yPct + '%';
-            // Near either edge, hang the tooltip inward so it stays on screen.
-            const xPct = parseFloat(pt.dataset.xPct);
-            tooltip.classList.toggle('anchor-left', xPct < 30);
-            tooltip.classList.toggle('anchor-right', xPct > 70);
+            if (openDate === pt.dataset.date) { hide(); return; } // tap again to close
+            openDate = pt.dataset.date;
+            tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date, pt.dataset.label) : escapeHtml(pt.dataset.label);
+            const x = (parseFloat(pt.dataset.xPct) / 100 * vb.width).toFixed(1);
+            guide.setAttribute('x1', x);
+            guide.setAttribute('x2', x);
+            guide.classList.add('visible');
             tooltip.classList.add('visible');
         });
     });
-    svg.addEventListener('click', () => tooltip.classList.remove('visible'));
+    svg.addEventListener('click', hide);
     if (opts.onTooltipClick) {
         tooltip.addEventListener('click', e => opts.onTooltipClick(e, tooltip));
     }
@@ -912,6 +927,42 @@ function repBand(reps) {
     return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
 }
 
+// Mini plot of one day's sets for the tap-a-day panel under the exercise
+// charts: x = set order, y = weight, dot color = rep band, rep count above
+// each dot, the dots joined by a faint line.
+function buildDaySetsMiniPlot(sets) {
+    const width = 320, height = 112;
+    const pad = { top: 18, right: 14, bottom: 18, left: 34 };
+    const innerW = width - pad.left - pad.right, innerH = height - pad.top - pad.bottom;
+    const ws = sets.map(l => l.weight);
+    const minW = Math.min(...ws), maxW = Math.max(...ws);
+    const xFor = i => pad.left + (sets.length === 1 ? innerW / 2 : (i / (sets.length - 1)) * innerW);
+    const yFor = w => maxW === minW ? pad.top + innerH / 2 : pad.top + innerH - ((w - minW) / (maxW - minW)) * innerH;
+    let svg = '';
+    [...new Set([maxW, minW])].forEach(w => {
+        const y = yFor(w).toFixed(1);
+        svg += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="var(--border)" stroke-width="1"/>`;
+        svg += `<text x="${pad.left - 6}" y="${(+y + 3.5).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end">${formatLb(w)}</text>`;
+    });
+    if (sets.length > 1) {
+        svg += `<polyline points="${sets.map((l, i) => `${xFor(i).toFixed(1)},${yFor(l.weight).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent-light)" stroke-opacity="0.6" stroke-width="1.5"/>`;
+    }
+    sets.forEach((l, i) => {
+        const x = xFor(i).toFixed(1), y = yFor(l.weight).toFixed(1);
+        svg += `<circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" stroke="#fff" stroke-width="1.2"/>`;
+        svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text>`;
+        svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
+    });
+    return `<svg class="day-mini-plot" viewBox="0 0 ${width} ${height}">${svg}</svg>`;
+}
+
+// Panel body for a tapped day on an exercise chart: date, an optional
+// summary line (e.g. the day's est. 1RM), then the mini plot.
+function daySetsPanelHtml(day, summary = '') {
+    return `<div class="tooltip-date-label">${escapeHtml(formatDate(day.date))}${summary ? ` <span class="tooltip-summary">${escapeHtml(summary)}</span>` : ''}</div>
+        ${buildDaySetsMiniPlot(day.sets)}`;
+}
+
 // Legend under the All sets plot: one colored dot per rep band.
 function allSetsLegendHtml() {
     return `<div class="all-sets-legend"><span class="all-sets-legend-title">Reps</span>${REP_BANDS.map((lbl, b) =>
@@ -1001,9 +1052,7 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
     chartEl.innerHTML = caption + buildAllSetsChartHTML(days);
     const byDate = Object.fromEntries(days.map(d => [d.date, d]));
     wireTrendChart(chartEl, {
-        tooltipHtml: date => `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>
-            <div class="tooltip-sets">${byDate[date].sets.map(l =>
-                `${l.weight}x${l.reps}`).join(', ')}</div>`,
+        tooltipHtml: date => daySetsPanelHtml(byDate[date]),
     });
 }
 
@@ -1021,7 +1070,13 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         return;
     }
     chartEl.innerHTML = caption + buildTrendChartHTML(points);
-    wireTrendChart(chartEl);
+    const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId, weightFilter).map(d => [d.date, d]));
+    wireTrendChart(chartEl, {
+        // Summary = the point's own label minus its "Dec 9: " date prefix.
+        tooltipHtml: (date, label) => byDate[date]
+            ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
+            : escapeHtml(label || ''),
+    });
 }
 
 function saveHistoryEdit(row) {

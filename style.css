@@ -1339,29 +1339,45 @@ input, select {
 }
 
 .trend-tooltip {
-    position: absolute;
-    transform: translate(-50%, -115%);
-    background: var(--text);
-    color: #fff;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    white-space: nowrap;
-    pointer-events: auto;
+    /* A panel under the chart, not a bubble over it - it never hides
+       the data. wireTrendChart() fills it and draws a guide line. */
+    position: static;
+    margin-top: 6px;
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
     display: none;
-    z-index: 5;
 }
 
 .trend-tooltip.visible {
     display: block;
 }
 
-.trend-tooltip.anchor-left {
-    transform: translate(-12px, -115%);
+.trend-guide {
+    stroke: var(--accent);
+    stroke-opacity: 0.35;
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
+    display: none;
 }
 
-.trend-tooltip.anchor-right {
-    transform: translate(calc(-100% + 12px), -115%);
+.trend-guide.visible {
+    display: inline;
+}
+
+.tooltip-summary {
+    font-weight: normal;
+    color: var(--muted);
+    margin-left: 6px;
+}
+
+.day-mini-plot {
+    display: block;
+    width: 100%;
+    height: auto;
 }
 
 /* "All sets" day tooltip: the day's sets wrap instead of running off screen. */
@@ -1390,8 +1406,8 @@ input, select {
 .tooltip-delete-btn {
     background: none;
     border: none;
-    color: #fff;
-    opacity: 0.7;
+    color: var(--danger);
+    opacity: 0.8;
     cursor: pointer;
     display: inline-flex;
     flex-shrink: 0;
