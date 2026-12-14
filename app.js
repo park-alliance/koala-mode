@@ -205,6 +205,7 @@ function escapeHtml(str) {
 // style matching the gear/timer icons.
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
 // ============ TREND CHARTS (shared by exercise history and bodyweight) ============
@@ -510,13 +511,20 @@ function renderLogCategoryStep() {
     const categories = getCategories();
     container.innerHTML = categories.map(cat =>
         `<button class="grid-btn" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-category-btn">+ New Category</button>`;
+    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-category-btn">+ New Category</button>`
+        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-categories-btn">${ICON_GEAR} Edit categories</button>`;
 
     container.querySelectorAll('.grid-btn[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
     });
     document.getElementById('log-add-category-btn').addEventListener('click', () => {
         addCategoryFromPrompt(prompt('New category name:'));
+    });
+    // Opens the category manager panel (rename/delete); the panel's own
+    // "Done" link (#exercise-manager-gear-btn) closes it again.
+    document.getElementById('log-edit-categories-btn').addEventListener('click', () => {
+        document.getElementById('exercise-manager-panel').classList.remove('hidden');
+        syncLogCategoryGridVisibility();
     });
 
     syncLogCategoryGridVisibility();
@@ -1327,7 +1335,6 @@ function enterSessionMode() {
 
     document.getElementById('log-session-view').classList.remove('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
-    syncWorkoutHeaderGear();
 
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
@@ -1364,15 +1371,8 @@ function showWorkoutPane(pane) {
         document.getElementById('log-plan-picker').classList.remove('hidden');
         renderLogPlanPickerList();
     }
-    syncWorkoutHeaderGear();
 }
 
-// The header gear manages categories, so it only shows on the Log Directly
-// category grid - a category's own exercise list has its own gear.
-function syncWorkoutHeaderGear() {
-    const onCategoryGrid = !document.getElementById('log-step-category').classList.contains('hidden');
-    document.getElementById('exercise-manager-gear-btn').classList.toggle('hidden', !onCategoryGrid);
-}
 
 const SESSION_GEAR_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>`;
 
@@ -1489,10 +1489,6 @@ function initSessionControls() {
     document.querySelectorAll('#workout-subtabs .bg-option').forEach(btn => {
         btn.addEventListener('click', () => showWorkoutPane(btn.dataset.pane));
     });
-    // Any step change inside Log Directly (category grid <-> a category's
-    // exercises <-> an exercise's log form) shows/hides the header gear.
-    new MutationObserver(syncWorkoutHeaderGear)
-        .observe(document.getElementById('log-step-category'), { attributes: true, attributeFilter: ['class'] });
 
     document.getElementById('log-session-exit').addEventListener('click', () => {
         if (confirm('Exit this planned workout? Anything already logged stays saved.')) exitSessionMode();
@@ -3037,7 +3033,8 @@ function initRestTimer() {
 }
 
 // ============ TOOLS TAB ============
-// Two sub-tools: a 1RM calculator/percent chart and a visual plate loader.
+// Three sub-tools: a 1RM calculator/percent chart, a visual plate loader and
+// the rest timer (moved here from the Workout tab).
 // Nothing here is synced - the plate loader's bar/plates are device-local UI
 // state in localStorage (like the rest timer), and the 1RM tool only reads logs.
 
@@ -3056,8 +3053,9 @@ function showTool(tool) {
     document.querySelectorAll('#tools-subtabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.tool === tool));
     document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
+    document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
     if (tool === 'onerm') renderOneRmTool(false);
-    else renderPlateLoader();
+    else if (tool === 'plates') renderPlateLoader();
 }
 
 // ---- 1RM ----

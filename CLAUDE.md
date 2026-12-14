@@ -101,13 +101,12 @@ tag has `viewport-fit=cover` for that to resolve correctly. Exercise/category
 management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
-No tab shows a page title (the bottom bar already says where you are).
-Every tab starts with the same `.tab-header` brand row: just "Koala Mode"
-(`.brand`) on the left - the Santa-cap koala is the app icon and is on the
-sign-in screen, not inside the app pages. Only Workout has a header
-action on the right (the category gear). A koala-only header, koala +
-name, and a full-width navy header band were previewed and not picked.
-Every tab has full-width `.subtabs` underline tabs (selected label and
+No tab has a header row at all - no page title, no app name, no koala
+(the bottom bar already says where you are; the Santa-cap koala is the app
+icon and is on the sign-in screen). Each tab starts straight with its
+sub-page tabs. A page title, a koala-only header, koala + name, "Koala
+Mode" alone, and a full-width navy header band were all previewed and
+dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
 underline in the accent, hairline under the row) for the tab's
 sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
@@ -124,8 +123,7 @@ filters and options.
 - Workout tab opens on Log Directly, or on Start/Plan Workout if a planned
   workout is in progress (`resumeSessionIfAny()`). An active session
   survives switching to Log Directly and back; only Exit/Finish ends it.
-  The header gear only shows on the Log Directly category grid
-  (`syncWorkoutHeaderGear()`); a category's exercise list has its own gear.
+  A category's exercise list has its own gear next to its title.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged
   set - "most recent" is by workout date then set number
@@ -135,8 +133,9 @@ filters and options.
   the same weight.
 - Exercise/category management lives on the Log tab: "+ New Category" /
   "+ New Exercise" ghost tiles are always visible in the plain grids (no
-  gear needed to add). A gear icon next to "Log Directly" reveals a flat
-  category list - rename/delete only (pencil/x icons); no exercise listing
+  gear needed to add). An "Edit categories" ghost tile (gear icon,
+  `#log-edit-categories-btn`) next to "+ New Category" opens a flat
+  category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
   or move-to there anymore. A gear icon on a category's own exercise list
   (e.g. under "Legs") is where individual exercises get renamed, deleted,
   or moved to another category (pencil / arrow+select / x, all on one row
@@ -185,7 +184,8 @@ filters and options.
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools,
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
+  (1RM, Plates, and the rest timer described below),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -227,11 +227,10 @@ filters and options.
   closes any open Log Directly step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log Directly category grid.
-- Rest timer sits in its own right-aligned `.rest-timer-row` under the
-  Workout tab's sub-page tabs (it used to live in the header). Its
-  Start/Pause and reset controls are compact icon-only buttons (not text) so
-  the whole widget reliably fits on one row next to the button on narrow
-  phone widths instead of wrapping. Tapping the current time (when not
+- Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
+  `#tool-timer`): one big centered clock with round Start/Pause and reset
+  icon buttons under it. It used to sit in the Workout tab's header. The
+  timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=
   "numeric"` gives mobile keyboards no ":" or "." key, making M:SS/fractional

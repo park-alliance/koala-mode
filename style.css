@@ -1674,7 +1674,8 @@ input, select {
    not picked. */
 .view-toggle.subtabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 0;
     margin-bottom: 14px;
     border-bottom: 1px solid var(--border);
@@ -1696,14 +1697,6 @@ input, select {
 .subtabs .bg-option.selected {
     color: var(--accent);
     border-bottom-color: var(--accent);
-}
-
-/* Rest timer: its own slim row under the Workout tab's sub-page tabs
-   (not in the header), right-aligned, so the header is just the app name. */
-.rest-timer-row {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 12px;
 }
 
 .tool-number-input {
@@ -1893,21 +1886,6 @@ input[type="number"]::-webkit-inner-spin-button {
     height: 40px;
 }
 
-/* Shared brand row at the top of every tab: the app name (the koala
-   itself is the app icon and on the sign-in screen). No page
-   titles - the bottom tab bar already says which tab you're on. */
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.brand-name {
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-}
-
 .auth-box .koala-mark {
     display: block;
     width: 72px;
@@ -1963,4 +1941,58 @@ input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+/* "Edit categories" tile next to "+ New Category" - opens the category
+   manager (rename/delete) instead of a gear at the top of the page. */
+.edit-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+/* Rest timer as its own Tools sub-page: one big centered clock. */
+#tool-timer #rest-timer {
+    margin: 32px auto 0;
+    padding: 0;
+    gap: 14px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    flex-direction: column;
+    align-items: center;
+}
+
+#tool-timer #rest-timer-label {
+    display: none;
+}
+
+#tool-timer #rest-timer-display {
+    width: auto;
+    font-size: 64px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 12px;
+}
+
+#tool-timer #rest-timer .small-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    font-size: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#tool-timer #rest-timer-toggle {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+#tool-timer .rest-timer-controls {
+    display: flex;
+    gap: 16px;
 }
