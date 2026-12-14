@@ -2203,42 +2203,47 @@ input:focus, select:focus, textarea:focus {
     gap: 3px;
 }
 
-/* % of 1RM chips under the set-log weight field (renderLogPercentRow()). */
+/* "% of Max" row above the Set/Today/Note/Failed row
+   (renderLogPercentRow()): a small label, then compact tappable
+   "1: 300lb  .9: 270lb ..." items that fill the weight field. */
 .log-percent-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     margin: -4px 0 12px;
-    flex-wrap: nowrap;
 }
 
 .log-percent-label {
     font-size: 12px;
     color: var(--muted);
-    white-space: nowrap;
-    margin-right: 2px;
+    margin-bottom: 4px;
+}
+
+.log-percent-items {
+    display: flex;
+    justify-content: space-between;
+    gap: 2px;
 }
 
 .log-percent-chip {
     display: inline-flex;
-    flex: 1 1 0;
-    justify-content: center;
-    min-width: 0;
-    gap: 3px;
-    height: 28px;
-    padding: 0 4px;
-    align-items: center;
-    border: 1px solid var(--border);
-    border-radius: 999px;
+    align-items: baseline;
+    gap: 2px;
+    padding: 4px 6px;
+    margin-left: -6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
     background: transparent;
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
     white-space: nowrap;
     cursor: pointer;
 }
 
+.log-percent-chip:last-child {
+    margin-right: -6px;
+    margin-left: 0;
+}
+
 .log-percent-pct {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
 }
 
