@@ -1564,11 +1564,12 @@ input, select {
     font-variant-numeric: tabular-nums;
 }
 
-/* Second row: the exercise's most-logged weights. */
+/* The one "Weights" row (typed-weight neighbours + most logged, merged),
+   under the list/plot toggle; wraps if there are many. */
 .common-weight-chips {
     align-items: center;
-    justify-content: flex-end;
-    margin: -4px 0 10px;
+    flex-wrap: wrap;
+    margin: 0 0 10px;
 }
 
 .weight-chips-label {
@@ -2027,4 +2028,25 @@ input:focus, select:focus, textarea:focus {
     border-top: 3px solid var(--border);
     padding-top: 16px;
     margin-top: 4px;
+}
+
+/* "Set 3" - plain text that auto-advances; tap to type a different number. */
+.set-number-row {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    margin-bottom: 8px;
+}
+
+.set-number-btn {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: underline dotted var(--muted);
+    text-underline-offset: 4px;
+}
+
+.set-number-input {
+    width: 80px;
+    padding: 6px 8px;
 }

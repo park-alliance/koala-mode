@@ -49,7 +49,7 @@
         <!-- LOG TAB -->
         <section id="tab-log" class="tab-panel active">
             <div class="view-toggle subtabs" id="workout-subtabs">
-                <button type="button" class="bg-option selected" data-pane="log">Log Directly</button>
+                <button type="button" class="bg-option selected" data-pane="log">Log</button>
                 <button type="button" class="bg-option" data-pane="plan">Plan Workout</button>
             </div>
 
@@ -161,16 +161,9 @@
                             <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="10">
                         </label>
                     </div>
-                    <div class="form-row">
-                        <label>Set #</label>
-                        <div class="button-group" id="log-set-picker">
-                            <button type="button" class="bg-option" data-set="1">1</button>
-                            <button type="button" class="bg-option" data-set="2">2</button>
-                            <button type="button" class="bg-option" data-set="3">3</button>
-                            <button type="button" class="bg-option" data-set="4">4</button>
-                            <button type="button" class="bg-option" id="log-set-edit-btn" title="Enter a different number">&#9998;</button>
-                        </div>
-                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="hidden">
+                    <div class="set-number-row">
+                        <button type="button" class="link-btn set-number-btn" id="log-set-label" title="Change set number">Set 1</button>
+                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="set-number-input hidden" aria-label="Set number">
                     </div>
                     <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
                     <div class="form-row log-submit-row">

@@ -795,18 +795,18 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
     document.querySelectorAll('#log-history-toggle .bg-option').forEach(b =>
         b.classList.toggle('selected', b.dataset.view === historyView));
 
-    // Weight chips follow whatever is typed in the weight field above, so
-    // changing the weight you're about to lift updates the choices live.
-    // Tap one to filter to it, tap it again to clear.
-    const chips = document.getElementById('log-history-weight-chips');
-    chips.classList.toggle('hidden', weightOptions.length === 0);
-    chips.innerHTML = '<span class="weight-chips-label">Similar weights</span>' +
-        weightOptions.map(o => weightChipHtml(o, weightFilter)).join('');
-
-    const common = document.getElementById('log-history-common-chips');
-    common.classList.toggle('hidden', logs.length === 0 || commonOptions.length === 0);
-    common.innerHTML = '<span class="weight-chips-label">Most logged</span>' +
-        commonOptions.map(o => weightChipHtml(o, weightFilter)).join('');
+    // One "Weights" row: the weights around whatever is typed in the weight
+    // field (so it updates live as you change it) plus the most-logged
+    // weights, merged, de-duplicated and sorted light to heavy. Used to be
+    // two rows ("Similar weights" / "Most logged"). Tap to filter, again to
+    // clear; several can be on at once.
+    document.getElementById('log-history-weight-chips').classList.add('hidden');
+    const merged = [...weightOptions, ...commonOptions.filter(c => !weightOptions.some(o => o.weight === c.weight))]
+        .sort((a, b) => a.weight - b.weight);
+    const row = document.getElementById('log-history-common-chips');
+    row.classList.toggle('hidden', logs.length === 0 || merged.length === 0);
+    row.innerHTML = '<span class="weight-chips-label">Weights</span>' +
+        merged.map(o => weightChipHtml(o, weightFilter)).join('');
 
     const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && isSingleWeightFilter(weightFilter)));
     document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
@@ -1062,25 +1062,35 @@ function deleteLogEntry(id) {
     renderLogHistory(logCurrentExerciseId);
 }
 
+// The set number auto-advances, so it's shown as plain text ("Set 3");
+// tapping it swaps in a small number input for the rare manual change.
+// (Replaced a 1-4 chip row + pencil.)
 function updateLogSetNumberUI(n) {
-    document.getElementById('log-set-number').value = n;
-    const inRange = n >= 1 && n <= 4;
-    document.getElementById('log-set-picker').classList.toggle('hidden', !inRange);
-    document.getElementById('log-set-number').classList.toggle('hidden', inRange);
-    document.querySelectorAll('#log-set-picker .bg-option[data-set]').forEach(b => {
-        b.classList.toggle('selected', parseInt(b.dataset.set, 10) === n);
-    });
+    const input = document.getElementById('log-set-number');
+    input.value = n;
+    input.classList.add('hidden');
+    const label = document.getElementById('log-set-label');
+    label.textContent = `Set ${n}`;
+    label.classList.remove('hidden');
 }
 
 function initLogSetPicker() {
-    document.querySelectorAll('#log-set-picker .bg-option[data-set]').forEach(btn => {
-        btn.addEventListener('click', () => updateLogSetNumberUI(parseInt(btn.dataset.set, 10)));
+    const input = document.getElementById('log-set-number');
+    const label = document.getElementById('log-set-label');
+    label.addEventListener('click', () => {
+        label.classList.add('hidden');
+        input.classList.remove('hidden');
+        input.focus();
+        input.select();
     });
-    document.getElementById('log-set-edit-btn').addEventListener('click', () => {
-        document.getElementById('log-set-picker').classList.add('hidden');
-        document.getElementById('log-set-number').classList.remove('hidden');
-        document.getElementById('log-set-number').focus();
-    });
+    const commit = () => {
+        const n = parseInt(input.value, 10);
+        if (n >= 1) updateLogSetNumberUI(n);
+        else updateLogSetNumberUI(parseInt(label.textContent.replace(/\D/g, ''), 10) || 1);
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
 }
 
 function collapseLogComment() {
@@ -1355,11 +1365,11 @@ function exitSessionMode() {
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
-// "Log Directly" and "Plan Workout" are the Workout tab's two sub-pages
+// "Log" and "Plan Workout" are the Workout tab's two sub-pages
 // (#workout-subtabs, same segmented control as Tools and Weight & Nutrition).
 // They're never open together: switching to one closes whatever step of the
-// other was showing. Log Directly is the default. An active planned workout
-// lives under Plan Workout and survives a trip to Log Directly - it's
+// other was showing. Log is the default. An active planned workout
+// lives under Plan Workout and survives a trip to Log - it's
 // only ended by Exit/Finish.
 
 function setWorkoutSubtab(pane) {

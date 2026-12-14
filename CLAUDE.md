@@ -108,7 +108,7 @@ sub-page tabs. A page title, a koala-only header, koala + name, "Koala
 Mode" alone, and a full-width navy header band were all previewed and
 dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
 underline in the accent, hairline under the row) for the tab's
-sub-pages: Workout = Log Directly / Plan Workout (`#workout-subtabs`,
+sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
@@ -133,7 +133,10 @@ filters and options.
   (`mostRecentLoggedWeight()`), not by log id, since a backdated entry gets a
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
-  the same weight.
+  the same weight. The set number auto-advances and shows as plain text
+  ("Set 3", `#log-set-label`); tapping it swaps in a small number input
+  (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
+  replaced by this.
 - Exercise/category management lives on the Log tab: "+ New Category" /
   "+ New Exercise" ghost tiles are always visible in the plain grids (no
   gear needed to add). An "Edit categories" ghost tile (gear icon,
@@ -160,12 +163,14 @@ filters and options.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle
-  plus a "Similar weights" row of three chips (`historyWeightOptions()`): the weight typed in
-  the log form's weight field, and the nearest logged weight below and
-  above it (preferring weights with 2+ sets, falling back to any logged
-  weight), each with its set count, plus a second "Most logged" row of up
-  to 3 chips for the exercise's most-logged weights by set count
-  (`historyCommonWeightOptions()`, skipping any already in the first row).
+  plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
+  to heavy) merging two sources: the weight typed in the log form's
+  weight field and the nearest logged weight below and above it
+  (`historyWeightOptions()`, preferring weights with 2+ sets, falling back
+  to any logged weight), plus up to 3 of the exercise's most-logged
+  weights by set count (`historyCommonWeightOptions()`), de-duplicated,
+  each with its set count. These used to be two rows ("Similar weights" /
+  "Most logged").
   Chips are multi-select (`historyWeightSel` is an array): tap several to
   filter both the set list and the plot to any of those weights, tap again
   to remove one. Chips update live as
