@@ -2020,3 +2020,11 @@ input:focus, select:focus, textarea:focus {
     margin-left: auto;
     font-weight: 600;
 }
+
+/* Thick rule between an exercise's log form (and the cardio form) and its
+   history, so the two areas read as separate. */
+.history-divider {
+    border-top: 3px solid var(--border);
+    padding-top: 16px;
+    margin-top: 4px;
+}

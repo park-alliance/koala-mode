@@ -114,8 +114,9 @@ sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
-`.step-nav-row` ("<- Categories  Push", "<- Change exercise  Bench Press")
-instead of stacking. The underline tabs are only
+`.step-nav-row` ("<- Categories  Push", "<- Back  Bench Press")
+instead of stacking. On the set-log page a thick rule (`.history-divider`)
+separates the log form from History. The underline tabs are only
 for switching sub-pages; outlined `.bg-option` chips are for in-page
 filters and options.
 
