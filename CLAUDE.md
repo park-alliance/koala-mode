@@ -194,7 +194,7 @@ and options.
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader.
   - **Plates**: no instruction text (the tap hints and "tap to add a
-    pair" label were removed as obvious). Total (incl. bar) top-left with a "Desired weight" box
+    pair" label were removed as obvious). Total (incl. bar) top-left with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
     no separate bar picker. Add-plate buttons are circles sized roughly in
@@ -237,9 +237,10 @@ and options.
   Log/History segmented toggle (reusing the `.view-toggle`/`.bg-option`
   chip pattern) splits it into two views instead of one long scroll -
   History was previously always visible below the forms.
-  - **Log**: a Bodyweight card (`.bodyweight-log-card`) and the nutrition form, plus a "Today" strip
-    (`renderNutritionToday()`) with Calories/Protein/Fat/Carbs progress
-    bars against `nutritionGoals` - tap directly on a bar's row to edit
+  - **Log**: a one-line Bodyweight row (`.bodyweight-log-card`, no
+    longer an actual card), then a "Today" strip (`renderNutritionToday()`)
+    - Calories full width with a bigger bar, Protein/Fat/Carbs side by
+    side under it - against `nutritionGoals`, then the nutrition form - tap directly on a bar's row to edit
     that target inline (no gear icon/panel for this one). Nutrition
     entries carry an optional `meal` field (Whole Day/Breakfast/Lunch/
     Dinner/Snack chips, default Whole Day = `null`) so more than one entry
@@ -289,15 +290,31 @@ and options.
 
 ## Style
 
-- Grayscale-ish base with purple accent (`#6c5ce7` theme color). "Over
+- Winter theme (Dec 2026): snow-white cool-grey base (`--bg #f3f6f8`),
+  evergreen accent (`--accent #1f6b52`, also the theme color and icon
+  background) and cranberry (`--berry #c8364b`) used sparingly - the
+  koala's Santa cap, PR trophies and half the PR-burst lines. Was purple
+  (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
+  `style.css` notes how to go back. Charts and plates read `var(--accent)`
+  etc. instead of hardcoded hex, so the palette lives in one place. The
+  koala mascot is an inline SVG (`.koala-mark`) next to the Workout title
+  and on the sign-in screen (which also gets a gentle CSS snowfall,
+  `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
+  draws the same cap on the app icon. "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
-  (`#4e3ec9`, a darker shade of the same purple), never red - tried red
+  (`#134a38`, a darker shade of the same green), never red - tried red
   first and it read as an alarming error state rather than "you went a bit
   over," which isn't actually bad. Same reasoning killed an earlier
   red/orange/green multi-segment calorie bar entirely: matching real
   nutrition apps (MyFitnessPal, Cronometer), calories now render as one
   plain bar like every other target, not a special-cased mini dashboard -
   numbers over colors when something needs to convey more than "how full."
+- Few layers: forms, the 1RM tool, the Today strip and the plan list sit
+  straight on the page (no card around them); sections are split by
+  spacing or a hairline, and plan groups are a plain muted label, not a
+  tinted bar. `.primary-btn` is solid accent so each screen's main
+  action (Log Set, Log, Log Nutrition, Start) is the one strong thing;
+  plan rows have one Start button with Edit/Copy as quiet text.
 - Icons are inline monochrome SVGs (`stroke="currentColor"`, no fill), not
   emoji, kept flat/silhouette style throughout. Shared row-action icons
   (`ICON_PENCIL` = rename, `ICON_X` = delete, `ICON_TROPHY` = personal
