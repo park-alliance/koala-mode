@@ -547,13 +547,13 @@ function syncLogCategoryGridVisibility() {
 function renderLogCategoryStep() {
     const container = document.getElementById('log-category-list');
     const categories = getCategories();
-    // One-column plain list (hairlines, chevron), then "+ New" / "Edit"
-    // links under it. Replaced a 2-column tile grid.
+    // One-column plain list (hairlines, chevron), then italic "New" /
+    // "Edit" text links under it (no icons). Replaced a 2-column tile grid.
     container.innerHTML = `<div class="log-list">` + categories.map(cat =>
         `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
     ).join('') + `</div><div class="log-list-links">`
-        + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">+ New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">${ICON_GEAR} Edit</button></div>`;
+        + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`;
 
     container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
@@ -594,8 +594,8 @@ function renderLogExerciseStepContent(category) {
     container.innerHTML = `<div class="log-list">` + exercises.map(ex =>
         `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_CHEVRON}</button>`
     ).join('') + `</div><div class="log-list-links">`
-        + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">+ New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">${ICON_GEAR} Edit</button></div>`;
+        + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">Edit</button></div>`;
 
     container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
         btn.addEventListener('click', () => selectLogExercise(btn.dataset.id));

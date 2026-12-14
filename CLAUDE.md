@@ -146,13 +146,13 @@ filters and options.
   1RM plot itself was tried first and moved here.)
 - The Log tab's category and exercise pickers are a one-column plain list
   (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
-  between, a chevron at the right, no card), followed by small "+ New" and
-  "Edit" (gear) links (`.log-list-links`). This replaced a 2-column tile
+  between, a chevron at the right, no card), followed by small italic "New" and
+  "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
-- Exercise/category management lives on the Log tab: the "+ New" link
+- Exercise/category management lives on the Log tab: the "New" link
   under a list adds a category / exercise (no gear needed to add). The
-  "Edit" link (gear icon, `#log-edit-categories-btn`) under the categories opens a flat
+  "Edit" link (`#log-edit-categories-btn`) under the categories opens a flat
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
   or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)
   under a category's own exercise list (e.g. under

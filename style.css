@@ -2702,6 +2702,7 @@ input:focus, select:focus, textarea:focus {
     color: var(--accent);
     font-size: 14px;
     text-decoration: none;
+    font-style: italic;
 }
 
 .log-list-link svg {
