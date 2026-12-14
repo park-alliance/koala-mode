@@ -899,6 +899,21 @@ function daySetsLabel(day) {
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
+// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is a
+// color (singles in berry so they stand out, then dark to light navy);
+// every dot is the same size. Size-by-reps was tried and was too subtle.
+const REP_BANDS = ['1', '2-4', '5-10', '11+'];
+const REP_BAND_COLORS = ['var(--berry)', 'var(--accent-dark)', 'var(--accent-mid)', 'var(--accent-light)'];
+function repBand(reps) {
+    return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
+}
+
+// Legend under the All sets plot: one colored dot per rep band.
+function allSetsLegendHtml() {
+    return `<div class="all-sets-legend"><span class="all-sets-legend-title">Reps</span>${REP_BANDS.map((lbl, b) =>
+        `<span class="all-sets-legend-item"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="${REP_BAND_COLORS[b]}"/></svg>${lbl}</span>`).join('')}</div>`;
+}
+
 function buildAllSetsChartHTML(days) {
     const width = 360, height = 250;
     const padding = { top: 14, right: 20, bottom: 24, left: 34 };
@@ -909,7 +924,6 @@ function buildAllSetsChartHTML(days) {
     const minW = Math.min(...weights), maxW = Math.max(...weights);
     const range = maxW - minW || 10;
     const scaleMin = minW - range * 0.08, scaleMax = maxW + range * 0.08;
-    const maxReps = Math.max(...days.flatMap(d => d.sets.map(l => l.reps)), 1);
 
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const nums = days.map(d => dayNum(d.date));
@@ -954,9 +968,10 @@ function buildAllSetsChartHTML(days) {
             const k = seen[l.weight] = (seen[l.weight] || 0) + 1;
             // 0, +o, -o, +2o, -2o, ...
             const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
-            const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="var(--accent)" fill-opacity="0.4" stroke="var(--accent)" stroke-width="1"/>`;
+            const b = repBand(l.reps);
+            const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -969,7 +984,7 @@ function buildAllSetsChartHTML(days) {
                 ${bands}${grid}${marks}${hits}${xLabels}
             </svg>
             <div class="trend-tooltip"></div>
-        </div>`;
+        </div>${allSetsLegendHtml()}`;
 }
 
 function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {

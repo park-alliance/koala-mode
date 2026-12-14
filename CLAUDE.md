@@ -185,7 +185,9 @@ filters and options.
   selected, since it'd be a flat line; caption "Heaviest set from
   workout"), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  size = reps; tap a day for its full set list; every other day gets a
+  color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
+  11+ light navy, with a legend under the chart; size-by-reps, size+color
+  and tick-mark versions were previewed and dropped); tap a day for its full set list; every other day gets a
   faint shaded column so each day's dots read as one group - a
   per-day lightest-to-heaviest range bar was previewed and dropped).
   Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
