@@ -137,6 +137,12 @@ filters and options.
   ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
+- Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
+  `renderLogPercentRow()`): "1RM 300" then 25% / 50% / 75% / 100% of the
+  exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field. Hidden
+  for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
+  1RM plot itself was tried first and moved here.)
 - Exercise/category management lives on the Log tab: "+ New Category" /
   "+ New Exercise" ghost tiles are always visible in the plain grids (no
   gear needed to add). An "Edit categories" ghost tile (gear icon,
@@ -181,10 +187,7 @@ filters and options.
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
   Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
-  "Estimated 1 rep max"; its y axis starts at 0 with grid lines at
-  25/50/75/100% of the best e1RM shown - weight on the left, % on the
-  right, via `buildTrendChartHTML(points, { percentOf })` - so it doubles
-  as a working-weight guide; the Tools 1RM trend chart does the same), Heaviest (hidden while exactly one weight is
+  "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
   selected, since it'd be a flat line; caption "Heaviest set from
   workout"; its dots use the same rep-band colors and legend as All sets,
   on a lighter line), and All sets
