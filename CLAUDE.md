@@ -376,7 +376,14 @@ filters and options.
   koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-in-btn`), inside the Log Set button (`.log-set-btn`; it sat at the right of the set-log nav row briefly first) (the sign-in screen also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
-  bottom tab bar were tried and removed. "Over
+  bottom tab bar were tried and removed. A Christmas header now runs
+  across the top of every tab instead (`.xmas-deco` as the first child of
+  `main`): a repeating string of small red / gold / blue / green bulbs
+  (an SVG data-URI tile, `.xmas-lights`) and a dozen faint snowflakes
+  drifting down behind the sub-tabs (`.xmas-snow`, still under reduced
+  motion). No koala in it - koala-only, koala + snow, koala + trees and
+  koala + lights headers were previewed. Remove the div + its CSS block
+  after the season. "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
   (`#11233f`, a darker shade of the same navy), never red - tried red
   first and it read as an alarming error state rather than "you went a bit

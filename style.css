@@ -2721,3 +2721,60 @@ input:focus, select:focus, textarea:focus {
 .subtabs .bg-option {
     flex: 0 0 auto;
 }
+
+/* Christmas header (Dec 2026): a string of lights across the top of every
+   tab and a few faint snowflakes drifting behind the sub-tabs. Purely
+   decorative (#xmas-deco in index.html, pointer-events: none), scrolls
+   away with the page. Snow stands still under reduced motion. Koala-only,
+   koala + snow, koala + trees and koala + lights were previewed; to remove,
+   delete the .xmas-deco div and this block. */
+main {
+    position: relative;
+    padding-top: calc(30px + env(safe-area-inset-top, 0px));
+}
+
+.xmas-deco {
+    position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 64px;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.xmas-lights {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2220%22%20viewBox%3D%220%200%20120%2020%22%3E%3Cpolyline%20points%3D%220%2C5.00%204%2C5.62%208%2C6.22%2012%2C6.76%2016%2C7.23%2020%2C7.60%2024%2C7.85%2028%2C7.98%2032%2C7.98%2036%2C7.85%2040%2C7.60%2044%2C7.23%2048%2C6.76%2052%2C6.22%2056%2C5.62%2060%2C5.00%2064%2C4.38%2068%2C3.78%2072%2C3.24%2076%2C2.77%2080%2C2.40%2084%2C2.15%2088%2C2.02%2092%2C2.02%2096%2C2.15%20100%2C2.40%20104%2C2.77%20108%2C3.24%20112%2C3.78%20116%2C4.38%20120%2C5.00%22%20fill%3D%22none%22%20stroke%3D%22%237a8794%22%20stroke-width%3D%221%22/%3E%3Crect%20x%3D%2213.5%22%20y%3D%226.6%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2215%22%20cy%3D%2212.1%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%23c8364b%22/%3E%3Crect%20x%3D%2243.5%22%20y%3D%226.6%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2245%22%20cy%3D%2212.1%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%23d9a52b%22/%3E%3Crect%20x%3D%2273.5%22%20y%3D%222.4%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2275%22%20cy%3D%227.9%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%235b77a2%22/%3E%3Crect%20x%3D%22103.5%22%20y%3D%222.4%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%22105%22%20cy%3D%227.9%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%233f7a5a%22/%3E%3C/svg%3E") repeat-x 0 0 / 120px 20px;
+}
+
+.xmas-snow span {
+    position: absolute;
+    top: 14px;
+    border-radius: 50%;
+    background: var(--accent-light);
+    opacity: 0;
+    animation-name: xmas-snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+
+@keyframes xmas-snow-fall {
+    0% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 0.8; }
+    85% { opacity: 0.6; }
+    100% { transform: translate(6px, 46px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .xmas-snow span {
+        animation: none;
+        opacity: 0.6;
+        transform: translateY(14px);
+    }
+}
