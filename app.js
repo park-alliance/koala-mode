@@ -206,6 +206,8 @@ function escapeHtml(str) {
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
+// Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
+const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
 // ============ TREND CHARTS (shared by exercise history and bodyweight) ============
@@ -1124,7 +1126,7 @@ function setLogFailed(on) {
     const btn = document.getElementById('log-failed-toggle');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? 'Failed' : 'Mark failed';
+    btn.textContent = 'Failed';
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
     if (on && comment.classList.contains('hidden')) {
@@ -1558,10 +1560,11 @@ function planCardHtml(p, exercises, categoryLabel = '') {
         const ex = exercises.find(e => e.id === id);
         return ex ? ex.name : '(deleted exercise)';
     }).join(', ');
+    const fav = isFavoritePlan(p);
     return `
     <div class="card card-row plan-row">
         <div>
-            <div class="card-title">${escapeHtml(p.name)}${categoryLabel ? ` <span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</div>
+            <div class="card-title"><button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>${escapeHtml(p.name)}${categoryLabel ? ` <span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</div>
             <div class="card-sub">${escapeHtml(names)}</div>
         </div>
         <span>
@@ -1586,6 +1589,9 @@ function wirePlanListActions(container) {
     container.querySelectorAll('[data-copy]').forEach(btn => {
         btn.addEventListener('click', () => copyPlan(btn.dataset.copy));
     });
+    container.querySelectorAll('[data-fav]').forEach(btn => {
+        btn.addEventListener('click', () => toggleFavoritePlan(btn.dataset.fav));
+    });
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
             if (!confirm('Delete this plan? (Your logged history is not affected.)')) return;
@@ -1609,12 +1615,36 @@ function planCategoryLabel(plan, exercises) {
     return cats.length ? cats.join(' + ') : 'Uncategorized';
 }
 
+// Favorite plans: an optional `favorite: true` on the plan object, only
+// present when on, so plans saved before this existed read as not favorite.
+function isFavoritePlan(plan) {
+    return plan.favorite === true;
+}
+
+function toggleFavoritePlan(planId) {
+    // savePlans is a whole-doc overwrite, so write back the full array.
+    const plans = getPlans().map(p => {
+        if (p.id !== planId) return p;
+        const next = { ...p };
+        if (isFavoritePlan(p)) delete next.favorite;
+        else next.favorite = true;
+        return next;
+    });
+    savePlans(plans);
+    renderPlanList();
+}
+
+// "Favorites" chip in the plan toolbar. ANDed with the category chips:
+// Favorites + Push = favorite plans that include a Push exercise.
+let planFilterFavorites = false;
+
 // Live filter for the plan picker: which categories are toggled on. Empty
 // set means no filter - show everything. A plan matches if any of its
 // exercises belong to a selected category (OR, not AND).
 let planFilterCategories = new Set();
 
 function planMatchesFilter(plan, exercises) {
+    if (planFilterFavorites && !isFavoritePlan(plan)) return false;
     if (planFilterCategories.size === 0) return true;
     return plan.exerciseIds.some(id => {
         const ex = exercises.find(e => e.id === id);
@@ -1629,14 +1659,16 @@ function renderPlanFilterChips() {
     [...planFilterCategories].forEach(cat => {
         if (!categories.includes(cat)) planFilterCategories.delete(cat);
     });
-    if (categories.length === 0) {
-        container.innerHTML = '';
-        return;
-    }
-    container.innerHTML = categories.map(cat =>
+    const favChip = `<button type="button" class="bg-option fav-chip${planFilterFavorites ? ' selected' : ''}" data-fav-filter="1">${ICON_STAR}Favorites</button>`;
+    container.innerHTML = favChip + categories.map(cat =>
         `<button type="button" class="bg-option${planFilterCategories.has(cat) ? ' selected' : ''}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
     ).join('');
-    container.querySelectorAll('.bg-option').forEach(btn => {
+    container.querySelector('[data-fav-filter]').addEventListener('click', () => {
+        planFilterFavorites = !planFilterFavorites;
+        renderPlanFilterChips();
+        renderPlanList();
+    });
+    container.querySelectorAll('.bg-option[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => {
             const cat = btn.dataset.cat;
             if (planFilterCategories.has(cat)) planFilterCategories.delete(cat);
@@ -1658,16 +1690,19 @@ function renderPlanList() {
 
     const plans = allPlans.filter(p => planMatchesFilter(p, exercises));
     if (plans.length === 0) {
-        container.innerHTML = '<p class="no-data">No plans match the selected filter.</p>';
+        container.innerHTML = planFilterFavorites && planFilterCategories.size === 0
+            ? '<p class="no-data">No favorites yet. Tap the star on a plan.</p>'
+            : '<p class="no-data">No plans match the selected filter.</p>';
         return;
     }
 
     // One flat list - no group headers. Each plan's category label
     // ("Push", "Push + Legs") sits right after its name instead, and the
     // list is ordered by that label then name so same-category plans stay
-    // together.
+    // together. Favorites come first.
     const labelOf = new Map(plans.map(p => [p.id, planCategoryLabel(p, exercises)]));
     const sorted = [...plans].sort((a, b) =>
+        (isFavoritePlan(b) - isFavoritePlan(a)) ||
         labelOf.get(a.id).localeCompare(labelOf.get(b.id)) || a.name.localeCompare(b.name));
     container.innerHTML = sorted.map(p => planCardHtml(p, exercises, labelOf.get(p.id))).join('');
     wirePlanListActions(container);
@@ -1766,7 +1801,8 @@ function initPlanTab() {
 
         const plans = getPlans();
         const idx = plans.findIndex(p => p.id === planEditorId);
-        const plan = { id: planEditorId || `plan-${Date.now()}`, name, exerciseIds: [...planEditorExerciseIds] };
+        // Spread the existing plan so fields like `favorite` survive an edit.
+        const plan = { ...(idx >= 0 ? plans[idx] : {}), id: planEditorId || `plan-${Date.now()}`, name, exerciseIds: [...planEditorExerciseIds] };
         if (idx >= 0) plans[idx] = plan;
         else plans.push(plan);
         savePlans(plans);
@@ -3273,7 +3309,7 @@ function buildBarSvg() {
         }
         offset += t + 2 * squeeze;
     });
-    svg += `<text x="${width / 2}" y="${cy + 24}" font-size="11" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
+    svg += `<text x="${width / 2}" y="${cy + 20}" font-size="7" fill="var(--accent)" text-anchor="middle" text-decoration="underline">${plateBar ? `${plateBar} lb bar` : 'No bar'}</text>`;
     // Whole bar (shaft, sleeves and its label) is one tap target that cycles
     // the bar weight; plate hit areas are drawn after it so they win.
     svg += `<rect class="bar-hit" x="0" y="${cy - 14}" width="${width}" height="44" fill="transparent"/>`;
@@ -3282,23 +3318,8 @@ function buildBarSvg() {
     return svg;
 }
 
-// [45, 45, 25, 10] -> "45 x2 + 25 + 10"
-function groupPlates(plates) {
-    const counts = [];
-    plates.forEach(p => {
-        const last = counts[counts.length - 1];
-        if (last && last.p === p) last.n++;
-        else counts.push({ p, n: 1 });
-    });
-    return counts.map(c => `${formatLb(c.p)}${c.n > 1 ? ` x${c.n}` : ''}`).join(' + ');
-}
-
 function renderPlateLoader() {
     document.getElementById('plates-total').textContent = `${formatLb(plateTotal())} lb`;
-    const perSide = platesPerSide.reduce((sum, p) => sum + p, 0);
-    document.getElementById('plates-per-side').textContent = platesPerSide.length
-        ? `Per side: ${groupPlates(platesPerSide)} = ${formatLb(perSide)} lb`
-        : (plateBar ? 'Empty bar' : 'No plates');
     document.getElementById('plates-visual').innerHTML = buildBarSvg();
     document.getElementById('plates-clear').disabled = platesPerSide.length === 0;
 }

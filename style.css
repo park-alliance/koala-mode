@@ -1916,8 +1916,8 @@ input[type="number"]::-webkit-inner-spin-button {
     color: var(--accent-text);
 }
 
-/* Koala mascot (wearing a Santa cap for the winter theme), shown next to
-   the Workout title and on the sign-in screen. */
+/* Koala mascot (wearing a Santa cap for the winter theme), shown on the
+   sign-in screen and at the top right of the set-log page. */
 .koala-mark {
     display: block;
     width: 40px;
@@ -2054,6 +2054,14 @@ input:focus, select:focus, textarea:focus {
     font-size: 17px;
 }
 
+.step-nav-row .koala-corner {
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    align-self: center;
+    flex-shrink: 0;
+}
+
 .step-nav-row .step-nav-done {
     margin-left: auto;
     font-weight: 600;
@@ -2067,23 +2075,83 @@ input:focus, select:focus, textarea:focus {
     margin-top: 4px;
 }
 
-/* "Set 3" - plain text that auto-advances; tap to type a different number. */
-.set-number-row {
-    display: flex;
-    align-items: center;
-    min-height: 36px;
-    margin-bottom: 8px;
+/* Set-log meta row: Set N, date, + Note and Failed sit on one line as
+   matching small outlined chips, with Log Set at the right. Set N
+   auto-advances; tap it to type a different number. */
+.log-set-meta-row {
+    gap: 6px;
+    flex-wrap: nowrap;
 }
 
-.set-number-btn {
-    font-size: 14px;
-    font-weight: normal;
+.log-set-meta-row .link-btn,
+.log-set-meta-row .date-picker-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
     color: var(--muted);
-    text-decoration: underline dotted var(--muted);
-    text-underline-offset: 4px;
+    font-size: 13px;
+    font-weight: normal;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.log-set-meta-row .date-picker-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.log-set-meta-row .date-picker-btn.not-today {
+    color: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.log-set-meta-row .failed-toggle.active {
+    color: var(--danger);
+    border-color: var(--danger);
+    font-weight: 600;
 }
 
 .set-number-input {
-    width: 80px;
-    padding: 6px 8px;
+    width: 56px;
+    height: 30px;
+    padding: 0 8px;
+    flex-shrink: 0;
+}
+
+/* Favorite plan star, inline before the plan name. Filled navy when on. */
+.plan-fav-btn {
+    display: inline-flex;
+    vertical-align: -3px;
+    padding: 0 6px 0 0;
+    color: var(--muted);
+}
+
+.plan-fav-btn.fav-on {
+    color: var(--accent);
+}
+
+.plan-fav-btn.fav-on svg,
+.fav-chip.selected svg {
+    fill: currentColor;
+}
+
+.fav-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.fav-chip svg {
+    width: 13px;
+    height: 13px;
+}
+
+#log-comment {
+    margin-bottom: 10px;
 }

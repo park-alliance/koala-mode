@@ -134,7 +134,7 @@ filters and options.
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
   the same weight. The set number auto-advances and shows as plain text
-  ("Set 3", `#log-set-label`); tapping it swaps in a small number input
+  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
 - Exercise/category management lives on the Log tab: "+ New Category" /
@@ -155,7 +155,7 @@ filters and options.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
-- Failed sets: a "Mark failed" link next to "+ Note" in the Log Set row stores
+- Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
   show a "Failed" tag in history but are excluded from PRs
@@ -212,11 +212,12 @@ filters and options.
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
     Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
-    percent row loads that weight in the plate loader.
+    percent row loads that weight in the plate loader. No caption text
+    (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
   - **Plates**: no instruction text (the tap hints and "tap to add a
-    pair" label were removed as obvious). Total (incl. bar) top-left with a "Target lb" box
+    pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
-    (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
+    (`.bar-hit`) (its tiny "45 lb bar" label) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
     no separate bar picker. Add-plate buttons are circles sized roughly in
     proportion to the plate (`PLATE_BUTTON_SIZE`); each tap adds a pair.
     SVG shows the loaded bar (plates heaviest-inside, auto-sorted); tap a
@@ -237,6 +238,11 @@ filters and options.
   the list (OR match: a plan shows if any of its exercises are in a
   selected category) with "+ New Plan" as a ghost chip at the end of the
   same row (`.plan-toolbar`), and Start (solid) / Edit / Copy / Delete per
+  plan. A star before each plan name toggles an optional `favorite: true`
+  on the plan (only stored when on; `isFavoritePlan()`), favorites sort
+  first, and a "Favorites" chip leads the filter row (ANDed with the
+  category chips). The plan editor spreads the existing plan on save so
+  `favorite` survives an edit. Start / Edit / Copy / Delete per
   plan. One flat list, no group headers: each plan's category label (e.g.
   "Push + Legs" for a plan mixing those) sits in small muted text right
   after its name, and the list is sorted by that label then name - see
@@ -318,7 +324,7 @@ filters and options.
   (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
   `style.css` notes how to go back. Charts and plates read `var(--accent)`
   etc. instead of hardcoded hex, so the palette lives in one place. The
-  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen (which also gets a gentle CSS snowfall,
+  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-corner`), at the right end of the set-log page's nav row (the sign-in screen also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
   bottom tab bar were tried and removed. "Over
