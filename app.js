@@ -747,11 +747,11 @@ function renderLogPercentRow(exerciseId) {
     const typed = parseFloat(document.getElementById('log-weight').value);
     // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
     // Row label on the left ("% of Max", lined up with "Attributes" below),
-    // then "90% 270lb" pills.
+    // then "1 - 300lb", ".9 - 270lb" ... pills.
     row.innerHTML = `<span class="log-row-label">% of Max</span><div class="log-percent-items">` +
         ONERM_PERCENTS.map(p => {
             const w = Math.round(oneRm * p / 100 / 5) * 5;
-            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p}%</span>${w}<span class="log-percent-unit">lb</span></button>`;
+            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
 }

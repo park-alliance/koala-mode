@@ -2436,3 +2436,27 @@ input:focus, select:focus, textarea:focus {
         gap: 4px;
     }
 }
+
+/* Even vertical rhythm in the set-log form: 20px from the weight/reps
+   fields to % of Max, 20px to Attributes, 20px to the History rule. */
+.log-actions {
+    row-gap: 0;
+    margin-top: 20px; /* collapses with the fields row's bottom margin */
+}
+
+.log-actions #log-comment {
+    margin-top: 14px;
+}
+
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    margin-top: 20px;
+}
+
+/* Phones: ".9" stacked over "270", so the " - " separator goes. */
+@media (max-width: 430px) {
+    .log-percent-sep {
+        display: none;
+    }
+}
