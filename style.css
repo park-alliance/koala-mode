@@ -2221,10 +2221,12 @@ input:focus, select:focus, textarea:focus {
 
 .log-percent-chip {
     display: inline-flex;
-    align-items: baseline;
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
     gap: 3px;
     height: 28px;
-    padding: 0 8px;
+    padding: 0 4px;
     align-items: center;
     border: 1px solid var(--border);
     border-radius: 999px;

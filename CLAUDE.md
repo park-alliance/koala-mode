@@ -138,7 +138,7 @@ filters and options.
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
-  `renderLogPercentRow()`): "1RM 300" then 25% / 50% / 75% / 100% of the
+  `renderLogPercentRow()`): 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
   Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field. Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
@@ -228,7 +228,7 @@ filters and options.
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
-    Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
+    Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader. No caption text
     (Epley note, "Percent chart" heading, tap hint) - removed as obvious.

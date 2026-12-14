@@ -735,7 +735,7 @@ function triggerPRBurst() {
     burst.classList.add('active');
 }
 
-// "% of 1RM" chips under the set-log weight field: 25/50/75/100% of the
+// "% of 1RM" chips under the set-log weight field: 100/90/80/70/60% of the
 // exercise's recent best estimated 1RM (same source as the Tools 1RM tab,
 // recentBestOneRmSet()), rounded to 5 lb. Tap one to fill the weight field.
 // Hidden for exercises with no weighted sets.
@@ -745,8 +745,9 @@ function renderLogPercentRow(exerciseId) {
     const oneRm = best ? estimateOneRepMax(best.weight, best.reps) : null;
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
-    row.innerHTML = `<span class="log-percent-label">1RM ${Math.round(oneRm / 5) * 5}</span>` +
-        [0.25, 0.5, 0.75, 1].map(f => {
+    // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
+    row.innerHTML = ONERM_PERCENTS.map(p => {
+            const f = p / 100;
             const w = Math.round(oneRm * f / 5) * 5;
             return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}"><span class="log-percent-pct">${f * 100}%</span>${w}</button>`;
         }).join('');
@@ -3210,7 +3211,8 @@ const ONERM_LIFTS = {
     deadlift: { match: /deadlift|\bdl\b/i, preferred: /^(conventional |barbell )?deadlift$/i },
     other: { match: /.*/, preferred: null },
 };
-const ONERM_PERCENTS = [100, 90, 80, 70, 60, 50];
+// Nothing below 60% - lighter than that is warm-up territory, not a working set.
+const ONERM_PERCENTS = [100, 90, 80, 70, 60];
 
 let oneRmLift = 'bench';
 // Last-chosen exercise per lift (null = manual entry), so switching lifts
