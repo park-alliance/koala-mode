@@ -140,7 +140,7 @@ filters and options.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
   `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field. Hidden
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and prefill reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). Pills read "90% 270lb" (lb hidden on phones). Row labels "% of Max" / "Attributes" (`.log-row-label`) sit in one left column; Log Set stays at the right of the Attributes row. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
 - Exercise/category management lives on the Log tab: "+ New Category" /

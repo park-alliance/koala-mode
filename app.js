@@ -746,12 +746,12 @@ function renderLogPercentRow(exerciseId) {
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
     // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
-    // Labeled "% of Max", then compact "1: 300lb  .9: 270lb ..." items.
-    row.innerHTML = `<div class="log-percent-label">% of Max</div><div class="log-percent-items">` +
+    // Row label on the left ("% of Max", lined up with "Attributes" below),
+    // then "90% 270lb" pills.
+    row.innerHTML = `<span class="log-row-label">% of Max</span><div class="log-percent-items">` +
         ONERM_PERCENTS.map(p => {
             const w = Math.round(oneRm * p / 100 / 5) * 5;
-            const key = p === 100 ? '1' : `.${p / 10}`;
-            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}"><span class="log-percent-pct">${key}:</span>${w}lb</button>`;
+            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p}%</span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
 }
@@ -1150,6 +1150,8 @@ function initLogHistoryControls() {
         if (!btn) return;
         const input = document.getElementById('log-weight');
         input.value = btn.dataset.weight;
+        // Reps prefill to what you should get at that % (1 at 100%).
+        document.getElementById('log-reps').value = presetRepsForPercent(parseInt(btn.dataset.pct, 10));
         input.dispatchEvent(new Event('input'));
     });
     // Keep the weight chips in step with the weight being typed.
@@ -1222,10 +1224,23 @@ function initLogSetPicker() {
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
 }
 
+// The Note chip stays visible and toggles: tap it again to close the
+// note field and drop what was typed (backs out of an accidental tap).
 function collapseLogComment() {
     document.getElementById('log-comment').value = '';
     document.getElementById('log-comment').classList.add('hidden');
-    document.getElementById('log-comment-toggle').classList.remove('hidden');
+    const toggle = document.getElementById('log-comment-toggle');
+    toggle.classList.remove('active');
+    toggle.textContent = '+ Note';
+}
+
+function expandLogComment(focus) {
+    const comment = document.getElementById('log-comment');
+    comment.classList.remove('hidden');
+    const toggle = document.getElementById('log-comment-toggle');
+    toggle.classList.add('active');
+    toggle.textContent = 'Note \u00d7';
+    if (focus) comment.focus();
 }
 
 // Failed-set toggle: per set, never carried over to the next set. Turning
@@ -1242,10 +1257,16 @@ function setLogFailed(on) {
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
     if (on && comment.classList.contains('hidden')) {
-        document.getElementById('log-comment-toggle').classList.add('hidden');
-        comment.classList.remove('hidden');
+        expandLogComment(false);
+        logNoteOpenedByFailed = true;
+    } else if (!on && logNoteOpenedByFailed && !comment.value.trim()) {
+        // Tapped Failed by accident: turning it off also closes the empty
+        // note field it opened.
+        collapseLogComment();
     }
+    if (!on) logNoteOpenedByFailed = false;
 }
+let logNoteOpenedByFailed = false;
 
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
@@ -1253,9 +1274,8 @@ function initLogFailedToggle() {
 
 function initLogCommentToggle() {
     document.getElementById('log-comment-toggle').addEventListener('click', () => {
-        document.getElementById('log-comment-toggle').classList.add('hidden');
-        document.getElementById('log-comment').classList.remove('hidden');
-        document.getElementById('log-comment').focus();
+        if (document.getElementById('log-comment').classList.contains('hidden')) expandLogComment(true);
+        else { collapseLogComment(); logNoteOpenedByFailed = false; }
     });
 }
 
@@ -3226,6 +3246,11 @@ function roundToPlate(weight) {
 }
 
 // Reps you could expect at a given % of 1RM - the Epley formula solved for reps.
+// Reps to prefill when a % of max preset is picked (log chips, Tools table).
+function presetRepsForPercent(pct) {
+    return pct >= 100 ? 1 : repsAtPercent(pct);
+}
+
 function repsAtPercent(pct) {
     if (pct >= 100) return 1;
     return Math.max(1, Math.round(30 * (100 / pct - 1)));
@@ -3314,7 +3339,7 @@ function renderOneRmResult() {
     }
     table.innerHTML = `<tr><th>%</th><th>Weight</th><th>Reps</th></tr>` + ONERM_PERCENTS.map(pct => {
         const w = roundToPlate(oneRm * pct / 100);
-        return `<tr data-load="${w}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
+        return `<tr data-load="${w}" data-pct="${pct}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
     }).join('');
 }
 
@@ -3354,6 +3379,7 @@ function initOneRmTool() {
         selectLogExercise(exercise.id);
         const input = document.getElementById('log-weight');
         input.value = weight;
+        document.getElementById('log-reps').value = presetRepsForPercent(parseInt(row.dataset.pct, 10));
         input.dispatchEvent(new Event('input'));
         document.querySelector('main').scrollTop = 0;
     });
