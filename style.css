@@ -1660,25 +1660,33 @@ input, select {
     flex-shrink: 0;
 }
 
-/* Inline edit form that replaces a set row in history. */
+/* Inline edit form that replaces a set row in history - same pieces as
+   the log form: two equal fields, a chip row (effort + Failed), the note,
+   then Delete on the left and Cancel / Save on the right. */
 .history-set-editing {
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 0;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 0;
 }
 
 .history-edit-fields {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
 }
 
 .history-edit-fields label {
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
     font-size: 12px;
+    color: var(--muted);
 }
 
 .history-edit-input {
+    width: 100%;
     -webkit-appearance: none;
     -moz-appearance: textfield;
     margin: 0;
@@ -1690,24 +1698,67 @@ input, select {
     margin: 0;
 }
 
-.history-edit-fields .history-edit-failed {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    padding-bottom: 10px;
-    font-size: 13px;
+.history-edit-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
 }
 
-.history-edit-failed input {
-    width: auto;
+.history-edit-chip {
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 0 4px;
+    min-width: 0;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.history-edit-chip.selected {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    font-weight: 600;
+}
+
+.history-edit-failed-chip.selected {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: transparent;
+}
+
+.history-edit-note {
+    width: 100%;
+    margin: 0;
 }
 
 .history-edit-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.history-edit-actions-right {
+    display: inline-flex;
     align-items: center;
     gap: 16px;
+}
+
+.history-edit-delete {
+    color: var(--danger);
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.history-edit-save {
+    height: 34px;
+    padding: 0 18px;
+    border-radius: 6px;
+    font-size: 14px;
 }
 
 /* ============ TOOLS TAB ============ */
@@ -2356,7 +2407,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .log-actions .log-percent-items {
-    grid-column: 2;
+    grid-column: 2 / -1; /* runs on under Log Set - no need to match the rows below */
+    justify-self: start; /* width set in JS: 5 effort-chip widths, syncEffortRowWidth() */
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
@@ -2432,22 +2484,20 @@ input:focus, select:focus, textarea:focus {
     height: 20px;
 }
 
-/* Phones: the pill column is narrow, so each % pill stacks "90%" over the
-   weight instead of shrinking the text. */
+/* Phones: the % pills run the full width (under Log Set too), so ".9 - 270"
+   fits on one line; only "lb" is dropped. Stacking ".9" over the weight,
+   and a squashed ".9 270" that stopped at the Log Set column, were dropped. */
 @media (max-width: 430px) {
     .log-actions {
         grid-template-columns: 52px minmax(0, 1fr) auto;
         column-gap: 6px;
     }
     .log-actions .log-percent-items {
-        gap: 4px;
+        gap: 5px;
     }
     .log-actions .log-percent-chip {
-        flex-direction: column;
-        height: 38px;
         gap: 0;
         padding: 0 2px;
-        line-height: 1.1;
     }
     .log-actions .log-attr-chips {
         gap: 4px;
@@ -2471,12 +2521,7 @@ input:focus, select:focus, textarea:focus {
     margin-top: 20px;
 }
 
-/* Phones: ".9" stacked over "270", so the " - " separator goes. */
-@media (max-width: 430px) {
-    .log-percent-sep {
-        display: none;
-    }
-}
+
 
 /* Effort row (Warmup / Working / Max): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
@@ -2521,10 +2566,6 @@ input:focus, select:focus, textarea:focus {
     border-style: dashed;
 }
 
-.history-edit-effort {
-    height: 30px;
-    font-size: 13px;
-}
 
 /* No % of Max row (bodyweight exercises): Effort is the first row. */
 .log-actions #log-percent-row.hidden + #log-effort-row .log-row-label,
@@ -2534,4 +2575,232 @@ input:focus, select:focus, textarea:focus {
 
 .effort-badge.effort-working {
     color: var(--muted);
+}
+
+/* Attributes row: Log Set (36px) is bottom-aligned with the 32px chips
+   instead of centered, so it only sticks up, not down. */
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    align-self: end;
+}
+
+.log-actions .log-set-meta-row .log-row-label {
+    line-height: 32px;
+}
+
+/* Keep the spaces around "-" in ".9 - 270" (a flex item trims its edges). */
+.log-percent-sep {
+    white-space: pre;
+}
+
+/* Date buttons: the real <input type="date"> is laid invisibly over the
+   button (initDatePickerButtons()), so tapping it opens the native picker
+   directly - iOS Safari ignores showPicker() on a hidden input. */
+.date-picker-wrap {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.date-picker-wrap .date-overlay-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    clip: auto;
+    overflow: hidden;
+    opacity: 0.011;
+    z-index: 1;
+    cursor: pointer;
+    font-size: 16px; /* no iOS zoom on focus */
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    color: transparent;
+}
+
+.date-picker-wrap .date-overlay-input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* Preview / blocked showPicker(): show the field itself in place. */
+.date-picker-wrap .date-overlay-input.date-fallback-input {
+    position: static;
+    opacity: 1;
+    color: inherit;
+    width: auto;
+    height: 32px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    -webkit-appearance: auto;
+    appearance: auto;
+}
+
+.date-picker-wrap .date-fallback-input ~ .date-picker-btn,
+.date-picker-wrap .date-picker-btn:has(~ .date-fallback-input) {
+    display: none;
+}
+
+/* Log tab category / exercise pickers: one-column plain list on the page
+   (no card), hairlines between rows, a chevron at the right, then small
+   "+ New" / "Edit" links. Replaced a 2-column tile grid; a grouped card,
+   stacked row cards and a list with last-set detail were previewed. */
+/* No top line: the tabs' hairline (or the nav row) already sits above. */
+.log-list {
+    margin-top: -6px;
+}
+
+.log-list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 44px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.log-list-row:active {
+    background: var(--accent-tint);
+}
+
+.log-list-chev {
+    color: var(--muted);
+    opacity: 0.7;
+    flex-shrink: 0;
+}
+
+.log-list-links {
+    display: flex;
+    gap: 20px;
+    margin-top: 12px;
+}
+
+.log-list-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 2px;
+    color: var(--accent);
+    font-size: 14px;
+    text-decoration: none;
+    font-style: italic;
+}
+
+.log-list-link svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* Sub-page tabs: left-aligned at their own width instead of splitting the
+   row into equal halves. */
+.view-toggle.subtabs {
+    display: flex;
+    gap: 24px;
+    justify-content: flex-start;
+}
+
+.subtabs .bg-option {
+    flex: 0 0 auto;
+}
+
+/* Christmas header (Dec 2026): a string of lights across the top of every
+   tab and a few faint snowflakes drifting behind the sub-tabs. Purely
+   decorative (#xmas-deco in index.html, pointer-events: none), scrolls
+   away with the page. Snow stands still under reduced motion. Koala-only,
+   koala + snow, koala + trees and koala + lights were previewed; to remove,
+   delete the .xmas-deco div and this block. */
+main {
+    position: relative;
+    padding-top: calc(30px + env(safe-area-inset-top, 0px));
+}
+
+.xmas-deco {
+    position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 64px;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.xmas-lights {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 20px;
+    background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22120%22%20height%3D%2220%22%20viewBox%3D%220%200%20120%2020%22%3E%3Cpolyline%20points%3D%220%2C5.00%204%2C5.62%208%2C6.22%2012%2C6.76%2016%2C7.23%2020%2C7.60%2024%2C7.85%2028%2C7.98%2032%2C7.98%2036%2C7.85%2040%2C7.60%2044%2C7.23%2048%2C6.76%2052%2C6.22%2056%2C5.62%2060%2C5.00%2064%2C4.38%2068%2C3.78%2072%2C3.24%2076%2C2.77%2080%2C2.40%2084%2C2.15%2088%2C2.02%2092%2C2.02%2096%2C2.15%20100%2C2.40%20104%2C2.77%20108%2C3.24%20112%2C3.78%20116%2C4.38%20120%2C5.00%22%20fill%3D%22none%22%20stroke%3D%22%237a8794%22%20stroke-width%3D%221%22/%3E%3Crect%20x%3D%2213.5%22%20y%3D%226.6%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2215%22%20cy%3D%2212.1%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%23c8364b%22/%3E%3Crect%20x%3D%2243.5%22%20y%3D%226.6%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2245%22%20cy%3D%2212.1%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%23d9a52b%22/%3E%3Crect%20x%3D%2273.5%22%20y%3D%222.4%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%2275%22%20cy%3D%227.9%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%235b77a2%22/%3E%3Crect%20x%3D%22103.5%22%20y%3D%222.4%22%20width%3D%223%22%20height%3D%222.4%22%20fill%3D%22%237a8794%22/%3E%3Cellipse%20cx%3D%22105%22%20cy%3D%227.9%22%20rx%3D%222.6%22%20ry%3D%223.8%22%20fill%3D%22%233f7a5a%22/%3E%3C/svg%3E") repeat-x 0 0 / 120px 20px;
+}
+
+.xmas-snow span {
+    position: absolute;
+    top: 14px;
+    border-radius: 50%;
+    background: var(--accent-light);
+    opacity: 0;
+    animation-name: xmas-snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+
+@keyframes xmas-snow-fall {
+    0% { transform: translate(0, 0); opacity: 0; }
+    15% { opacity: 0.8; }
+    85% { opacity: 0.6; }
+    100% { transform: translate(6px, 46px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .xmas-snow span {
+        animation: none;
+        opacity: 0.6;
+        transform: translateY(14px);
+    }
+}
+
+/* Inline "New" field under a Log list (showInlineNewField()). */
+.log-new-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.log-new-row input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    font-size: 16px;
+}
+
+.log-new-row .primary-btn {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 6px;
+}
+
+.log-new-row .log-new-cancel {
+    font-style: italic;
 }

@@ -205,6 +205,7 @@ function escapeHtml(str) {
 // style matching the gear/timer icons.
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
 const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
@@ -538,6 +539,31 @@ function addCategoryFromPrompt(name) {
     refreshCategoryDependents();
 }
 
+// "New" under a Log list: the New / Edit links swap for a name field with
+// Add / Cancel right there (replaced a prompt() pop-up). Enter adds,
+// Escape cancels; adding re-renders the list, which brings the links back.
+function showInlineNewField(linksEl, placeholder, onAdd) {
+    linksEl.classList.add('hidden');
+    const row = document.createElement('form');
+    row.className = 'log-new-row';
+    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" maxlength="60" autocomplete="off">`
+        + `<button type="submit" class="primary-btn">Add</button>`
+        + `<button type="button" class="link-btn log-new-cancel">Cancel</button>`;
+    linksEl.after(row);
+    const input = row.querySelector('input');
+    const close = () => { row.remove(); linksEl.classList.remove('hidden'); };
+    row.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) { input.focus(); return; }
+        close();
+        onAdd(name);
+    });
+    row.querySelector('.log-new-cancel').addEventListener('click', close);
+    input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    input.focus();
+}
+
 function syncLogCategoryGridVisibility() {
     const panelOpen = !document.getElementById('exercise-manager-panel').classList.contains('hidden');
     document.getElementById('log-category-list').classList.toggle('hidden', panelOpen);
@@ -546,17 +572,19 @@ function syncLogCategoryGridVisibility() {
 function renderLogCategoryStep() {
     const container = document.getElementById('log-category-list');
     const categories = getCategories();
-    container.innerHTML = categories.map(cat =>
-        `<button class="grid-btn" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-category-btn">+ New Category</button>`
-        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-categories-btn">${ICON_GEAR} Edit categories</button>`;
+    // One-column plain list (hairlines, chevron), then italic "New" /
+    // "Edit" text links under it (no icons). Replaced a 2-column tile grid.
+    container.innerHTML = `<div class="log-list">` + categories.map(cat =>
+        `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
+    ).join('') + `</div><div class="log-list-links">`
+        + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`;
 
-    container.querySelectorAll('.grid-btn[data-cat]').forEach(btn => {
+    container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
     });
-    document.getElementById('log-add-category-btn').addEventListener('click', () => {
-        addCategoryFromPrompt(prompt('New category name:'));
-    });
+    document.getElementById('log-add-category-btn').addEventListener('click', e =>
+        showInlineNewField(e.currentTarget.parentElement, 'Category name', name => addCategoryFromPrompt(name)));
     // Opens the category manager panel (rename/delete); the panel's own
     // "Done" link (#exercise-manager-gear-btn) closes it again.
     document.getElementById('log-edit-categories-btn').addEventListener('click', () => {
@@ -587,12 +615,13 @@ function renderLogExerciseStepContent(category) {
 
     const container = document.getElementById('log-exercise-list');
     const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
-    container.innerHTML = exercises.map(ex =>
-        `<button class="grid-btn" data-id="${ex.id}">${escapeHtml(ex.name)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-exercise-btn">+ New Exercise</button>`
-        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-exercises-btn">${ICON_GEAR} Edit exercises</button>`;
+    container.innerHTML = `<div class="log-list">` + exercises.map(ex =>
+        `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_CHEVRON}</button>`
+    ).join('') + `</div><div class="log-list-links">`
+        + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">Edit</button></div>`;
 
-    container.querySelectorAll('.grid-btn[data-id]').forEach(btn => {
+    container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
         btn.addEventListener('click', () => selectLogExercise(btn.dataset.id));
     });
     // Opens this category's exercise manager (rename/move/delete); the
@@ -601,10 +630,8 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', () => {
-        const name = prompt('New exercise name:');
-        if (name && name.trim()) addExercise(category, name.trim());
-    });
+    document.getElementById('log-add-exercise-btn').addEventListener('click', e =>
+        showInlineNewField(e.currentTarget.parentElement, 'Exercise name', name => addExercise(category, name)));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();
@@ -767,6 +794,7 @@ function renderLogPercentRow(exerciseId) {
             return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
+    if (window.syncLogChipWidths) window.syncLogChipWidths();
 }
 
 function renderLogHistory(exerciseId) {
@@ -875,18 +903,25 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
 
 function historySetRowHtml(l, prIds) {
     if (l.id === editingLogId) {
+        // Same pieces as the log form: weight/reps fields, then effort +
+        // Failed as toggle chips, the note, and Delete / Cancel / Save.
+        const effortNow = setEffort(l);
         return `<div class="history-set history-set-editing" data-id="${l.id}">
             <div class="history-edit-fields">
-                <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
+                <label>Weight (lb)<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
                 <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
-                <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
-                <select class="history-edit-effort" data-field="effort" aria-label="Effort"><option value="">Effort -</option>${EFFORT_OPTIONS.map(e =>
-                    `<option value="${e}"${setEffort(l) === e ? ' selected' : ''}>${EFFORT_LABELS[e]}</option>`).join('')}</select>
+            </div>
+            <div class="history-edit-chips">
+                ${EFFORT_OPTIONS.map(e => `<button type="button" class="history-edit-chip${effortNow === e ? ' selected' : ''}" data-effort="${e}">${EFFORT_LABELS[e]}</button>`).join('')}
+                <button type="button" class="history-edit-chip history-edit-failed-chip${l.failed ? ' selected' : ''}" data-failed="1">Failed</button>
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
             <div class="history-edit-actions">
-                <button type="button" class="link-btn history-edit-cancel">Cancel</button>
-                <button type="button" class="small-btn primary-btn history-edit-save">Save</button>
+                <button type="button" class="link-btn history-edit-delete" data-id="${l.id}">Delete set</button>
+                <span class="history-edit-actions-right">
+                    <button type="button" class="link-btn history-edit-cancel">Cancel</button>
+                    <button type="button" class="primary-btn history-edit-save">Save</button>
+                </span>
             </div>
         </div>`;
     }
@@ -902,8 +937,7 @@ function historySetRowHtml(l, prIds) {
     return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
         <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
-            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
-            <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
+            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit or delete" aria-label="Edit or delete">${ICON_PENCIL}</button>
         </span>
     </div>`;
 }
@@ -1136,9 +1170,10 @@ function saveHistoryEdit(row) {
     entry.weight = weightVal !== '' ? parseFloat(weightVal) : null;
     entry.reps = parseFloat(repsVal);
     entry.comment = field('comment').value.trim() || null;
-    if (field('failed').checked) entry.failed = true;
+    if (row.querySelector('.history-edit-failed-chip.selected')) entry.failed = true;
     else delete entry.failed;
-    if (field('effort').value) entry.effort = field('effort').value;
+    const effortChip = row.querySelector('.history-edit-chip.selected[data-effort]');
+    if (effortChip) entry.effort = effortChip.dataset.effort;
     else delete entry.effort;
     saveLogs(logs);
     editingLogId = null;
@@ -1193,8 +1228,18 @@ function initLogHistoryControls() {
         // Cardio history wires its own delete buttons.
         const exercise = getExercises().find(x => x.id === logCurrentExerciseId);
         if (exercise && exercise.category === getCardioCategory()) return;
-        const del = e.target.closest('.danger-btn');
+        const del = e.target.closest('.history-edit-delete');
         if (del) { deleteLogEntry(parseInt(del.dataset.id, 10)); return; }
+        const chip = e.target.closest('.history-edit-chip');
+        if (chip) {
+            // Effort chips: one at a time, tap again to uncheck. Failed: on/off.
+            if (chip.dataset.effort) {
+                const on = !chip.classList.contains('selected');
+                chip.parentElement.querySelectorAll('[data-effort]').forEach(c => c.classList.remove('selected'));
+                chip.classList.toggle('selected', on);
+            } else chip.classList.toggle('selected');
+            return;
+        }
         const edit = e.target.closest('.history-edit-btn');
         if (edit) { editingLogId = parseInt(edit.dataset.id, 10); renderHistorySetList(logCurrentExerciseId); return; }
         const row = e.target.closest('.history-set-editing');
@@ -1325,11 +1370,26 @@ function initLogFailedToggle() {
     // Effort row spans exactly the Attributes chips (Set N left edge to
     // Failed right edge), which change width with the date label.
     const attrChips = document.querySelector('.log-attr-chips');
+    // The % of Max chips are the same size as the effort chips, the row
+    // just carrying on for two more to the right - shrunk only as far as
+    // needed when five don't fit (narrow phones).
+    const logActions = document.querySelector('.log-actions');
+    const CHIP_GAP = 5;
     const syncEffortRowWidth = () => {
-        const w = attrChips.getBoundingClientRect().width;
-        if (w > 0) document.querySelector('.log-effort-items').style.width = `${w}px`;
+        const a = attrChips.getBoundingClientRect();
+        if (a.width <= 0) return;
+        document.querySelector('.log-effort-items').style.width = `${a.width}px`;
+        const avail = logActions.getBoundingClientRect().right - a.left;
+        const chipW = Math.min((a.width - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        const pct = document.querySelector('.log-actions .log-percent-items');
+        if (pct) pct.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
     };
-    if (window.ResizeObserver) new ResizeObserver(syncEffortRowWidth).observe(attrChips);
+    window.syncLogChipWidths = syncEffortRowWidth; // re-run after the % row re-renders
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncEffortRowWidth);
+        ro.observe(attrChips);
+        ro.observe(logActions);
+    }
     document.getElementById('log-effort-row').addEventListener('click', e => {
         const chip = e.target.closest('.log-effort-chip');
         if (!chip) return;
@@ -3392,7 +3452,14 @@ function renderOneRmTool(prefill) {
     if (points.length >= 2) {
         const chartEl = document.getElementById('onerm-trend-chart');
         chartEl.innerHTML = buildTrendChartHTML(points);
-        wireTrendChart(chartEl);
+        // Tap a point: that day's sets for the exercise, same panel and mini
+        // plot as the Workout tab's history chart.
+        const byDate = Object.fromEntries(computeExerciseDaySets(selectedId).map(d => [d.date, d]));
+        wireTrendChart(chartEl, {
+            tooltipHtml: (date, label) => byDate[date]
+                ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
+                : escapeHtml(label || ''),
+        });
     }
 }
 
@@ -3639,24 +3706,28 @@ function initDatePickerButtons() {
     document.querySelectorAll('.date-picker-btn').forEach(btn => {
         const input = btn.nextElementSibling;
         btn.insertAdjacentHTML('beforeend', '<span class="date-picker-label"></span>');
-        btn.addEventListener('click', () => {
-            // showPicker() throws in some contexts (e.g. a cross-origin
-            // iframe like the preview page, or older browsers). Fall back to
-            // showing the native date field itself until a date is picked.
+        // The real date input sits invisibly on top of the button, so a tap
+        // lands on the input itself and opens the native picker. iOS Safari
+        // ignores a hidden input's showPicker(), which is why the button did
+        // nothing on iPhones.
+        const wrap = document.createElement('span');
+        wrap.className = 'date-picker-wrap';
+        btn.parentNode.insertBefore(wrap, btn);
+        wrap.append(btn, input);
+        input.classList.add('date-overlay-input');
+        btn.tabIndex = -1;
+        input.addEventListener('click', () => {
+            // Desktop Chrome only opens the picker from its own icon, so
+            // ask for it explicitly; harmless where the tap already opened it.
             try {
-                if (!input.showPicker) throw new Error('no showPicker');
-                input.showPicker();
+                if (input.showPicker) input.showPicker();
             } catch (err) {
-                input.classList.remove('visually-hidden-date');
+                // Blocked (e.g. the preview's cross-origin iframe): show the
+                // field itself until a date is picked.
                 input.classList.add('date-fallback-input');
-                input.focus();
             }
         });
-        const restore = () => {
-            if (!input.classList.contains('date-fallback-input')) return;
-            input.classList.remove('date-fallback-input');
-            input.classList.add('visually-hidden-date');
-        };
+        const restore = () => input.classList.remove('date-fallback-input');
         input.addEventListener('change', restore);
         input.addEventListener('blur', restore);
         input.addEventListener('change', () => syncDateLabel(input));

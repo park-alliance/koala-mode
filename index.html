@@ -46,6 +46,9 @@
     <div id="app-shell" class="hidden">
 
     <main>
+        <!-- Christmas header: a string of lights across the top and a few
+             faint snowflakes drifting behind the sub-tabs. -->
+        <div class="xmas-deco" aria-hidden="true"><div class="xmas-lights"></div><div class="xmas-snow"><span style="left:4%;animation-delay:-0s;animation-duration:7s;width:4.0px;height:4.0px"></span><span style="left:12%;animation-delay:-2.5s;animation-duration:9s;width:3.0px;height:3.0px"></span><span style="left:21%;animation-delay:-5s;animation-duration:8s;width:4.4px;height:4.4px"></span><span style="left:30%;animation-delay:-1s;animation-duration:10s;width:3.2px;height:3.2px"></span><span style="left:39%;animation-delay:-6.5s;animation-duration:7.5s;width:4.0px;height:4.0px"></span><span style="left:48%;animation-delay:-3s;animation-duration:9.5s;width:2.8px;height:2.8px"></span><span style="left:57%;animation-delay:-0.5s;animation-duration:8.5s;width:3.6px;height:3.6px"></span><span style="left:66%;animation-delay:-4.5s;animation-duration:7s;width:4.4px;height:4.4px"></span><span style="left:75%;animation-delay:-2s;animation-duration:10s;width:3.0px;height:3.0px"></span><span style="left:84%;animation-delay:-6s;animation-duration:8s;width:3.6px;height:3.6px"></span><span style="left:92%;animation-delay:-1.5s;animation-duration:9s;width:4.0px;height:4.0px"></span><span style="left:97%;animation-delay:-5.5s;animation-duration:7.5s;width:2.8px;height:2.8px"></span></div></div>
         <!-- LOG TAB -->
         <section id="tab-log" class="tab-panel active">
             <div class="view-toggle subtabs" id="workout-subtabs">
@@ -135,7 +138,7 @@
                     <button type="button" class="link-btn sign-out-link" id="sign-out-btn-1">Sign Out</button>
                 </div>
 
-                <div id="log-category-list" class="button-grid"></div>
+                <div id="log-category-list"></div>
             </div>
 
             <div id="log-step-exercise" class="hidden">
@@ -145,7 +148,7 @@
                     <button type="button" class="back-btn step-nav-done hidden" id="exercise-list-gear-btn">Done</button>
                 </div>
                 <div id="exercise-list-manager-panel" class="hidden"></div>
-                <div id="log-exercise-list" class="button-grid"></div>
+                <div id="log-exercise-list"></div>
             </div>
 
             <div id="log-step-detail" class="hidden">

@@ -106,8 +106,9 @@ No tab has a header row at all - no page title, no app name, no koala
 icon and is on the sign-in screen). Each tab starts straight with its
 sub-page tabs. A page title, a koala-only header, koala + name, "Koala
 Mode" alone, and a full-width navy header band were all previewed and
-dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
-underline in the accent, hairline under the row) for the tab's
+dropped. Every tab has `.subtabs` underline tabs (selected label and underline in
+the accent, hairline under the row; left-aligned at their own width with a
+24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
@@ -140,16 +141,23 @@ filters and options.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
   `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9" stacks over "270", no lb). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills stop at the Log Set column, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals; on phones each % pill stacks "90%" over the weight. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the Effort chips, the row just carrying on for two more chips to the right (under the Log Set column; `syncEffortRowWidth()` sets the width, shrinking the chips only as far as needed when five don't fit - on a ~390px phone they come out a few px narrower than the effort chips). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
-- Exercise/category management lives on the Log tab: "+ New Category" /
-  "+ New Exercise" ghost tiles are always visible in the plain grids (no
-  gear needed to add). An "Edit categories" ghost tile (gear icon,
-  `#log-edit-categories-btn`) next to "+ New Category" opens a flat
+- The Log tab's category and exercise pickers are a one-column plain list
+  (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
+  between, a chevron at the right, no card), followed by small italic "New" and
+  "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
+  grid; a grouped card list, stacked row cards, a list with last-set detail
+  and left-aligned tile text were previewed and not picked.
+- Exercise/category management lives on the Log tab: the "New" link
+  under a list swaps the links for an inline name field with Add / Cancel
+  (`showInlineNewField()`; a `prompt()` pop-up was used before and is
+  blocked in the preview iframe). The
+  "Edit" link (`#log-edit-categories-btn`) under the categories opens a flat
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
-  or move-to there anymore. An "Edit exercises" ghost tile (`#log-edit-exercises-btn`)
-  next to "+ New Exercise" on a category's own exercise list (e.g. under
+  or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)
+  under a category's own exercise list (e.g. under
   "Legs") opens the panel where individual exercises get renamed, deleted,
   or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
   appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
@@ -224,8 +232,12 @@ filters and options.
   weight `<select>` dropdown were tried and dropped as not useful; a "last
   3 sessions" box above the log form and a single "Only <weight>"
   checkbox were dropped in favor of the chips.
-- Logged sets can be edited inline from the history list (pencil icon):
-  weight, reps, failed, note (`saveHistoryEdit()`).
+- Logged sets can be edited inline from the history list (pencil icon, the
+  only icon on a row - there's no separate delete x anymore):
+  `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
+  as two equal fields, a chip row Warmup / Working / Max / Failed (effort
+  is one-at-a-time with tap-again-to-uncheck, Failed on/off), the note,
+  then "Delete set" (red text, left) and Cancel / Save (right).
 - Tapping a chart point opens its detail as a panel UNDER the chart
   (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
   dashed guide line at that day (`wireTrendChart()`); tap again or tap the
@@ -247,7 +259,7 @@ filters and options.
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
     Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
-    with approximate reps), and the exercise's e1RM trend chart. Tapping a
+    with approximate reps), and the exercise's e1RM trend chart (tapping a point opens the same day panel + mini plot of every set that day as the Workout history charts). Tapping a
     percent row jumps to that exercise's set log on the Workout tab with
     the weight filled in (it used to load the plate loader; with "Enter
     manually" selected there's no exercise, so it still loads Plates). No caption text
@@ -343,7 +355,7 @@ filters and options.
   the third is re-added on every render of
   `renderExerciseListManagerPanel()` since that panel's innerHTML is fully
   replaced each time.
-- Date picker buttons call `showPicker()`; where that's blocked (e.g. the preview runs in a cross-origin iframe) they fall back to showing the native date field until a date is picked (`.date-fallback-input`).
+- Date picker buttons: `initDatePickerButtons()` wraps each button + its `<input type="date">` in a `.date-picker-wrap` and lays the input invisibly over the button (`.date-overlay-input`, opacity 0.011, 16px font), so a tap lands on the real input and opens the native picker. Calling `showPicker()` on a hidden input from the button's click did nothing on iPhones (iOS Safari) and was replaced. The input's click still calls `showPicker()` for desktop Chrome; where that's blocked (the preview's cross-origin iframe) the field shows in place until a date is picked (`.date-fallback-input`).
 - Every date picker button shows the selected date next to its calendar
   icon ("Today", "Yesterday", "Dec 9"), accent-colored when it isn't today
   (`syncDateLabel()`; set dates in code via `setDateValue()` so the label
@@ -366,7 +378,14 @@ filters and options.
   koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen and, small (`.koala-in-btn`), inside the Log Set button (`.log-set-btn`; it sat at the right of the set-log nav row briefly first) (the sign-in screen also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
-  bottom tab bar were tried and removed. "Over
+  bottom tab bar were tried and removed. A Christmas header now runs
+  across the top of every tab instead (`.xmas-deco` as the first child of
+  `main`): a repeating string of small red / gold / blue / green bulbs
+  (an SVG data-URI tile, `.xmas-lights`) and a dozen faint snowflakes
+  drifting down behind the sub-tabs (`.xmas-snow`, still under reduced
+  motion). No koala in it - koala-only, koala + snow, koala + trees and
+  koala + lights headers were previewed. Remove the div + its CSS block
+  after the season. "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
   (`#11233f`, a darker shade of the same navy), never red - tried red
   first and it read as an alarming error state rather than "you went a bit
