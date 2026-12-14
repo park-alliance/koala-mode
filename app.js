@@ -265,11 +265,15 @@ function buildTrendChartHTML(points) {
     });
 
     let dotsHtml = '';
+    let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
         dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--accent)" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
-        if (p.sublabel && points.length <= 15) {
-            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
+        // Tiny rep-count labels ("x3") above points, only while they have
+        // room (Heaviest / Most reps; Est. 1RM sets none).
+        if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
+            lastLabelX = x;
+            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
 
@@ -393,7 +397,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            sublabel = setText(best).replace(' x ', 'x');
+            // No point labels on the Est. 1RM line - tap a point for its set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
@@ -926,6 +930,17 @@ function buildAllSetsChartHTML(days) {
         xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
+    // Alternate days get a faint shaded column (edges halfway to the
+    // neighbouring days) so each day's cluster of dots reads as one group.
+    let bands = '';
+    days.forEach((day, i) => {
+        if (i % 2 === 1) return;
+        const x = xFor(i);
+        const left = i === 0 ? padding.left : (xFor(i - 1) + x) / 2;
+        const right = i === days.length - 1 ? width - padding.right : (x + xFor(i + 1)) / 2;
+        bands += `<rect x="${left.toFixed(1)}" y="${padding.top}" width="${Math.max(0, right - left).toFixed(1)}" height="${innerH}" fill="var(--track)" fill-opacity="0.7"/>`;
+    });
+
     let marks = '', hits = '';
     days.forEach((day, i) => {
         const x = xFor(i);
@@ -949,7 +964,7 @@ function buildAllSetsChartHTML(days) {
     return `
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-                ${grid}${marks}${hits}${xLabels}
+                ${bands}${grid}${marks}${hits}${xLabels}
             </svg>
             <div class="trend-tooltip"></div>
         </div>`;

@@ -185,8 +185,12 @@ filters and options.
   selected, since it'd be a flat line; caption "Heaviest set from
   workout"), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  size = reps; tap a day for its full set list - a
-  per-day lightest-to-heaviest range bar was previewed and dropped). Est.
+  size = reps; tap a day for its full set list; every other day gets a
+  faint shaded column so each day's dots read as one group - a
+  per-day lightest-to-heaviest range bar was previewed and dropped).
+  Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
+  ("x3", 8px) above each point while there are 20 or fewer points,
+  skipping any that would overlap the previous label. Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
   set can't inflate the line and hide a real heavy single. Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
