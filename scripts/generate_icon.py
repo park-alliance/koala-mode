@@ -2,7 +2,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ACCENT = (108, 92, 231)  # #6c5ce7
+ACCENT = (31, 107, 82)  # #1f6b52 (winter pine)
+CAP_RED = (200, 54, 75)  # #c8364b (cranberry)
 WHITE = (255, 255, 255)
 KOALA_GREY = (158, 157, 170)
 INNER_EAR = (224, 222, 233)
@@ -16,7 +17,11 @@ def make_icon(size):
     corner = round(size * 0.22)
     draw.rounded_rectangle([0, 0, size - 1, size - 1], radius=corner, fill=ACCENT)
 
-    cx, cy = size / 2, size * 0.53
+    # A few snowflakes in the top-left corner (winter theme)
+    for fx, fy, fr in ((0.12, 0.14, 0.018), (0.22, 0.07, 0.012), (0.07, 0.30, 0.012), (0.88, 0.88, 0.014), (0.78, 0.94, 0.010)):
+        draw.ellipse([(fx - fr) * size, (fy - fr) * size, (fx + fr) * size, (fy + fr) * size], fill=(235, 242, 240))
+
+    cx, cy = size / 2, size * 0.57
 
     # Big round side ears - the defining koala trait
     ear_r = size * 0.24
@@ -50,6 +55,33 @@ def make_icon(size):
         radius=nose_h / 2,
         fill=DARK,
     )
+
+    # Santa cap (winter theme): red cap drooping to the right over the top
+    # of the head, white fur brim across the forehead, white pompom.
+    u = size / 64  # same 64-unit layout as the in-app SVG mascot
+    hx, hy = cx - 32 * u, cy - 40 * u  # SVG origin mapped onto this head
+    def pt(x, y):
+        return (hx + x * u, hy + y * u)
+    cap = [pt(18, 28)]
+    # rough bezier sampling of the cap's curved top edge
+    def bez(p0, p1, p2, p3, n=24):
+        out = []
+        for i in range(1, n + 1):
+            t = i / n
+            x = (1-t)**3*p0[0] + 3*(1-t)**2*t*p1[0] + 3*(1-t)*t*t*p2[0] + t**3*p3[0]
+            y = (1-t)**3*p0[1] + 3*(1-t)**2*t*p1[1] + 3*(1-t)*t*t*p2[1] + t**3*p3[1]
+            out.append(pt(x, y))
+        return out
+    cap += bez((18, 28), (19, 15), (30, 7), (42, 9))
+    cap += bez((42, 9), (50, 10.5), (55, 16), (56, 23))
+    cap += [pt(46, 28)]
+    draw.polygon(cap, fill=CAP_RED)
+    x0, y0 = pt(15.5, 25)
+    x1, y1 = pt(48.5, 32)
+    draw.rounded_rectangle([x0, y0, x1, y1], radius=3.5 * u, fill=WHITE, outline=(205, 212, 218), width=max(1, round(0.7 * u)))
+    px, py = pt(56, 24)
+    r = 4 * u
+    draw.ellipse([px - r, py - r, px + r, py + r], fill=WHITE, outline=(205, 212, 218), width=max(1, round(0.7 * u)))
 
     return img
 

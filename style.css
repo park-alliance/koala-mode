@@ -1,16 +1,25 @@
 :root {
-    --bg: #f7f7f9;
+    /* Winter theme: snow-white base, evergreen accent, cranberry used
+       sparingly (Santa cap, PR trophies/burst). To go back to the old
+       purple, restore --accent #6c5ce7 / --accent-dark #4e3ec9 /
+       --accent-tint #f1efff and the greys from git history. */
+    --bg: #f3f6f8;
     --card-bg: #ffffff;
-    --text: #222;
-    --muted: #6b6b76;
-    --border: #e7e7ec;
-    --accent: #6c5ce7;
-    --accent-dark: #4e3ec9;
-    --accent-tint: #f1efff;
+    --text: #1b2530;
+    --muted: #63707c;
+    --border: #dfe6eb;
+    --track: #e3e9ed;
+    --accent: #1f6b52;
+    --accent-dark: #134a38;
+    --accent-tint: #e5f1ec;
+    --accent-mid: #5f9c85;
+    --accent-light: #a3c9ba;
     --accent-text: #ffffff;
+    --berry: #c8364b;
+    --berry-tint: #fbeaed;
     --danger: #e0554e;
     --danger-tint: #fdf0ef;
-    --shadow: 0 1px 3px rgba(20, 20, 40, 0.06);
+    --shadow: 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
 * {
@@ -210,18 +219,15 @@ body {
     gap: 8px;
 }
 
-/* Bodyweight entry: its own compact card at the top of the Log view. */
+/* Bodyweight entry: one compact row at the top of the Log view. */
 .bodyweight-log-card {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 10px 12px 10px 16px;
+    padding-bottom: 16px;
     margin-bottom: 16px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
+    border-bottom: 1px solid var(--border);
 }
 
 .bodyweight-log-label {
@@ -230,8 +236,11 @@ body {
 
 .bodyweight-log-card .header-weight-log {
     padding: 0;
+    margin: 0;
     border: none;
+    background: none;
     box-shadow: none;
+    gap: 8px;
 }
 
 .header-weight-log {
@@ -264,12 +273,12 @@ body {
 }
 
 .header-weight-input {
-    width: 72px;
-    padding: 6px 8px;
-    font-size: 14px;
+    width: 84px;
+    padding: 8px 10px;
+    font-size: 15px;
 }
 
-.header-weight-btn {
+.primary-btn.header-weight-btn {
     padding: 7px 14px;
     font-size: 13px;
 }
@@ -565,7 +574,6 @@ h3 {
     background: var(--card-bg);
     border: 1px solid var(--border);
     border-radius: 10px;
-    box-shadow: var(--shadow);
     font-size: 15px;
     cursor: pointer;
     text-align: center;
@@ -587,9 +595,9 @@ h3 {
 }
 
 .primary-btn {
-    background: var(--accent-tint);
-    color: var(--accent);
-    border: 1px solid var(--accent-tint);
+    background: var(--accent);
+    color: var(--accent-text);
+    border: 1px solid var(--accent);
     padding: 12px 18px;
     border-radius: 8px;
     font-size: 15px;
@@ -623,13 +631,10 @@ h3 {
     border: 1px solid var(--danger-tint);
 }
 
+/* Forms sit straight on the page: no card around them. The inputs
+   already have their own boxes, so a card was one layer too many. */
 form {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    padding: 14px;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
 }
 
 .form-row {
@@ -686,25 +691,51 @@ form {
 }
 
 .nutrition-today {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    padding: 14px;
+    padding-bottom: 16px;
     margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Calories is the number that matters most, so it gets the full width
+   and a bigger bar; the three macros share one row underneath. */
+#nutrition-today-bars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px 12px;
+}
+
+#nutrition-today-bars .nutrition-goal-row {
+    margin-bottom: 0;
+}
+
+#nutrition-today-bars .nutrition-goal-row[data-key="calorieTarget"] {
+    grid-column: 1 / -1;
+}
+
+#nutrition-today-bars .nutrition-goal-row:not([data-key="calorieTarget"]) .nutrition-goal-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+}
+
+#nutrition-today-bars .nutrition-goal-row:not([data-key="calorieTarget"]) .nutrition-goal-label > span:last-child {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.nutrition-goal-row[data-key="calorieTarget"] .nutrition-goal-label {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.nutrition-goal-row[data-key="calorieTarget"] .nutrition-goal-track {
+    height: 12px;
+    border-radius: 6px;
 }
 
 .nutrition-today h3 {
     margin: 0 0 12px;
-}
-
-.nutrition-targets-label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    color: var(--muted);
-    margin: 0 0 8px;
 }
 
 .nutrition-goal-row {
@@ -865,6 +896,10 @@ form {
     opacity: 0;
 }
 
+.pr-burst-line:nth-child(even) .pr-burst-line-inner {
+    background: var(--berry);
+}
+
 .pr-burst.active .pr-burst-line-inner {
     animation: pr-burst-fly 0.7s ease-out;
 }
@@ -916,8 +951,8 @@ input, select, textarea {
 }
 
 input::placeholder, textarea::placeholder {
-    color: #999;
-    -webkit-text-fill-color: #999;
+    color: #9aa5ae;
+    -webkit-text-fill-color: #9aa5ae;
 }
 
 input, select {
@@ -942,12 +977,8 @@ input, select {
 }
 
 .card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    padding: 12px 14px;
-    margin-bottom: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
 }
 
 .card-row {
@@ -973,29 +1004,25 @@ input, select {
 }
 
 .category-block {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    margin-bottom: 12px;
-    overflow: hidden;
+    margin-bottom: 18px;
 }
 
+/* Plain section label (tap to collapse) - no tinted bar or box. */
 .category-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 14px;
-    background: var(--accent-tint);
+    padding: 4px 0;
     cursor: pointer;
 }
 
 .category-header-title {
-    font-weight: bold;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
 }
 
 .category-body {
-    padding: 10px 14px;
     display: none;
 }
 
@@ -1010,7 +1037,7 @@ input, select {
     align-items: center;
     gap: 6px;
     padding: 8px 0;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--border);
 }
 
 .exercise-row > span:first-child {
@@ -1064,7 +1091,7 @@ input, select {
     justify-content: space-between;
     align-items: center;
     padding: 6px 0;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--border);
     font-size: 14px;
 }
 
@@ -1072,7 +1099,7 @@ input, select {
     display: inline-flex;
     vertical-align: -2px;
     margin-left: 6px;
-    color: var(--accent);
+    color: var(--berry);
 }
 
 .history-date-group {
@@ -1253,7 +1280,7 @@ input, select {
     align-items: center;
     gap: 8px;
     padding: 8px 0;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--border);
 }
 
 .plan-exercise-row:last-child {
@@ -1633,12 +1660,7 @@ input, select {
 
 /* ============ TOOLS TAB ============ */
 .tool-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-    padding: 14px;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
 }
 
 /* Sub-page switcher used under every tab's header (Log Directly / Start/Plan
@@ -1653,7 +1675,7 @@ input, select {
     padding: 3px;
     margin-bottom: 16px;
     border-radius: 10px;
-    background: #e4e4ea;
+    background: var(--track);
 }
 
 .subtabs .bg-option,
@@ -1687,9 +1709,9 @@ input, select {
 
 .onerm-result {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 12px;
 }
 
 .onerm-result-label {
@@ -1698,7 +1720,8 @@ input, select {
 }
 
 .onerm-result-value {
-    font-size: 28px;
+    font-size: 44px;
+    line-height: 1.1;
     font-weight: bold;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
@@ -1830,4 +1853,90 @@ input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
+}
+
+/* Saved plans: Start is the one obvious action per row; Edit/Copy are
+   quiet text actions next to it. */
+.plan-row > span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.plan-action {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.plan-row .primary-btn.small-btn {
+    padding: 7px 14px;
+}
+
+/* Koala mascot (wearing a Santa cap for the winter theme), shown next to
+   the Workout title and on the sign-in screen. */
+.koala-mark {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    vertical-align: -5px;
+    margin-right: 6px;
+}
+
+.auth-box .koala-mark {
+    display: block;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 8px;
+}
+
+/* Gentle snowfall on the sign-in screen only - the app itself stays calm. */
+#auth-screen {
+    position: relative;
+    overflow: hidden;
+    background: var(--accent);
+}
+
+.auth-snow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle at 30px 40px, #fff 2px, transparent 2.5px),
+        radial-gradient(circle at 110px 150px, #fff 3px, transparent 3.5px),
+        radial-gradient(circle at 190px 70px, #fff 1.5px, transparent 2px),
+        radial-gradient(circle at 250px 190px, #fff 2.5px, transparent 3px),
+        radial-gradient(circle at 320px 20px, #fff 2px, transparent 2.5px),
+        radial-gradient(circle at 60px 230px, #fff 1.5px, transparent 2px);
+    background-size: 360px 260px;
+    animation: auth-snow-fall 16s linear infinite;
+    opacity: 0.85;
+}
+
+@keyframes auth-snow-fall {
+    from { background-position: 0 0; }
+    to { background-position: 60px 260px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-snow { animation: none; }
+}
+
+#auth-screen .auth-box {
+    position: relative;
+}
+
+/* Secondary sign-in option: outlined, so Sign In stays the main action. */
+#google-signin-btn {
+    background: var(--card-bg);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+/* Focus ring in the theme color instead of the browser's black outline. */
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-tint);
 }

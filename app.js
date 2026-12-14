@@ -212,8 +212,10 @@ const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
 // hundreds (a single exercise's full history), so this renders instantly.
 
 function buildTrendChartHTML(points) {
-    const width = 600, height = 220;
-    const padding = { top: 24, right: 16, bottom: 28, left: 40 };
+    // viewBox roughly matches the on-phone width, so 11px labels render at
+    // about 11px instead of being shrunk to ~6px.
+    const width = 360, height = 230;
+    const padding = { top: 20, right: 20, bottom: 24, left: 34 };
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
@@ -238,8 +240,8 @@ function buildTrendChartHTML(points) {
     let gridHtml = '';
     gridVals.forEach(v => {
         const y = yFor(v);
-        gridHtml += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="#e5e5e5" stroke-width="1"/>`;
-        gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#888" text-anchor="end">${Math.round(v)}</text>`;
+        gridHtml += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
+        gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="11" fill="var(--muted)" text-anchor="end">${Math.round(v)}</text>`;
     });
 
     // Date labels at the first and last points, plus whichever point sits
@@ -258,15 +260,15 @@ function buildTrendChartHTML(points) {
     labelIdxs.forEach(i => {
         const x = xFor(i);
         const [, m, d] = points[i].date.split('-');
-        xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="10" fill="#888" text-anchor="middle">${m}/${d}</text>`;
+        xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
     let dotsHtml = '';
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#6c5ce7" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--accent)" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         if (p.sublabel && points.length <= 15) {
-            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="9" fill="#888" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
+            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
 
@@ -274,7 +276,7 @@ function buildTrendChartHTML(points) {
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
-                <polyline points="${linePoints}" fill="none" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="${linePoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 ${dotsHtml}
                 ${xLabelsHtml}
             </svg>
@@ -876,8 +878,8 @@ function daySetsLabel(day) {
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
 function buildAllSetsChartHTML(days) {
-    const width = 600, height = 240;
-    const padding = { top: 16, right: 16, bottom: 28, left: 40 };
+    const width = 360, height = 250;
+    const padding = { top: 14, right: 20, bottom: 24, left: 34 };
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
@@ -898,14 +900,14 @@ function buildAllSetsChartHTML(days) {
     let grid = '';
     [maxW, (minW + maxW) / 2, minW].forEach(v => {
         const y = yFor(v);
-        grid += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="#e5e5e5" stroke-width="1"/>`;
-        grid += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="#888" text-anchor="end">${Math.round(v)}</text>`;
+        grid += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
+        grid += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="11" fill="var(--muted)" text-anchor="end">${Math.round(v)}</text>`;
     });
     const labelIdxs = [...new Set([0, Math.round((days.length - 1) / 2), days.length - 1])];
     let xLabels = '';
     labelIdxs.forEach(i => {
         const [, m, d] = days[i].date.split('-');
-        xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="10" fill="#888" text-anchor="middle">${m}/${d}</text>`;
+        xLabels += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
     let marks = '', hits = '';
@@ -921,7 +923,7 @@ function buildAllSetsChartHTML(days) {
             const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
             const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="var(--accent)" fill-opacity="0.4" stroke="var(--accent)" stroke-width="1"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -1530,15 +1532,15 @@ function planCardHtml(p, exercises) {
         return ex ? ex.name : '(deleted exercise)';
     }).join(', ');
     return `
-    <div class="card card-row">
+    <div class="card card-row plan-row">
         <div>
             <div class="card-title">${escapeHtml(p.name)}</div>
             <div class="card-sub">${escapeHtml(names)}</div>
         </div>
         <span>
-            <button type="button" class="small-btn" data-start="${p.id}">Start</button>
-            <button type="button" class="small-btn" data-edit="${p.id}">Edit</button>
-            <button type="button" class="small-btn" data-copy="${p.id}">Copy</button>
+            <button type="button" class="small-btn primary-btn" data-start="${p.id}">Start</button>
+            <button type="button" class="link-btn plan-action" data-edit="${p.id}">Edit</button>
+            <button type="button" class="link-btn plan-action" data-copy="${p.id}">Copy</button>
             <button type="button" class="icon-btn danger-btn" data-delete="${p.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
         </span>
     </div>`;
@@ -2336,7 +2338,6 @@ function renderNutritionToday() {
     };
 
     document.getElementById('nutrition-today-bars').innerHTML = `
-        <div class="nutrition-targets-label">Targets</div>
         ${nutritionGoalBarHtml('calorieTarget', 'Calories', consumed.calories, calorieTarget, calorieTarget, calText, calOver)}
         ${goalRow('protein', 'Protein', `${Math.round(consumed.protein)} / ${goals.protein}g`)}
         ${goalRow('fat', 'Fat', `${Math.round(consumed.fat)} / ${goals.fat}g`)}
@@ -3256,7 +3257,7 @@ function buildBarSvg() {
     platesPerSide.forEach((p, idx) => {
         const [h, t0] = PLATE_DRAW[p];
         const t = t0 * squeeze;
-        const fill = p >= 25 ? 'var(--accent)' : p >= 10 ? '#8f84ee' : '#b9b2f5';
+        const fill = p >= 25 ? 'var(--accent)' : p >= 10 ? 'var(--accent-mid)' : 'var(--accent-light)';
         const leftX = collarX - 4 - offset - t;
         const rightX = width - collarX + 4 + offset;
         svg += `<rect x="${leftX.toFixed(1)}" y="${cy - h / 2}" width="${t.toFixed(1)}" height="${h}" rx="2" fill="${fill}"/>`;

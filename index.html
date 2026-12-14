@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css">
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#6c5ce7">
+    <meta name="theme-color" content="#1f6b52">
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,8 +18,10 @@
 <body>
     <!-- AUTH GATE -->
     <div id="auth-screen">
+        <div class="auth-snow" aria-hidden="true"></div>
         <div class="auth-box">
-            <h1>🐨 Koala Mode</h1>
+            <svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>
+            <h1>Koala Mode</h1>
             <div id="auth-error" class="auth-error hidden"></div>
             <form id="auth-form">
                 <div class="form-row">
@@ -47,7 +49,7 @@
         <!-- LOG TAB -->
         <section id="tab-log" class="tab-panel active">
             <div class="tab-header">
-                <h2 class="tab-title">Workout</h2>
+                <h2 class="tab-title"><svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>Workout</h2>
                 <div class="tab-header-actions">
                     <div id="rest-timer">
                         <span id="rest-timer-label" aria-label="Rest timer" title="Rest timer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
@@ -121,9 +123,8 @@
                     <div id="setup-wizard" class="hidden">
                         <div class="setup-welcome">
                             <h2 class="setup-welcome-title">Welcome to Koala Mode</h2>
-                            <p class="card-sub">You're just getting started - this quick setup wizard configures your categories and exercises so you can start logging right away.</p>
+                            <p class="card-sub">Pick a template to set up your categories and exercises. Everything starts checked: uncheck what you don't want. You can add, rename or remove anything later.</p>
                         </div>
-                        <p class="card-sub">Pick a starting template to quickly set up your categories and exercises. Everything is pre-checked: uncheck anything you don't want, and you can always add, rename, or remove things later.</p>
 
                         <div id="setup-template-choice">
                             <div class="setup-profile-question">
@@ -286,6 +287,10 @@
                         <button type="submit" class="primary-btn header-weight-btn">Log</button>
                     </form>
                 </div>
+                <div id="nutrition-today" class="nutrition-today">
+                    <h3>Today</h3>
+                    <div id="nutrition-today-bars"></div>
+                </div>
                 <form id="log-nutrition-form" class="log-group log-group-nutrition">
                     <div class="form-row form-row-4">
                         <label>Calories
@@ -320,10 +325,6 @@
                     </div>
                 </form>
 
-                <div id="nutrition-today" class="nutrition-today">
-                    <h3>Today</h3>
-                    <div id="nutrition-today-bars"></div>
-                </div>
             </div>
 
             <div id="body-history-view" class="hidden">
@@ -419,7 +420,7 @@
                 <p class="chart-caption">Tap a row to load that weight on the Plates tool.</p>
                 <table class="onerm-table" id="onerm-table"></table>
                 <div id="onerm-trend-section" class="hidden">
-                    <h3>Your estimated 1RM over time</h3>
+                    <h3>Estimated 1RM over time</h3>
                     <div id="onerm-trend-chart"></div>
                 </div>
             </div>
@@ -431,7 +432,7 @@
                         <span class="card-sub" id="plates-per-side">Empty bar</span>
                     </div>
                     <form id="plates-target-form" class="plates-target-form">
-                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Desired weight">
+                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Target lb">
                         <button type="submit" class="small-btn primary-btn">Load</button>
                     </form>
                 </div>
