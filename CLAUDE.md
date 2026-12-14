@@ -151,7 +151,9 @@ filters and options.
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
 - Exercise/category management lives on the Log tab: the "New" link
-  under a list adds a category / exercise (no gear needed to add). The
+  under a list swaps the links for an inline name field with Add / Cancel
+  (`showInlineNewField()`; a `prompt()` pop-up was used before and is
+  blocked in the preview iframe). The
   "Edit" link (`#log-edit-categories-btn`) under the categories opens a flat
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
   or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)

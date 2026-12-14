@@ -539,6 +539,31 @@ function addCategoryFromPrompt(name) {
     refreshCategoryDependents();
 }
 
+// "New" under a Log list: the New / Edit links swap for a name field with
+// Add / Cancel right there (replaced a prompt() pop-up). Enter adds,
+// Escape cancels; adding re-renders the list, which brings the links back.
+function showInlineNewField(linksEl, placeholder, onAdd) {
+    linksEl.classList.add('hidden');
+    const row = document.createElement('form');
+    row.className = 'log-new-row';
+    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" maxlength="60" autocomplete="off">`
+        + `<button type="submit" class="primary-btn">Add</button>`
+        + `<button type="button" class="link-btn log-new-cancel">Cancel</button>`;
+    linksEl.after(row);
+    const input = row.querySelector('input');
+    const close = () => { row.remove(); linksEl.classList.remove('hidden'); };
+    row.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = input.value.trim();
+        if (!name) { input.focus(); return; }
+        close();
+        onAdd(name);
+    });
+    row.querySelector('.log-new-cancel').addEventListener('click', close);
+    input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    input.focus();
+}
+
 function syncLogCategoryGridVisibility() {
     const panelOpen = !document.getElementById('exercise-manager-panel').classList.contains('hidden');
     document.getElementById('log-category-list').classList.toggle('hidden', panelOpen);
@@ -558,9 +583,8 @@ function renderLogCategoryStep() {
     container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
     });
-    document.getElementById('log-add-category-btn').addEventListener('click', () => {
-        addCategoryFromPrompt(prompt('New category name:'));
-    });
+    document.getElementById('log-add-category-btn').addEventListener('click', e =>
+        showInlineNewField(e.currentTarget.parentElement, 'Category name', name => addCategoryFromPrompt(name)));
     // Opens the category manager panel (rename/delete); the panel's own
     // "Done" link (#exercise-manager-gear-btn) closes it again.
     document.getElementById('log-edit-categories-btn').addEventListener('click', () => {
@@ -606,10 +630,8 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', () => {
-        const name = prompt('New exercise name:');
-        if (name && name.trim()) addExercise(category, name.trim());
-    });
+    document.getElementById('log-add-exercise-btn').addEventListener('click', e =>
+        showInlineNewField(e.currentTarget.parentElement, 'Exercise name', name => addExercise(category, name)));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();

@@ -2778,3 +2778,29 @@ main {
         transform: translateY(14px);
     }
 }
+
+/* Inline "New" field under a Log list (showInlineNewField()). */
+.log-new-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.log-new-row input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    font-size: 16px;
+}
+
+.log-new-row .primary-btn {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 6px;
+}
+
+.log-new-row .log-new-cancel {
+    font-style: italic;
+}
