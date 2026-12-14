@@ -102,20 +102,21 @@ management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
 No tab shows a page title (the bottom bar already says where you are).
-Every tab starts with the same `.tab-header` brand row: the Santa-cap
-koala (`.koala-mark`, the app's logo) plus "Koala Mode" (`.brand`) on the
-left; only Workout has tab-wide actions on the right (rest timer,
-category gear). A koala-only header on Workout and a full-width navy
-header band were previewed and not picked. Every tab has a full-width `.subtabs` segmented
-control (grey track, white raised selected segment) for the tab's
+Every tab starts with the same `.tab-header` brand row: just "Koala Mode"
+(`.brand`) on the left - the Santa-cap koala is the app icon and is on the
+sign-in screen, not inside the app pages. Only Workout has a header
+action on the right (the category gear). A koala-only header, koala +
+name, and a full-width navy header band were previewed and not picked.
+Every tab has full-width `.subtabs` underline tabs (selected label and
+underline in the accent, hairline under the row) for the tab's
 sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2,
-so there's no competing large heading. The segmented control is only
-for switching sub-pages; purple `.bg-option` chips are for in-page filters
-and options.
+so there's no competing large heading. The underline tabs are only
+for switching sub-pages; outlined `.bg-option` chips are for in-page
+filters and options.
 
 - Exercises are always listed A to Z (`byExerciseName()`, applied at
   render time - the stored array order is unchanged). Categories keep
@@ -185,9 +186,8 @@ and options.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools,
-  switched by a full-width iOS-style segmented control (`#tools-subtabs`:
-  grey track, white raised selected segment) styled deliberately unlike the
-  purple-outlined option chips inside each tool:
+  switched by the shared underline tabs (`#tools-subtabs`), styled
+  deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
     exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
@@ -227,8 +227,8 @@ and options.
   closes any open Log Directly step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log Directly category grid.
-- Rest timer sits inline next to "Start/Plan Workout" when idle, or next to
-  "Exit planned workout" + the plan name during an active session. Its
+- Rest timer sits in its own right-aligned `.rest-timer-row` under the
+  Workout tab's sub-page tabs (it used to live in the header). Its
   Start/Pause and reset controls are compact icon-only buttons (not text) so
   the whole widget reliably fits on one row next to the button on narrow
   phone widths instead of wrapping. Tapping the current time (when not
@@ -300,8 +300,7 @@ and options.
   (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
   `style.css` notes how to go back. Charts and plates read `var(--accent)`
   etc. instead of hardcoded hex, so the palette lives in one place. The
-  koala mascot is an inline SVG (`.koala-mark`) at the top left of the
-  Workout tab and on the sign-in screen (which also gets a gentle CSS snowfall,
+  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen (which also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
   draws the same cap on the app icon. Christmas lights along the top of the
   bottom tab bar were tried and removed. "Over

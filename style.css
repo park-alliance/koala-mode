@@ -1665,35 +1665,45 @@ input, select {
 }
 
 /* Sub-page switcher used under every tab's header (Log Directly / Start/Plan
-   Workout, Log / History, 1RM / Plates): an iOS-style segmented control
-   (grey track, white raised selected segment, full width) so it reads as
-   navigation and not as one more row of the purple-outlined option chips
-   used for in-page filters and options. */
+   Workout, Log / History, 1RM / Plates): plain underline tabs across the
+   full width - selected label in the accent with an accent underline, a
+   hairline under the row. No grey track or raised segment (one layer
+   fewer), and still clearly navigation rather than one more row of the
+   outlined option chips used for in-page filters and options. A grey
+   iOS-style segmented control, pills and big-word tabs were previewed and
+   not picked. */
 .view-toggle.subtabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 2px;
-    padding: 3px;
-    margin-bottom: 16px;
-    border-radius: 10px;
-    background: var(--track);
+    gap: 0;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
 }
 
 .subtabs .bg-option,
 .subtabs .bg-option.selected {
     border: none;
-    border-radius: 8px;
+    border-bottom: 2.5px solid transparent;
+    margin-bottom: -1px;
+    border-radius: 0;
     background: transparent;
     color: var(--muted);
     font-size: 15px;
     font-weight: 600;
-    padding: 9px 0;
+    padding: 10px 0 9px;
 }
 
 .subtabs .bg-option.selected {
-    background: var(--card-bg);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+/* Rest timer: its own slim row under the Workout tab's sub-page tabs
+   (not in the header), right-aligned, so the header is just the app name. */
+.rest-timer-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
 }
 
 .tool-number-input {
@@ -1883,7 +1893,8 @@ input[type="number"]::-webkit-inner-spin-button {
     height: 40px;
 }
 
-/* Shared brand row at the top of every tab: koala + app name. No page
+/* Shared brand row at the top of every tab: the app name (the koala
+   itself is the app icon and on the sign-in screen). No page
    titles - the bottom tab bar already says which tab you're on. */
 .brand {
     display: flex;
@@ -1892,7 +1903,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 .brand-name {
-    font-size: 19px;
+    font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.01em;
 }
