@@ -3335,11 +3335,27 @@ function initOneRmTool() {
             renderOneRmResult();
         });
     });
+    // Tapping a percent row opens that exercise's set log on the Workout
+    // tab with the weight filled in. With "Enter manually" there's no
+    // exercise to open, so it loads the weight on the Plates tool instead.
     document.getElementById('onerm-table').addEventListener('click', e => {
         const row = e.target.closest('tr[data-load]');
         if (!row) return;
-        loadPlatesForTarget(parseFloat(row.dataset.load));
-        showTool('plates');
+        const weight = parseFloat(row.dataset.load);
+        const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
+        if (!exercise) {
+            loadPlatesForTarget(weight);
+            showTool('plates');
+            return;
+        }
+        switchTab('log');
+        showWorkoutPane('log');
+        selectLogCategory(exercise.category);
+        selectLogExercise(exercise.id);
+        const input = document.getElementById('log-weight');
+        input.value = weight;
+        input.dispatchEvent(new Event('input'));
+        document.querySelector('main').scrollTop = 0;
     });
 }
 

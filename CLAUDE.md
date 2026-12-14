@@ -230,7 +230,9 @@ filters and options.
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
     Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
-    percent row loads that weight in the plate loader. No caption text
+    percent row jumps to that exercise's set log on the Workout tab with
+    the weight filled in (it used to load the plate loader; with "Enter
+    manually" selected there's no exercise, so it still loads Plates). No caption text
     (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
   - **Plates**: no instruction text (the tap hints and "tap to add a
     pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
