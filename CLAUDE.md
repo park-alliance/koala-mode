@@ -166,9 +166,10 @@ and options.
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
   Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
   "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
-  selected, since it'd be a flat line), and All sets
-  (`buildAllSetsChartHTML()`: a dot per set incl. failed, y = weight, dot
-  size = reps, hollow = failed; tap a day for its full set list - a
+  selected, since it'd be a flat line; caption "Heaviest set from
+  workout"), and All sets
+  (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
+  size = reps; tap a day for its full set list - a
   per-day lightest-to-heaviest range bar was previewed and dropped). Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
   set can't inflate the line and hide a real heavy single. Bodyweight

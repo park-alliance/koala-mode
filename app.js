@@ -328,8 +328,8 @@ function estimateOneRepMax(weight, reps) {
 
 const HISTORY_METRICS = {
     e1rm: { label: 'Est. 1RM', caption: 'Estimated 1 rep max' },
-    heaviest: { label: 'Heaviest', caption: 'Heaviest set each day' },
-    sets: { label: 'All sets', caption: 'Every set: bigger dot = more reps, hollow = failed' },
+    heaviest: { label: 'Heaviest', caption: 'Heaviest set from workout' },
+    sets: { label: 'All sets', caption: 'Every set: bigger dot = more reps' },
 };
 // Bodyweight exercises (no weight logged) have nothing to estimate or
 // weigh, so reps is their only line.
@@ -850,13 +850,13 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
     container.innerHTML = html;
 }
 
-// Every logged set (failed ones included) grouped by day, for the "All sets"
+// Every non-failed set grouped by day (failed sets stay off every plot), for the "All sets"
 // plots - the line charts keep one value per day, these show the whole
 // workout. Returns [{ date, sets }] oldest first, sets in set order.
 function computeExerciseDaySets(exerciseId, weightFilter = null) {
     const byDate = {};
     getLogs()
-        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
+        .filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
         .forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
     return Object.keys(byDate).sort().map(date => ({
         date,
@@ -865,12 +865,12 @@ function computeExerciseDaySets(exerciseId, weightFilter = null) {
 }
 
 function daySetsLabel(day) {
-    return `${formatDate(day.date)}: ` + day.sets.map(l => `${l.weight}x${l.reps}${l.failed ? ' (failed)' : ''}`).join(', ');
+    return `${formatDate(day.date)}: ` + day.sets.map(l => `${l.weight}x${l.reps}`).join(', ');
 }
 
 // "All sets" plot: same size, padding, calendar-date x spacing and grid as
 // buildTrendChartHTML(), but a dot per set (y = weight, area grows with
-// reps, hollow = failed) instead of one value per day. A lightest-to-
+// reps) instead of one value per day. A lightest-to-
 // heaviest range bar per day was tried and dropped as harder to read
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
@@ -921,9 +921,7 @@ function buildAllSetsChartHTML(days) {
             const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
             const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
-            marks += l.failed
-                ? `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#fff" stroke="#6c5ce7" stroke-width="1.5"/>`
-                : `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -951,7 +949,7 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
     wireTrendChart(chartEl, {
         tooltipHtml: date => `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>
             <div class="tooltip-sets">${byDate[date].sets.map(l =>
-                `<span${l.failed ? ' class="tooltip-set-failed"' : ''}>${l.weight}x${l.reps}</span>`).join(', ')}</div>`,
+                `${l.weight}x${l.reps}`).join(', ')}</div>`,
     });
 }
 
