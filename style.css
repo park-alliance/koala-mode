@@ -2479,7 +2479,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Effort row (Warmup / Working / Max): row 2 of the set-log actions,
-   same 32px rectangles as the % of Max pills, one always selected. */
+   same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
 .log-effort-chip {
     height: 32px;
     border-radius: 6px;
@@ -2530,4 +2530,8 @@ input:focus, select:focus, textarea:focus {
 .log-actions #log-percent-row.hidden + #log-effort-row .log-row-label,
 .log-actions #log-percent-row.hidden + #log-effort-row .log-effort-items {
     margin-top: 0;
+}
+
+.effort-badge.effort-working {
+    color: var(--muted);
 }

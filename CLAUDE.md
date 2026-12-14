@@ -140,7 +140,7 @@ filters and options.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
   `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again restores the weight/reps from before the first tap (`logPercentPrev`). Log Set is 36px tall, a touch taller than the 32px chips. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9" stacks over "270", no lb). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills stop at the Log Set column, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals; on phones each % pill stacks "90%" over the weight. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9" stacks over "270", no lb). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills stop at the Log Set column, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals; on phones each % pill stacks "90%" over the weight. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
 - Exercise/category management lives on the Log tab: "+ New Category" /
@@ -163,26 +163,22 @@ filters and options.
   user staring at the now-populated-but-still-open management panel.
 - Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
   actions, between "% of Max" and "Attributes") with Warmup / Working /
-  Max chips, one always selected, laid out as 3 equal rectangles spanning
-  exactly the Attributes chips' width (Set N left edge to Failed right
-  edge; a ResizeObserver on `.log-attr-chips` sets it, since that row's
-  width changes with the date label). Spreading the Attributes chips out
-  to the Log Set column instead was tried and reverted. Stored as an
-  optional `effort` on the log entry (`'warmup'` or `'max'`; absent =
-  Working, so old sets read as Working - see `setEffort()`). Per set like
-  Failed: it resets to Working after each logged set, so a forgotten
-  Warmup can't silently drop working sets from PRs. Tapping the selected
-  Warmup/Max chip again backs out to Working. On plots (All sets, Heaviest,
-  the day mini plot) Working is the plain rep-band dot, Warmup a paler one
-  (fill-opacity 0.35) and Max the same dot with a dark outline
-  (`effortDotStyle()`), with an "Effort" line under the Reps legend.
-  Warmups are plotted
-  like any set but excluded from PRs and the recent-best 1RM
-  (`countsTowardStats()`); Max is only a tag. History shows "Max" /
-  "Warmup" tags and the inline edit has an effort select. A single chip
-  cycling Mod -> Max -> Warmup in the Attributes row was built first and
-  swapped for the separate row; the middle chip was "Moderate" before
-  "Working".
+  Max chips, laid out as 3 equal rectangles spanning exactly the
+  Attributes chips' width (Set N left edge to Failed right edge; a
+  ResizeObserver on `.log-attr-chips` sets it, since that row's width
+  changes with the date label). Spreading the Attributes chips out to the
+  Log Set column instead was tried and reverted. Optional: nothing is
+  selected by default and tapping the selected chip again unchecks it.
+  Stored as an optional `effort` on the log entry (`'warmup'`, `'working'`
+  or `'max'`; absent = not marked, which is every old set - see
+  `setEffort()`). Per set like Failed: cleared after each logged set, so a
+  forgotten Warmup can't silently drop working sets from PRs. Warmups are
+  plotted like any set but excluded from PRs and the recent-best 1RM
+  (`countsTowardStats()`). History shows Warmup / Working / Max tags and
+  the inline edit has an effort select. Tried and dropped: a single chip
+  cycling Mod -> Max -> Warmup in the Attributes row, "Moderate" as the
+  middle label, Working as an always-selected default, and effort styling
+  on plot dots (paler warmups, outlined max, with a legend line).
 - Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
