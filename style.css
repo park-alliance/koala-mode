@@ -899,6 +899,27 @@ label {
     gap: 4px;
 }
 
+/* The app is light-only. Pin form controls to the light palette so a dark
+   system/host color scheme can't give them dark text on a dark box (or
+   white text on our white cards). */
+:root {
+    color-scheme: light;
+}
+
+button, input, select, textarea {
+    color: var(--text);
+}
+
+input, select, textarea {
+    background-color: var(--card-bg);
+    -webkit-text-fill-color: currentColor;
+}
+
+input::placeholder, textarea::placeholder {
+    color: #999;
+    -webkit-text-fill-color: #999;
+}
+
 input, select {
     padding: 10px;
     border: 1px solid var(--border);
