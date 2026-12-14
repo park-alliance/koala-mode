@@ -2432,8 +2432,9 @@ input:focus, select:focus, textarea:focus {
     height: 20px;
 }
 
-/* Phones: the pill column is narrow, so each % pill stacks "90%" over the
-   weight instead of shrinking the text. */
+/* Phones: the pill column is narrow, so each % pill is ".9 270" on one
+   line (no " - ", no lb) in slightly smaller text. Stacking ".9" over the
+   weight on two lines was tried and dropped. */
 @media (max-width: 430px) {
     .log-actions {
         grid-template-columns: 52px minmax(0, 1fr) auto;
@@ -2443,11 +2444,13 @@ input:focus, select:focus, textarea:focus {
         gap: 4px;
     }
     .log-actions .log-percent-chip {
-        flex-direction: column;
-        height: 38px;
-        gap: 0;
-        padding: 0 2px;
-        line-height: 1.1;
+        gap: 2px;
+        padding: 0 1px;
+        font-size: 11.5px;
+        letter-spacing: -0.2px;
+    }
+    .log-actions .log-percent-pct {
+        font-size: 9.5px;
     }
     .log-actions .log-attr-chips {
         gap: 4px;
@@ -2471,7 +2474,7 @@ input:focus, select:focus, textarea:focus {
     margin-top: 20px;
 }
 
-/* Phones: ".9" stacked over "270", so the " - " separator goes. */
+/* Phones: ".9 270" - the " - " separator goes. */
 @media (max-width: 430px) {
     .log-percent-sep {
         display: none;
@@ -2534,4 +2537,16 @@ input:focus, select:focus, textarea:focus {
 
 .effort-badge.effort-working {
     color: var(--muted);
+}
+
+/* Attributes row: Log Set (36px) is bottom-aligned with the 32px chips
+   instead of centered, so it only sticks up, not down. */
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    align-self: end;
+}
+
+.log-actions .log-set-meta-row .log-row-label {
+    line-height: 32px;
 }
