@@ -183,7 +183,8 @@ filters and options.
   Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
   "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
   selected, since it'd be a flat line; caption "Heaviest set from
-  workout"), and All sets
+  workout"; its dots use the same rep-band colors and legend as All sets,
+  on a lighter line), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
   color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
   11+ light navy, with a legend under the chart; size-by-reps, size+color

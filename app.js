@@ -266,11 +266,14 @@ function buildTrendChartHTML(points) {
         xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
     });
 
+    // Heaviest points carry a rep band - color them like the All sets plot
+    // and add the same legend; the line goes light so the dots read first.
+    const banded = points.some(p => p.band != null);
     let dotsHtml = '';
     let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="var(--accent)" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
         if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
@@ -283,12 +286,12 @@ function buildTrendChartHTML(points) {
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
-                <polyline points="${linePoints}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 ${dotsHtml}
                 ${xLabelsHtml}
             </svg>
             <div class="trend-tooltip"></div>
-        </div>`;
+        </div>${banded ? allSetsLegendHtml() : ''}`;
 }
 
 // opts.tooltipHtml(date) - if given, returns HTML for the tooltip instead of
@@ -386,7 +389,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null;
+        let value, best, label, sublabel = null, band = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -405,12 +408,13 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = best.weight;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
+            band = repBand(best.reps);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel };
+        return { date, value, label, sublabel, band };
     }).filter(Boolean);
 }
 
