@@ -168,7 +168,7 @@ filters and options.
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = a stock-style trend line, not bars)
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = a plain zigzag trend line, no arrowhead, not bars)
   plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
@@ -214,7 +214,7 @@ filters and options.
   chart background to close. On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
-  colors, "x5" above each dot). The mini plot always shows the whole day,
+  colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
   every weight; sets outside the current weight filter are faded. All sets
   day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by

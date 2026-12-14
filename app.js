@@ -951,7 +951,7 @@ function repBand(reps) {
 
 // Mini plot of one day's sets for the tap-a-day panel under the exercise
 // charts: x = set order, y = weight, dot color = rep band, rep count above
-// each dot, the dots joined by a faint line.
+// each dot - a plain scatter, no connecting line.
 function buildDaySetsMiniPlot(sets, weightFilter = null) {
     const width = 320, height = 112;
     const pad = { top: 18, right: 14, bottom: 18, left: 34 };
@@ -966,9 +966,6 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
         svg += `<line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="var(--border)" stroke-width="1"/>`;
         svg += `<text x="${pad.left - 6}" y="${(+y + 3.5).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="end">${formatLb(w)}</text>`;
     });
-    if (sets.length > 1) {
-        svg += `<polyline points="${sets.map((l, i) => `${xFor(i).toFixed(1)},${yFor(l.weight).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent-light)" stroke-opacity="0.6" stroke-width="1.5"/>`;
-    }
     sets.forEach((l, i) => {
         const x = xFor(i).toFixed(1), y = yFor(l.weight).toFixed(1);
         // Sets outside the weight filter still show (the day in full), faded.
