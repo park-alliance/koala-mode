@@ -181,7 +181,10 @@ filters and options.
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
   Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
-  "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
+  "Estimated 1 rep max"; its y axis starts at 0 with grid lines at
+  25/50/75/100% of the best e1RM shown - weight on the left, % on the
+  right, via `buildTrendChartHTML(points, { percentOf })` - so it doubles
+  as a working-weight guide; the Tools 1RM trend chart does the same), Heaviest (hidden while exactly one weight is
   selected, since it'd be a flat line; caption "Heaviest set from
   workout"; its dots use the same rep-band colors and legend as All sets,
   on a lighter line), and All sets

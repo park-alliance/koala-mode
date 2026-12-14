@@ -214,11 +214,16 @@ const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
 // Plain inline SVG, no chart library - point counts here are at most in the low
 // hundreds (a single exercise's full history), so this renders instantly.
 
-function buildTrendChartHTML(points) {
+// opts.percentOf: when set (Est. 1RM charts), the y axis runs from 0 and
+// the grid lines sit at 25/50/75/100% of that value, weights on the left
+// (rounded to 5 lb) and percentages on the right - a quick read of
+// working weights for planning a workout.
+function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
     const width = 360, height = 230;
-    const padding = { top: 20, right: 20, bottom: 24, left: 34 };
+    const pct = opts.percentOf > 0 ? opts.percentOf : null;
+    const padding = { top: 20, right: pct ? 36 : 20, bottom: 24, left: 34 };
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
@@ -226,8 +231,8 @@ function buildTrendChartHTML(points) {
     const originalMin = Math.min(...values);
     const originalMax = Math.max(...values);
     const range = originalMax - originalMin || 1;
-    const scaleMin = originalMin - range * 0.1;
-    const scaleMax = originalMax + range * 0.1;
+    const scaleMin = pct ? 0 : originalMin - range * 0.1;
+    const scaleMax = pct ? Math.max(originalMax, pct) * 1.06 : originalMax + range * 0.1;
 
     // x is spaced by real calendar time, not by point index, so a 3-week
     // gap looks like a gap instead of the same distance as back-to-back days.
@@ -239,8 +244,17 @@ function buildTrendChartHTML(points) {
 
     const linePoints = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ');
 
-    const gridVals = [originalMax, (originalMin + originalMax) / 2, originalMin];
     let gridHtml = '';
+    if (pct) {
+        [1, 0.75, 0.5, 0.25].forEach(f => {
+            const v = pct * f;
+            const y = yFor(v);
+            gridHtml += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"${f < 1 ? ' stroke-dasharray="4 3"' : ''}/>`;
+            gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="11" fill="var(--muted)" text-anchor="end">${Math.round(v / 5) * 5}</text>`;
+            gridHtml += `<text x="${width - padding.right + 6}" y="${(y + 3).toFixed(1)}" font-size="10" fill="var(--muted)" text-anchor="start">${f * 100}%</text>`;
+        });
+    }
+    const gridVals = pct ? [] : [originalMax, (originalMin + originalMax) / 2, originalMin];
     gridVals.forEach(v => {
         const y = yFor(v);
         gridHtml += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
@@ -1078,7 +1092,9 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    chartEl.innerHTML = caption + buildTrendChartHTML(points);
+    // Est. 1RM: grid at 25/50/75/100% of the best e1RM shown.
+    const opts = historyMetric === 'e1rm' ? { percentOf: Math.max(...points.map(p => p.value)) } : {};
+    chartEl.innerHTML = caption + buildTrendChartHTML(points, opts);
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         // Summary = the point's own label minus its "Dec 9: " date prefix.
@@ -3266,7 +3282,7 @@ function renderOneRmTool(prefill) {
     trendSection.classList.toggle('hidden', points.length < 2);
     if (points.length >= 2) {
         const chartEl = document.getElementById('onerm-trend-chart');
-        chartEl.innerHTML = buildTrendChartHTML(points);
+        chartEl.innerHTML = buildTrendChartHTML(points, { percentOf: Math.max(...points.map(p => p.value)) });
         wireTrendChart(chartEl);
     }
 }
