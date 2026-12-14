@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ACCENT = (31, 107, 82)  # #1f6b52 (winter pine)
+ACCENT = (30, 58, 100)  # #1e3a64 (winter navy)
 CAP_RED = (200, 54, 75)  # #c8364b (cranberry)
 WHITE = (255, 255, 255)
 KOALA_GREY = (158, 157, 170)

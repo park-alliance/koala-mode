@@ -1,5 +1,5 @@
 :root {
-    /* Winter theme: snow-white base, evergreen accent, cranberry used
+    /* Winter theme: snow-white base, navy accent, cranberry used
        sparingly (Santa cap, PR trophies/burst). To go back to the old
        purple, restore --accent #6c5ce7 / --accent-dark #4e3ec9 /
        --accent-tint #f1efff and the greys from git history. */
@@ -9,11 +9,11 @@
     --muted: #63707c;
     --border: #dfe6eb;
     --track: #e3e9ed;
-    --accent: #1f6b52;
-    --accent-dark: #134a38;
-    --accent-tint: #e5f1ec;
-    --accent-mid: #5f9c85;
-    --accent-light: #a3c9ba;
+    --accent: #1e3a64;
+    --accent-dark: #11233f;
+    --accent-tint: #e6ecf5;
+    --accent-mid: #5b77a2;
+    --accent-light: #a8b9d3;
     --accent-text: #ffffff;
     --berry: #c8364b;
     --berry-tint: #fbeaed;
@@ -356,11 +356,49 @@ body {
 }
 
 #tab-nav {
+    position: relative;
     flex-shrink: 0;
     display: flex;
     background: var(--card-bg);
     border-top: 1px solid var(--border);
+    padding-top: 14px;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Christmas lights strung along the top of the tab bar (winter theme).
+   One repeating SVG tile: a sagging wire with four bulbs. ::after adds a
+   soft glow on every other bulb that slowly twinkles. Pure decoration,
+   so pointer-events: none and no motion under reduced-motion. */
+#tab-nav::before,
+#tab-nav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 22px;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 88px 22px;
+    background-position: center top;
+}
+
+#tab-nav::before {
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='18'><path d='M0 1.5 Q18 7.5 36 1.5 Q54 7.5 72 1.5' fill='none' stroke='%23596577' stroke-width='1'/><rect x='7.4' y='2.8' width='3.2' height='2.6' rx='0.6' fill='%23596577'/><ellipse cx='9' cy='8.399999999999999' rx='2.9' ry='4' fill='%23e0475b'/><ellipse cx='8.1' cy='7.199999999999999' rx='0.8' ry='1.3' fill='white' fill-opacity='0.55'/><rect x='25.4' y='2.8' width='3.2' height='2.6' rx='0.6' fill='%23596577'/><ellipse cx='27' cy='8.399999999999999' rx='2.9' ry='4' fill='%23f5c84c'/><ellipse cx='26.1' cy='7.199999999999999' rx='0.8' ry='1.3' fill='white' fill-opacity='0.55'/><rect x='43.4' y='2.8' width='3.2' height='2.6' rx='0.6' fill='%23596577'/><ellipse cx='45' cy='8.399999999999999' rx='2.9' ry='4' fill='%233fae6b'/><ellipse cx='44.1' cy='7.199999999999999' rx='0.8' ry='1.3' fill='white' fill-opacity='0.55'/><rect x='61.4' y='2.8' width='3.2' height='2.6' rx='0.6' fill='%23596577'/><ellipse cx='63' cy='8.399999999999999' rx='2.9' ry='4' fill='%235aa9f0'/><ellipse cx='62.1' cy='7.199999999999999' rx='0.8' ry='1.3' fill='white' fill-opacity='0.55'/></svg>");
+}
+
+#tab-nav::after {
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='18'><circle cx='9' cy='8.3' r='6' fill='%23e0475b' fill-opacity='0.35'/><circle cx='27' cy='8.3' r='6' fill='%23f5c84c' fill-opacity='0.35'/><circle cx='45' cy='8.3' r='6' fill='%233fae6b' fill-opacity='0.35'/><circle cx='63' cy='8.3' r='6' fill='%235aa9f0' fill-opacity='0.35'/></svg>");
+    animation: nav-lights-twinkle 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes nav-lights-twinkle {
+    from { opacity: 0.25; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #tab-nav::after { animation: none; }
 }
 
 #rest-timer {
@@ -1877,11 +1915,9 @@ input[type="number"]::-webkit-inner-spin-button {
 /* Koala mascot (wearing a Santa cap for the winter theme), shown next to
    the Workout title and on the sign-in screen. */
 .koala-mark {
-    display: inline-block;
-    width: 30px;
-    height: 30px;
-    vertical-align: -5px;
-    margin-right: 6px;
+    display: block;
+    width: 40px;
+    height: 40px;
 }
 
 .auth-box .koala-mark {

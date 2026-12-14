@@ -101,16 +101,18 @@ tag has `viewport-fit=cover` for that to resolve correctly. Exercise/category
 management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
-Every tab uses the same header pattern: a `.tab-header` row (`.tab-title`
-on the left, tab-wide actions on the right - only Workout has any: the rest
-timer and the category gear), then a full-width `.subtabs` segmented
+No tab shows a page title (the bottom bar already says where you are).
+Workout keeps a `.tab-header` row with the Santa-cap koala (`.koala-mark`,
+the app's logo) on the left and its tab-wide actions on the right (rest
+timer, category gear); Weight & Nutrition and Tools start straight with
+their segmented control. Every tab has a full-width `.subtabs` segmented
 control (grey track, white raised selected segment) for the tab's
 sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2,
-so the tab title is the only large heading. The segmented control is only
+so there's no competing large heading. The segmented control is only
 for switching sub-pages; purple `.bg-option` chips are for in-page filters
 and options.
 
@@ -291,18 +293,20 @@ and options.
 ## Style
 
 - Winter theme (Dec 2026): snow-white cool-grey base (`--bg #f3f6f8`),
-  evergreen accent (`--accent #1f6b52`, also the theme color and icon
-  background) and cranberry (`--berry #c8364b`) used sparingly - the
+  navy accent (`--accent #1e3a64`, also the theme color and icon
+  background; an evergreen version was previewed first and swapped for navy) and cranberry (`--berry #c8364b`) used sparingly - the
   koala's Santa cap, PR trophies and half the PR-burst lines. Was purple
   (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
   `style.css` notes how to go back. Charts and plates read `var(--accent)`
   etc. instead of hardcoded hex, so the palette lives in one place. The
-  koala mascot is an inline SVG (`.koala-mark`) next to the Workout title
-  and on the sign-in screen (which also gets a gentle CSS snowfall,
+  koala mascot is an inline SVG (`.koala-mark`) at the top left of the
+  Workout tab and on the sign-in screen (which also gets a gentle CSS snowfall,
   `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
-  draws the same cap on the app icon. "Over
+  draws the same cap on the app icon. Christmas lights run along the top
+  of the bottom tab bar (`#tab-nav::before` = wire + bulbs as a repeating
+  SVG data URI, `::after` = a slow twinkle glow, off under reduced motion). "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
-  (`#134a38`, a darker shade of the same green), never red - tried red
+  (`#11233f`, a darker shade of the same navy), never red - tried red
   first and it read as an alarming error state rather than "you went a bit
   over," which isn't actually bad. Same reasoning killed an earlier
   red/orange/green multi-segment calorie bar entirely: matching real
