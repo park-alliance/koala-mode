@@ -273,7 +273,7 @@ function buildTrendChartHTML(points) {
     let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" ${effortDotStyle(p.effort, '#fff', 1.5)} data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
         if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
@@ -416,7 +416,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null, band = null;
+        let value, best, label, sublabel = null, band = null, effort = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -436,12 +436,13 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
             band = repBand(best.reps);
+            effort = setEffort(best);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel, band };
+        return { date, value, label, sublabel, band, effort };
     }).filter(Boolean);
 }
 
@@ -668,7 +669,8 @@ function populateDetailView(exerciseId) {
 
         const mostRecentLog = mostRecentLoggedWeight(exerciseId);
         document.getElementById('log-weight').value = mostRecentLog ? mostRecentLog.weight : '';
-        document.getElementById('log-reps').value = '';
+        setLogRepsSuggestion(null);
+        logPercentPrev = null;
         collapseLogComment();
         setLogFailed(false);
         setLogEffort(null);
@@ -987,7 +989,7 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
         const x = xFor(i).toFixed(1), y = yFor(l.weight).toFixed(1);
         // Sets outside the weight filter still show (the day in full), faded.
         const dim = !matchesWeightFilter(l, weightFilter);
-        svg += `<g${dim ? ' opacity="0.35"' : ''}><circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" stroke="#fff" stroke-width="1.2"/>`;
+        svg += `<g${dim ? ' opacity="0.35"' : ''}><circle cx="${x}" cy="${y}" r="5" fill="${REP_BAND_COLORS[repBand(l.reps)]}" ${effortDotStyle(setEffort(l), '#fff', 1.2)}/>`;
         svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
         svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
     });
@@ -1003,9 +1005,20 @@ function daySetsPanelHtml(day, summary = '', weightFilter = null) {
 }
 
 // Legend under the All sets plot: one colored dot per rep band.
+// Effort on plot dots: Working = the plain rep-band dot, Warmup = a paler
+// version of it, Max = the same dot with a dark outline.
+function effortDotStyle(effort, baseStroke, baseWidth) {
+    if (effort === 'max') return `stroke="var(--text)" stroke-width="${Math.max(1.4, baseWidth)}"`;
+    if (effort === 'warmup') return `fill-opacity="0.35" stroke="${baseStroke}" stroke-width="${baseWidth}"`;
+    return `stroke="${baseStroke}" stroke-width="${baseWidth}"`;
+}
+
 function allSetsLegendHtml() {
+    const dot = attrs => `<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="var(--accent-mid)" ${attrs}/></svg>`;
     return `<div class="all-sets-legend"><span class="all-sets-legend-title">Reps</span>${REP_BANDS.map((lbl, b) =>
-        `<span class="all-sets-legend-item"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="${REP_BAND_COLORS[b]}"/></svg>${lbl}</span>`).join('')}</div>`;
+        `<span class="all-sets-legend-item"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="${REP_BAND_COLORS[b]}"/></svg>${lbl}</span>`).join('')}</div>
+        <div class="all-sets-legend"><span class="all-sets-legend-title">Effort</span>${EFFORT_OPTIONS.map(e =>
+        `<span class="all-sets-legend-item">${dot(effortDotStyle(e, 'none', 0))}${EFFORT_LABELS[e]}</span>`).join('')}</div>`;
 }
 
 function buildAllSetsChartHTML(days) {
@@ -1070,7 +1083,7 @@ function buildAllSetsChartHTML(days) {
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
             const b = repBand(l.reps);
             const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" ${effortDotStyle(setEffort(l), 'var(--bg)', 0.8)}/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -1165,9 +1178,20 @@ function initLogHistoryControls() {
         const btn = e.target.closest('[data-weight]');
         if (!btn) return;
         const input = document.getElementById('log-weight');
-        input.value = btn.dataset.weight;
-        // Reps prefill to what you should get at that % (1 at 100%).
-        document.getElementById('log-reps').value = presetRepsForPercent(parseInt(btn.dataset.pct, 10));
+        const reps = document.getElementById('log-reps');
+        if (btn.classList.contains('selected') && logPercentPrev) {
+            // Tapped again: back out to whatever was there before the first tap.
+            const prev = logPercentPrev || { weight: '', reps: '', suggested: null };
+            input.value = prev.weight;
+            setLogRepsSuggestion(prev.suggested);
+            reps.value = prev.reps;
+            logPercentPrev = null;
+        } else {
+            if (!logPercentPrev) logPercentPrev = { weight: input.value, reps: reps.value, suggested: reps.dataset.suggested ?? null };
+            input.value = btn.dataset.weight;
+            // Reps suggestion: what you should get at that % (1 at 100%), in grey.
+            setLogRepsSuggestion(presetRepsForPercent(parseInt(btn.dataset.pct, 10)));
+        }
         input.dispatchEvent(new Event('input'));
     });
     // Keep the weight chips in step with the weight being typed.
@@ -1288,6 +1312,24 @@ let logNoteOpenedByFailed = false;
 // Failed, back to Working after each logged set, so a forgotten Warmup
 // can't silently drop working sets from PRs and plots.
 let logSetEffort = null;
+let logPercentPrev = null; // fields before a % of Max chip was tapped, for backing out
+
+// Reps suggested by a % of Max preset (or a Tools 1RM row) show as grey
+// placeholder text, not a typed value; logging with the field empty uses
+// the suggestion. Typing a number overrides it.
+const LOG_REPS_DEFAULT_PLACEHOLDER = '10';
+function setLogRepsSuggestion(reps) {
+    const input = document.getElementById('log-reps');
+    input.value = '';
+    if (reps == null) {
+        input.placeholder = LOG_REPS_DEFAULT_PLACEHOLDER;
+        delete input.dataset.suggested;
+    } else {
+        input.placeholder = String(reps);
+        input.dataset.suggested = String(reps);
+    }
+}
+
 function setLogEffort(effort) {
     logSetEffort = effort;
     document.querySelectorAll('#log-effort-row .log-effort-chip').forEach(b => {
@@ -1309,7 +1351,10 @@ function initLogFailedToggle() {
     if (window.ResizeObserver) new ResizeObserver(syncEffortRowWidth).observe(attrChips);
     document.getElementById('log-effort-row').addEventListener('click', e => {
         const chip = e.target.closest('.log-effort-chip');
-        if (chip) setLogEffort(chip.dataset.effort || null);
+        if (!chip) return;
+        const effort = chip.dataset.effort || null;
+        // Tapping the selected chip again backs out to Working (the default).
+        setLogEffort(effort === logSetEffort ? null : effort);
     });
 }
 
@@ -1343,7 +1388,8 @@ function initLogTab() {
         e.preventDefault();
         const date = document.getElementById('log-date').value;
         const weightVal = document.getElementById('log-weight').value;
-        const repsVal = document.getElementById('log-reps').value;
+        const repsInput = document.getElementById('log-reps');
+        const repsVal = repsInput.value !== '' ? repsInput.value : (repsInput.dataset.suggested ?? '');
         const setVal = document.getElementById('log-set-number').value;
         const comment = document.getElementById('log-comment').value.trim();
 
@@ -3422,7 +3468,7 @@ function initOneRmTool() {
         selectLogExercise(exercise.id);
         const input = document.getElementById('log-weight');
         input.value = weight;
-        document.getElementById('log-reps').value = presetRepsForPercent(parseInt(row.dataset.pct, 10));
+        setLogRepsSuggestion(presetRepsForPercent(parseInt(row.dataset.pct, 10)));
         input.dispatchEvent(new Event('input'));
         document.querySelector('main').scrollTop = 0;
     });
