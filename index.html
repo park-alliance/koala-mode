@@ -167,6 +167,14 @@
                          the Log Set column; Log Set sits on the Attributes row. -->
                     <div class="log-actions">
                     <div id="log-percent-row" class="log-percent-row hidden"></div>
+                    <div id="log-effort-row" class="log-effort-row">
+                        <span class="log-row-label">Effort</span>
+                        <div class="log-effort-items">
+                            <button type="button" class="log-effort-chip" data-effort="warmup">Warmup</button>
+                            <button type="button" class="log-effort-chip selected" data-effort="">Moderate</button>
+                            <button type="button" class="log-effort-chip" data-effort="max">Max</button>
+                        </div>
+                    </div>
                     <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
                     <div class="form-row log-submit-row log-set-meta-row">
                         <span class="log-row-label">Attributes</span>

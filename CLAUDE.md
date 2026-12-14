@@ -161,6 +161,18 @@ filters and options.
   itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
   the tappable category grid is immediately visible, instead of leaving the
   user staring at the now-populated-but-still-open management panel.
+- Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
+  actions, between "% of Max" and "Attributes") with Warmup / Moderate /
+  Max chips, one always selected, laid out as 3 equal rectangles ending at
+  the Log Set column like the % pills. Stored as an optional `effort` on
+  the log entry (`'warmup'` or `'max'`; absent = Moderate, so old sets read
+  as Moderate - see `setEffort()`). Per set like Failed: it resets to
+  Moderate after each logged set, so a forgotten Warmup can't silently drop
+  working sets. Warmups are excluded from PRs, plots and the 1RM estimate
+  the same way failed sets are (`countsTowardStats()`); Max is only a tag.
+  History shows "Max" / "Warmup" tags and the inline edit has an effort
+  select. A single chip cycling Mod -> Max -> Warmup in the Attributes row
+  was built first and swapped for the separate row.
 - Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets

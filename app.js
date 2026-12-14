@@ -393,10 +393,23 @@ function weightFilterCaption(weightFilter) {
     return weightFilter == null ? '' : ` at ${weightFilter.slice().sort((a, b) => a - b).join(', ')} lb`;
 }
 
+// Set effort: optional `effort` on a log entry - 'max' or 'warmup', absent
+// = moderate (the default, so old sets read as moderate). Warmups, like
+// failed sets, are logged and shown but never count toward PRs, plots or
+// the 1RM estimate.
+const EFFORT_OPTIONS = ['warmup', null, 'max'];
+const EFFORT_LABELS = { warmup: 'Warmup', null: 'Moderate', max: 'Max' };
+function setEffort(l) {
+    return l.effort === 'max' || l.effort === 'warmup' ? l.effort : null;
+}
+function countsTowardStats(l) {
+    return !l.failed && setEffort(l) !== 'warmup';
+}
+
 function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
     const usesWeight = exerciseUsesWeight(exerciseId);
     if (!usesWeight && (metric === 'e1rm' || metric === 'heaviest')) metric = 'reps';
-    const logs = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.reps != null
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.reps != null
         && matchesWeightFilter(l, weightFilter));
 
     const byDate = {};
@@ -659,6 +672,7 @@ function populateDetailView(exerciseId) {
         document.getElementById('log-reps').value = '';
         collapseLogComment();
         setLogFailed(false);
+        setLogEffort(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
         renderLogHistory(exerciseId);
     }
@@ -704,7 +718,7 @@ function computeExercisePRIds(exerciseId) {
     // Failed sets (l.failed) are logged and shown but never count as a PR,
     // and don't raise the bar that later sets are judged against.
     const sets = getLogs()
-        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && !l.failed)
+        .filter(l => l.exerciseId === exerciseId && l.weight != null && l.reps != null && countsTowardStats(l))
         .sort((a, b) => a.date.localeCompare(b.date) || (a.set || 0) - (b.set || 0));
 
     const prIds = new Set();
@@ -867,6 +881,8 @@ function historySetRowHtml(l, prIds) {
                 <label>Weight<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
                 <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
                 <label class="history-edit-failed"><input type="checkbox" data-field="failed"${l.failed ? ' checked' : ''}> Failed</label>
+                <select class="history-edit-effort" data-field="effort" aria-label="Effort">${EFFORT_OPTIONS.map(e =>
+                    `<option value="${e || ''}"${setEffort(l) === e ? ' selected' : ''}>${EFFORT_LABELS[e]}</option>`).join('')}</select>
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
             <div class="history-edit-actions">
@@ -882,8 +898,10 @@ function historySetRowHtml(l, prIds) {
     const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
     const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
     const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
-    return `<div class="history-set${l.failed ? ' failed-set' : ''}">
-        <span>Set ${l.set || '-'}: ${main}${failedBadge}${prBadge}${comment}</span>
+    const effort = setEffort(l);
+    const effortBadge = effort ? `<span class="effort-badge effort-${effort}">${effort === 'max' ? 'Max' : 'Warmup'}</span>` : '';
+    return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
+        <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
             <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit">${ICON_PENCIL}</button>
             <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
@@ -921,7 +939,7 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
 function computeExerciseDaySets(exerciseId, weightFilter = null) {
     const byDate = {};
     getLogs()
-        .filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
+        .filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps != null && matchesWeightFilter(l, weightFilter))
         .forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
     return Object.keys(byDate).sort().map(date => ({
         date,
@@ -1121,6 +1139,8 @@ function saveHistoryEdit(row) {
     entry.comment = field('comment').value.trim() || null;
     if (field('failed').checked) entry.failed = true;
     else delete entry.failed;
+    if (field('effort').value) entry.effort = field('effort').value;
+    else delete entry.effort;
     saveLogs(logs);
     editingLogId = null;
     renderLogHistory(logCurrentExerciseId);
@@ -1265,8 +1285,25 @@ function setLogFailed(on) {
 }
 let logNoteOpenedByFailed = false;
 
+// Effort row (Warmup / Moderate / Max, one always selected). Per set like
+// Failed, back to Moderate after each logged set, so a forgotten Warmup
+// can't silently drop working sets from PRs and plots.
+let logSetEffort = null;
+function setLogEffort(effort) {
+    logSetEffort = effort;
+    document.querySelectorAll('#log-effort-row .log-effort-chip').forEach(b => {
+        const on = (b.dataset.effort || null) === effort;
+        b.classList.toggle('selected', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+}
+
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
+    document.getElementById('log-effort-row').addEventListener('click', e => {
+        const chip = e.target.closest('.log-effort-chip');
+        if (chip) setLogEffort(chip.dataset.effort || null);
+    });
 }
 
 function initLogCommentToggle() {
@@ -1322,6 +1359,7 @@ function initLogTab() {
         };
         // Only stored when true, so existing sets (no field) read as not failed.
         if (logSetFailed) newEntry.failed = true;
+        if (logSetEffort) newEntry.effort = logSetEffort;
         logs.push(newEntry);
         saveLogs(logs);
 
@@ -1335,6 +1373,7 @@ function initLogTab() {
         // exercise use the same weight, so re-typing it each set is friction.
         collapseLogComment();
         setLogFailed(false);
+        setLogEffort(null);
         updateLogSetNumberUI(nextSet);
 
         renderLogHistory(logCurrentExerciseId);
@@ -3263,7 +3302,7 @@ function oneRmCandidateExercises(lift) {
 // (relative to its most recent session, so a break doesn't empty it) -
 // "current" strength rather than an all-time best from a year ago.
 function recentBestOneRmSet(exerciseId) {
-    const sets = getLogs().filter(l => l.exerciseId === exerciseId && !l.failed && l.weight != null && l.reps > 0);
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps > 0);
     if (sets.length === 0) return null;
     const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
     const cutoff = new Date(lastDate);

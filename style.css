@@ -2337,6 +2337,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .log-actions #log-percent-row,
+.log-actions #log-effort-row,
 .log-actions .log-set-meta-row {
     display: contents;
 }
@@ -2361,16 +2362,29 @@ input:focus, select:focus, textarea:focus {
     gap: 5px;
 }
 
+.log-actions #log-effort-row .log-row-label,
+.log-actions .log-effort-items {
+    grid-row: 2;
+    margin-top: 20px;
+}
+
+.log-actions .log-effort-items {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+
 .log-actions #log-comment {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 3;
     margin: 0;
 }
 
 .log-actions .log-set-meta-row .log-row-label,
 .log-actions .log-attr-chips,
 .log-actions .pr-burst-wrap {
-    grid-row: 3;
+    grid-row: 4;
 }
 
 .log-actions .log-attr-chips {
@@ -2459,4 +2473,58 @@ input:focus, select:focus, textarea:focus {
     .log-percent-sep {
         display: none;
     }
+}
+
+/* Effort row (Warmup / Moderate / Max): row 2 of the set-log actions,
+   same 32px rectangles as the % of Max pills, one always selected. */
+.log-effort-chip {
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 0 4px;
+    cursor: pointer;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.log-effort-chip.selected {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    font-weight: 600;
+}
+
+/* History tags, same shape as the Failed tag. */
+.effort-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    border: 1px solid currentColor;
+    vertical-align: 1px;
+}
+
+.effort-badge.effort-max {
+    color: var(--accent);
+}
+
+.effort-badge.effort-warmup {
+    color: var(--accent-mid);
+    border-style: dashed;
+}
+
+.history-edit-effort {
+    height: 30px;
+    font-size: 13px;
+}
+
+/* No % of Max row (bodyweight exercises): Effort is the first row. */
+.log-actions #log-percent-row.hidden + #log-effort-row .log-row-label,
+.log-actions #log-percent-row.hidden + #log-effort-row .log-effort-items {
+    margin-top: 0;
 }
