@@ -330,7 +330,6 @@ const HISTORY_METRICS = {
     e1rm: { label: 'Est. 1RM', caption: 'Estimated 1 rep max' },
     heaviest: { label: 'Heaviest', caption: 'Heaviest set each day' },
     sets: { label: 'All sets', caption: 'Every set: bigger dot = more reps, hollow = failed' },
-    range: { label: 'All sets (B)', caption: 'Each day from lightest to heaviest set: longer tick = more reps' },
 };
 // Bodyweight exercises (no weight logged) have nothing to estimate or
 // weigh, so reps is their only line.
@@ -869,13 +868,14 @@ function daySetsLabel(day) {
     return `${formatDate(day.date)}: ` + day.sets.map(l => `${l.weight}x${l.reps}${l.failed ? ' (failed)' : ''}`).join(', ');
 }
 
-// Shared frame for both "All sets" plots: same size, padding, calendar-date
-// x spacing and grid as buildTrendChartHTML(). style 'scatter' draws a dot
-// per set sized by reps; 'range' draws a lightest-to-heaviest bar per day
-// with a tick per set whose length follows reps. Each day gets a tall
+// "All sets" plot: same size, padding, calendar-date x spacing and grid as
+// buildTrendChartHTML(), but a dot per set (y = weight, area grows with
+// reps, hollow = failed) instead of one value per day. A lightest-to-
+// heaviest range bar per day was tried and dropped as harder to read
+// reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
-function buildAllSetsChartHTML(days, style) {
+function buildAllSetsChartHTML(days) {
     const width = 600, height = 240;
     const padding = { top: 16, right: 16, bottom: 28, left: 40 };
     const innerW = width - padding.left - padding.right;
@@ -911,32 +911,20 @@ function buildAllSetsChartHTML(days, style) {
     let marks = '', hits = '';
     days.forEach((day, i) => {
         const x = xFor(i);
-        if (style === 'scatter') {
-            const rMax = Math.max(3, Math.min(9, gap * 0.45));
-            // Sets at the same weight on the same day fan out sideways
-            // instead of hiding behind each other.
-            const seen = {};
-            day.sets.forEach(l => {
-                const k = seen[l.weight] = (seen[l.weight] || 0) + 1;
-                // 0, +o, -o, +2o, -2o, ...
-                const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
-                const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
-                const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
-                marks += l.failed
-                    ? `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#fff" stroke="#6c5ce7" stroke-width="1.5"/>`
-                    : `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
-            });
-        } else {
-            const ws = day.sets.map(l => l.weight);
-            const top = yFor(Math.max(...ws)), bottom = yFor(Math.min(...ws));
-            marks += `<line x1="${x.toFixed(1)}" y1="${top.toFixed(1)}" x2="${x.toFixed(1)}" y2="${bottom.toFixed(1)}" stroke="#c9c3f5" stroke-width="3" stroke-linecap="round"/>`;
-            const tickMax = Math.max(4, Math.min(14, gap * 0.7));
-            day.sets.forEach(l => {
-                const len = 2 + (tickMax - 2) * (l.reps / maxReps);
-                const y = yFor(l.weight).toFixed(1);
-                marks += `<line x1="${x.toFixed(1)}" y1="${y}" x2="${(x + len).toFixed(1)}" y2="${y}" stroke="${l.failed ? '#b9b3e8' : '#6c5ce7'}" stroke-width="2" stroke-linecap="round"${l.failed ? ' stroke-dasharray="2 2"' : ''}/>`;
-            });
-        }
+        const rMax = Math.max(3, Math.min(9, gap * 0.45));
+        // Sets at the same weight on the same day fan out sideways
+        // instead of hiding behind each other.
+        const seen = {};
+        day.sets.forEach(l => {
+            const k = seen[l.weight] = (seen[l.weight] || 0) + 1;
+            // 0, +o, -o, +2o, -2o, ...
+            const dx = (k % 2 === 0 ? 1 : -1) * Math.floor(k / 2) * Math.min(4, rMax * 0.6);
+            const r = 2.5 + (rMax - 2.5) * Math.sqrt(l.reps / maxReps);
+            const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
+            marks += l.failed
+                ? `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#fff" stroke="#6c5ce7" stroke-width="1.5"/>`
+                : `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#6c5ce7" fill-opacity="0.45" stroke="#6c5ce7" stroke-width="1"/>`;
+        });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
         hits += `<rect class="trend-point all-sets-hit" x="${(x - hitW / 2).toFixed(1)}" y="${padding.top}" width="${hitW.toFixed(1)}" height="${innerH}" fill="transparent" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(yTop / height * 100).toFixed(2)}" data-label="${escapeHtml(daySetsLabel(day))}" data-date="${escapeHtml(day.date)}"></rect>`;
@@ -958,7 +946,7 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    chartEl.innerHTML = caption + buildAllSetsChartHTML(days, historyMetric === 'sets' ? 'scatter' : 'range');
+    chartEl.innerHTML = caption + buildAllSetsChartHTML(days);
     const byDate = Object.fromEntries(days.map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         tooltipHtml: date => `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>
@@ -970,7 +958,7 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
 function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
     const chartEl = document.getElementById('log-history-chart');
     if (historyView !== 'plot') { chartEl.innerHTML = ''; return; }
-    if (historyMetric === 'sets' || historyMetric === 'range') {
+    if (historyMetric === 'sets') {
         renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter);
         return;
     }
