@@ -101,20 +101,52 @@ tag has `viewport-fit=cover` for that to resolve correctly. Exercise/category
 management and plan management were folded into the Log tab rather than
 living on their own tabs.
 
+No tab has a header row at all - no page title, no app name, no koala
+(the bottom bar already says where you are; the Santa-cap koala is the app
+icon and is on the sign-in screen). Each tab starts straight with its
+sub-page tabs. A page title, a koala-only header, koala + name, "Koala
+Mode" alone, and a full-width navy header band were all previewed and
+dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
+underline in the accent, hairline under the row) for the tab's
+sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
+`showWorkoutPane()`), Weight & Nutrition = Log / History
+(`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
+levels inside a sub-page (a category's exercises, an exercise's log form,
+the plan editor, an active session) use a "<- Back" link plus a plain h2;
+for a category's exercises and an exercise's log form the two share one
+`.step-nav-row` ("<- Categories  Push", "<- Exercises  Bench Press")
+instead of stacking. On the set-log page a thick rule (`.history-divider`)
+separates the log form from History. The underline tabs are only
+for switching sub-pages; outlined `.bg-option` chips are for in-page
+filters and options.
+
+- Exercises are always listed A to Z (`byExerciseName()`, applied at
+  render time - the stored array order is unchanged). Categories keep
+  their own order.
+- Workout tab opens on Log, or on Plan Workout if a planned
+  workout is in progress (`resumeSessionIfAny()`). An active session
+  survives switching to Log and back; only Exit/Finish ends it.
+  There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged
   set - "most recent" is by workout date then set number
   (`mostRecentLoggedWeight()`), not by log id, since a backdated entry gets a
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
-  the same weight.
+  the same weight. The set number auto-advances and shows as plain text
+  ("Set 3", `#log-set-label`); tapping it swaps in a small number input
+  (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
+  replaced by this.
 - Exercise/category management lives on the Log tab: "+ New Category" /
   "+ New Exercise" ghost tiles are always visible in the plain grids (no
-  gear needed to add). A gear icon next to "Log Directly" reveals a flat
-  category list - rename/delete only (pencil/x icons); no exercise listing
-  or move-to there anymore. A gear icon on a category's own exercise list
-  (e.g. under "Legs") is where individual exercises get renamed, deleted,
-  or moved to another category (pencil / arrow+select / x, all on one row
+  gear needed to add). An "Edit categories" ghost tile (gear icon,
+  `#log-edit-categories-btn`) next to "+ New Category" opens a flat
+  category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
+  or move-to there anymore. An "Edit exercises" ghost tile (`#log-edit-exercises-btn`)
+  next to "+ New Exercise" on a category's own exercise list (e.g. under
+  "Legs") opens the panel where individual exercises get renamed, deleted,
+  or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
+  appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
   per exercise) - `renderExerciseListManagerPanel()` in `app.js`. First-run
   setup wizard (exercise templates by muscle group) auto-shows in the
   category gear panel when a user has zero categories, and now leads with a
@@ -131,19 +163,30 @@ living on their own tabs.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle
-  plus three weight chips (`historyWeightOptions()`): the weight typed in
-  the log form's weight field, and the nearest logged weight below and
-  above it (preferring weights with 2+ sets, falling back to any logged
-  weight), each with its set count, plus a second "Most logged" row of up
-  to 3 chips for the exercise's most-logged weights by set count
-  (`historyCommonWeightOptions()`, skipping any already in the first row).
-  Tap a chip to filter both the set list
-  and the plot to that weight, tap again to clear. Chips update live as
+  plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
+  to heavy) merging two sources: the weight typed in the log form's
+  weight field and the nearest logged weight below and above it
+  (`historyWeightOptions()`, preferring weights with 2+ sets, falling back
+  to any logged weight), plus up to 3 of the exercise's most-logged
+  weights by set count (`historyCommonWeightOptions()`), de-duplicated,
+  each with its set count. These used to be two rows ("Similar weights" /
+  "Most logged"). The row is labeled "Filter", and the metric chips row
+  under it is labeled "Plot"; both labels share one width so the chips
+  line up left. Plots have no caption above them - the selected Plot chip
+  says what's charted.
+  Chips are multi-select (`historyWeightSel` is an array): tap several to
+  filter both the set list and the plot to any of those weights, tap again
+  to remove one. Chips update live as
   the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
-  Est. 1RM (default, Epley via `estimateOneRepMax()`) and Heaviest
-  (hidden while the weight filter is on, since it'd be a flat line). Est.
+  Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
+  "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
+  selected, since it'd be a flat line; caption "Heaviest set from
+  workout"), and All sets
+  (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
+  size = reps; tap a day for its full set list - a
+  per-day lightest-to-heaviest range bar was previewed and dropped). Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
   set can't inflate the line and hide a real heavy single. Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
@@ -154,10 +197,10 @@ living on their own tabs.
   weight, reps, failed, note (`saveHistoryEdit()`).
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), two sub-tools,
-  switched by a full-width iOS-style segmented control (`#tools-subtabs`:
-  grey track, white raised selected segment) styled deliberately unlike the
-  purple-outlined option chips inside each tool:
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
+  (1RM, Plates, and the rest timer described below),
+  switched by the shared underline tabs (`#tools-subtabs`), styled
+  deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
     exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
@@ -166,7 +209,8 @@ living on their own tabs.
     Shows the Epley estimate, a percent chart (100-50% in 10% steps, rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart. Tapping a
     percent row loads that weight in the plate loader.
-  - **Plates**: total (incl. bar) top-left with a "Desired weight" box
+  - **Plates**: no instruction text (the tap hints and "tap to add a
+    pair" label were removed as obvious). Total (incl. bar) top-left with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
     no separate bar picker. Add-plate buttons are circles sized roughly in
@@ -193,14 +237,13 @@ living on their own tabs.
   "Push + Legs") - see `planCategoryLabel()` in `app.js`. Nothing is stored
   for this; it's computed live so it can't go stale. Picking "New"/"Edit"
   opens the full plan editor as its own screen. Opening the plan picker
-  closes any open Log Directly step (category grid, exercise list, or set
+  closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
-  returns to the Log Directly category grid.
-- Rest timer sits inline next to "Start/Plan Workout" when idle, or next to
-  "Exit planned workout" + the plan name during an active session. Its
-  Start/Pause and reset controls are compact icon-only buttons (not text) so
-  the whole widget reliably fits on one row next to the button on narrow
-  phone widths instead of wrapping. Tapping the current time (when not
+  returns to the Log category grid.
+- Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
+  `#tool-timer`): one big centered clock with round Start/Pause and reset
+  icon buttons under it. It used to sit in the Workout tab's header. The
+  timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=
   "numeric"` gives mobile keyboards no ":" or "." key, making M:SS/fractional
@@ -209,9 +252,10 @@ living on their own tabs.
   Log/History segmented toggle (reusing the `.view-toggle`/`.bg-option`
   chip pattern) splits it into two views instead of one long scroll -
   History was previously always visible below the forms.
-  - **Log**: the weight and nutrition forms, plus a "Today" strip
-    (`renderNutritionToday()`) with Calories/Protein/Fat/Carbs progress
-    bars against `nutritionGoals` - tap directly on a bar's row to edit
+  - **Log**: a one-line Bodyweight row (`.bodyweight-log-card`, no
+    longer an actual card), then a "Today" strip (`renderNutritionToday()`)
+    - Calories full width with a bigger bar, Protein/Fat/Carbs side by
+    side under it - against `nutritionGoals`, then the nutrition form - tap directly on a bar's row to edit
     that target inline (no gear icon/panel for this one). Nutrition
     entries carry an optional `meal` field (Whole Day/Breakfast/Lunch/
     Dinner/Snack chips, default Whole Day = `null`) so more than one entry
@@ -261,15 +305,31 @@ living on their own tabs.
 
 ## Style
 
-- Grayscale-ish base with purple accent (`#6c5ce7` theme color). "Over
+- Winter theme (Dec 2026): snow-white cool-grey base (`--bg #f3f6f8`),
+  navy accent (`--accent #1e3a64`, also the theme color and icon
+  background; an evergreen version was previewed first and swapped for navy) and cranberry (`--berry #c8364b`) used sparingly - the
+  koala's Santa cap, PR trophies and half the PR-burst lines. Was purple
+  (`#6c5ce7` / `#4e3ec9` / `#f1efff`) before; the `:root` block in
+  `style.css` notes how to go back. Charts and plates read `var(--accent)`
+  etc. instead of hardcoded hex, so the palette lives in one place. The
+  koala mascot is an inline SVG (`.koala-mark`) on the sign-in screen (which also gets a gentle CSS snowfall,
+  `.auth-snow`, off under reduced motion); `scripts/generate_icon.py`
+  draws the same cap on the app icon. Christmas lights along the top of the
+  bottom tab bar were tried and removed. "Over
   target" states (e.g. a macro bar past its goal) use `--accent-dark`
-  (`#4e3ec9`, a darker shade of the same purple), never red - tried red
+  (`#11233f`, a darker shade of the same navy), never red - tried red
   first and it read as an alarming error state rather than "you went a bit
   over," which isn't actually bad. Same reasoning killed an earlier
   red/orange/green multi-segment calorie bar entirely: matching real
   nutrition apps (MyFitnessPal, Cronometer), calories now render as one
   plain bar like every other target, not a special-cased mini dashboard -
   numbers over colors when something needs to convey more than "how full."
+- Few layers: forms, the 1RM tool, the Today strip and the plan list sit
+  straight on the page (no card around them); sections are split by
+  spacing or a hairline, and plan groups are a plain muted label, not a
+  tinted bar. `.primary-btn` is solid accent so each screen's main
+  action (Log Set, Log, Log Nutrition, Start) is the one strong thing;
+  plan rows have one Start button with Edit/Copy as quiet text.
 - Icons are inline monochrome SVGs (`stroke="currentColor"`, no fill), not
   emoji, kept flat/silhouette style throughout. Shared row-action icons
   (`ICON_PENCIL` = rename, `ICON_X` = delete, `ICON_TROPHY` = personal

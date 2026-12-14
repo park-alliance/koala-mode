@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css">
 
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#6c5ce7">
+    <meta name="theme-color" content="#1e3a64">
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,8 +18,10 @@
 <body>
     <!-- AUTH GATE -->
     <div id="auth-screen">
+        <div class="auth-snow" aria-hidden="true"></div>
         <div class="auth-box">
-            <h1>🐨 Koala Mode</h1>
+            <svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>
+            <h1>Koala Mode</h1>
             <div id="auth-error" class="auth-error hidden"></div>
             <form id="auth-form">
                 <div class="form-row">
@@ -46,36 +48,12 @@
     <main>
         <!-- LOG TAB -->
         <section id="tab-log" class="tab-panel active">
-            <div id="log-start-row">
-                <button class="primary-btn" id="start-planned-btn">&#9654; Start/Plan Workout</button>
-                <div id="rest-timer">
-                    <span id="rest-timer-label" aria-label="Rest timer" title="Rest timer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
-                    <button type="button" id="rest-timer-display" title="Set rest timer">2:00</button>
-                    <button type="button" class="small-btn" id="rest-timer-toggle" title="Start"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></button>
-                    <button type="button" class="small-btn" id="rest-timer-reset" title="Reset">&#8635;</button>
-                </div>
-            </div>
-
-            <div id="rest-timer-picker-overlay" class="modal-overlay hidden">
-                <div class="modal-card">
-                    <h3>Set Rest Timer</h3>
-                    <div class="wheel-picker-row">
-                        <div class="wheel-picker-highlight"></div>
-                        <div class="wheel-picker" id="rest-timer-minutes-wheel"></div>
-                        <div class="wheel-picker-unit">min</div>
-                        <div class="wheel-picker" id="rest-timer-seconds-wheel"></div>
-                        <div class="wheel-picker-unit">sec</div>
-                    </div>
-                    <div class="modal-actions">
-                        <button type="button" class="link-btn" id="rest-timer-picker-cancel">Cancel</button>
-                        <button type="button" class="primary-btn" id="rest-timer-picker-done">Done</button>
-                    </div>
-                </div>
+            <div class="view-toggle subtabs" id="workout-subtabs">
+                <button type="button" class="bg-option selected" data-pane="log">Log</button>
+                <button type="button" class="bg-option" data-pane="plan">Plan Workout</button>
             </div>
 
             <div id="log-plan-picker" class="hidden">
-                <button class="back-btn" id="log-plan-picker-back">&larr; Cancel</button>
-                <h2>Choose a plan</h2>
                 <button type="button" class="small-btn gear-add-btn" id="new-plan-btn">+ New Plan</button>
                 <div id="plan-filter-chips" class="button-group"></div>
                 <div id="plan-list"></div>
@@ -112,18 +90,13 @@
             </div>
 
             <div id="log-step-category">
-                <div class="log-directly-header-row">
-                    <h2>Log Directly</h2>
-                    <button type="button" class="gear-btn" id="exercise-manager-gear-btn" aria-label="Manage categories &amp; exercises" title="Manage categories &amp; exercises"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
-                </div>
-
                 <div id="exercise-manager-panel" class="hidden">
+                    <button type="button" class="back-btn" id="exercise-manager-gear-btn">&larr; Done</button>
                     <div id="setup-wizard" class="hidden">
                         <div class="setup-welcome">
                             <h2 class="setup-welcome-title">Welcome to Koala Mode</h2>
-                            <p class="card-sub">You're just getting started - this quick setup wizard configures your categories and exercises so you can start logging right away.</p>
+                            <p class="card-sub">Pick a template to set up your categories and exercises. Everything starts checked: uncheck what you don't want. You can add, rename or remove anything later.</p>
                         </div>
-                        <p class="card-sub">Pick a starting template to quickly set up your categories and exercises. Everything is pre-checked: uncheck anything you don't want, and you can always add, rename, or remove things later.</p>
 
                         <div id="setup-template-choice">
                             <div class="setup-profile-question">
@@ -164,18 +137,20 @@
             </div>
 
             <div id="log-step-exercise" class="hidden">
-                <button class="back-btn" id="log-back-to-category">&larr; Categories</button>
-                <div class="log-directly-header-row">
+                <div class="step-nav-row">
+                    <button class="back-btn" id="log-back-to-category">&larr; Categories</button>
                     <h2 id="log-exercise-category-title"></h2>
-                    <button type="button" class="gear-btn" id="exercise-list-gear-btn" aria-label="Manage exercises in this category" title="Manage exercises in this category"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>
+                    <button type="button" class="back-btn step-nav-done hidden" id="exercise-list-gear-btn">Done</button>
                 </div>
                 <div id="exercise-list-manager-panel" class="hidden"></div>
                 <div id="log-exercise-list" class="button-grid"></div>
             </div>
 
             <div id="log-step-detail" class="hidden">
-                <button class="back-btn" id="log-back-to-exercise">&larr; Change exercise</button>
-                <h2 id="log-detail-exercise-name"></h2>
+                <div class="step-nav-row">
+                    <button class="back-btn" id="log-back-to-exercise">&larr; Exercises</button>
+                    <h2 id="log-detail-exercise-name"></h2>
+                </div>
 
                 <form id="log-set-form">
                     <div class="form-row form-row-2">
@@ -186,16 +161,9 @@
                             <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="10">
                         </label>
                     </div>
-                    <div class="form-row">
-                        <label>Set #</label>
-                        <div class="button-group" id="log-set-picker">
-                            <button type="button" class="bg-option" data-set="1">1</button>
-                            <button type="button" class="bg-option" data-set="2">2</button>
-                            <button type="button" class="bg-option" data-set="3">3</button>
-                            <button type="button" class="bg-option" data-set="4">4</button>
-                            <button type="button" class="bg-option" id="log-set-edit-btn" title="Enter a different number">&#9998;</button>
-                        </div>
-                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="hidden">
+                    <div class="set-number-row">
+                        <button type="button" class="link-btn set-number-btn" id="log-set-label" title="Change set number">Set 1</button>
+                        <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="set-number-input hidden" aria-label="Set number">
                     </div>
                     <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
                     <div class="form-row log-submit-row">
@@ -251,7 +219,7 @@
                     <button type="submit" class="primary-btn">Log Cardio</button>
                 </form>
 
-                <h3>History</h3>
+                <h3 class="history-divider">History</h3>
                 <div class="history-controls hidden" id="log-history-controls">
                     <div class="view-toggle" id="log-history-toggle">
                         <button type="button" class="bg-option selected icon-only-option" data-view="list" aria-label="List" title="List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button>
@@ -268,22 +236,25 @@
 
         <!-- BODY & NOTES TAB -->
         <section id="tab-body" class="tab-panel">
-            <h2>Weight &amp; Nutrition</h2>
-
-            <div id="body-view-toggle-row">
-                <div class="view-toggle" id="body-view-toggle">
-                    <button type="button" class="bg-option selected icon-only-option" data-view="log" aria-label="Diary" title="Diary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg></button>
-                    <button type="button" class="bg-option icon-only-option" data-view="history" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></button>
-                </div>
-                <form id="log-weight-form" class="header-weight-log">
-                    <button type="button" class="icon-btn date-picker-btn" id="bw-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
-                    <input type="date" id="bw-date" class="visually-hidden-date" required>
-                    <input type="number" id="bw-weight" step="0.1" inputmode="decimal" placeholder="Weight" class="header-weight-input">
-                    <button type="submit" class="primary-btn header-weight-btn">Log</button>
-                </form>
+            <div class="view-toggle subtabs" id="body-view-toggle">
+                <button type="button" class="bg-option selected" data-view="log">Log</button>
+                <button type="button" class="bg-option" data-view="history">History</button>
             </div>
 
             <div id="body-log-view">
+                <div class="bodyweight-log-card">
+                    <span class="bodyweight-log-label">Bodyweight</span>
+                    <form id="log-weight-form" class="header-weight-log bodyweight-log-row">
+                        <button type="button" class="icon-btn date-picker-btn" id="bw-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
+                        <input type="date" id="bw-date" class="visually-hidden-date" required>
+                        <input type="number" id="bw-weight" step="0.1" inputmode="decimal" placeholder="Weight" class="header-weight-input">
+                        <button type="submit" class="primary-btn header-weight-btn">Log</button>
+                    </form>
+                </div>
+                <div id="nutrition-today" class="nutrition-today">
+                    <h3>Today</h3>
+                    <div id="nutrition-today-bars"></div>
+                </div>
                 <form id="log-nutrition-form" class="log-group log-group-nutrition">
                     <div class="form-row form-row-4">
                         <label>Calories
@@ -318,10 +289,6 @@
                     </div>
                 </form>
 
-                <div id="nutrition-today" class="nutrition-today">
-                    <h3>Today</h3>
-                    <div id="nutrition-today-bars"></div>
-                </div>
             </div>
 
             <div id="body-history-view" class="hidden">
@@ -377,10 +344,10 @@
         </section>
         <!-- TOOLS TAB -->
         <section id="tab-tools" class="tab-panel">
-            <h2>Tools</h2>
-            <div class="view-toggle tools-subtabs" id="tools-subtabs">
+            <div class="view-toggle subtabs" id="tools-subtabs">
                 <button type="button" class="bg-option selected" data-tool="onerm">1RM</button>
                 <button type="button" class="bg-option" data-tool="plates">Plates</button>
+                <button type="button" class="bg-option" data-tool="timer">Timer</button>
             </div>
 
             <div id="tool-onerm">
@@ -415,8 +382,33 @@
                 <p class="chart-caption">Tap a row to load that weight on the Plates tool.</p>
                 <table class="onerm-table" id="onerm-table"></table>
                 <div id="onerm-trend-section" class="hidden">
-                    <h3>Your estimated 1RM over time</h3>
+                    <h3>Estimated 1RM over time</h3>
                     <div id="onerm-trend-chart"></div>
+                </div>
+            </div>
+
+            <div id="tool-timer" class="hidden">
+                <div id="rest-timer">
+                        <span id="rest-timer-label" aria-label="Rest timer" title="Rest timer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+                        <button type="button" id="rest-timer-display" title="Set rest timer">2:00</button>
+                        <div class="rest-timer-controls"><button type="button" class="small-btn" id="rest-timer-toggle" title="Start"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></button><button type="button" class="small-btn" id="rest-timer-reset" title="Reset">&#8635;</button></div>
+                    </div>
+            </div>
+
+            <div id="rest-timer-picker-overlay" class="modal-overlay hidden">
+                <div class="modal-card">
+                    <h3>Set Rest Timer</h3>
+                    <div class="wheel-picker-row">
+                        <div class="wheel-picker-highlight"></div>
+                        <div class="wheel-picker" id="rest-timer-minutes-wheel"></div>
+                        <div class="wheel-picker-unit">min</div>
+                        <div class="wheel-picker" id="rest-timer-seconds-wheel"></div>
+                        <div class="wheel-picker-unit">sec</div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="link-btn" id="rest-timer-picker-cancel">Cancel</button>
+                        <button type="button" class="primary-btn" id="rest-timer-picker-done">Done</button>
+                    </div>
                 </div>
             </div>
 
@@ -427,15 +419,13 @@
                         <span class="card-sub" id="plates-per-side">Empty bar</span>
                     </div>
                     <form id="plates-target-form" class="plates-target-form">
-                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Desired weight">
+                        <input type="number" id="plates-target" class="tool-number-input" step="any" inputmode="decimal" placeholder="Target lb">
                         <button type="submit" class="small-btn primary-btn">Load</button>
                     </form>
                 </div>
                 <div id="plates-visual" class="plates-visual"></div>
-                <p class="chart-caption plates-hint">Tap a plate to take it off. Tap the bar to change it.</p>
                 <div class="form-row">
-                    <label>Tap to add a pair (one per side)</label>
-                    <div class="plates-buttons" id="plates-buttons"></div>
+                    <div class="plates-buttons" id="plates-buttons" aria-label="Add a pair of plates"></div>
                 </div>
                 <div class="plates-actions">
                     <button type="button" class="small-btn" id="plates-clear">Clear</button>
