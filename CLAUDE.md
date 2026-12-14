@@ -347,7 +347,7 @@ filters and options.
   the third is re-added on every render of
   `renderExerciseListManagerPanel()` since that panel's innerHTML is fully
   replaced each time.
-- Date picker buttons call `showPicker()`; where that's blocked (e.g. the preview runs in a cross-origin iframe) they fall back to showing the native date field until a date is picked (`.date-fallback-input`).
+- Date picker buttons: `initDatePickerButtons()` wraps each button + its `<input type="date">` in a `.date-picker-wrap` and lays the input invisibly over the button (`.date-overlay-input`, opacity 0.011, 16px font), so a tap lands on the real input and opens the native picker. Calling `showPicker()` on a hidden input from the button's click did nothing on iPhones (iOS Safari) and was replaced. The input's click still calls `showPicker()` for desktop Chrome; where that's blocked (the preview's cross-origin iframe) the field shows in place until a date is picked (`.date-fallback-input`).
 - Every date picker button shows the selected date next to its calendar
   icon ("Today", "Yesterday", "Dec 9"), accent-colored when it isn't today
   (`syncDateLabel()`; set dates in code via `setDateValue()` so the label

@@ -3679,24 +3679,28 @@ function initDatePickerButtons() {
     document.querySelectorAll('.date-picker-btn').forEach(btn => {
         const input = btn.nextElementSibling;
         btn.insertAdjacentHTML('beforeend', '<span class="date-picker-label"></span>');
-        btn.addEventListener('click', () => {
-            // showPicker() throws in some contexts (e.g. a cross-origin
-            // iframe like the preview page, or older browsers). Fall back to
-            // showing the native date field itself until a date is picked.
+        // The real date input sits invisibly on top of the button, so a tap
+        // lands on the input itself and opens the native picker. iOS Safari
+        // ignores a hidden input's showPicker(), which is why the button did
+        // nothing on iPhones.
+        const wrap = document.createElement('span');
+        wrap.className = 'date-picker-wrap';
+        btn.parentNode.insertBefore(wrap, btn);
+        wrap.append(btn, input);
+        input.classList.add('date-overlay-input');
+        btn.tabIndex = -1;
+        input.addEventListener('click', () => {
+            // Desktop Chrome only opens the picker from its own icon, so
+            // ask for it explicitly; harmless where the tap already opened it.
             try {
-                if (!input.showPicker) throw new Error('no showPicker');
-                input.showPicker();
+                if (input.showPicker) input.showPicker();
             } catch (err) {
-                input.classList.remove('visually-hidden-date');
+                // Blocked (e.g. the preview's cross-origin iframe): show the
+                // field itself until a date is picked.
                 input.classList.add('date-fallback-input');
-                input.focus();
             }
         });
-        const restore = () => {
-            if (!input.classList.contains('date-fallback-input')) return;
-            input.classList.remove('date-fallback-input');
-            input.classList.add('visually-hidden-date');
-        };
+        const restore = () => input.classList.remove('date-fallback-input');
         input.addEventListener('change', restore);
         input.addEventListener('blur', restore);
         input.addEventListener('change', () => syncDateLabel(input));
