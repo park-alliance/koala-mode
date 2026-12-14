@@ -205,6 +205,7 @@ function escapeHtml(str) {
 // style matching the gear/timer icons.
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
 const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
@@ -546,12 +547,15 @@ function syncLogCategoryGridVisibility() {
 function renderLogCategoryStep() {
     const container = document.getElementById('log-category-list');
     const categories = getCategories();
-    container.innerHTML = categories.map(cat =>
-        `<button class="grid-btn" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-category-btn">+ New Category</button>`
-        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-categories-btn">${ICON_GEAR} Edit categories</button>`;
+    // One-column plain list (hairlines, chevron), then "+ New" / "Edit"
+    // links under it. Replaced a 2-column tile grid.
+    container.innerHTML = `<div class="log-list">` + categories.map(cat =>
+        `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
+    ).join('') + `</div><div class="log-list-links">`
+        + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">+ New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">${ICON_GEAR} Edit</button></div>`;
 
-    container.querySelectorAll('.grid-btn[data-cat]').forEach(btn => {
+    container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
     });
     document.getElementById('log-add-category-btn').addEventListener('click', () => {
@@ -587,12 +591,13 @@ function renderLogExerciseStepContent(category) {
 
     const container = document.getElementById('log-exercise-list');
     const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
-    container.innerHTML = exercises.map(ex =>
-        `<button class="grid-btn" data-id="${ex.id}">${escapeHtml(ex.name)}</button>`
-    ).join('') + `<button type="button" class="grid-btn add-tile" id="log-add-exercise-btn">+ New Exercise</button>`
-        + `<button type="button" class="grid-btn add-tile edit-tile" id="log-edit-exercises-btn">${ICON_GEAR} Edit exercises</button>`;
+    container.innerHTML = `<div class="log-list">` + exercises.map(ex =>
+        `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_CHEVRON}</button>`
+    ).join('') + `</div><div class="log-list-links">`
+        + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">+ New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">${ICON_GEAR} Edit</button></div>`;
 
-    container.querySelectorAll('.grid-btn[data-id]').forEach(btn => {
+    container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
         btn.addEventListener('click', () => selectLogExercise(btn.dataset.id));
     });
     // Opens this category's exercise manager (rename/move/delete); the

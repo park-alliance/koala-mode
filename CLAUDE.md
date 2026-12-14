@@ -106,8 +106,9 @@ No tab has a header row at all - no page title, no app name, no koala
 icon and is on the sign-in screen). Each tab starts straight with its
 sub-page tabs. A page title, a koala-only header, koala + name, "Koala
 Mode" alone, and a full-width navy header band were all previewed and
-dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
-underline in the accent, hairline under the row) for the tab's
+dropped. Every tab has `.subtabs` underline tabs (selected label and underline in
+the accent, hairline under the row; left-aligned at their own width with a
+24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
@@ -143,13 +144,18 @@ filters and options.
   Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the Effort chips, the row just carrying on for two more chips to the right (under the Log Set column; `syncEffortRowWidth()` sets the width, shrinking the chips only as far as needed when five don't fit - on a ~390px phone they come out a few px narrower than the effort chips). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
-- Exercise/category management lives on the Log tab: "+ New Category" /
-  "+ New Exercise" ghost tiles are always visible in the plain grids (no
-  gear needed to add). An "Edit categories" ghost tile (gear icon,
-  `#log-edit-categories-btn`) next to "+ New Category" opens a flat
+- The Log tab's category and exercise pickers are a one-column plain list
+  (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
+  between, a chevron at the right, no card), followed by small "+ New" and
+  "Edit" (gear) links (`.log-list-links`). This replaced a 2-column tile
+  grid; a grouped card list, stacked row cards, a list with last-set detail
+  and left-aligned tile text were previewed and not picked.
+- Exercise/category management lives on the Log tab: the "+ New" link
+  under a list adds a category / exercise (no gear needed to add). The
+  "Edit" link (gear icon, `#log-edit-categories-btn`) under the categories opens a flat
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
-  or move-to there anymore. An "Edit exercises" ghost tile (`#log-edit-exercises-btn`)
-  next to "+ New Exercise" on a category's own exercise list (e.g. under
+  or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)
+  under a category's own exercise list (e.g. under
   "Legs") opens the panel where individual exercises get renamed, deleted,
   or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
   appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
