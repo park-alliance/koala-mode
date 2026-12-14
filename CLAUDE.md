@@ -108,7 +108,7 @@ sub-page tabs. A page title, a koala-only header, koala + name, "Koala
 Mode" alone, and a full-width navy header band were all previewed and
 dropped. Every tab has full-width `.subtabs` underline tabs (selected label and
 underline in the accent, hairline under the row) for the tab's
-sub-pages: Workout = Log Directly / Start/Plan Workout (`#workout-subtabs`,
+sub-pages: Workout = Log Directly / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
@@ -123,7 +123,7 @@ filters and options.
 - Exercises are always listed A to Z (`byExerciseName()`, applied at
   render time - the stored array order is unchanged). Categories keep
   their own order.
-- Workout tab opens on Log Directly, or on Start/Plan Workout if a planned
+- Workout tab opens on Log Directly, or on Plan Workout if a planned
   workout is in progress (`resumeSessionIfAny()`). An active session
   survives switching to Log Directly and back; only Exit/Finish ends it.
   There are no gear buttons at the top of the Workout pages anymore.

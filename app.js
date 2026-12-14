@@ -1355,11 +1355,11 @@ function exitSessionMode() {
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
-// "Log Directly" and "Start/Plan Workout" are the Workout tab's two sub-pages
+// "Log Directly" and "Plan Workout" are the Workout tab's two sub-pages
 // (#workout-subtabs, same segmented control as Tools and Weight & Nutrition).
 // They're never open together: switching to one closes whatever step of the
 // other was showing. Log Directly is the default. An active planned workout
-// lives under Start/Plan Workout and survives a trip to Log Directly - it's
+// lives under Plan Workout and survives a trip to Log Directly - it's
 // only ended by Exit/Finish.
 
 function setWorkoutSubtab(pane) {
