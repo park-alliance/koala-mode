@@ -517,7 +517,7 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick) {
 //   count; tap one to open it in Month view. The year also gets a
 //   workouts-per-month bar chart.
 // Every view ends with a summary of its date range: workouts, average per
-// week, longest streak of back-to-back days, and how many days hit each
+// week, and how many days hit each
 // category. Chevrons (or a swipe) move by the view's span. Nothing is
 // stored - computed from the logs on each render.
 
@@ -683,12 +683,6 @@ function calSummaryHtml(months, days) {
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const elapsed = Math.max(dayNum(end) - dayNum(from) + 1, 7);
     const perWeek = dates.length / (elapsed / 7);
-    let streak = 0, run = 0, prev = null;
-    dates.forEach(d => {
-        run = prev != null && dayNum(d) - prev === 1 ? run + 1 : 1;
-        streak = Math.max(streak, run);
-        prev = dayNum(d);
-    });
     // Days that included each category, most first.
     const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
     const catDays = {};
@@ -698,7 +692,7 @@ function calSummaryHtml(months, days) {
     });
     const cats = Object.entries(catDays).sort((a, b) => b[1] - a[1]);
     const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
-    return `<div class="cal-stats">${stat(dates.length, dates.length === 1 ? 'workout' : 'workouts')}${stat(perWeek.toFixed(1), 'per week')}${stat(calPlural(streak, 'day'), 'longest streak')}</div>`
+    return `<div class="cal-stats">${stat(dates.length, dates.length === 1 ? 'workout' : 'workouts')}${stat(perWeek.toFixed(1), 'per week')}</div>`
         + (cats.length ? `<div class="cal-cats">${cats.map(([c, n]) => `<span class="cal-cat"><span class="cal-cat-name">${escapeHtml(c)}</span> ${n}</span>`).join('')}</div>` : '');
 }
 

@@ -296,8 +296,8 @@ filters and options.
     chart (`calPerMonthChartHtml()`), bars also open their month.
   - Every view ends with a summary of its range (`calSummaryHtml()`):
     workouts, average per week (counted from the first-ever workout if
-    that's later than the range start, so a part year isn't diluted), the
-    longest streak of back-to-back days, and days per category.
+    that's later than the range start, so a part year isn't diluted), and
+    days per category. A longest-streak stat was tried and removed.
   Nothing is stored - computed from `logs` on each render.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
