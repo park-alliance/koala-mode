@@ -505,18 +505,27 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick) {
 }
 
 // ============ CALENDAR TAB ============
-// Month grid (Sunday first). Every day with anything logged is filled in
-// one navy color - just "worked out or not". Shading by set count (4
-// levels + legend) was tried first and dropped: set counts aren't
-// comparable across workout types (a long run vs. a lifting day).
-// Tapping a day opens a panel under the grid (like the chart day panels):
-// each exercise that day with its sets on one line; tap an exercise name
-// to open its set log. Nothing is stored - computed from the logs on each
-// render.
+// Three views, switched by underline sub-tabs like the other tabs:
+// - Month: a Sunday-first grid; every day with anything logged is filled
+//   one navy color - just "worked out or not". (Shading by set count was
+//   tried first and dropped: set counts aren't comparable across workout
+//   types.) Tap a day for a panel under the grid (like the chart day
+//   panels): each exercise that day with its sets on one line; tap an
+//   exercise name to open its set log.
+// - 3 Months / Year: small month grids (3 side by side; the year as 4 rows
+//   of 3, like a phone calendar's year view) with each month's workout
+//   count; tap one to open it in Month view. The year also gets a
+//   workouts-per-month bar chart.
+// Every view ends with a summary of its date range: workouts, average per
+// week, longest streak of back-to-back days, and how many days hit each
+// category. Chevrons (or a swipe) move by the view's span. Nothing is
+// stored - computed from the logs on each render.
 
 const CAL_WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const CAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-let calMonth = null;       // 'YYYY-MM' being shown; null = this month
+const CAL_VIEW_SPAN = { month: 1, quarter: 3, year: 12 };
+let calView = 'month';     // 'month' | 'quarter' | 'year'
+let calMonth = null;       // 'YYYY-MM' anchor; null = this month. Quarter shows it and the 2 months before; year shows its year.
 let calSelectedDate = null;
 
 // date -> { logs } for every day with anything logged.
@@ -535,6 +544,10 @@ function calShiftMonth(ym, delta) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function calIso(y, m, d) {
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 function calDayTitle(iso) {
     const [y, m, d] = iso.split('-').map(Number);
     const date = new Date(y, m - 1, d);
@@ -542,24 +555,64 @@ function calDayTitle(iso) {
     return `${wd}, ${CAL_MONTHS[m - 1].slice(0, 3)} ${d}${y !== new Date().getFullYear() ? `, ${y}` : ''}`;
 }
 
+function calPlural(n, word) {
+    return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+// The months a view covers, as 'YYYY-MM' strings, oldest first.
+function calViewMonths() {
+    const anchor = calMonth || todayStr().slice(0, 7);
+    if (calView === 'month') return [anchor];
+    if (calView === 'quarter') return [-2, -1, 0].map(d => calShiftMonth(anchor, d));
+    const y = anchor.slice(0, 4);
+    return CAL_MONTHS.map((_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
+}
+
+function calRangeLabel(months) {
+    const [y0, m0] = months[0].split('-').map(Number);
+    const [y1, m1] = months[months.length - 1].split('-').map(Number);
+    const thisYear = new Date().getFullYear();
+    if (calView === 'year') return String(y0);
+    if (calView === 'month') return `${CAL_MONTHS[m0 - 1]}${y0 !== thisYear ? ` ${y0}` : ''}`;
+    const a = CAL_MONTHS[m0 - 1].slice(0, 3), b = CAL_MONTHS[m1 - 1].slice(0, 3);
+    return y0 === y1 ? `${a} - ${b}${y1 !== thisYear ? ` ${y1}` : ''}` : `${a} ${y0} - ${b} ${y1}`;
+}
+
 function renderCalendar() {
     const grid = document.getElementById('cal-grid');
     if (!grid) return;
-    const today = todayStr();
-    const ym = calMonth || today.slice(0, 7);
-    const [y, m] = ym.split('-').map(Number);
     const days = calDaySummaries();
+    const months = calViewMonths();
+    document.querySelectorAll('#cal-view-tabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.calView === calView));
+    document.getElementById('cal-month-label').textContent = calRangeLabel(months);
 
-    document.getElementById('cal-month-label').textContent = `${CAL_MONTHS[m - 1]}${y !== new Date().getFullYear() ? ` ${y}` : ''}`;
-    const workouts = Object.keys(days).filter(d => d.startsWith(ym + '-')).length;
-    document.getElementById('cal-month-count').textContent = workouts ? `${workouts} workout${workouts === 1 ? '' : 's'}` : '';
+    const multi = document.getElementById('cal-multi');
+    if (calView === 'month') {
+        grid.classList.remove('hidden');
+        multi.classList.add('hidden');
+        grid.innerHTML = calMonthGridHtml(months[0], days);
+        renderCalendarDayPanel(days);
+    } else {
+        grid.classList.add('hidden');
+        multi.classList.remove('hidden');
+        multi.className = `cal-multi cal-multi-${calView}`;
+        multi.innerHTML = months.map(ym => calMiniMonthHtml(ym, days)).join('')
+            + (calView === 'year' ? calPerMonthChartHtml(months, days) : '');
+        calSelectedDate = null;
+        renderCalendarDayPanel(days);
+    }
+    document.getElementById('cal-summary').innerHTML = calSummaryHtml(months, days);
+}
 
+function calMonthGridHtml(ym, days) {
+    const today = todayStr();
+    const [y, m] = ym.split('-').map(Number);
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
     let html = CAL_WEEKDAYS.map(d => `<div class="cal-weekday">${d}</div>`).join('');
     for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell cal-blank"></div>';
     for (let d = 1; d <= daysInMonth; d++) {
-        const iso = `${ym}-${String(d).padStart(2, '0')}`;
+        const iso = calIso(y, m, d);
         const info = days[iso];
         const cls = ['cal-cell'];
         if (info) cls.push('cal-worked');
@@ -569,10 +622,84 @@ function renderCalendar() {
         const label = info ? `${calDayTitle(iso)}: workout` : calDayTitle(iso);
         html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span></button>`;
     }
-    grid.innerHTML = html;
+    return html;
+}
 
+// A small month for the 3 Months / Year views: name + workout count, then
+// a dot grid (no day numbers). The whole thing is one button that opens
+// that month in Month view.
+function calMiniMonthHtml(ym, days) {
+    const today = todayStr();
+    const [y, m] = ym.split('-').map(Number);
+    const firstDow = new Date(y, m - 1, 1).getDay();
+    const daysInMonth = new Date(y, m, 0).getDate();
+    let count = 0, cells = '';
+    for (let i = 0; i < firstDow; i++) cells += '<span></span>';
+    for (let d = 1; d <= daysInMonth; d++) {
+        const iso = calIso(y, m, d);
+        const cls = [];
+        if (days[iso]) { cls.push('w'); count++; }
+        if (iso === today) cls.push('t');
+        if (iso > today) cls.push('f');
+        cells += `<span class="${cls.join(' ')}"></span>`;
+    }
+    const isThisMonth = ym === today.slice(0, 7);
+    return `<button type="button" class="cal-mini" data-month="${ym}" aria-label="${CAL_MONTHS[m - 1]} ${y}: ${calPlural(count, 'workout')}">
+        <span class="cal-mini-head"><span class="cal-mini-name${isThisMonth ? ' current' : ''}">${CAL_MONTHS[m - 1].slice(0, 3)}</span><span class="cal-mini-count">${count || ''}</span></span>
+        <span class="cal-mini-grid">${cells}</span></button>`;
+}
 
-    renderCalendarDayPanel(days);
+// Year view: workouts per month as plain navy bars with the count on top;
+// each bar opens its month. One series, so no legend.
+function calPerMonthChartHtml(months, days) {
+    const counts = months.map(ym => Object.keys(days).filter(d => d.startsWith(ym + '-')).length);
+    const max = Math.max(...counts, 1);
+    const thisMonth = todayStr().slice(0, 7);
+    const bars = months.map((ym, i) => {
+        const pct = counts[i] / max * 100;
+        return `<button type="button" class="cal-bar-col" data-month="${ym}" aria-label="${CAL_MONTHS[i]}: ${calPlural(counts[i], 'workout')}">
+            <span class="cal-bar-val">${counts[i] || ''}</span>
+            <span class="cal-bar-track"><span class="cal-bar" style="height:${pct.toFixed(1)}%"></span></span>
+            <span class="cal-bar-label${ym === thisMonth ? ' current' : ''}">${CAL_MONTHS[i][0]}</span></button>`;
+    }).join('');
+    return `<div class="cal-per-month"><h3>Workouts per month</h3><div class="cal-bars">${bars}</div></div>`;
+}
+
+// Summary for the view's range, counting only days up to today. Empty
+// until there's at least one workout on or before the range end.
+function calSummaryHtml(months, days) {
+    const today = todayStr();
+    const [y0, m0] = months[0].split('-').map(Number);
+    const [y1, m1] = months[months.length - 1].split('-').map(Number);
+    const start = calIso(y0, m0, 1);
+    const endIso = calIso(y1, m1, new Date(y1, m1, 0).getDate());
+    const firstLog = Object.keys(days).sort()[0];
+    if (start > today || !firstLog || firstLog > endIso) return '';
+    // Per week counts from the first workout ever if that's later than the
+    // range start, so a year you started mid-way isn't averaged over empty months.
+    const from = firstLog > start ? firstLog : start;
+    const end = endIso < today ? endIso : today;
+    const dates = Object.keys(days).filter(d => d >= from && d <= end).sort();
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    const elapsed = Math.max(dayNum(end) - dayNum(from) + 1, 7);
+    const perWeek = dates.length / (elapsed / 7);
+    let streak = 0, run = 0, prev = null;
+    dates.forEach(d => {
+        run = prev != null && dayNum(d) - prev === 1 ? run + 1 : 1;
+        streak = Math.max(streak, run);
+        prev = dayNum(d);
+    });
+    // Days that included each category, most first.
+    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
+    const catDays = {};
+    dates.forEach(d => {
+        new Set(days[d].logs.map(l => exById[l.exerciseId]?.category).filter(Boolean))
+            .forEach(c => { catDays[c] = (catDays[c] || 0) + 1; });
+    });
+    const cats = Object.entries(catDays).sort((a, b) => b[1] - a[1]);
+    const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
+    return `<div class="cal-stats">${stat(dates.length, dates.length === 1 ? 'workout' : 'workouts')}${stat(perWeek.toFixed(1), 'per week')}${stat(calPlural(streak, 'day'), 'longest streak')}</div>`
+        + (cats.length ? `<div class="cal-cats">${cats.map(([c, n]) => `<span class="cal-cat"><span class="cal-cat-name">${escapeHtml(c)}</span> ${n}</span>`).join('')}</div>` : '');
 }
 
 // One line per exercise in the day panel, back-to-back sets at the same
@@ -585,7 +712,7 @@ function calSetsLine(logs) {
         if (last && last.weight === l.weight) last.reps.push(l.reps ?? '?');
         else groups.push({ weight: l.weight, reps: [l.reps ?? '?'] });
     });
-    return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}` : `${g.reps.join(', ')} reps`).join(' \u00b7 ');
+    return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}` : `${g.reps.join(', ')} reps`).join(' · ');
 }
 
 function renderCalendarDayPanel(days = calDaySummaries()) {
@@ -634,12 +761,29 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
 function initCalendarTab() {
     const grid = document.getElementById('cal-grid');
     const go = delta => {
-        calMonth = calShiftMonth(calMonth || todayStr().slice(0, 7), delta);
+        calMonth = calShiftMonth(calMonth || todayStr().slice(0, 7), delta * CAL_VIEW_SPAN[calView]);
         calSelectedDate = null;
         renderCalendar();
+        document.querySelector('main').scrollTop = 0;
     };
     document.getElementById('cal-prev').addEventListener('click', () => go(-1));
     document.getElementById('cal-next').addEventListener('click', () => go(1));
+    document.getElementById('cal-view-tabs').addEventListener('click', e => {
+        const btn = e.target.closest('[data-cal-view]');
+        if (!btn || btn.dataset.calView === calView) return;
+        calView = btn.dataset.calView;
+        renderCalendar();
+    });
+    // A small month or a per-month bar opens that month in Month view.
+    document.getElementById('cal-multi').addEventListener('click', e => {
+        const btn = e.target.closest('[data-month]');
+        if (!btn) return;
+        calMonth = btn.dataset.month;
+        calView = 'month';
+        calSelectedDate = null;
+        renderCalendar();
+        document.querySelector('main').scrollTop = 0;
+    });
     grid.addEventListener('click', e => {
         const cell = e.target.closest('.cal-cell[data-date]');
         if (!cell) return;
@@ -649,8 +793,9 @@ function initCalendarTab() {
     });
     // Swipe left/right on the grid to change month.
     let startX = null, startY = null;
-    grid.addEventListener('touchstart', e => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
-    grid.addEventListener('touchend', e => {
+    const swipeArea = document.getElementById('cal-swipe');
+    swipeArea.addEventListener('touchstart', e => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
+    swipeArea.addEventListener('touchend', e => {
         if (startX == null) return;
         const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
         startX = null;

@@ -449,14 +449,22 @@
         </section>
         <!-- CALENDAR TAB: month grid, each workout day filled in; tap a day for what was done (renderCalendar()). -->
         <section id="tab-calendar" class="tab-panel">
+            <div class="view-toggle subtabs" id="cal-view-tabs">
+                <button type="button" class="bg-option selected" data-cal-view="month">Month</button>
+                <button type="button" class="bg-option" data-cal-view="quarter">3 Months</button>
+                <button type="button" class="bg-option" data-cal-view="year">Year</button>
+            </div>
             <div class="cal-month-row">
                 <h2 id="cal-month-label"></h2>
-                <span class="cal-month-count" id="cal-month-count"></span>
-                <button type="button" class="icon-btn cal-nav-btn" id="cal-prev" title="Previous month" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                <button type="button" class="icon-btn cal-nav-btn" id="cal-next" title="Next month" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                <button type="button" class="icon-btn cal-nav-btn" id="cal-prev" title="Previous" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                <button type="button" class="icon-btn cal-nav-btn" id="cal-next" title="Next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
             </div>
-            <div class="cal-grid" id="cal-grid"></div>
+            <div id="cal-swipe">
+                <div class="cal-grid" id="cal-grid"></div>
+                <div class="cal-multi hidden" id="cal-multi"></div>
+            </div>
             <div class="cal-day-panel" id="cal-day-panel"></div>
+            <div class="cal-summary" id="cal-summary"></div>
         </section>
     </main>
 
