@@ -88,7 +88,7 @@ Important behaviors:
 ## Features (as of last update)
 
 Nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
-Weight & Nutrition, Tools (plus Review, hidden). The Review tab's nav button is currently hidden
+Weight & Nutrition, Tools, Calendar (plus Review, hidden). The Review tab's nav button is currently hidden
 (`.hidden` on its `.tab-btn` in `index.html`) because it isn't in use - its
 code, data and settings are untouched, so removing that class restores it. The bar is a normal flex child at the
 bottom of a full-height flex column (`#app-shell { display:flex;
@@ -275,6 +275,30 @@ filters and options.
     min 12 units wide so thin plates are tappable). Clear empties it. A
     "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
+- Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
+  underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
+  a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
+  (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
+  - **Month**: Sunday-first grid. Every day with anything logged is filled
+    solid navy (`.cal-worked`) - just worked out or not. Shading by set
+    count in 4 levels with a legend was tried first and dropped, since set
+    counts aren't comparable across workout types. Past rest days are
+    plain white squares, future days have no fill, today's number is bold
+    + underlined, the tapped day gets a berry outline. Tapping a day opens
+    a panel under the grid (same look as the chart day panels): each
+    exercise that day with its sets on one line, same-weight sets grouped
+    ("185 x 10, 10 - 205 x 6") (`calSetsLine()`); tapping an exercise name
+    opens its set log. A mini plot per exercise was tried and made the
+    panel too long.
+  - **3 Months / Year**: small dot-grid months, 3 across (`calMiniMonthHtml()`),
+    each with its workout count; the current month's name is berry. Tap
+    one to open it in Month view. Year adds a "Workouts per month" bar
+    chart (`calPerMonthChartHtml()`), bars also open their month.
+  - Every view ends with a summary of its range (`calSummaryHtml()`):
+    workouts, average per week (counted from the first-ever workout if
+    that's later than the range start, so a part year isn't diluted), and
+    days per category. A longest-streak stat was tried and removed.
+  Nothing is stored - computed from `logs` on each render.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact
