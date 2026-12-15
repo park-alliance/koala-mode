@@ -277,17 +277,17 @@ filters and options.
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   a Sunday-first month grid with prev/next chevrons (or swipe) and an "N
-  workouts" count by the month name. Each day with logged sets is shaded
-  by set count in 4 navy levels (1-6 / 7-12 / 13-18 / 19+,
-  `CAL_LEVEL_MAX_SETS`) with a "Sets" legend; every set counts (warmups and
-  failed too), and a cardio entry counts as one set per 10 min. Past rest
-  days are plain white squares, future days have no fill, today's number
-  is bold + underlined. Tapping a day opens a panel under the grid (same
-  look as the chart day panels): each exercise that day with its sets on
-  one line, same-weight sets grouped ("185 x 10, 10 - 205 x 6")
-  (`calSetsLine()`); tapping an exercise name opens its set log. A mini
-  plot per exercise was tried and made the panel too long. Nothing is
-  stored - computed from `logs` on each render.
+  workouts" count by the month name. Every day with anything logged is
+  filled solid navy (`.cal-worked`) - just worked out or not. Shading by
+  set count in 4 levels with a legend was tried first and dropped, since
+  set counts aren't comparable across workout types. Past rest days are
+  plain white squares, future days have no fill, today's number is bold +
+  underlined, the tapped day gets a berry outline. Tapping a day opens a
+  panel under the grid (same look as the chart day panels): each exercise
+  that day with its sets on one line, same-weight sets grouped ("185 x 10,
+  10 - 205 x 6") (`calSetsLine()`); tapping an exercise name opens its set
+  log. A mini plot per exercise was tried and made the panel too long.
+  Nothing is stored - computed from `logs` on each render.
 - Personal records: `computeExercisePRIds()` flags a logged set as a PR if
   it beats the heaviest weight ever logged for that exercise, or matches a
   previously-used weight with more reps than ever logged at that exact

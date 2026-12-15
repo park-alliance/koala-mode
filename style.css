@@ -2807,15 +2807,8 @@ main {
 
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,
    a Sunday-first 7-column grid of small rounded squares, each workout day
-   shaded by its set count (4 levels, light to dark navy - --cal-1..4),
-   a "Sets" legend reusing the All sets legend layout, and the tapped
-   day's panel under it (same look as the chart day panels). */
-#tab-calendar {
-    --cal-1: #d6e0ee;
-    --cal-2: var(--accent-light);
-    --cal-3: var(--accent-mid);
-    --cal-4: var(--accent);
-}
+   filled navy, and the tapped day's panel under it (same look as the
+   chart day panels). */
 
 .cal-month-row {
     display: flex;
@@ -2884,10 +2877,10 @@ main {
     color: var(--muted);
 }
 
-.cal-level-1 { background: var(--cal-1); }
-.cal-level-2 { background: var(--cal-2); }
-.cal-level-3 { background: var(--cal-3); color: #fff; }
-.cal-level-4 { background: var(--cal-4); color: #fff; }
+.cal-cell.cal-worked {
+    background: var(--accent);
+    color: #fff;
+}
 
 .cal-cell.cal-today .cal-day-num {
     font-weight: 700;
@@ -2896,30 +2889,13 @@ main {
 }
 
 .cal-cell.cal-selected {
-    border-color: var(--accent-dark);
-    box-shadow: 0 0 0 1.5px var(--accent-dark);
+    border-color: var(--berry);
+    box-shadow: 0 0 0 1.5px var(--berry);
 }
 
-.cal-legend {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 10px;
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.cal-swatch {
-    display: inline-block;
-    width: 11px;
-    height: 11px;
-    border-radius: 3px;
-    margin-right: 2px;
-}
 
 .cal-day-panel {
-    margin-top: 14px;
+    margin-top: 16px;
     background: #fff;
     border: 1px solid var(--border);
     border-radius: 10px;

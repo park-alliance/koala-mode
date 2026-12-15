@@ -505,45 +505,26 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick) {
 }
 
 // ============ CALENDAR TAB ============
-// Month grid (Sunday first). Each day with logged sets is shaded by how
-// much was done: 4 levels by set count (CAL_LEVEL_MAX_SETS), light to
-// dark navy, with a legend under the grid. Every logged set counts -
-// warmups and failed sets were still work. A cardio entry is one row in
-// the logs, so it counts as one set per 10 minutes (at least 1) to keep a
-// long run from reading as the lightest day. Tapping a day opens a panel
-// under the grid (like the chart day panels): each exercise that day with
-// its sets on one line; tap an exercise name to open its set log.
-// Nothing is stored for this - it's computed from the logs on each render.
+// Month grid (Sunday first). Every day with anything logged is filled in
+// one navy color - just "worked out or not". Shading by set count (4
+// levels + legend) was tried first and dropped: set counts aren't
+// comparable across workout types (a long run vs. a lifting day).
+// Tapping a day opens a panel under the grid (like the chart day panels):
+// each exercise that day with its sets on one line; tap an exercise name
+// to open its set log. Nothing is stored - computed from the logs on each
+// render.
 
-const CAL_LEVEL_MAX_SETS = [6, 12, 18]; // 1-6, 7-12, 13-18, 19+
-const CAL_LEVEL_LABELS = ['1-6', '7-12', '13-18', '19+'];
 const CAL_WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const CAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 let calMonth = null;       // 'YYYY-MM' being shown; null = this month
 let calSelectedDate = null;
 
-function calSetCount(l, cardio, exById) {
-    const ex = exById[l.exerciseId];
-    if (ex && ex.category === cardio) return Math.max(1, Math.round((l.totalTime || 0) / 10));
-    return 1;
-}
-
-function calLevel(sets) {
-    if (!sets) return 0;
-    const i = CAL_LEVEL_MAX_SETS.findIndex(max => sets <= max);
-    return i === -1 ? 4 : i + 1;
-}
-
-// date -> { sets, logs } for every day with anything logged.
+// date -> { logs } for every day with anything logged.
 function calDaySummaries() {
-    const cardio = getCardioCategory();
-    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
     const days = {};
     getLogs().forEach(l => {
         if (!l.date) return;
-        const d = days[l.date] || (days[l.date] = { sets: 0, logs: [] });
-        d.sets += calSetCount(l, cardio, exById);
-        d.logs.push(l);
+        (days[l.date] || (days[l.date] = { logs: [] })).logs.push(l);
     });
     return days;
 }
@@ -580,18 +561,16 @@ function renderCalendar() {
     for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${ym}-${String(d).padStart(2, '0')}`;
         const info = days[iso];
-        const level = calLevel(info ? info.sets : 0);
-        const cls = ['cal-cell', `cal-level-${level}`];
+        const cls = ['cal-cell'];
+        if (info) cls.push('cal-worked');
         if (iso === today) cls.push('cal-today');
         if (iso === calSelectedDate) cls.push('cal-selected');
         if (iso > today) cls.push('cal-future');
-        const label = info ? `${calDayTitle(iso)}: ${info.sets} sets` : calDayTitle(iso);
+        const label = info ? `${calDayTitle(iso)}: workout` : calDayTitle(iso);
         html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span></button>`;
     }
     grid.innerHTML = html;
 
-    document.getElementById('cal-legend').innerHTML = `<span class="all-sets-legend-title">Sets</span>${CAL_LEVEL_LABELS.map((lbl, i) =>
-        `<span class="all-sets-legend-item"><span class="cal-swatch cal-level-${i + 1}"></span>${lbl}</span>`).join('')}`;
 
     renderCalendarDayPanel(days);
 }
@@ -627,7 +606,7 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
         if (!byEx[l.exerciseId]) { byEx[l.exerciseId] = []; groups.push(l.exerciseId); }
         byEx[l.exerciseId].push(l);
     });
-    let html = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}<span class="tooltip-summary">${groups.length} exercise${groups.length === 1 ? '' : 's'} · ${info.sets} sets</span></div>`;
+    let html = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}<span class="tooltip-summary">${groups.length} exercise${groups.length === 1 ? '' : 's'}</span></div>`;
     groups.forEach(exId => {
         const ex = exById[exId];
         const logs = byEx[exId].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
