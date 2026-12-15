@@ -2804,3 +2804,176 @@ main {
 .log-new-row .log-new-cancel {
     font-style: italic;
 }
+
+/* Calendar tab (renderCalendar()): month name with prev/next chevrons,
+   a Sunday-first 7-column grid of small rounded squares, each workout day
+   shaded by its set count (4 levels, light to dark navy - --cal-1..4),
+   a "Sets" legend reusing the All sets legend layout, and the tapped
+   day's panel under it (same look as the chart day panels). */
+#tab-calendar {
+    --cal-1: #d6e0ee;
+    --cal-2: var(--accent-light);
+    --cal-3: var(--accent-mid);
+    --cal-4: var(--accent);
+}
+
+.cal-month-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.cal-month-row h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.cal-month-count {
+    font-size: 13px;
+    color: var(--muted);
+    margin-right: auto;
+}
+
+.cal-nav-btn {
+    color: var(--accent);
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    touch-action: pan-y;
+}
+
+.cal-weekday {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    padding-bottom: 2px;
+}
+
+.cal-cell {
+    aspect-ratio: 1;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 0 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cal-cell.cal-blank {
+    background: none;
+    cursor: default;
+}
+
+.cal-cell.cal-future {
+    background: none;
+    color: var(--muted);
+}
+
+.cal-level-1 { background: var(--cal-1); }
+.cal-level-2 { background: var(--cal-2); }
+.cal-level-3 { background: var(--cal-3); color: #fff; }
+.cal-level-4 { background: var(--cal-4); color: #fff; }
+
+.cal-cell.cal-today .cal-day-num {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.cal-cell.cal-selected {
+    border-color: var(--accent-dark);
+    box-shadow: 0 0 0 1.5px var(--accent-dark);
+}
+
+.cal-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.cal-swatch {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    margin-right: 2px;
+}
+
+.cal-day-panel {
+    margin-top: 14px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    display: none;
+}
+
+.cal-day-panel.visible {
+    display: block;
+}
+
+.cal-rest {
+    color: var(--muted);
+    margin: 4px 0 0;
+}
+
+.cal-ex {
+    padding-top: 8px;
+    margin-top: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.cal-ex-name {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+}
+
+.cal-ex-name:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+.cal-ex-sets {
+    font-weight: normal;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.cal-ex-line {
+    color: var(--text);
+    margin-top: 3px;
+}
+
+.cal-ex-failed {
+    color: var(--muted);
+}

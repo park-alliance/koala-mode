@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v45';
+const CACHE_NAME = 'koala-mode-v46';
 const CORE_FILES = [
     './',
     './index.html',
