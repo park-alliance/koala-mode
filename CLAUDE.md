@@ -48,6 +48,14 @@ for `nutritionGoals.calorieTarget` the first time enough data exists - a
 separate visible "maintenance/exercise burned" bar was tried and scrapped
 as too confusing, see git history if revisiting this.
 
+`plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
+(optional, only stored when a plan has planned sets) =
+`{ [exerciseId]: { unit: 'lb' | 'pct', sets: [{ weight, reps, warmup? }] } }`
+- keyed by exercise id (a plan can't hold an exercise twice); `weight` is
+lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
+`weight`/`reps` may be null (decide on the day); `warmup: true` only when
+on. Plans without `targets` behave as before. Copy deep-copies it.
+
 `cardioCategory` is a pointer (defaults to `'Cardio'`) to whichever category
 name currently gets the cardio log form instead of weight/reps - it's kept in
 sync automatically when that specific category is renamed (see
@@ -371,6 +379,34 @@ filters and options.
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
+  - **Expanding rows** (`planCardHtml()`, `planListOpenId`): the list is
+    plain rows (star, name, category label, chevron). Tapping one opens it
+    in place - each exercise with its planned sets ("2w + 3 x 5 @ 225",
+    `planTargetSummary()`), then Start / Edit / Copy / Delete. One open at
+    a time. Previewed against a tap-through plan page and an "Up next"
+    suggestion on top.
+  - **Planned sets** (optional `targets` on a plan, see Data storage):
+    the editor lists exercises as rows with their summary; tapping one
+    opens a set table (Set | lb or % of Max | Reps | x). The set label is
+    a number, or a "W" tag for a warmup - tap it to switch. "lb / % of
+    Max" chips per exercise (switching converts through the recent-best
+    1RM, `setEditorTargetUnit()`; % mode shows the lb it works out to).
+    "+ Set" copies the last set, "Add warmups" inserts a 50/70/85% ramp
+    (x8/x5/x2) to the first working weight. A new exercise starts with 3
+    blank working sets, and typing in a working set fills later working
+    sets that still match its old value, so straight sets are typed once.
+    Blank weight/reps = decide on the day. Move up/down and Remove live
+    in the opened exercise. Grouped warmup/working blocks and tappable set
+    tiles with a bottom panel were previewed and not picked.
+  - **During the workout**: each exercise row shows its plan summary and
+    one dot per planned set (small = warmup, filled = logged; sets done =
+    that exercise's logs on the workout date, same count as Set N). The
+    log form fills the planned set matching Set N
+    (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
+    5), reps as the grey suggestion, Warmup marked for warmup sets. With
+    planned sets the exercise checks itself off only once all are logged;
+    without, any logged set still does. Targets are read live from the
+    plan, not copied into `activeSession`.
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /
   `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,

@@ -1145,6 +1145,7 @@ function populateDetailView(exerciseId) {
         setLogFailed(false);
         setLogEffort(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
+        applyPlannedSetToLogForm(exerciseId);
         renderLogHistory(exerciseId);
     }
 
@@ -1916,12 +1917,16 @@ function initLogTab() {
         setLogFailed(false);
         setLogEffort(null);
         updateLogSetNumberUI(nextSet);
+        applyPlannedSetToLogForm(logCurrentExerciseId);
 
         renderLogHistory(logCurrentExerciseId);
 
         noteSessionLog(newEntry);
         if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
-            activeSession.completed[activeSession.currentIndex] = true;
+            // With planned sets, the exercise checks itself off once all of
+            // them are logged; without, any logged set does (as before).
+            const target = sessionTargetFor(logCurrentExerciseId);
+            if (!target || sessionSetsDone(logCurrentExerciseId) >= target.sets.length) activeSession.completed[activeSession.currentIndex] = true;
             saveActiveSession(activeSession);
             renderSessionStrip();
         }
@@ -2282,12 +2287,15 @@ function renderSessionStrip() {
         const name = ex ? ex.name : '(removed)';
         const isCurrent = idx === activeSession.currentIndex;
         const isDone = !!activeSession.completed[idx];
+        const target = sessionTargetFor(id);
+        const done = target ? sessionSetsDone(id) : 0;
         const rowCls = `session-pill-row${isCurrent ? ' current' : ''}${isDone ? ' completed' : ''}`;
         const menuOpen = openSessionRowMenuIdx === idx;
         return `
         <div class="${rowCls}">
             <input type="checkbox" class="session-complete-cb" data-idx="${idx}" ${isDone ? 'checked' : ''}>
-            <button type="button" class="session-pill-name" data-idx="${idx}">${escapeHtml(name)}</button>
+            <button type="button" class="session-pill-name" data-idx="${idx}"><span class="session-pill-label">${escapeHtml(name)}</span>${target ? `<span class="session-pill-target">${escapeHtml(planTargetSummary(target))}</span>` : ''}</button>
+            ${target ? `<span class="session-set-dots" aria-label="${Math.min(done, target.sets.length)} of ${target.sets.length} sets">${target.sets.map((st, i) => `<i class="${i < done ? 'done' : ''}${st.warmup ? ' warm' : ''}"></i>`).join('')}</span>` : ''}
             <button type="button" class="session-row-gear" data-idx="${idx}" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
         ${menuOpen ? `
@@ -2334,6 +2342,35 @@ function renderSessionStrip() {
 
     const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
     document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
+}
+
+// Planned sets during a workout. Targets are read live from the plan (not
+// copied into the session), so an exercise swapped or added mid-workout
+// simply has none. Sets done = that exercise's sets logged on the
+// workout's date, which is also what the Set N counter counts.
+function sessionTargetFor(exerciseId) {
+    if (!activeSession || !activeSession.planId) return null;
+    return planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId);
+}
+
+function sessionSetsDone(exerciseId) {
+    return getLogs().filter(l => l.exerciseId === exerciseId && l.date === activeSession.date).length;
+}
+
+// Fills the log form from the planned set matching the current Set N:
+// weight (lb, or % of Max resolved to lb), reps as the grey suggestion,
+// and Warmup marked for a warmup set. Past the last planned set, or for
+// a blank planned value, the form keeps its usual carry-over behavior.
+function applyPlannedSetToLogForm(exerciseId) {
+    const target = sessionTargetFor(exerciseId);
+    if (!target) return;
+    const n = parseInt(document.getElementById('log-set-number').value, 10) || 1;
+    const set = target.sets[n - 1];
+    if (!set) return;
+    const w = resolvePlannedWeight(target, set, exerciseId);
+    if (w != null) document.getElementById('log-weight').value = w;
+    if (set.reps != null) setLogRepsSuggestion(set.reps);
+    setLogEffort(set.warmup ? 'warmup' : null);
 }
 
 function jumpToSessionIndex(idx) {
@@ -2417,28 +2454,113 @@ function resumeSessionIfAny() {
 let planEditorId = null;
 let planEditorExerciseIds = [];
 
+// ---- Planned sets (optional targets per exercise) ----
+// plan.targets = { [exerciseId]: { unit: 'lb' | 'pct', sets: [{ weight, reps, warmup? }] } }
+// Optional: plans saved before this existed (or exercises with nothing
+// planned) have no entry and behave exactly as before - the log form just
+// pre-fills from the last logged weight. `weight` is lb, or % of the
+// exercise's recent best estimated 1RM when unit is 'pct' (so the plan moves
+// up as you get stronger). `warmup: true` is only stored when on. A plan
+// can't hold the same exercise twice (the picker hides added ones), so the
+// exercise id is a safe key.
+function planTargetFor(plan, exerciseId) {
+    const t = plan && plan.targets ? plan.targets[exerciseId] : null;
+    return t && Array.isArray(t.sets) && t.sets.length ? t : null;
+}
+
+function exerciseOneRm(exerciseId) {
+    const best = recentBestOneRmSet(exerciseId);
+    return best ? estimateOneRepMax(best.weight, best.reps) : null;
+}
+
+// lb for a planned set: fixed weight as-is, % of Max resolved against the
+// current recent-best 1RM. null = nothing planned / no 1RM yet.
+function resolvePlannedWeight(target, set, exerciseId) {
+    if (!set || set.weight == null || set.weight === '') return null;
+    if (target.unit !== 'pct') return set.weight;
+    const oneRm = exerciseOneRm(exerciseId);
+    return oneRm ? roundToPlate(oneRm * set.weight / 100) : null;
+}
+
+function plannedWeightLabel(target, w) {
+    return target.unit === 'pct' ? `${w}%` : `${w}`;
+}
+
+// Short summary for a plan row: "2w + 3 x 5 @ 225", "3 x 6 @ 75%",
+// "3 sets", or "225x5, 235x3, 245x1" when the working sets differ.
+function planTargetSummary(target) {
+    if (!target) return '';
+    const warm = target.sets.filter(s => s.warmup);
+    const work = target.sets.filter(s => !s.warmup);
+    const parts = [];
+    if (warm.length) parts.push(`${warm.length}w`);
+    if (work.length) {
+        const same = work.every(s => s.weight === work[0].weight && s.reps === work[0].reps);
+        if (same) {
+            const s = work[0];
+            let str = s.reps != null ? `${work.length} \u00d7 ${s.reps}` : `${work.length} sets`;
+            if (s.weight != null) str += ` @ ${plannedWeightLabel(target, s.weight)}`;
+            parts.push(str);
+        } else {
+            const each = work.map(s => `${s.weight != null ? plannedWeightLabel(target, s.weight) : '-'}\u00d7${s.reps ?? '-'}`);
+            parts.push(each.length > 4 ? `${each.slice(0, 3).join(', ')}, +${each.length - 3}` : each.join(', '));
+        }
+    }
+    return parts.join(' + ');
+}
+
+function planTotalSets(plan) {
+    return plan.exerciseIds.reduce((n, id) => {
+        const t = planTargetFor(plan, id);
+        return n + (t ? t.sets.filter(s => !s.warmup).length : 0);
+    }, 0);
+}
+
+// Plan list: one flat list of plain rows (star, name, category label). Tap a
+// row to open it in place - its exercises with their planned sets, then
+// Start / Edit / Copy / Delete. Only one open at a time.
+let planListOpenId = null;
+
 function planCardHtml(p, exercises, categoryLabel = '') {
-    const names = p.exerciseIds.map(id => {
-        const ex = exercises.find(e => e.id === id);
-        return ex ? ex.name : '(deleted exercise)';
-    }).join(', ');
     const fav = isFavoritePlan(p);
+    const open = planListOpenId === p.id;
+    const star = `<button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>`;
+    let body = '';
+    if (open) {
+        const rows = p.exerciseIds.map(id => {
+            const ex = exercises.find(e => e.id === id);
+            return `<span>${escapeHtml(ex ? ex.name : '(deleted exercise)')}</span><span class="plan-open-target">${escapeHtml(planTargetSummary(planTargetFor(p, id)))}</span>`;
+        }).join('');
+        body = `
+        <div class="plan-open-body">
+            <div class="plan-open-grid">${rows}</div>
+            <div class="plan-open-actions">
+                <button type="button" class="small-btn primary-btn" data-start="${p.id}">Start</button>
+                <button type="button" class="link-btn" data-edit="${p.id}">Edit</button>
+                <button type="button" class="link-btn" data-copy="${p.id}">Copy</button>
+                <button type="button" class="link-btn danger-text plan-delete-link" data-delete="${p.id}">Delete</button>
+            </div>
+        </div>`;
+    }
     return `
-    <div class="card card-row plan-row">
-        <div>
-            <div class="card-title"><button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>${escapeHtml(p.name)}${categoryLabel ? ` <span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</div>
-            <div class="card-sub">${escapeHtml(names)}</div>
-        </div>
-        <span>
-            <button type="button" class="small-btn primary-btn" data-start="${p.id}">Start</button>
-            <button type="button" class="link-btn plan-action" data-edit="${p.id}">Edit</button>
-            <button type="button" class="link-btn plan-action" data-copy="${p.id}">Copy</button>
-            <button type="button" class="icon-btn danger-btn" data-delete="${p.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
-        </span>
+    <div class="plan-item${open ? ' open' : ''}">
+        <div class="plan-item-head">
+            ${star}
+            <button type="button" class="plan-item-toggle" data-toggle="${p.id}" aria-expanded="${open}">
+                <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}${categoryLabel ? `<span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</span>
+                <span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span>
+            </button>
+        </div>${body}
     </div>`;
 }
 
 function wirePlanListActions(container) {
+    container.querySelectorAll('[data-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            planListOpenId = planListOpenId === btn.dataset.toggle ? null : btn.dataset.toggle;
+            renderPlanList();
+        });
+    });
     container.querySelectorAll('[data-start]').forEach(btn => {
         btn.addEventListener('click', () => {
             switchTab('log');
@@ -2575,16 +2697,24 @@ function copyPlan(planId) {
     const original = plans.find(p => p.id === planId);
     if (!original) return;
     const copy = { id: `plan-${Date.now()}`, name: `${original.name} (Copy)`, exerciseIds: [...original.exerciseIds] };
+    if (original.targets) copy.targets = JSON.parse(JSON.stringify(original.targets));
     plans.push(copy);
     savePlans(plans);
     openPlanEditor(copy.id);
 }
+
+// Editor state: targets being edited (deep copy, saved on Save) and which
+// exercise is open for set-by-set editing (one at a time).
+let planEditorTargets = {};
+let planEditorOpenId = null;
 
 function openPlanEditor(planId) {
     const plans = getPlans();
     const plan = planId ? plans.find(p => p.id === planId) : null;
     planEditorId = plan ? plan.id : null;
     planEditorExerciseIds = plan ? [...plan.exerciseIds] : [];
+    planEditorTargets = plan && plan.targets ? JSON.parse(JSON.stringify(plan.targets)) : {};
+    planEditorOpenId = null;
 
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.remove('hidden');
@@ -2595,6 +2725,80 @@ function openPlanEditor(planId) {
     renderPlanEditorPicker();
 }
 
+function parsePlanNum(v) {
+    if (v === '' || v == null) return null;
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+// A newly added exercise starts with 3 empty working sets: reps/weight
+// left blank means "decide on the day" (weight then pre-fills from last
+// time, like a set logged without a plan).
+function defaultPlanTarget() {
+    return { unit: 'lb', sets: [{ weight: null, reps: null }, { weight: null, reps: null }, { weight: null, reps: null }] };
+}
+
+function editorTarget(exerciseId) {
+    if (!planEditorTargets[exerciseId]) planEditorTargets[exerciseId] = { unit: 'lb', sets: [] };
+    return planEditorTargets[exerciseId];
+}
+
+// Switching lb <-> % of Max converts the typed weights through the
+// exercise's recent best 1RM when there is one; otherwise they're cleared.
+function setEditorTargetUnit(exerciseId, unit) {
+    const t = editorTarget(exerciseId);
+    if (t.unit === unit) return;
+    const oneRm = exerciseOneRm(exerciseId);
+    t.sets.forEach(s => {
+        if (s.weight == null) return;
+        if (!oneRm) { s.weight = null; return; }
+        s.weight = unit === 'pct' ? Math.round(s.weight / oneRm * 100) : roundToPlate(oneRm * s.weight / 100);
+    });
+    t.unit = unit;
+}
+
+// "Add warmups": a 50 / 70 / 85% ramp (x8 / x5 / x2) up to the first
+// working set's weight, inserted before the working sets.
+function addEditorWarmups(exerciseId) {
+    const t = editorTarget(exerciseId);
+    const firstWork = t.sets.find(s => !s.warmup && s.weight != null);
+    let base = firstWork ? firstWork.weight : null;
+    if (base == null && t.unit === 'lb') {
+        const last = mostRecentLoggedWeight(exerciseId);
+        base = last ? last.weight : null;
+    }
+    if (base == null) {
+        showToast('Set a working weight first');
+        return;
+    }
+    const ramp = [[0.5, 8], [0.7, 5], [0.85, 2]].map(([f, reps]) => ({
+        weight: t.unit === 'pct' ? Math.round(base * f) : roundToPlate(base * f),
+        reps,
+        warmup: true,
+    }));
+    t.sets = [...ramp, ...t.sets.filter(s => !s.warmup)];
+}
+
+function planEditorSetRowsHtml(exerciseId, t) {
+    const pct = t.unit === 'pct';
+    let workNum = 0;
+    const rows = t.sets.map((s, i) => {
+        const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
+        const lb = pct ? resolvePlannedWeight(t, s, exerciseId) : null;
+        return `
+            <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
+            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="${pct ? '%' : 'lb'}">
+            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="reps">
+            ${pct ? `<span class="plan-set-lb">${lb != null ? `${lb} lb` : ''}</span>` : ''}
+            <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>`;
+    }).join('');
+    return `
+        <div class="plan-set-grid${pct ? ' pct' : ''}">
+            <span class="plan-set-head">Set</span><span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span><span class="plan-set-head">Reps</span>${pct ? '<span></span>' : ''}<span></span>
+            ${rows}
+        </div>`;
+}
+
 function renderPlanEditorExerciseList() {
     const container = document.getElementById('plan-editor-exercise-list');
     const exercises = getExercises();
@@ -2602,23 +2806,48 @@ function renderPlanEditorExerciseList() {
         container.innerHTML = '<p class="no-data">No exercises added yet.</p>';
         return;
     }
-    container.innerHTML = planEditorExerciseIds.map((id, idx) => {
+    const last = planEditorExerciseIds.length - 1;
+    container.innerHTML = `<div class="plan-editor-list">${planEditorExerciseIds.map((id, idx) => {
         const ex = exercises.find(e => e.id === id);
         const name = ex ? ex.name : '(deleted exercise)';
-        // Same plain 44px hairline rows as the Log tab lists; up / down /
-        // remove are small icon buttons instead of boxed buttons.
+        const t = planEditorTargets[id] && planEditorTargets[id].sets.length ? planEditorTargets[id] : null;
+        const open = planEditorOpenId === id;
+        if (!open) {
+            return `
+            <button type="button" class="log-list-row plan-editor-row" data-open="${id}">
+                <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
+                <span class="plan-editor-row-sum">${escapeHtml(planTargetSummary(t))}${ICON_CHEVRON}</span>
+            </button>`;
+        }
+        const tt = editorTarget(id);
         return `
-        <div class="log-list-row plan-editor-row">
-            <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
-            <span class="plan-exercise-row-actions">
-                <button type="button" class="icon-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON_ARROW_UP}</button>
-                <button type="button" class="icon-btn" data-down="${idx}" ${idx === planEditorExerciseIds.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON_ARROW_DOWN}</button>
-                <button type="button" class="icon-btn danger-btn" data-remove="${idx}" title="Remove" aria-label="Remove">${ICON_X}</button>
-            </span>
+        <div class="plan-editor-open">
+            <div class="plan-editor-open-head">
+                <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
+                <span class="plan-unit-chips">
+                    <button type="button" class="bg-option${tt.unit !== 'pct' ? ' selected' : ''}" data-unit="lb">lb</button>
+                    <button type="button" class="bg-option${tt.unit === 'pct' ? ' selected' : ''}" data-unit="pct">% of Max</button>
+                </span>
+            </div>
+            ${planEditorSetRowsHtml(id, tt)}
+            <div class="plan-editor-open-links">
+                <button type="button" class="link-btn" data-add-set="1">+ Set</button>
+                <button type="button" class="link-btn" data-warmups="1">Add warmups</button>
+                <span class="plan-editor-open-move">
+                    <button type="button" class="icon-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON_ARROW_UP}</button>
+                    <button type="button" class="icon-btn" data-down="${idx}" ${idx === last ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON_ARROW_DOWN}</button>
+                    <button type="button" class="link-btn danger-text" data-remove="${idx}">Remove</button>
+                </span>
+            </div>
         </div>`;
-    }).join('');
-    container.innerHTML = `<div class="log-list plan-editor-list">${container.innerHTML}</div>`;
+    }).join('')}</div>`;
 
+    container.querySelectorAll('[data-open]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            planEditorOpenId = planEditorOpenId === btn.dataset.open ? null : btn.dataset.open;
+            renderPlanEditorExerciseList();
+        });
+    });
     container.querySelectorAll('[data-up]').forEach(btn => {
         btn.addEventListener('click', () => {
             const i = parseInt(btn.dataset.up, 10);
@@ -2635,19 +2864,108 @@ function renderPlanEditorExerciseList() {
     });
     container.querySelectorAll('[data-remove]').forEach(btn => {
         btn.addEventListener('click', () => {
-            planEditorExerciseIds.splice(parseInt(btn.dataset.remove, 10), 1);
+            const [removed] = planEditorExerciseIds.splice(parseInt(btn.dataset.remove, 10), 1);
+            delete planEditorTargets[removed];
+            if (planEditorOpenId === removed) planEditorOpenId = null;
             renderPlanEditorExerciseList();
             renderPlanEditorPicker();
         });
+    });
+
+    const openId = planEditorOpenId;
+    if (!openId) return;
+    const t = editorTarget(openId);
+    container.querySelectorAll('[data-unit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setEditorTargetUnit(openId, btn.dataset.unit);
+            renderPlanEditorExerciseList();
+        });
+    });
+    // Typing updates the state in place without a re-render, so the
+    // keyboard stays up while moving between fields. The % of Max lb hint
+    // is refreshed directly.
+    container.querySelectorAll('.plan-set-input').forEach(input => {
+        input.addEventListener('input', () => {
+            const i = parseInt(input.dataset.i, 10);
+            const s = t.sets[i];
+            if (!s) return;
+            const field = input.dataset.field;
+            const prev = s[field];
+            s[field] = parsePlanNum(input.value);
+            // Straight sets edit together: later working sets that still
+            // match this set's old value (blank included) follow along.
+            // One typed differently stops following.
+            if (!s.warmup) {
+                t.sets.forEach((other, j) => {
+                    if (j <= i || other.warmup || other[field] !== prev) return;
+                    other[field] = s[field];
+                    const el = container.querySelector(`.plan-set-input[data-field="${field}"][data-i="${j}"]`);
+                    if (el) el.value = s[field] ?? '';
+                    if (t.unit === 'pct' && field === 'weight') {
+                        const h = container.querySelectorAll('.plan-set-lb')[j];
+                        const lbj = resolvePlannedWeight(t, other, openId);
+                        if (h) h.textContent = lbj != null ? `${lbj} lb` : '';
+                    }
+                });
+            }
+            if (t.unit === 'pct' && input.dataset.field === 'weight') {
+                const hint = input.parentElement.querySelectorAll('.plan-set-lb')[parseInt(input.dataset.i, 10)];
+                const lb = resolvePlannedWeight(t, s, openId);
+                if (hint) hint.textContent = lb != null ? `${lb} lb` : '';
+            }
+        });
+    });
+    container.querySelectorAll('[data-warm]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const s = t.sets[parseInt(btn.dataset.warm, 10)];
+            if (s.warmup) delete s.warmup; else s.warmup = true;
+            renderPlanEditorExerciseList();
+        });
+    });
+    container.querySelectorAll('[data-rm]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            t.sets.splice(parseInt(btn.dataset.rm, 10), 1);
+            renderPlanEditorExerciseList();
+        });
+    });
+    container.querySelector('[data-add-set]').addEventListener('click', () => {
+        // Copies the last set (as a working set) - the next one is usually the same.
+        const lastSet = t.sets[t.sets.length - 1];
+        t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps } : { weight: null, reps: null });
+        renderPlanEditorExerciseList();
+    });
+    container.querySelector('[data-warmups]').addEventListener('click', () => {
+        addEditorWarmups(openId);
+        renderPlanEditorExerciseList();
     });
 }
 
 function renderPlanEditorPicker() {
     renderExercisePickerButtons('plan-editor-picker', planEditorExerciseIds, (exerciseId) => {
         planEditorExerciseIds.push(exerciseId);
+        if (!planEditorTargets[exerciseId]) planEditorTargets[exerciseId] = defaultPlanTarget();
+        planEditorOpenId = exerciseId;
         renderPlanEditorExerciseList();
         renderPlanEditorPicker();
     });
+}
+
+// Targets as saved: only exercises still in the plan that have sets.
+function cleanedPlanTargets() {
+    const out = {};
+    planEditorExerciseIds.forEach(id => {
+        const t = planEditorTargets[id];
+        if (!t || !t.sets.length) return;
+        out[id] = {
+            unit: t.unit === 'pct' ? 'pct' : 'lb',
+            sets: t.sets.map(s => {
+                const set = { weight: s.weight ?? null, reps: s.reps ?? null };
+                if (s.warmup) set.warmup = true;
+                return set;
+            }),
+        };
+    });
+    return out;
 }
 
 function closePlanEditor() {
@@ -2669,6 +2987,9 @@ function initPlanTab() {
         const idx = plans.findIndex(p => p.id === planEditorId);
         // Spread the existing plan so fields like `favorite` survive an edit.
         const plan = { ...(idx >= 0 ? plans[idx] : {}), id: planEditorId || `plan-${Date.now()}`, name, exerciseIds: [...planEditorExerciseIds] };
+        const targets = cleanedPlanTargets();
+        if (Object.keys(targets).length) plan.targets = targets;
+        else delete plan.targets;
         if (idx >= 0) plans[idx] = plan;
         else plans.push(plan);
         savePlans(plans);

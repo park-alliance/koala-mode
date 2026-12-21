@@ -1247,6 +1247,9 @@ input, select {
 
 .session-pill-row.completed .session-pill-name {
     color: var(--muted);
+}
+
+.session-pill-row.completed .session-pill-label {
     text-decoration: line-through;
 }
 
@@ -3345,6 +3348,276 @@ main {
 #session-picker-panel {
     margin-bottom: 24px;
 }
+
+/* ===== Plan list: expanding rows (tap a plan to open it in place) ===== */
+.plan-item {
+    border-bottom: 1px solid var(--border);
+}
+
+.plan-item:first-child {
+    border-top: 1px solid var(--border);
+}
+
+.plan-item-head {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-left: 2px;
+}
+
+.plan-item-toggle {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 2px 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.plan-item-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plan-item-name.open {
+    font-weight: 600;
+}
+
+.plan-item-chev {
+    display: flex;
+    transition: transform 0.15s;
+}
+
+.plan-item-chev.open {
+    transform: rotate(90deg);
+}
+
+.plan-open-body {
+    padding: 0 2px 14px 24px;
+}
+
+.plan-open-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    font-size: 14px;
+}
+
+.plan-open-target {
+    color: var(--muted);
+    text-align: right;
+}
+
+.plan-open-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 14px;
+}
+
+.plan-open-actions .primary-btn.small-btn {
+    padding: 7px 18px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.plan-open-actions .link-btn {
+    font-size: 14px;
+}
+
+.plan-delete-link {
+    margin-left: auto;
+}
+
+/* ===== Plan editor: planned sets per exercise ===== */
+.plan-editor-row {
+    cursor: pointer;
+}
+
+.plan-editor-row:active {
+    background: var(--accent-tint);
+}
+
+.plan-editor-row-sum {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.plan-editor-open {
+    padding: 10px 2px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.plan-editor-open-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.plan-editor-open-name {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.plan-unit-chips {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.plan-unit-chips .bg-option {
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 13px;
+}
+
+.plan-set-grid {
+    display: grid;
+    grid-template-columns: 34px 1fr 1fr 28px;
+    gap: 6px 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.plan-set-grid.pct {
+    grid-template-columns: 34px 1fr 1fr 56px 28px;
+}
+
+.plan-set-head {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.plan-set-label {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    height: 36px;
+}
+
+.plan-set-wtag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-mid);
+    background: var(--accent-tint);
+    border-radius: 4px;
+    padding: 2px 5px;
+}
+
+.plan-set-input {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+}
+
+.plan-set-lb {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.plan-set-remove {
+    justify-self: center;
+}
+
+.plan-editor-open-links {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 10px;
+}
+
+.plan-editor-open-links .link-btn {
+    font-size: 14px;
+}
+
+.plan-editor-open-move {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.plan-editor-open-move .icon-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* ===== Planned workout: targets + set dots in the exercise list ===== */
+.session-pill-target {
+    display: block;
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
+    text-decoration: none;
+    margin-top: 2px;
+}
+
+.session-set-dots {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.session-set-dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent-mid);
+}
+
+.session-set-dots i.warm {
+    width: 7px;
+    height: 7px;
+    border-color: var(--accent-light);
+}
+
+.session-set-dots i.done {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
 /* Workout summary, shown in place of the session when Finish is tapped
    (renderWorkoutSummary()). Stats reuse the Calendar summary's .cal-stat
    and the exercise lines reuse the calendar day panel's .cal-ex rows. */
