@@ -374,8 +374,9 @@ filters and options.
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip at the end of the
-  same row (`.plan-toolbar`; the chips are round grey pills, see Style), and Start (solid) / Edit / Copy / Delete per
+  selected category) with "+ New Plan" as a ghost chip leading the
+  same row (`.plan-toolbar`; the chips are round grey pills, see Style; it
+  used to sit at the end and wrapped onto a line of its own on phones), and Start (solid) / Edit / Copy / Delete per
   plan. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
@@ -398,14 +399,27 @@ filters and options.
     suggestion on top.
   - **Planned sets** (optional `targets` on a plan, see Data storage):
     the editor lists exercises as rows with their summary; tapping one
-    opens a set table (Set | lb or % of Max | Reps | x). The set label is
-    a number, or a "W" tag for a warmup - tap it to switch. "lb / % of
-    Max" chips per exercise (switching converts through the recent-best
-    1RM, `setEditorTargetUnit()`; % mode shows the lb it works out to).
+    opens a set table (Set | lb | Reps | hint | x), each set its own
+    `.plan-set-row`. The set label is a number, or a "W" tag for a warmup -
+    tap it to switch. A "% Max" chip next to the exercise name (only when
+    the exercise has a recent-best 1RM) shows the set log's % of Max chips
+    (".8 - 240") under the sets (`planEditorPctOn`, not stored): tap a set
+    (it highlights, `planEditorPickIdx`), tap a chip, and it fills that
+    set's weight (rounded to 5 lb) and estimated reps
+    (`presetRepsForPercent()`; a warmup gets 8) and moves to the next set,
+    so ".6, .8, .8, .8" plans 1 warmup + 3 working sets. While on, a grey
+    "80%" hint shows what each weight works out to. Sets are still stored
+    in lb - the chips only help pick a weight. An lb / % of Max unit switch
+    came first and was dropped; old plans saved in % open in lb when
+    there's a 1RM to convert through (`setEditorTargetUnit()`), otherwise
+    stay in % (the `'pct'` unit is still read everywhere). Preset chips
+    ("60 / 70 / 100" filling a whole exercise), a typed % box, one chip row
+    per set and a mini set-log form were mocked (project files,
+    previews/plan-pct) and not picked.
     "+ Set" copies the last set, "Add warmup" inserts one warmup set at
     60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
-    first and was too many). A new exercise starts with 3
-    blank working sets, and typing in a working set fills later working
+    first and was too many). A new exercise starts with 1 blank warmup +
+    3 blank working sets, and typing in a working set fills later working
     sets that still match its old value, so straight sets are typed once.
     Blank weight/reps = decide on the day. Move up/down and Remove live
     in the opened exercise. Grouped warmup/working blocks and tappable set
@@ -489,7 +503,9 @@ filters and options.
     Weight chart point just writes its weight over the dot and draws the
     dashed guide line - no panel under the chart (`wireTrendChart`'s
     `noPanel` option; the date + weight + delete-x panel was dropped as
-    unneeded, so there's currently no way to delete a weigh-in). The
+    unneeded). A small x beside that weight label deletes the weigh-in
+    (`deleteBodyweightOnDate()`, wired through `wireTrendChart`'s
+    `onDelete` option) with an Undo in the toast, no confirm. The
     Nutrition chart still opens a panel listing that date's entries with a
     delete button each (`tooltipHtml`/`onTooltipClick` options).
   - Same `.log-submit-row` date-next-to-button pattern as before is used

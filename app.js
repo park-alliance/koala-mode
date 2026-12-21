@@ -54,12 +54,12 @@ function syncWrite(key, value) {
 // Takes HTML (not text) so callers can include an inline icon (e.g. the PR
 // toast's trophy) - callers passing dynamic values must escapeHtml() them.
 let toastTimeout = null;
-function showToast(html) {
+function showToast(html, ms = 4000) {
     const toast = document.getElementById('toast');
     toast.innerHTML = html;
     toast.classList.remove('hidden');
     clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => toast.classList.add('hidden'), 4000);
+    toastTimeout = setTimeout(() => toast.classList.add('hidden'), ms);
 }
 
 async function ensureSeeded() {
@@ -366,10 +366,43 @@ function wireTrendChart(containerEl, opts = {}) {
             svg.appendChild(t);
         });
     };
+    // opts.onDelete(date) - if given, a small x sits next to the tapped
+    // dot's label and deletes that day's entry (the weight chart, whose
+    // tap has no panel to hold a delete button).
+    let delBtn = null;
+    if (opts.onDelete) {
+        delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'trend-point-delete hidden';
+        delBtn.setAttribute('aria-label', 'Delete this entry');
+        delBtn.innerHTML = ICON_X;
+        delBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            const date = openDate;
+            hide();
+            if (date) opts.onDelete(date);
+        });
+        containerEl.querySelector('.trend-chart-wrap').appendChild(delBtn);
+    }
+    const placeDelete = pt => {
+        if (!delBtn) return;
+        // Right of the weight label (left of it near the right edge),
+        // vertically centered on it.
+        const label = svg.querySelector('.tap-rep-label');
+        const box = label ? label.getBBox() : { x: +pt.getAttribute('cx') - 4, y: +pt.getAttribute('cy') - 4, width: 8, height: 8 };
+        const scale = svg.getBoundingClientRect().width / vb.width;
+        const half = 13; // half the 26px button
+        let left = (box.x + box.width) * scale + 2;
+        if (left + 2 * half > svg.getBoundingClientRect().width) left = box.x * scale - 2 - 2 * half;
+        delBtn.style.left = `${left}px`;
+        delBtn.style.top = `${(box.y + box.height / 2) * scale - half}px`;
+        delBtn.classList.remove('hidden');
+    };
     const hide = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
         clearRepLabels();
+        if (delBtn) delBtn.classList.add('hidden');
         openDate = null;
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
@@ -384,6 +417,7 @@ function wireTrendChart(containerEl, opts = {}) {
             guide.classList.add('visible');
             if (!opts.noPanel) tooltip.classList.add('visible');
             showRepLabels(pt.dataset.date);
+            placeDelete(pt);
         });
     });
     svg.addEventListener('click', hide);
@@ -2752,7 +2786,13 @@ function openPlanEditor(planId) {
     planEditorId = plan ? plan.id : null;
     planEditorExerciseIds = plan ? [...plan.exerciseIds] : [];
     planEditorTargets = plan && plan.targets ? JSON.parse(JSON.stringify(plan.targets)) : {};
+    // Plans saved in % of Max (the old lb / % switch) open in lb when
+    // there's a 1RM to convert through; otherwise they stay in %.
+    Object.keys(planEditorTargets).forEach(id => {
+        if (planEditorTargets[id].unit === 'pct' && exerciseOneRm(id)) setEditorTargetUnit(id, 'lb');
+    });
     planEditorOpenId = null;
+    planEditorPickIdx = null;
 
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.remove('hidden');
@@ -2769,11 +2809,12 @@ function parsePlanNum(v) {
     return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-// A newly added exercise starts with 3 empty working sets: reps/weight
-// left blank means "decide on the day" (weight then pre-fills from last
-// time, like a set logged without a plan).
+// A newly added exercise starts with 1 empty warmup + 3 empty working
+// sets (ready for the % Max chips): reps/weight left blank means "decide
+// on the day" (weight then pre-fills from last time, like a set logged
+// without a plan).
 function defaultPlanTarget() {
-    return { unit: 'lb', sets: [{ weight: null, reps: null }, { weight: null, reps: null }, { weight: null, reps: null }] };
+    return { unit: 'lb', sets: [{ weight: null, reps: null, warmup: true }, { weight: null, reps: null }, { weight: null, reps: null }, { weight: null, reps: null }] };
 }
 
 function editorTarget(exerciseId) {
@@ -2781,7 +2822,8 @@ function editorTarget(exerciseId) {
     return planEditorTargets[exerciseId];
 }
 
-// Switching lb <-> % of Max converts the typed weights through the
+// Converting lb <-> % of Max (now only used to open old % plans in lb)
+// converts the typed weights through the
 // exercise's recent best 1RM when there is one; otherwise they're cleared.
 function setEditorTargetUnit(exerciseId, unit) {
     const t = editorTarget(exerciseId);
@@ -2818,24 +2860,73 @@ function addEditorWarmups(exerciseId) {
     t.sets = [warm, ...t.sets.filter(s => !s.warmup)];
 }
 
+// "% Max" chip on the open exercise: shows the set log's % of Max chips
+// under the sets. Tap a set, then a chip: it fills that set's weight
+// (rounded to 5 lb) and estimated reps (8 for a warmup), then moves on to
+// the next set, so ".6, .8, .8, .8" plans 1 warmup + 3 working sets.
+// The chips only help pick a weight - sets are still stored in lb. An
+// lb / % of Max switch came first and was dropped. Not persisted.
+let planEditorPctOn = false;
+let planEditorPickIdx = null;
+let planEditorLastPct = null;
+
+// Opening another exercise picks its first set with no weight yet.
+function resetPlanEditorPick() {
+    planEditorLastPct = null;
+    const t = planEditorOpenId ? planEditorTargets[planEditorOpenId] : null;
+    if (!t || !t.sets.length) { planEditorPickIdx = null; return; }
+    const firstBlank = t.sets.findIndex(s => s.weight == null);
+    planEditorPickIdx = firstBlank >= 0 ? firstBlank : 0;
+}
+
+// % of the recent-best 1RM a planned set works out to, for the grey hint.
+function plannedSetPercent(t, s, oneRm) {
+    if (!oneRm || s.weight == null) return '';
+    if (t.unit === 'pct') return `${s.weight}%`;
+    // A weight that matches a chip reads as that chip's %, not the
+    // 5 lb-rounded ratio (65 of an 80 max is the ".8" chip, not 81%).
+    const chip = ONERM_PERCENTS.find(p => roundToPlate(oneRm * p / 100) === s.weight);
+    return `${chip ?? Math.round(s.weight / oneRm * 100)}%`;
+}
+
 function planEditorSetRowsHtml(exerciseId, t) {
     const pct = t.unit === 'pct';
+    const oneRm = exerciseOneRm(exerciseId);
+    const chips = planEditorPctOn && !!oneRm;
     let workNum = 0;
     const rows = t.sets.map((s, i) => {
         const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
-        const lb = pct ? resolvePlannedWeight(t, s, exerciseId) : null;
+        let hint = '';
+        if (pct) {
+            const lb = resolvePlannedWeight(t, s, exerciseId);
+            hint = lb != null ? `${lb} lb` : '';
+        } else if (chips) {
+            hint = plannedSetPercent(t, s, oneRm);
+        }
         return `
+        <div class="plan-set-row${chips && planEditorPickIdx === i ? ' picked' : ''}" data-pick="${i}">
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
             <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="-">
             <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="-">
-            ${pct ? `<span class="plan-set-lb">${lb != null ? `${lb} lb` : ''}</span>` : ''}
-            <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>`;
-    }).join('');
-    return `
-        <div class="plan-set-grid${pct ? ' pct' : ''}">
-            <span class="plan-set-head">Set</span><span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span><span class="plan-set-head">Reps</span>${pct ? '<span></span>' : ''}<span></span>
-            ${rows}
+            <span class="plan-set-lb">${hint}</span>
+            <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>
         </div>`;
+    }).join('');
+    let chipRow = '';
+    if (chips) {
+        const picked = planEditorPickIdx != null ? t.sets[planEditorPickIdx] : null;
+        chipRow = `<div class="plan-pct-chips">` + ONERM_PERCENTS.map(p => {
+            const w = roundToPlate(oneRm * p / 100);
+            const val = pct ? p : w;
+            const sel = picked && picked.weight != null ? picked.weight === val : planEditorLastPct === p;
+            return `<button type="button" class="log-percent-chip${sel ? ' selected' : ''}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}</button>`;
+        }).join('') + `</div>`;
+    }
+    return `
+        <div class="plan-set-grid">
+            <div class="plan-set-row plan-set-headrow"><span class="plan-set-head"></span><span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span><span class="plan-set-head">Reps</span><span></span><span></span></div>
+            ${rows}
+        </div>${chipRow}`;
 }
 
 function renderPlanEditorExerciseList() {
@@ -2863,10 +2954,7 @@ function renderPlanEditorExerciseList() {
         <div class="plan-editor-open">
             <div class="plan-editor-open-head">
                 <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
-                <span class="plan-unit-chips">
-                    <button type="button" class="bg-option${tt.unit !== 'pct' ? ' selected' : ''}" data-unit="lb">lb</button>
-                    <button type="button" class="bg-option${tt.unit === 'pct' ? ' selected' : ''}" data-unit="pct">% Max</button>
-                </span>
+                ${exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% Max</button></span>` : ''}
             </div>
             ${planEditorSetRowsHtml(id, tt)}
             <div class="plan-editor-open-links">
@@ -2884,6 +2972,7 @@ function renderPlanEditorExerciseList() {
     container.querySelectorAll('[data-open]').forEach(btn => {
         btn.addEventListener('click', () => {
             planEditorOpenId = planEditorOpenId === btn.dataset.open ? null : btn.dataset.open;
+            resetPlanEditorPick();
             renderPlanEditorExerciseList();
         });
     });
@@ -2914,15 +3003,53 @@ function renderPlanEditorExerciseList() {
     const openId = planEditorOpenId;
     if (!openId) return;
     const t = editorTarget(openId);
-    container.querySelectorAll('[data-unit]').forEach(btn => {
+    const pctToggle = container.querySelector('[data-pct-toggle]');
+    if (pctToggle) pctToggle.addEventListener('click', () => {
+        planEditorPctOn = !planEditorPctOn;
+        if (planEditorPctOn) resetPlanEditorPick();
+        renderPlanEditorExerciseList();
+    });
+    // Picking a set for the % chips: tap its row, or focus one of its boxes
+    // (no re-render then, so the keyboard stays up).
+    const pickRow = i => {
+        planEditorPickIdx = i;
+        container.querySelectorAll('.plan-set-row[data-pick]').forEach(r => r.classList.toggle('picked', parseInt(r.dataset.pick, 10) === i));
+    };
+    if (planEditorPctOn) {
+        container.querySelectorAll('.plan-set-row[data-pick]').forEach(row => {
+            row.addEventListener('click', e => {
+                if (e.target.closest('button, input')) return;
+                pickRow(parseInt(row.dataset.pick, 10));
+            });
+            row.querySelectorAll('input').forEach(inp => inp.addEventListener('focus', () => pickRow(parseInt(row.dataset.pick, 10))));
+        });
+    }
+    container.querySelectorAll('.plan-pct-chips [data-pct]').forEach(btn => {
         btn.addEventListener('click', () => {
-            setEditorTargetUnit(openId, btn.dataset.unit);
+            if (planEditorPickIdx == null || !t.sets[planEditorPickIdx]) return;
+            const p = parseInt(btn.dataset.pct, 10);
+            const s = t.sets[planEditorPickIdx];
+            const oneRm = exerciseOneRm(openId);
+            s.weight = t.unit === 'pct' ? p : roundToPlate(oneRm * p / 100);
+            s.reps = s.warmup ? 8 : presetRepsForPercent(p);
+            planEditorLastPct = p;
+            planEditorPickIdx = planEditorPickIdx + 1 < t.sets.length ? planEditorPickIdx + 1 : null;
             renderPlanEditorExerciseList();
         });
     });
     // Typing updates the state in place without a re-render, so the
     // keyboard stays up while moving between fields. The % of Max lb hint
     // is refreshed directly.
+    const refreshHint = j => {
+        const h = container.querySelectorAll('.plan-set-row[data-pick] .plan-set-lb')[j];
+        if (!h) return;
+        if (t.unit === 'pct') {
+            const lb = resolvePlannedWeight(t, t.sets[j], openId);
+            h.textContent = lb != null ? `${lb} lb` : '';
+        } else if (planEditorPctOn) {
+            h.textContent = plannedSetPercent(t, t.sets[j], exerciseOneRm(openId));
+        }
+    };
     container.querySelectorAll('.plan-set-input').forEach(input => {
         input.addEventListener('input', () => {
             const i = parseInt(input.dataset.i, 10);
@@ -2940,18 +3067,10 @@ function renderPlanEditorExerciseList() {
                     other[field] = s[field];
                     const el = container.querySelector(`.plan-set-input[data-field="${field}"][data-i="${j}"]`);
                     if (el) el.value = s[field] ?? '';
-                    if (t.unit === 'pct' && field === 'weight') {
-                        const h = container.querySelectorAll('.plan-set-lb')[j];
-                        const lbj = resolvePlannedWeight(t, other, openId);
-                        if (h) h.textContent = lbj != null ? `${lbj} lb` : '';
-                    }
+                    if (field === 'weight') refreshHint(j);
                 });
             }
-            if (t.unit === 'pct' && input.dataset.field === 'weight') {
-                const hint = input.parentElement.querySelectorAll('.plan-set-lb')[parseInt(input.dataset.i, 10)];
-                const lb = resolvePlannedWeight(t, s, openId);
-                if (hint) hint.textContent = lb != null ? `${lb} lb` : '';
-            }
+            if (input.dataset.field === 'weight') refreshHint(i);
         });
     });
     container.querySelectorAll('[data-warm]').forEach(btn => {
@@ -2963,7 +3082,12 @@ function renderPlanEditorExerciseList() {
     });
     container.querySelectorAll('[data-rm]').forEach(btn => {
         btn.addEventListener('click', () => {
-            t.sets.splice(parseInt(btn.dataset.rm, 10), 1);
+            const i = parseInt(btn.dataset.rm, 10);
+            t.sets.splice(i, 1);
+            if (planEditorPickIdx != null) {
+                if (planEditorPickIdx > i) planEditorPickIdx--;
+                if (planEditorPickIdx >= t.sets.length) planEditorPickIdx = null;
+            }
             renderPlanEditorExerciseList();
         });
     });
@@ -2971,6 +3095,7 @@ function renderPlanEditorExerciseList() {
         // Copies the last set (as a working set) - the next one is usually the same.
         const lastSet = t.sets[t.sets.length - 1];
         t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps } : { weight: null, reps: null });
+        if (planEditorPctOn) planEditorPickIdx = t.sets.length - 1;
         renderPlanEditorExerciseList();
     });
     container.querySelector('[data-warmups]').addEventListener('click', () => {
@@ -2984,6 +3109,7 @@ function renderPlanEditorPicker() {
         planEditorExerciseIds.push(exerciseId);
         if (!planEditorTargets[exerciseId]) planEditorTargets[exerciseId] = defaultPlanTarget();
         planEditorOpenId = exerciseId;
+        resetPlanEditorPick();
         renderPlanEditorExerciseList();
         renderPlanEditorPicker();
     });
@@ -3488,8 +3614,28 @@ function renderBodyweightChart() {
         return;
     }
     chartEl.innerHTML = buildTrendChartHTML(points);
-    // Tapping a day just labels its dot with the weight - no detail panel.
-    wireTrendChart(chartEl, { noPanel: true });
+    // Tapping a day just labels its dot with the weight - no detail panel -
+    // plus a small x beside the label to delete that weigh-in, with Undo.
+    wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate });
+}
+
+// Deletes the weigh-in the chart shows for a date (the heaviest, if there
+// are several - same pick as computeBodyweightTrendPoints) and offers Undo
+// in the toast, so a mis-tap doesn't lose it.
+function deleteBodyweightOnDate(date) {
+    const before = getBodyweight();
+    let entry = null;
+    before.forEach(e => { if (e.date === date && (!entry || e.weight > entry.weight)) entry = e; });
+    if (!entry) return;
+    saveBodyweight(before.filter(e => e !== entry));
+    renderBodyweightChart();
+    showToast(`Deleted ${entry.weight} lb <button type="button" class="toast-undo-btn">Undo</button>`, 6000);
+    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+        const current = getBodyweight();
+        if (!current.some(e => e.id === entry.id)) saveBodyweight([...current, entry]);
+        document.getElementById('toast').classList.add('hidden');
+        if (isBodyHistoryVisible()) renderBodyweightChart();
+    });
 }
 
 function computeNutritionCalorieTrendPoints() {
