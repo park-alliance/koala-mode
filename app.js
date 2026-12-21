@@ -3415,7 +3415,8 @@ function initAuthUI() {
         authMode = authMode === 'signin' ? 'signup' : 'signin';
         document.getElementById('auth-submit-btn').textContent = authMode === 'signin' ? 'Sign In' : 'Sign Up';
         document.getElementById('auth-toggle-mode-btn').textContent =
-            authMode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in';
+            authMode === 'signin' ? 'Sign up' : 'Sign in';
+        document.getElementById('auth-password').autocomplete = authMode === 'signin' ? 'current-password' : 'new-password';
         document.getElementById('auth-error').classList.add('hidden');
     });
 

@@ -2039,6 +2039,23 @@ input[type="number"]::-webkit-inner-spin-button {
     background: var(--card-bg);
     color: var(--text);
     border-color: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+#google-signin-btn .google-g {
+    flex-shrink: 0;
+}
+
+/* "Sign up" / "Sign in" switch sits alone at the bottom of the card. */
+.auth-box .auth-mode-link {
+    display: block;
+    margin: 20px auto 0;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
 }
 
 /* Focus ring in the theme color instead of the browser's black outline. */
