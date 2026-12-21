@@ -855,12 +855,12 @@ function addCategoryFromPrompt(name) {
 // "New" under a Log list: the New / Edit links swap for a name field with
 // Add / Cancel right there (replaced a prompt() pop-up). Enter adds,
 // Escape cancels; adding re-renders the list, which brings the links back.
-function showInlineNewField(linksEl, placeholder, onAdd) {
+function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', initialValue = '') {
     linksEl.classList.add('hidden');
     const row = document.createElement('form');
     row.className = 'log-new-row';
-    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" maxlength="60" autocomplete="off">`
-        + `<button type="submit" class="primary-btn">Add</button>`
+    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(initialValue)}" maxlength="60" autocomplete="off">`
+        + `<button type="submit" class="primary-btn">${escapeHtml(buttonLabel)}</button>`
         + `<button type="button" class="link-btn log-new-cancel">Cancel</button>`;
     linksEl.after(row);
     const input = row.querySelector('input');
@@ -891,7 +891,10 @@ function renderLogCategoryStep() {
         `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
     ).join('') + `</div><div class="log-list-links">`
         + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`;
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`
+        + todaysWorkoutRowHtml();
+    const todayRow = document.getElementById('log-today-workout');
+    if (todayRow) todayRow.addEventListener('click', openDirectWorkoutSummary);
 
     container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
@@ -906,6 +909,16 @@ function renderLogCategoryStep() {
     });
 
     syncLogCategoryGridVisibility();
+}
+
+// Shown under the category list once anything has been logged today
+// outside a planned workout; opens that workout's summary.
+function todaysWorkoutRowHtml() {
+    const logs = directWorkoutLogs();
+    if (!logs.length) return '';
+    const exCount = new Set(logs.map(l => l.exerciseId)).size;
+    return `<div class="log-list log-today-list"><button type="button" class="log-list-row" id="log-today-workout">`
+        + `<span>Today's workout<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
 }
 
 function selectLogCategory(category) {
@@ -2045,14 +2058,58 @@ function renderWorkoutSummary(session) {
     } else {
         html += `<p class="cal-rest">No sets logged in this workout.</p>`;
     }
+    // Logged straight from the Log tab (no plan): offer to keep this
+    // workout as a plan, in the order the exercises were done.
+    const savable = session.direct ? s.exercises.filter(e => e.ex).map(e => e.id) : [];
+    if (savable.length) {
+        html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save as plan</button></div></div>`;
+    }
     document.getElementById('session-summary-body').innerHTML = html;
+    if (savable.length) {
+        document.getElementById('summary-save-plan-btn').addEventListener('click', e =>
+            showInlineNewField(e.currentTarget.parentElement, 'Plan name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
+    }
 }
+
+function saveWorkoutAsPlan(name, exerciseIds) {
+    const plans = getPlans();
+    plans.push({ id: `plan-${Date.now()}`, name, exerciseIds: [...exerciseIds] });
+    savePlans(plans);
+    document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved as plan "${escapeHtml(name)}"</p>`;
+}
+
+// Sets logged today straight from the Log tab, i.e. not part of the
+// planned workout in progress (if any). Sets from a planned workout that
+// was already finished today can't be told apart and are included.
+function directWorkoutLogs(date = todayStr()) {
+    const inSession = new Set(activeSession ? sessionLogs(activeSession).map(l => l.id) : []);
+    return getLogs().filter(l => l.date === date && !inSession.has(l.id));
+}
+
+// "Today's workout" row on the Log tab: the summary for sets logged
+// without a plan. Nothing is stored - there's no "finished" state, so the
+// row stays for the rest of the day and always reflects the latest sets.
+function openDirectWorkoutSummary() {
+    const logs = directWorkoutLogs().slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+    if (!logs.length) return;
+    const exerciseIds = [...new Set(logs.map(l => l.exerciseId))];
+    const label = planCategoryLabel({ exerciseIds }, getExercises());
+    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: todayStr(), exerciseIds, logIds: logs.map(l => l.id) };
+    summaryReturnPane = 'log';
+    ['log-step-category', 'log-step-exercise', 'log-step-detail'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    renderWorkoutSummary(session);
+    document.getElementById('log-session-summary').classList.remove('hidden');
+    document.querySelector('main').scrollTop = 0;
+}
+
+let summaryReturnPane = 'plan';
 
 // Finish: show the summary in place of the session, then end the session.
 function finishSession() {
     const session = activeSession;
     activeSession = null;
     saveActiveSession(null);
+    summaryReturnPane = 'plan';
     ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
     renderWorkoutSummary(session);
     document.getElementById('log-session-summary').classList.remove('hidden');
@@ -2208,7 +2265,7 @@ function initSessionControls() {
     });
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
-    document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane('plan'));
+    document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
 
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
     document.getElementById('session-picker-back').addEventListener('click', () => {

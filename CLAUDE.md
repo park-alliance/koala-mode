@@ -338,6 +338,14 @@ filters and options.
   that day's sets of the plan's exercises and shows no time. A duration
   over 5 hours (session left open) is hidden. Nothing is stored for the
   summary itself. Exit still ends a session with no summary.
+  Workouts logged straight from the Log tab (no plan) get the same summary
+  from a "Today's workout" row under the category list
+  (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
+  not in the active session, `directWorkoutLogs()`), titled by its
+  categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
+  name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
+  the exercises in the order they were done. There's no finished state, so
+  the row stays all day and always shows the latest sets.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
   `#tool-timer`): one big centered clock with round Start/Pause and reset
   icon buttons under it. It used to sit in the Workout tab's header. The
