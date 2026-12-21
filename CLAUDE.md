@@ -513,13 +513,13 @@ filters and options.
     button (first unchecked exercise after this one, wrapping) that also
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
-    Workout". Only for exercises with planned sets.
+    Workout". Only for exercises with planned sets. Targets are read live
+    from the plan, not copied into `activeSession`.
 - Log Set "pop" (`popLogSetButton()`): on each logged set the button
   bounces and reads "Logged" with a check for ~0.9s (width pinned, no
   motion under reduced motion), so you can tell it saved with the keypad
   covering History. A confirm line + Undo under the form was mocked and
-  not picked (project files, previews/ux-research). Targets are read live from the
-    plan, not copied into `activeSession`.
+  not picked (project files, previews/ux-research).
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /
   `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
