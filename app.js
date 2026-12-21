@@ -1323,6 +1323,8 @@ function populateDetailView(exerciseId) {
     document.getElementById('log-detail-exercise-name').textContent = exercise ? exercise.name : '(exercise removed)';
 
     const isCardio = exercise && exercise.category === getCardioCategory();
+    document.getElementById('session-next-up').classList.add('hidden');
+    resetLogSetButton();
     document.getElementById('log-set-form').classList.toggle('hidden', isCardio);
     document.getElementById('log-cardio-form').classList.toggle('hidden', !isCardio);
 
@@ -1415,6 +1417,34 @@ function computeExercisePRIds(exerciseId) {
 // Replays the Log Set button's radiating-lines burst (#pr-burst, styled in
 // style.css) by removing then re-adding .active - forces a reflow in
 // between so the CSS animation restarts even if triggered twice in a row.
+// A quick "pop" on Log Set so you can tell the set saved, even with the
+// keypad covering History: the button bounces and reads "Logged" with a
+// check for a moment. The width is pinned so the row doesn't shift.
+let logSetPopTimeout = null;
+function popLogSetButton() {
+    const btn = document.querySelector('#log-set-form .log-set-btn');
+    if (!btn) return;
+    if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+    clearTimeout(logSetPopTimeout);
+    btn.style.minWidth = `${btn.getBoundingClientRect().width}px`;
+    btn.innerHTML = `${LOG_SET_CHECK}Logged`;
+    btn.classList.remove('popped');
+    void btn.offsetWidth;
+    btn.classList.add('popped');
+    logSetPopTimeout = setTimeout(resetLogSetButton, 900);
+}
+
+function resetLogSetButton() {
+    clearTimeout(logSetPopTimeout);
+    const btn = document.querySelector('#log-set-form .log-set-btn');
+    if (!btn || !btn.dataset.label) return;
+    btn.innerHTML = btn.dataset.label;
+    btn.classList.remove('popped');
+    btn.style.minWidth = '';
+}
+
+const LOG_SET_CHECK = '<svg class="log-set-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
+
 function triggerPRBurst() {
     const burst = document.getElementById('pr-burst');
     burst.classList.remove('active');
@@ -2120,6 +2150,7 @@ function initLogTab() {
         if (logSetEffort) newEntry.effort = logSetEffort;
         logs.push(newEntry);
         saveLogs(logs);
+        popLogSetButton();
 
         if (computeExercisePRIds(logCurrentExerciseId).has(newEntry.id)) {
             showToast(`${ICON_TROPHY} New PR - ${newEntry.weight} lb × ${newEntry.reps} reps`);
@@ -2142,9 +2173,11 @@ function initLogTab() {
             // With planned sets, the exercise checks itself off once all of
             // them are logged; without, any logged set does (as before).
             const target = sessionTargetFor(logCurrentExerciseId);
-            if (!target || sessionSetsDone(logCurrentExerciseId) >= target.sets.length) activeSession.completed[activeSession.currentIndex] = true;
+            const allPlannedDone = target && sessionSetsDone(logCurrentExerciseId) >= target.sets.length;
+            if (!target || allPlannedDone) activeSession.completed[activeSession.currentIndex] = true;
             saveActiveSession(activeSession);
             renderSessionStrip();
+            if (allPlannedDone) renderSessionNextUp();
         }
     });
 }
@@ -2908,6 +2941,68 @@ function jumpToSessionIndex(idx) {
     populateDetailView(activeSession.exerciseIds[idx]);
 }
 
+// "Next up": once every planned set of the current exercise is logged, the
+// set form gives way to "<Exercise> done" and a big "Next: <name>" button
+// (first unchecked exercise after this one, wrapping around), or "Finish
+// Workout" when everything is checked. "Log another set" brings the form
+// back for a bonus set. Only for exercises with planned sets.
+function nextUndoneSessionIndex() {
+    const n = activeSession.exerciseIds.length;
+    for (let k = 1; k < n; k++) {
+        const idx = (activeSession.currentIndex + k) % n;
+        if (!activeSession.completed[idx]) return idx;
+    }
+    return -1;
+}
+
+function renderSessionNextUp() {
+    const curId = activeSession.exerciseIds[activeSession.currentIndex];
+    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
+    const target = sessionTargetFor(curId);
+    document.getElementById('session-next-done-name').textContent = `${exById[curId]?.name || 'Exercise'} done`;
+    document.getElementById('session-next-done-summary').textContent = target ? planTargetSummary(target) : '';
+    const nextIdx = nextUndoneSessionIndex();
+    const btn = document.getElementById('session-next-btn');
+    const planLine = document.getElementById('session-next-plan');
+    if (nextIdx >= 0) {
+        const nextId = activeSession.exerciseIds[nextIdx];
+        btn.innerHTML = `Next: ${escapeHtml(exById[nextId]?.name || '(removed)')} ${ICON_ARROW_RIGHT}`;
+        btn.dataset.idx = nextIdx;
+        const nextTarget = sessionTargetFor(nextId);
+        planLine.textContent = nextTarget ? `${planTargetSummary(nextTarget)} planned` : '';
+    } else {
+        btn.textContent = 'Finish Workout';
+        btn.dataset.idx = '-1';
+        planLine.textContent = '';
+    }
+    document.getElementById('log-set-form').classList.add('hidden');
+    document.getElementById('session-next-up').classList.remove('hidden');
+}
+
+function hideSessionNextUp() {
+    document.getElementById('session-next-up').classList.add('hidden');
+    document.getElementById('log-set-form').classList.remove('hidden');
+}
+
+const ICON_ARROW_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>';
+
+function initSessionNextUp() {
+    document.getElementById('session-next-btn').addEventListener('click', e => {
+        if (!activeSession) return;
+        // Moving on checks the finished exercise off, even if it was unchecked by hand.
+        activeSession.completed[activeSession.currentIndex] = true;
+        const idx = parseInt(e.currentTarget.dataset.idx, 10);
+        if (idx >= 0) {
+            jumpToSessionIndex(idx);
+            document.querySelector('main').scrollTop = 0;
+        } else {
+            saveActiveSession(activeSession);
+            finishSession();
+        }
+    });
+    document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
+}
+
 function openSessionPicker(mode) {
     sessionPickerMode = mode;
     document.getElementById('session-picker-panel').classList.remove('hidden');
@@ -2962,6 +3057,7 @@ function initSessionControls() {
     document.getElementById('session-summary-share').addEventListener('click', shareWorkoutImage);
 
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
+    initSessionNextUp();
 }
 
 function resumeSessionIfAny() {

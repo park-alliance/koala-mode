@@ -4408,3 +4408,72 @@ label.data-row {
 #log-history-metrics {
     margin-top: 6px;
 }
+
+/* Log Set "pop" when a set saves (popLogSetButton()). */
+.log-set-btn.popped {
+    animation: log-set-pop 0.35s ease-out;
+    justify-content: center;
+}
+
+.log-set-btn .log-set-check {
+    flex-shrink: 0;
+}
+
+@keyframes log-set-pop {
+    0% { transform: scale(1); }
+    35% { transform: scale(0.9); }
+    70% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .log-set-btn.popped { animation: none; }
+}
+
+/* Planned workout "Next up" (renderSessionNextUp()). */
+.session-next-up {
+    padding: 4px 0 6px;
+}
+
+.session-next-done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    margin-bottom: 12px;
+}
+
+.session-next-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.session-next-btn {
+    width: 100%;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.session-next-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    font-size: 14px;
+}
+
+.session-next-muted {
+    color: var(--muted);
+    font-size: 13px;
+}

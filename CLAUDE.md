@@ -507,7 +507,18 @@ filters and options.
     (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
     5), reps as the grey suggestion, Warmup marked for warmup sets. With
     planned sets the exercise checks itself off only once all are logged;
-    without, any logged set still does. Targets are read live from the
+    without, any logged set still does. Once the last planned set is
+    logged, the set form gives way to "Next up" (`#session-next-up`,
+    `renderSessionNextUp()`): "<Exercise> done", a big "Next: <name> ->"
+    button (first unchecked exercise after this one, wrapping) that also
+    checks the finished one off, and a "Log another set" link that brings
+    the form back. When everything is checked the button is "Finish
+    Workout". Only for exercises with planned sets.
+- Log Set "pop" (`popLogSetButton()`): on each logged set the button
+  bounces and reads "Logged" with a check for ~0.9s (width pinned, no
+  motion under reduced motion), so you can tell it saved with the keypad
+  covering History. A confirm line + Undo under the form was mocked and
+  not picked (project files, previews/ux-research). Targets are read live from the
     plan, not copied into `activeSession`.
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /

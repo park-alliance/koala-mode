@@ -53,6 +53,14 @@ Review tab hidden.
   replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
   project files, previews/first-run
 
+- Workout logging UX (Dec 21, research doc "Koala Mode: logging UX research",
+  https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
+  previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
+  Liked, not built yet: exercise chips across the top of a planned workout
+  instead of the big list (previews/ux-research/6-session-chips.png). Rest
+  timer integration moved to its own thread. History one-line-per-day is
+  being handled in another thread
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
