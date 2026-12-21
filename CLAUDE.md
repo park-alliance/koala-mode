@@ -341,9 +341,11 @@ filters and options.
   on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
   253) and the x axis shows month names at month starts over 50+ days,
   otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
-  dots with a navy trailing-average line over them (`addTrendValues()`):
-  Est. 1RM uses 21 days (lifts are ~weekly, so 7 would just retrace the
-  dots), the Weight chart 7. Est. 1RM / Heaviest / reps charts (and the
+  dots with a navy trailing-average line over them (`addTrendValues()`),
+  on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
+  keep their rep-band colors - Most reps) and the Tools 1RM trend use 21
+  days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
+  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
   Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
   (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
   headline there was previewed and dropped. The Weight chart keeps a

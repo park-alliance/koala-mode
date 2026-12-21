@@ -277,7 +277,7 @@ function chartChangeHtml(points, unit = 'lb') {
     const [y, m, d] = points[0].date.split('-').map(Number);
     const since = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const arrow = rounded === 0 ? '' : `<span class="chart-change-arrow">${diff > 0 ? '▲' : '▼'}</span>`;
-    return `<div class="chart-change">${arrow}<b>${rounded === 0 ? 'No change' : `${rounded} ${unit}`}</b> since ${since}</div>`;
+    return `<div class="chart-change">${rounded === 0 ? 'No change' : `${arrow}<b>${rounded} ${unit}</b>`} since ${since}</div>`;
 }
 
 function buildTrendChartHTML(points, opts = {}) {
@@ -1914,9 +1914,10 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    // Est. 1RM gets a 3-week trend line (about once-a-week lifts, so a
-    // 7-day average would just retrace the dots).
-    const chartHtml = buildTrendChartHTML(points, historyMetric === 'e1rm' ? { trendDays: 21 } : {});
+    // Every line chart gets a 3-week trend line (about once-a-week lifts,
+    // so a 7-day average would just retrace the dots); Heaviest keeps its
+    // rep-band dot colors under it. All sets is a scatter, no trend.
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 21 });
     chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
@@ -4353,7 +4354,8 @@ function renderNutritionChart() {
         chartEl.innerHTML = '<p class="no-data">No entries in this range.</p>';
         return;
     }
-    chartEl.innerHTML = buildTrendChartHTML(points);
+    // 7-day trend line over the daily totals.
+    chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 7 });
     const pointByDate = Object.fromEntries(points.map(p => [p.date, p]));
     wireTrendChart(chartEl, {
         tooltipHtml: date => {
