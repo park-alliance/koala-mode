@@ -5047,3 +5047,14 @@ label.data-row {
     .story-card .pop, .story-koala, .story-bars-top i.now::after { animation: none; }
     .story-spark-line { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Programs: saved program row, opened in place */
+.prog-saved-open { padding: 4px 2px 14px; border-bottom: 1px solid var(--border); }
+.prog-saved-open .prog-strip { margin-top: 6px; }
+.prog-strip span { flex: 1; min-width: 0; height: 22px; border-radius: 4px; color: #fff; font: 600 10px/22px inherit; text-align: center; }
+.prog-saved-week { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; font-size: 13.5px; }
+.prog-saved-week b { font-weight: 600; }
+.prog-saved-actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.prog-saved-actions .primary-btn { flex: none; padding: 0 22px; }
+.prog-saved-open .prog-start-row input[type="date"] { width: auto; }
+.prog-saved-actions .primary-btn { height: 36px; border-radius: 999px; }
