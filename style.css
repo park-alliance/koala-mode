@@ -1197,9 +1197,8 @@ input, select {
     padding-right: 6px;
 }
 
-/* Plan Workout toolbar: "+ New Plan" as a dashed ghost chip, then the
-   category filter chips. New Plan leads the row so it never wraps onto a
-   line of its own on a phone (it used to sit at the end). */
+/* Plan Workout toolbar: the filter chips (Favorites first, then the
+   categories), then "+ New Plan" as a dashed ghost chip at the end. */
 .plan-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -4606,8 +4605,7 @@ label.data-row {
 }
 
 /* Planned workout times: "Started 5:42 PM · 29 min" under the plan name,
-   and each checked-off exercise's minutes at the right of its row - a
-   navy pill for a few seconds right after the check-off, then grey text. */
+   and each checked-off exercise's minutes at the right of its row, as grey text. */
 .session-started {
     font-size: 13px;
     color: var(--muted);
@@ -4621,21 +4619,7 @@ label.data-row {
     color: var(--muted);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    border-radius: 999px;
     padding: 4px 0;
-    transition: background-color .4s ease, color .4s ease, padding .4s ease;
-}
-.session-ex-time.flash {
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    padding: 4px 10px;
-    box-shadow: 0 2px 8px rgba(30, 58, 100, .3);
-}
-.session-ex-time small {
-    font-weight: 400;
-    font-size: 12px;
-    opacity: .8;
 }
 
 /* Today's targets as full-width rows with a goal tick (Dec 2026,
@@ -4757,28 +4741,6 @@ label.data-row {
     font-size: 13px;
 }
 
-/* "Done" chip at the right of the exercise name in a planned workout. */
-.session-done-btn {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.session-done-btn.hidden {
-    display: none;
-}
 
 /* Corner rest timer (Dec 2026): tiny grey chips at the right end of the
    active tab's sub-tab row (#corner-timer, renderCornerTimer() in app.js).
@@ -5047,3 +5009,14 @@ label.data-row {
     .story-card .pop, .story-koala, .story-bars-top i.now::after { animation: none; }
     .story-spark-line { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Programs: saved program row, opened in place */
+.prog-saved-open { padding: 4px 2px 14px; border-bottom: 1px solid var(--border); }
+.prog-saved-open .prog-strip { margin-top: 6px; }
+.prog-strip span { flex: 1; min-width: 0; height: 22px; border-radius: 4px; color: #fff; font: 600 10px/22px inherit; text-align: center; }
+.prog-saved-week { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; font-size: 13.5px; }
+.prog-saved-week b { font-weight: 600; }
+.prog-saved-actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.prog-saved-actions .primary-btn { flex: none; padding: 0 22px; }
+.prog-saved-open .prog-start-row input[type="date"] { width: auto; }
+.prog-saved-actions .primary-btn { height: 36px; border-radius: 999px; }

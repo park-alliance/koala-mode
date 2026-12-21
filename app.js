@@ -1408,7 +1408,6 @@ function populateDetailView(exerciseId) {
 
     const isCardio = exercise && exercise.category === getCardioCategory();
     document.getElementById('session-next-up').classList.add('hidden');
-    syncSessionDoneLinkSoon();
     resetLogSetButton();
     document.getElementById('log-set-form').classList.toggle('hidden', isCardio);
     document.getElementById('log-cardio-form').classList.toggle('hidden', !isCardio);
@@ -1726,13 +1725,10 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
     Object.keys(byDate).sort().reverse().forEach(date => {
         const sets = byDate[date].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
         const open = date === historyOpenDate;
-        const best = sets.filter(l => countsTowardStats(l) && l.weight > 0 && l.reps > 0)
-            .reduce((m, l) => Math.max(m, estimateOneRepMax(l.weight, l.reps)), 0);
-        const sub = `${sets.length} set${sets.length === 1 ? '' : 's'}${best ? ` · e1RM ${Math.round(best)}` : ''}`;
         html += `<div class="history-day${open ? ' open' : ''}">
             <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
                 <span class="history-day-date">${formatHistoryDate(date)}</span>
-                <span class="history-day-sub">${open ? 'Done' : sub}</span>
+                ${open ? '<span class="history-day-sub">Done</span>' : ''}
             </button>`;
         if (open) {
             // Newest set first, as before, each with its pencil.
@@ -3002,15 +2998,12 @@ const SESSION_GEAR_ICON = ICON_GEAR;
 // completed; a session from before it has none and shows no times. An
 // exercise's time runs from the previous check-off (or the start) to its
 // own, so checking off Bench then Overhead Press reads "18 min", "11 min".
-let sessionFlashIdx = null;
-let sessionFlashTimer = null;
-
 function setSessionDone(idx, done) {
     const wasDone = !!activeSession.completed[idx];
     activeSession.completed[idx] = done;
     if (!activeSession.startedAt) return;
     const at = activeSession.completedAt || (activeSession.completedAt = activeSession.exerciseIds.map(() => null));
-    if (done && !wasDone) { at[idx] = Date.now(); sessionFlashIdx = idx; }
+    if (done && !wasDone) at[idx] = Date.now();
     if (!done) at[idx] = null;
 }
 
@@ -3038,7 +3031,6 @@ function renderSessionStartedLine() {
 let openSessionRowMenuIdx = null;
 
 function renderSessionStrip() {
-    syncSessionDoneLinkSoon();
     const container = document.getElementById('log-session-strip');
     const exercises = getExercises();
     container.innerHTML = activeSession.exerciseIds.map((id, idx) => {
@@ -3051,12 +3043,9 @@ function renderSessionStrip() {
         const rowCls = `session-pill-row${isCurrent ? ' current' : ''}${isDone ? ' completed' : ''}`;
         const menuOpen = openSessionRowMenuIdx === idx;
         const mins = isDone ? sessionExerciseMinutes(idx) : null;
-        // Just checked off: the time flashes as a navy pill ("✓ 11 min ·
-        // 29 total"), then settles to quiet grey text a few seconds later.
-        const timeHtml = mins == null ? ''
-            : idx === sessionFlashIdx
-                ? `<span class="session-ex-time flash">✓ ${mins.ex} min<small> · ${mins.total} total</small></span>`
-                : `<span class="session-ex-time">${mins.ex} min</span>`;
+        // Checked off: quiet grey "11 min" right away (a navy pill that
+        // flashed first was dropped).
+        const timeHtml = mins == null ? '' : `<span class="session-ex-time">${mins.ex} min</span>`;
         return `
         <div class="${rowCls}">
             <input type="checkbox" class="session-complete-cb" data-idx="${idx}" ${isDone ? 'checked' : ''}>
@@ -3112,17 +3101,6 @@ function renderSessionStrip() {
 
     document.getElementById('log-session-title').textContent = activeSession.planName;
     renderSessionStartedLine();
-    if (sessionFlashIdx != null) {
-        clearTimeout(sessionFlashTimer);
-        sessionFlashTimer = setTimeout(() => {
-            sessionFlashIdx = null;
-            document.querySelectorAll('#log-session-strip .session-ex-time.flash').forEach(el => {
-                el.classList.remove('flash');
-                el.querySelector('small')?.remove();
-                el.textContent = el.textContent.replace('✓ ', '');
-            });
-        }, 3500);
-    }
 
     const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
     document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
@@ -3173,12 +3151,6 @@ function jumpToSessionIndex(idx) {
 // (first unchecked exercise after this one, wrapping around), or "Finish
 // Workout" when everything is checked. "Log another set" brings the form
 // back for a bonus set. Only for exercises with planned sets.
-// The strip re-renders before populateDetailView() switches exercise, so
-// the Done link syncs a tick later to see the new current exercise.
-function syncSessionDoneLinkSoon() {
-    setTimeout(syncSessionDoneLink, 0);
-}
-
 function nextUndoneSessionIndex() {
     const n = activeSession.exerciseIds.length;
     for (let k = 1; k < n; k++) {
@@ -3210,29 +3182,16 @@ function renderSessionNextUp() {
     }
     document.getElementById('log-set-form').classList.add('hidden');
     document.getElementById('session-next-up').classList.remove('hidden');
-    syncSessionDoneLink();
 }
 
 function hideSessionNextUp() {
     document.getElementById('session-next-up').classList.add('hidden');
     document.getElementById('log-set-form').classList.remove('hidden');
-    syncSessionDoneLink();
 }
 
-// A small "Done" chip at the right of the exercise name during a planned
-// workout, so you can move on whenever you like - fewer sets than planned,
-// or a plan with no planned sets at all. Checks the exercise off and opens
-// the next unchecked one (or just checks it off when it was the last, so
-// Finish Workout shows). Ticking the current exercise's checkbox does the same.
-function syncSessionDoneLink() {
-    const btn = document.getElementById('session-done-btn');
-    const nextUpShown = !document.getElementById('session-next-up').classList.contains('hidden');
-    const curId = activeSession && activeSession.exerciseIds[activeSession.currentIndex];
-    const hide = !activeSession || !curId || curId !== logCurrentExerciseId || nextUpShown
-        || (activeSession.completed[activeSession.currentIndex] && nextUndoneSessionIndex() < 0);
-    btn.classList.toggle('hidden', !!hide);
-}
-
+// Moving on from the current exercise (Next up, or ticking its checkbox):
+// checks it off and opens the next unchecked one, or just checks it off
+// when it was the last, so Finish Workout shows.
 function moveOnFromSessionExercise(nextIdx) {
     if (!activeSession) return;
     // Moving on checks the finished exercise off, even if it was unchecked by hand.
@@ -3254,9 +3213,6 @@ function initSessionNextUp() {
         const idx = parseInt(e.currentTarget.dataset.idx, 10);
         moveOnFromSessionExercise(idx);
         if (idx < 0) finishSession();
-    });
-    document.getElementById('session-done-btn').addEventListener('click', () => {
-        if (activeSession) moveOnFromSessionExercise(nextUndoneSessionIndex());
     });
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }

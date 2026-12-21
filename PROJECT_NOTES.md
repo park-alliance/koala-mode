@@ -12,12 +12,12 @@ Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
 The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.
 
-**Pause point, Dec 21:** every open feature PR (33-38) was merged together and
+**Pause point, Dec 21:** every open feature PR (33-38, then 40-44) was merged together and
 tested as one app, so `master` / the live app has everything below. Nothing
 is waiting in a branch. Not yet tried on Joseph's own phone: Programs, the
 corner timer and Next up.
 
-## Recently shipped (PRs 11-38, Dec 20-21)
+## Recently shipped (PRs 11-44, Dec 20-21)
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)
 - Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
@@ -41,7 +41,8 @@ corner timer and Next up.
 - Chips: grey round pills, solid navy when selected (style "4A")
 - Weight chart: tapping a day labels the dot with its weight, no panel
   plus a small x beside it to delete that weigh-in (with Undo)
-- "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
+- Plan Workout chip row: Favorites first, "+ New Plan" at the end (Dec 21;
+  it briefly led the row)
 - Share image on the workout summary (Dec 21): navy 9:16 story image
   (koala, stats, PR box, exercise rows) via the iPhone share sheet (Save
   Image / Messages / Instagram). Picked option B of 3 (previews/share-image).
@@ -65,7 +66,7 @@ corner timer and Next up.
   per weight per day (tap a day to edit), "▲ X lb since date" over the
   exercise charts with round-number axes, trend lines on Weight (7-day,
   with a trend-weight headline) and Est. 1RM (21-day), per-exercise
-  times flashed on check-off in a planned workout, macro bars with a
+  times on check-off in a planned workout (grey text, no flash), macro bars with a
   goal tick and "left / over", and the squashed Effort chips fix.
   Dark mode: decided to wait until closer to the App Store launch.
   Workout home "Last 7 days / Up next": mocked, no decision yet
@@ -73,9 +74,9 @@ corner timer and Next up.
   https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
   previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
   Liked, not built yet: exercise chips across the top of a planned workout
-  instead of the big list (previews/ux-research/6-session-chips.png). A
-  "Done" chip by the exercise name moves on early, so a workout can be
-  finished without logging every planned set
+  instead of the big list (previews/ux-research/6-session-chips.png). Ticking
+  the current exercise's checkbox moves on early (a "Done" chip was
+  dropped), so a workout can be finished without every planned set
 - Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
   tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
   berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
@@ -84,6 +85,8 @@ corner timer and Next up.
   when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
   Screen / Dynamic Island timer in the native app
 - Programs, first pass (Dec 21): Workout > Program sub-tab.
+  Build and save a program ahead, then Start it from "Your programs" (saved
+  ones can be edited, deleted or run again).
   Multi-week programs built on top of existing plans: phases of week types
   (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
   with goals. Weights for key lifts follow the week type as % of max; other

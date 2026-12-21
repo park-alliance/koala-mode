@@ -60,10 +60,18 @@ lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 `weight`/`reps` may be null (decide on the day); `warmup: true` only when
 on. Plans without `targets` behave as before. Copy deep-copies it.
 
-`programs` = `[{ id, name, startDate, status: 'active' | 'finished' | 'ended',
+`programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, Mon first], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId? }]` - one active at a time.
+The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
+goals, perWeek - no startDate / baseline / done). Start on a saved one
+(`programBegin()`) adds a new `'active'` copy with its own id, the chosen
+start date, baseline from today's maxes and `sourceId` = the saved one's id;
+the saved program stays for next time. Saved ones live in "Your programs"
+on the Program home (open in place: weeks strip, week, start date, Start /
+Edit / Delete); while one is running, "Your programs" under its overview
+shows the same list, and starting another takes a second tap.
 Sessions are numbered `n` in order (weeks x the pattern's plan days); the
 schedule is computed from `done` + `pins` + today, never stored, so a missed
 day slides the rest. `activeSession.program = { id, n }` (optional) ties a
@@ -320,8 +328,8 @@ filters and options.
   checkbox were dropped in favor of the chips.
 - History list = one row per weight (Dec 2026, `renderHistorySetList()` /
   `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
-  `formatHistoryDate()`, year added when not this year) with "4 sets ·
-  e1RM 253" at the right, then its sets in set order grouped by weight in
+  `formatHistoryDate()`, year added when not this year; a "4 sets ·
+  e1RM 253" summary at the right was dropped as not needed), then its sets in set order grouped by weight in
   light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
   their own rows with their tag, PR trophy after the rep, notes in small
   text). Hairlines between days only. Tapping a date opens that day
@@ -491,9 +499,10 @@ filters and options.
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip leading the
-  same row (`.plan-toolbar`; the chips are round grey pills, see Style; it
-  used to sit at the end and wrapped onto a line of its own on phones). The
+  selected category) with "+ New Plan" as a ghost chip at the end of the
+  same row, Favorites first (`.plan-toolbar`; the chips are round grey
+  pills, see Style; New Plan led the row for a while and was moved back to
+  the end at Joseph's request). The
   filter chips only show once there are 2+ plans (`syncPlanFilterVisibility()`,
   which also clears any filter left on); with none, the list says to build
   one or use "Save as plan" under Today's workout. And Start (solid) / Edit / Copy / Delete per
@@ -568,11 +577,11 @@ filters and options.
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
     Workout". Only for exercises with planned sets. Any time during a
-    planned workout, a small outlined "Done" chip at the right of the
-    exercise name (`#session-done-btn`, `syncSessionDoneLink()`) does the
-    same move-on, however many sets were logged (or planned), and so does
-    ticking the current exercise's checkbox; the chip hides once everything
-    is checked. A "Done with X - next: Y" link under the form came first. Targets are read live
+    planned workout, ticking the current exercise's checkbox does the same
+    move-on (`moveOnFromSessionExercise()`), however many sets were logged
+    (or planned). A "Done with X - next: Y" link under the form and then a
+    "Done" chip by the exercise name came first and were dropped for just
+    the checkbox. Targets are read live
     from the plan, not copied into `activeSession`.
 - Log Set "pop" (`popLogSetButton()`): on each logged set the button
   bounces and reads "Logged" with a check for ~0.9s (width pinned, no
@@ -593,8 +602,8 @@ filters and options.
   (`renderSessionStartedLine()`, minutes up to the latest check-off, not
   a live clock) and each checked-off exercise its own minutes - from the
   previous check-off or the start (`sessionExerciseMinutes()`) - at the
-  right of its row: a navy pill "✓ 11 min · 29 total" for ~3.5s right
-  after the check-off, then plain grey "11 min" (a sticky always-on
+  right of its row as plain grey "11 min" straight away (a navy pill
+  "✓ 11 min · 29 total" flashing first was dropped; a sticky always-on
   header clock was previewed and not wanted); a session started before those existed falls back to
   that day's sets of the plan's exercises and shows no time. A duration
   over 5 hours (session left open) is hidden. Nothing is stored for the
