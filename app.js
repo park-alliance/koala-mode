@@ -208,6 +208,7 @@ const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
+const ICON_PLUS = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
@@ -912,6 +913,68 @@ function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', in
     input.focus();
 }
 
+// "New" under a category's exercise list: the same inline name field, plus
+// preset suggestions from PRESET_EXERCISE_GROUPS (exercise-presets.js)
+// under it. Empty field = the groups this category's name points at
+// (presetGroupsForCategory(), e.g. "Push" -> Chest / Shoulders / Triceps);
+// typing searches the whole library. Exercises already in the category
+// are left out. Tapping one adds it and keeps the field open (with the
+// typed text) so several can be added in a row.
+function showNewExerciseField(category, query = '', focus = true) {
+    const linksEl = document.getElementById('log-add-exercise-btn')?.parentElement;
+    if (!linksEl) return;
+    showInlineNewField(linksEl, 'Exercise name or search', name => addExercise(category, name));
+    const row = linksEl.nextElementSibling;
+    const input = row.querySelector('input');
+    input.value = query;
+    const box = document.createElement('div');
+    box.className = 'preset-suggest';
+    row.after(box);
+    // The Cancel link and Add both remove the row; take the list with it.
+    new MutationObserver((_, obs) => {
+        if (!row.isConnected) { box.remove(); obs.disconnect(); }
+    }).observe(row.parentElement, { childList: true });
+
+    const render = () => { box.innerHTML = presetSuggestionsHtml(category, input.value); };
+    input.addEventListener('input', render);
+    box.addEventListener('click', e => {
+        const chip = e.target.closest('.preset-chip');
+        if (!chip) return;
+        const keep = input.value;
+        addExercise(category, chip.dataset.name);
+        // addExercise re-renders the list (and drops this field); reopen it.
+        showNewExerciseField(category, keep, false);
+    });
+    render();
+    // Reopened after a tap: don't pop the phone keyboard over the list.
+    if (!focus) input.blur();
+}
+
+function presetSuggestionsHtml(category, query) {
+    const have = new Set(getExercises().filter(e => e.category === category).map(e => e.name.toLowerCase()));
+    // Same plain rows as the exercise list above, with a + instead of the
+    // chevron (chips were tried first and looked out of place next to it).
+    const chip = name => `<button type="button" class="log-list-row preset-chip" data-name="${escapeHtml(name)}"><span>${escapeHtml(name)}</span>${ICON_PLUS}</button>`;
+    const q = query.trim().toLowerCase();
+    const groups = presetGroupsForCategory(category, category === getCardioCategory());
+    if (q) {
+        // Matches from this category's own groups first, then the rest.
+        const own = groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]);
+        const ordered = [...new Set([...own, ...allPresetExerciseNames()])];
+        const words = q.split(/\s+/);
+        const hits = ordered.filter(n => !have.has(n.toLowerCase())
+            && words.every(w => n.toLowerCase().includes(w))).slice(0, 16);
+        return hits.length ? `<div class="log-list preset-list">${hits.map(chip).join('')}</div>` : '';
+    }
+    const shown = new Set();
+    return groups.map(g => {
+        const names = PRESET_EXERCISE_GROUPS[g].filter(n => !have.has(n.toLowerCase()) && !shown.has(n));
+        names.forEach(n => shown.add(n));
+        if (!names.length) return '';
+        return `<div class="preset-group-label">${escapeHtml(g)}</div><div class="log-list preset-list">${names.map(chip).join('')}</div>`;
+    }).join('');
+}
+
 function syncLogCategoryGridVisibility() {
     const panelOpen = !document.getElementById('exercise-manager-panel').classList.contains('hidden');
     document.getElementById('log-category-list').classList.toggle('hidden', panelOpen);
@@ -991,8 +1054,7 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', e =>
-        showInlineNewField(e.currentTarget.parentElement, 'Exercise name', name => addExercise(category, name)));
+    document.getElementById('log-add-exercise-btn').addEventListener('click', () => showNewExerciseField(category));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();
@@ -2812,10 +2874,10 @@ function resetSetupWizard() {
     document.getElementById('setup-checklist-view').classList.add('hidden');
 }
 
-function setupCheckboxRowHtml(cat, name) {
+function setupCheckboxRowHtml(cat, name, checked = true) {
     return `
         <label class="setup-checkbox-row">
-            <input type="checkbox" checked data-cat="${escapeHtml(cat)}" data-name="${escapeHtml(name)}">
+            <input type="checkbox" ${checked ? 'checked' : ''} data-cat="${escapeHtml(cat)}" data-name="${escapeHtml(name)}">
             ${escapeHtml(name)}
         </label>`;
 }
@@ -2834,6 +2896,7 @@ function renderSetupChecklist(templateKey) {
             <div class="setup-exercise-list" data-cat-list="${escapeHtml(cat)}">
                 ${list.map(name => setupCheckboxRowHtml(cat, name)).join('')}
             </div>
+            ${setupMorePresetsHtml(cat, list)}
             <div class="setup-add-custom">
                 <input type="text" class="setup-custom-input" data-cat="${escapeHtml(cat)}" placeholder="Add your own exercise">
                 <button type="button" class="small-btn setup-custom-add-btn" data-cat="${escapeHtml(cat)}">+ Add</button>
@@ -2842,10 +2905,26 @@ function renderSetupChecklist(templateKey) {
     `).join('');
 }
 
+// Extra presets for a wizard category (from exercise-presets.js), listed
+// unchecked behind a "More (N)" link so the default checklist stays short.
+// Checking one there works like any other row.
+function setupMorePresetsHtml(cat, list) {
+    const have = new Set(list.map(n => n.toLowerCase()));
+    const extras = [...new Set(presetGroupsForCategory(cat, cat === 'Cardio').flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
+        .filter(n => !have.has(n.toLowerCase()))
+        .sort((a, b) => a.localeCompare(b));
+    if (!extras.length) return '';
+    return `
+            <button type="button" class="link-btn setup-more-btn" data-cat="${escapeHtml(cat)}">More (${extras.length})</button>
+            <div class="setup-exercise-list setup-more-list hidden" data-cat-more="${escapeHtml(cat)}">
+                ${extras.map(name => setupCheckboxRowHtml(cat, name, false)).join('')}
+            </div>`;
+}
+
 function syncSetupCategoryToggle(cat) {
     const catCb = document.querySelector(`.setup-cat-toggle[data-cat="${CSS.escape(cat)}"]`);
     if (!catCb) return;
-    const siblings = [...document.querySelectorAll(`#setup-checklist-list input[data-cat="${CSS.escape(cat)}"][data-name]`)];
+    const siblings = [...document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)];
     if (siblings.length === 0) { catCb.checked = true; catCb.indeterminate = false; return; }
     catCb.checked = siblings.every(s => s.checked);
     catCb.indeterminate = !catCb.checked && siblings.some(s => s.checked);
@@ -2865,13 +2944,20 @@ function initSetupChecklistDelegation() {
     container.addEventListener('change', e => {
         if (e.target.classList.contains('setup-cat-toggle')) {
             const cat = e.target.dataset.cat;
-            document.querySelectorAll(`#setup-checklist-list input[data-cat="${CSS.escape(cat)}"][data-name]`)
+            document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)
                 .forEach(cb => { cb.checked = e.target.checked; });
         } else if (e.target.matches('input[data-name]')) {
             syncSetupCategoryToggle(e.target.dataset.cat);
         }
     });
     container.addEventListener('click', e => {
+        const more = e.target.closest('.setup-more-btn');
+        if (more) {
+            const list = container.querySelector(`.setup-more-list[data-cat-more="${CSS.escape(more.dataset.cat)}"]`);
+            const open = list.classList.toggle('hidden') === false;
+            more.textContent = open ? 'Less' : `More (${list.children.length})`;
+            return;
+        }
         const btn = e.target.closest('.setup-custom-add-btn');
         if (!btn) return;
         const input = container.querySelector(`.setup-custom-input[data-cat="${CSS.escape(btn.dataset.cat)}"]`);

@@ -165,6 +165,13 @@ body {
     flex-shrink: 0;
 }
 
+.setup-more-btn {
+    margin: 2px 0 4px;
+    padding: 4px 0;
+    font-size: 13px;
+    font-style: italic;
+}
+
 .setup-add-custom {
     display: flex;
     gap: 8px;
@@ -2914,6 +2921,34 @@ main {
 
 .log-new-row .log-new-cancel {
     font-style: italic;
+}
+
+/* Preset suggestions under the exercise "New" field
+   (showNewExerciseField()): the same plain .log-list rows as the
+   exercise list, with a + at the right, under muted group labels; tap
+   one to add it. Wrapping chips were tried first and dropped for
+   matching the lists. */
+.preset-suggest {
+    margin-top: 4px;
+}
+
+.preset-group-label {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.preset-list {
+    margin-top: 0;
+}
+
+.preset-suggest > .preset-list:first-child {
+    margin-top: 6px;
+}
+
+.preset-chip .log-list-chev {
+    color: var(--accent);
+    opacity: 1;
 }
 
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,
