@@ -249,8 +249,8 @@ filters and options.
   day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
-  (1RM, Plates, and the rest timer described below),
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
+  (1RM, Plates, the rest timer described below, and Data - export/import),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -275,6 +275,24 @@ filters and options.
     min 12 units wide so thin plates are tappable). Clear empties it. A
     "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
+- **Data** (Tools sub-page, `#tool-data`, `renderDataTool()`): Export rows
+  download a CSV of sets (Date, Exercise, Category, Set, Weight (lb), Reps,
+  Effort, Failed, Note, Time (min), Distance (mi)), bodyweight, nutrition,
+  or a full JSON backup of every `DATA_KEYS` doc (`format:
+  'koala-mode-backup'`). On touch devices it uses the share sheet
+  (`saveFile()`), since a download link in a home-screen PWA only opens a
+  preview. Import ("Choose a file") detects the file by its headers
+  (`parseImportFile()`): a Koala Mode CSV or backup, or a Strong / Hevy CSV
+  export. Nothing is saved until the preview's button is tapped. CSV
+  imports only add rows: exercises match by name (case-insensitive),
+  unknown ones are created in the CSV's category, the cardio category
+  (time/distance-only rows) or "Imported"; a row matching an existing set
+  (date, exercise, weight, reps, time, distance) is skipped one-for-one,
+  so re-importing a file adds nothing (`planSetsImport()`). Strong W =
+  Warmup, F / Hevy "failure" = Max effort (to failure, not Failed); kg is
+  converted to lb; RPE goes into the note; Strong's "Rest Timer" rows are
+  skipped. A backup restore replaces every key in the file (preview shows
+  both counts and a warning first).
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
   a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
