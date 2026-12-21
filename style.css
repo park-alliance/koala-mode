@@ -2170,8 +2170,7 @@ input:focus, select:focus, textarea:focus {
     font-variant-numeric: tabular-nums;
 }
 
-.rest-timer-presets,
-.rest-timer-options {
+.rest-timer-presets {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -2185,15 +2184,6 @@ input:focus, select:focus, textarea:focus {
     width: 52px;
     text-align: center;
     font-variant-numeric: tabular-nums;
-}
-
-.rest-timer-options {
-    margin-top: 14px;
-}
-
-.rest-timer-options .bg-option {
-    padding: 7px 11px;
-    font-size: 13px;
 }
 
 /* Under reduced motion the ring steps instead of sliding. */

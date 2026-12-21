@@ -334,16 +334,14 @@ filters and options.
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
   red at 0:00), with -15s / Start-Pause / reset / +15s under it
   (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00
-  / 5:00 (tap = make it the default and start now) and two option chips:
-  "Sound when done" (on by default: 3 beeps via Web Audio, unlocked on
-  each timer tap / Log Set since iOS needs a tap first, plus
-  `navigator.vibrate` where supported - not iPhones; only for a timer that
-  just ran out, not one that ended while the app was closed; a "Rest is
-  up" toast when you're not on the Timer page) and "Start after each set"
-  (off by default: Log Set restarts the countdown from the default,
-  `restartRestTimer()`). Options live in the same localStorage object as
-  the timer (`restTimerSound` / `restTimerAutoStart` / `restTimerTotal`,
-  read with `??` defaults). It used to sit in the Workout tab's header. The
+  / 5:00 (tap = make it the default and start now). At 0:00 it always
+  beeps 3 times via Web Audio (unlocked on each timer tap, since iOS needs
+  a tap first), plus `navigator.vibrate` where supported - not iPhones;
+  only for a timer that just ran out, not one that ended while the app was
+  closed; and a "Rest is up" toast when you're not on the Timer page.
+  `restTimerTotal` (for the ring) is saved with the timer, read with a `??`
+  default. "Sound when done" and "Start after each set" option chips were
+  tried and dropped. It used to sit in the Workout tab's header. The
   timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=
