@@ -385,18 +385,17 @@ filters and options.
   (`#review-gear-hint`, `initReviewGearHint()`) points at the settings gear
   icon until dismissed or used once.
 - Offline support via service worker (network-first)
-- Sign-in screen: sign-in first, sign-up under it. Koala + "Koala Mode",
-  Email / Password boxes with grey placeholder text (no labels;
-  `aria-label`s), Sign In, "or", an outlined "Sign in with Google" button
-  with the official 4-color Google "G" (inline SVG). Then, under a
-  hairline, "New to Koala Mode?" and two smaller buttons side by side:
-  "Sign up with email" (`#auth-toggle-mode-btn`: turns the form into a
-  sign-up form - submit reads "Create Account", the Google sign-in and
-  sign-up section hide, a "Back to sign in" link shows) and "Sign up with
-  Google" (`#google-signup-btn`, same popup call as sign-in, which creates
-  the account on first use). Earlier versions: "Need an account? Sign up"
-  above "or", then a lone "Sign up" link at the bottom that flipped the
-  whole page into a sign-up mode.
+- Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
+  placeholder text (no labels; `aria-label`s), then two pill-shaped
+  (999px radius) buttons stacked - Sign In and an outlined "Sign in with
+  Google" with the official 4-color Google "G" (inline SVG) - no "or"
+  between them, and a lone "Sign up" link at the bottom
+  (`#auth-toggle-mode-btn`). That link turns it into the sign-up page:
+  "Create Account", the same Google button relabeled "Sign up with Google"
+  (one popup call; Google creates the account on first use) and a "Back
+  to sign in" link. Tried and dropped: "Need an account? Sign up" above
+  "or", and a "New to Koala Mode?" section with side-by-side "Sign up with
+  email" / "Sign up with Google" buttons.
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log
   Directly, a category's exercise list, Review settings) as a

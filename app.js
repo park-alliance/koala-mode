@@ -3410,16 +3410,16 @@ function showApp(user) {
 let authMode = 'signin';
 
 function initAuthUI() {
-    // Sign-in options (email form + Google) come first; the sign-up
-    // options sit under them. "Sign up with email" turns the form into a
-    // sign-up form and hides the sign-in-only bits until "Back to sign in".
+    // Sign-in page: email form + Google, then a lone "Sign up" link. That
+    // link turns it into the sign-up page (Create Account, Sign up with
+    // Google, "Back to sign in").
     const setAuthMode = mode => {
         authMode = mode;
         const signup = mode === 'signup';
         document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
         document.getElementById('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
-        ['auth-or', 'google-signin-btn', 'auth-signup-section'].forEach(id =>
-            document.getElementById(id).classList.toggle('hidden', signup));
+        document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
+        document.getElementById('auth-toggle-mode-btn').classList.toggle('hidden', signup);
         document.getElementById('auth-back-to-signin').classList.toggle('hidden', !signup);
         document.getElementById('auth-error').classList.add('hidden');
         document.getElementById('auth-email').focus();
@@ -3445,9 +3445,9 @@ function initAuthUI() {
         }
     });
 
-    // Google's popup creates the account on first use, so sign-in and
-    // sign-up with Google are the same call.
-    const googleAuth = async () => {
+    // Google's popup creates the account on first use, so the one button
+    // serves both pages - only its label changes.
+    document.getElementById('google-signin-btn').addEventListener('click', async () => {
         const errorEl = document.getElementById('auth-error');
         errorEl.classList.add('hidden');
         try {
@@ -3456,9 +3456,7 @@ function initAuthUI() {
             errorEl.textContent = err.message;
             errorEl.classList.remove('hidden');
         }
-    };
-    document.getElementById('google-signin-btn').addEventListener('click', googleAuth);
-    document.getElementById('google-signup-btn').addEventListener('click', googleAuth);
+    });
 
     // Sign Out lives inside each gear panel (Log Directly, exercise list, Daily
     // Review settings) instead of its own dedicated header/gear - #sign-out-btn-3
