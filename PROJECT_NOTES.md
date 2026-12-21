@@ -85,6 +85,13 @@ Review tab hidden.
   read/write, workout + nutrition write), add Delete account and Sign in
   with Apple, privacy.html + support.html, TestFlight, then submit. Needs
   Joseph's Mac/Xcode 26 and Apple accounts. Not started
+- Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
+  muscles turn red based on what was trained. Joseph likes the idea, but the
+  drawing needs more work to look right and it might clutter the app. Mocked:
+  3 drawing styles (icon sketch, marker scribble, buff koala) and 4 places
+  (workout summary, share image, program week, program finish story). None
+  picked. Mockups and the drawing code are in project files,
+  previews/muscle-map
 - Spreadsheet import could also be offered as a fourth row on the setup
   wizard's welcome screen
 
