@@ -1,5 +1,5 @@
 // Preset exercise library: names only (no demos, no per-user storage).
-// Used by the "New" field under a category's exercise list (tap a
+// Used by the Add Exercise page ("New" under a category's exercise list; tap a
 // suggestion to add it) and by the setup wizard's "More" lists. Picking
 // one just creates a normal exercise - nothing here is written to
 // Firestore, so the list can grow or be renamed freely.

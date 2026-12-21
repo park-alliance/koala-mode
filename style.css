@@ -3026,32 +3026,205 @@ main {
     font-style: italic;
 }
 
-/* Preset suggestions under the exercise "New" field
-   (showNewExerciseField()): the same plain .log-list rows as the
-   exercise list, with a + at the right, under muted group labels; tap
-   one to add it. Wrapping chips were tried first and dropped for
-   matching the lists. */
-.preset-suggest {
-    margin-top: 4px;
+/* Add Exercise page (#log-step-add, openAddExercisePage()): an iOS-style
+   add-from-a-list screen. "Cancel | Add to Legs | Done" bar, a rounded
+   grey search bar with a magnifying glass, round grey group pills, then
+   uppercase muscle-group headers over plain hairline rows, each with a
+   navy + circle (solid navy check once added). Replaced a name field with
+   preset rows under it; previews in project files, previews/add-exercise. */
+.add-ex-nav {
+    display: grid;
+    grid-template-columns: 70px 1fr 70px;
+    align-items: center;
+    min-height: 44px;
+    margin: -4px 0 6px;
 }
 
-.preset-group-label {
-    margin: 18px 0 0;
-    color: var(--muted);
-    font-size: 12px;
+.add-ex-nav h2 {
+    margin: 0;
+    text-align: center;
+    font-size: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.preset-list {
-    margin-top: 0;
-}
-
-.preset-suggest > .preset-list:first-child {
-    margin-top: 6px;
-}
-
-.preset-chip .log-list-chev {
+.add-ex-navbtn {
+    padding: 8px 0;
+    border: 0;
+    background: none;
     color: var(--accent);
-    opacity: 1;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.add-ex-navbtn.add-ex-done {
+    font-weight: 700;
+    text-align: right;
+}
+
+.add-ex-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    margin: 2px 0 12px;
+    padding: 0 8px 0 10px;
+    border-radius: 11px;
+    background: var(--chip-grey);
+    color: #7d8893;
+}
+
+.add-ex-search-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+#add-ex-form input,
+#add-ex-form input:focus {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px; /* 16px+ keeps iOS from zooming in on focus */
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#add-ex-form input::placeholder {
+    color: #8a949e;
+}
+
+.add-ex-search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+}
+
+.add-ex-clear {
+    display: inline-flex;
+    padding: 4px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.add-ex-clear.hidden {
+    display: none;
+}
+
+.add-ex-pills {
+    display: flex;
+    gap: 8px;
+    margin: 0 -16px 2px 0;
+    padding-right: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.add-ex-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.add-ex-pills .add-ex-pill {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--chip-grey);
+    border-radius: 999px;
+    background: var(--chip-grey);
+    color: var(--text);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.add-ex-pills .add-ex-pill.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: normal;
+}
+
+.add-ex-section {
+    margin: 18px 0 2px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.add-ex-row,
+.add-ex-create {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.add-ex-row {
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.add-ex-row:active,
+.add-ex-create:active {
+    background: var(--accent-tint);
+}
+
+.add-ex-create {
+    gap: 12px;
+    min-height: 50px;
+    color: var(--accent);
+}
+
+.add-ex-create.is-added {
+    cursor: default;
+}
+
+.add-ex-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border: 1.6px solid var(--accent);
+    border-radius: 50%;
+    color: var(--accent);
+}
+
+.add-ex-circle.added,
+.add-ex-create .add-ex-circle {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.add-ex-note {
+    margin: 22px 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: center;
 }
 
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,

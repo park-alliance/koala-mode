@@ -171,20 +171,31 @@ filters and options.
   The plan's own exercises in the editor are the same hairline rows with
   small up / down / x icons, and a planned workout's exercise list is
   plain hairline rows too (current one = accent bar + bold), no cards.
-- Preset exercises: the "New" field under a category's exercise list
-  (`showNewExerciseField()`) shows preset rows (the same plain `.log-list` rows, a + instead of the chevron; wrapping chips came first) from `exercise-presets.js`
-  under it - with the field empty, the groups the category's name points
-  at (`presetGroupsForCategory()`: "Push" -> Chest / Shoulders / Triceps,
+- Add Exercise page (Dec 2026): "New" under a category's exercise list
+  opens its own iOS-style page (`#log-step-add`, `openAddExercisePage()`):
+  a "Cancel | Add to Legs | Done" bar, a rounded grey search bar with a
+  magnifying glass, round grey pills (the category's name = its own
+  preset groups, All, then every muscle group), and the preset library
+  (`exercise-presets.js`) under uppercase group headers as hairline rows
+  with a navy + circle at the right. The category's groups come from
+  `presetGroupsForCategory()` ("Push" -> Chest / Shoulders / Triceps,
   "Legs (Posterior)" -> Hamstrings & Glutes / Calves, the cardio category
-  -> Cardio; an unmatched name shows none), and typing searches the whole
-  library (own groups first, 16 max). Exercises already in the category
-  are left out. Tapping one adds it as a normal exercise and reopens
-  the field (no keyboard) so several can be added in a row. The setup
-  wizard lists the same extras, unchecked, behind a "More (N)" link per
-  category (`setupMorePresetsHtml()`); the category's check-all box
-  ignores them.
+  -> Cardio; an unmatched name opens on All). Tapping + adds the exercise
+  right away and turns the circle into a solid check; tapping the check
+  takes it back. Typing hides the pills and searches the whole library
+  (own groups first, grouped by muscle, the typed word bold), with a
+  'Create "..."' row on top for anything not in the library (all-lowercase
+  input is title-cased, `tidyExerciseName()`; Return = Create). Done keeps
+  the adds; Cancel removes everything added on that visit that has no
+  logged sets. Exercises already in the category are left out. This
+  replaced a name field with Add / Cancel and preset rows under it, which
+  wasn't obviously a search; a search bar on the category page itself and
+  a tick-several-then-Add pop-up sheet were mocked and not picked
+  (project files, previews/add-exercise). The setup wizard lists the same
+  extras, unchecked, behind a "More (N)" link per category
+  (`setupMorePresetsHtml()`); the category's check-all box ignores them.
 - Exercise/category management lives on the Log tab: the "New" link
-  under a list swaps the links for an inline name field with Add / Cancel
+  under the category list (exercises: see Add Exercise page above) swaps the links for an inline name field with Add / Cancel
   (`showInlineNewField()`; a `prompt()` pop-up was used before and is
   blocked in the preview iframe). The
   "Edit" link (`#log-edit-categories-btn`) under the categories opens a flat

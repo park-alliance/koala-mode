@@ -149,6 +149,23 @@
                 <div id="log-exercise-list"></div>
             </div>
 
+            <!-- Add Exercise page (openAddExercisePage() in app.js): opened by
+                 "New" under a category's exercise list. -->
+            <div id="log-step-add" class="hidden">
+                <div class="add-ex-nav">
+                    <button type="button" class="add-ex-navbtn" id="add-ex-cancel">Cancel</button>
+                    <h2 id="add-ex-title"></h2>
+                    <button type="button" class="add-ex-navbtn add-ex-done" id="add-ex-done">Done</button>
+                </div>
+                <form id="add-ex-form" class="add-ex-search" role="search">
+                    <span class="add-ex-search-icon"></span>
+                    <input type="search" id="add-ex-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="done" aria-label="Search exercises">
+                    <button type="button" class="add-ex-clear hidden" id="add-ex-clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                </form>
+                <div class="add-ex-pills" id="add-ex-pills"></div>
+                <div id="add-ex-results"></div>
+            </div>
+
             <div id="log-step-detail" class="hidden">
                 <div class="step-nav-row">
                     <button class="back-btn" id="log-back-to-exercise">&larr; Exercises</button>
