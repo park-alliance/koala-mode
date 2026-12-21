@@ -1324,6 +1324,7 @@ function populateDetailView(exerciseId) {
 
     const isCardio = exercise && exercise.category === getCardioCategory();
     document.getElementById('session-next-up').classList.add('hidden');
+    syncSessionDoneLinkSoon();
     resetLogSetButton();
     document.getElementById('log-set-form').classList.toggle('hidden', isCardio);
     document.getElementById('log-cardio-form').classList.toggle('hidden', !isCardio);
@@ -2840,6 +2841,7 @@ const SESSION_GEAR_ICON = ICON_GEAR;
 let openSessionRowMenuIdx = null;
 
 function renderSessionStrip() {
+    syncSessionDoneLinkSoon();
     const container = document.getElementById('log-session-strip');
     const exercises = getExercises();
     container.innerHTML = activeSession.exerciseIds.map((id, idx) => {
@@ -2946,6 +2948,12 @@ function jumpToSessionIndex(idx) {
 // (first unchecked exercise after this one, wrapping around), or "Finish
 // Workout" when everything is checked. "Log another set" brings the form
 // back for a bonus set. Only for exercises with planned sets.
+// The strip re-renders before populateDetailView() switches exercise, so
+// the Done link syncs a tick later to see the new current exercise.
+function syncSessionDoneLinkSoon() {
+    setTimeout(syncSessionDoneLink, 0);
+}
+
 function nextUndoneSessionIndex() {
     const n = activeSession.exerciseIds.length;
     for (let k = 1; k < n; k++) {
@@ -2977,11 +2985,53 @@ function renderSessionNextUp() {
     }
     document.getElementById('log-set-form').classList.add('hidden');
     document.getElementById('session-next-up').classList.remove('hidden');
+    syncSessionDoneLink();
 }
 
 function hideSessionNextUp() {
     document.getElementById('session-next-up').classList.add('hidden');
     document.getElementById('log-set-form').classList.remove('hidden');
+    syncSessionDoneLink();
+}
+
+// "Done with <exercise>" under the set form during a planned workout, so you
+// can move on whenever you like - fewer sets than planned, or a plan with no
+// planned sets at all. Checks the exercise off and opens the next unchecked
+// one (or just checks it off when it was the last, so Finish Workout shows).
+function syncSessionDoneLink() {
+    const row = document.getElementById('session-done-row');
+    const nextUpShown = !document.getElementById('session-next-up').classList.contains('hidden');
+    const curId = activeSession && activeSession.exerciseIds[activeSession.currentIndex];
+    if (!activeSession || !curId || curId !== logCurrentExerciseId || nextUpShown) {
+        row.classList.add('hidden');
+        return;
+    }
+    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
+    const nextIdx = nextUndoneSessionIndex();
+    if (nextIdx < 0 && activeSession.completed[activeSession.currentIndex]) {
+        row.classList.add('hidden'); // everything is checked: Finish Workout takes over
+        return;
+    }
+    const name = exById[curId]?.name || 'this exercise';
+    const btn = document.getElementById('session-done-btn');
+    btn.innerHTML = nextIdx >= 0
+        ? `Done with ${escapeHtml(name)} - next: ${escapeHtml(exById[activeSession.exerciseIds[nextIdx]]?.name || '(removed)')} ${ICON_ARROW_RIGHT}`
+        : `Done with ${escapeHtml(name)} ${ICON_ARROW_RIGHT}`;
+    btn.dataset.idx = nextIdx;
+    row.classList.remove('hidden');
+}
+
+function moveOnFromSessionExercise(nextIdx) {
+    if (!activeSession) return;
+    // Moving on checks the finished exercise off, even if it was unchecked by hand.
+    activeSession.completed[activeSession.currentIndex] = true;
+    if (nextIdx >= 0) {
+        jumpToSessionIndex(nextIdx);
+        document.querySelector('main').scrollTop = 0;
+    } else {
+        saveActiveSession(activeSession);
+        renderSessionStrip();
+    }
 }
 
 const ICON_ARROW_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>';
@@ -2989,16 +3039,12 @@ const ICON_ARROW_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="
 function initSessionNextUp() {
     document.getElementById('session-next-btn').addEventListener('click', e => {
         if (!activeSession) return;
-        // Moving on checks the finished exercise off, even if it was unchecked by hand.
-        activeSession.completed[activeSession.currentIndex] = true;
         const idx = parseInt(e.currentTarget.dataset.idx, 10);
-        if (idx >= 0) {
-            jumpToSessionIndex(idx);
-            document.querySelector('main').scrollTop = 0;
-        } else {
-            saveActiveSession(activeSession);
-            finishSession();
-        }
+        moveOnFromSessionExercise(idx);
+        if (idx < 0) finishSession();
+    });
+    document.getElementById('session-done-btn').addEventListener('click', e => {
+        moveOnFromSessionExercise(parseInt(e.currentTarget.dataset.idx, 10));
     });
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }

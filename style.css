@@ -4477,3 +4477,24 @@ label.data-row {
     color: var(--muted);
     font-size: 13px;
 }
+
+/* "Done with <exercise> - next: ..." under the set form in a planned workout. */
+.session-done-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: 14px 0 6px;
+}
+
+.session-done-row .link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    text-align: right;
+}
+
+.session-done-row .link-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
