@@ -35,6 +35,11 @@ Review tab hidden.
 - Weight chart: tapping a day labels the dot with its weight, no panel
   plus a small x beside it to delete that weigh-in (with Undo)
 - "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
+- Share image on the workout summary (Dec 21): navy 9:16 story image
+  (koala, stats, PR box, exercise rows) via the iPhone share sheet (Save
+  Image / Messages / Instagram). Picked option B of 3 (previews/share-image).
+  Christmas touches follow the seasonal header. Native app would add direct
+  Instagram-story posting
 - Chart time range: one chip that cycles All / 1Y / 3M, on the History line
   (plot view) and next to the Weight / Nutrition headings; set-log Filter and
   Plot labels dropped, Plot chips moved under the chart

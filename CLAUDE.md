@@ -498,6 +498,18 @@ filters and options.
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
+- Share image (Dec 2026): an outlined "Share image" button above Done on
+  the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
+  draws a 1080x1920 navy story image on a canvas - koala, "Workout
+  complete", plan name, date, big time / sets / PRs, a white PR box (max 4
+  rows, then "+ N more") and one row per exercise ("5 sets - top 205 lb",
+  cardio "30 min - 2 mi"; long workouts get a smaller koala and tighter
+  rows, then "+ N more exercises") - and shares only the file through the
+  share sheet (a title/text can hide iOS "Save Image"); download where
+  sharing files isn't supported. Lights, snow and the Santa cap are drawn
+  only while `.xmas-deco` is in the page, so the seasonal header controls
+  them. Option B of 3 mockups (project files, previews/share-image);
+  a white card and a set-dots card weren't picked. Nothing is stored.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
   hidden, see below; `#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
