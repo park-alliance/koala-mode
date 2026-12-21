@@ -385,14 +385,18 @@ filters and options.
   (`#review-gear-hint`, `initReviewGearHint()`) points at the settings gear
   icon until dismissed or used once.
 - Offline support via service worker (network-first)
-- Sign-in screen: koala + "Koala Mode", then Email / Password boxes with
-  grey placeholder text (no labels above them; `aria-label`s instead), the
-  Sign In button, "or", an outlined "Sign in with Google" button with the
-  official 4-color Google "G" (inline SVG), and a lone "Sign up" link at
-  the bottom (`#auth-toggle-mode-btn`, flips to "Sign in" in sign-up mode,
-  where the Google button reads "Sign up with Google" - same popup, which
-  creates the account on first use;
-  it used to read "Need an account? Sign up" and sit above "or").
+- Sign-in screen: sign-in first, sign-up under it. Koala + "Koala Mode",
+  Email / Password boxes with grey placeholder text (no labels;
+  `aria-label`s), Sign In, "or", an outlined "Sign in with Google" button
+  with the official 4-color Google "G" (inline SVG). Then, under a
+  hairline, "New to Koala Mode?" and two smaller buttons side by side:
+  "Sign up with email" (`#auth-toggle-mode-btn`: turns the form into a
+  sign-up form - submit reads "Create Account", the Google sign-in and
+  sign-up section hide, a "Back to sign in" link shows) and "Sign up with
+  Google" (`#google-signup-btn`, same popup call as sign-in, which creates
+  the account on first use). Earlier versions: "Need an account? Sign up"
+  above "or", then a lone "Sign up" link at the bottom that flipped the
+  whole page into a sign-up mode.
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log
   Directly, a category's exercise list, Review settings) as a

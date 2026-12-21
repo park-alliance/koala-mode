@@ -2049,10 +2049,38 @@ input[type="number"]::-webkit-inner-spin-button {
     flex-shrink: 0;
 }
 
-/* "Sign up" / "Sign in" switch sits alone at the bottom of the card. */
+/* Sign-up options: under a hairline, quieter than the sign-in ones. */
+.auth-signup {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.auth-signup-label {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.auth-signup-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.auth-signup-btns .small-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
 .auth-box .auth-mode-link {
     display: block;
-    margin: 20px auto 0;
+    margin: 18px auto 0;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
