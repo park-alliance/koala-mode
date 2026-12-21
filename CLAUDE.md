@@ -343,7 +343,8 @@ filters and options.
   otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
   dots with a navy trailing-average line over them (`addTrendValues()`),
   on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
-  keep their rep-band colors - Most reps) and the Tools 1RM trend use 21
+  keep their rep-band colors - Most reps; on those two the dots stay
+  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
   days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
   Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
   Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them

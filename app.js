@@ -289,6 +289,10 @@ function buildTrendChartHTML(points, opts = {}) {
     const innerH = height - padding.top - padding.bottom;
 
     const trend = !!opts.trendDays;
+    // opts.quietTrend: the dots stay the strong mark (Heaviest, Most reps)
+    // and the trend line goes light grey behind them.
+    const quiet = trend && !!opts.quietTrend;
+    const paleDots = trend && !quiet;
     if (trend) addTrendValues(points, opts.trendDays);
     const values = points.map(p => p.value);
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
@@ -358,7 +362,7 @@ function buildTrendChartHTML(points, opts = {}) {
         // A point with no label showing gets its rep count when tapped
         // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
         const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${trend ? 3.2 : 4}" fill="${p.band != null ? REP_BAND_COLORS[p.band] : (trend ? 'var(--accent-light)' : 'var(--accent)')}" stroke="${trend ? 'none' : '#fff'}" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${paleDots ? 3.2 : 4}" fill="${p.band != null ? REP_BAND_COLORS[p.band] : (paleDots ? 'var(--accent-light)' : 'var(--accent)')}" stroke="${paleDots ? 'none' : '#fff'}" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
         if (showSub) {
             lastLabelX = x;
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
@@ -371,8 +375,10 @@ function buildTrendChartHTML(points, opts = {}) {
     if (trend) {
         const tp = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.trend).toFixed(1)}`).join(' ');
         const last = points.length - 1;
-        trendLineHtml = `<g pointer-events="none"><polyline points="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-            + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
+        trendLineHtml = quiet
+            ? `<polyline pointer-events="none" points="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            : `<g pointer-events="none"><polyline points="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+              + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
     }
 
     return `
@@ -380,8 +386,9 @@ function buildTrendChartHTML(points, opts = {}) {
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
                 ${trend ? '' : `<polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`}
+                ${quiet ? trendLineHtml : ''}
                 ${dotsHtml}
-                ${trend ? trendLineHtml : ''}
+                ${trend && !quiet ? trendLineHtml : ''}
                 ${xLabelsHtml}
             </svg>
             <div class="trend-tooltip"></div>
@@ -1917,7 +1924,7 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
     // Every line chart gets a 3-week trend line (about once-a-week lifts,
     // so a 7-day average would just retrace the dots); Heaviest keeps its
     // rep-band dot colors under it. All sets is a scatter, no trend.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 21 });
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: historyMetric !== 'e1rm' });
     chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
