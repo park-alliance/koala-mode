@@ -569,11 +569,11 @@ filters and options.
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
     Workout". Only for exercises with planned sets. Any time during a
-    planned workout, a small outlined "Done" chip at the right of the
-    exercise name (`#session-done-btn`, `syncSessionDoneLink()`) does the
-    same move-on, however many sets were logged (or planned), and so does
-    ticking the current exercise's checkbox; the chip hides once everything
-    is checked. A "Done with X - next: Y" link under the form came first. Targets are read live
+    planned workout, ticking the current exercise's checkbox does the same
+    move-on (`moveOnFromSessionExercise()`), however many sets were logged
+    (or planned). A "Done with X - next: Y" link under the form and then a
+    "Done" chip by the exercise name came first and were dropped for just
+    the checkbox. Targets are read live
     from the plan, not copied into `activeSession`.
 - Log Set "pop" (`popLogSetButton()`): on each logged set the button
   bounces and reads "Logged" with a check for ~0.9s (width pinned, no
@@ -594,8 +594,8 @@ filters and options.
   (`renderSessionStartedLine()`, minutes up to the latest check-off, not
   a live clock) and each checked-off exercise its own minutes - from the
   previous check-off or the start (`sessionExerciseMinutes()`) - at the
-  right of its row: a navy pill "✓ 11 min · 29 total" for ~3.5s right
-  after the check-off, then plain grey "11 min" (a sticky always-on
+  right of its row as plain grey "11 min" straight away (a navy pill
+  "✓ 11 min · 29 total" flashing first was dropped; a sticky always-on
   header clock was previewed and not wanted); a session started before those existed falls back to
   that day's sets of the plan's exercises and shows no time. A duration
   over 5 hours (session left open) is hidden. Nothing is stored for the

@@ -4605,8 +4605,7 @@ label.data-row {
 }
 
 /* Planned workout times: "Started 5:42 PM · 29 min" under the plan name,
-   and each checked-off exercise's minutes at the right of its row - a
-   navy pill for a few seconds right after the check-off, then grey text. */
+   and each checked-off exercise's minutes at the right of its row, as grey text. */
 .session-started {
     font-size: 13px;
     color: var(--muted);
@@ -4620,21 +4619,7 @@ label.data-row {
     color: var(--muted);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    border-radius: 999px;
     padding: 4px 0;
-    transition: background-color .4s ease, color .4s ease, padding .4s ease;
-}
-.session-ex-time.flash {
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
-    padding: 4px 10px;
-    box-shadow: 0 2px 8px rgba(30, 58, 100, .3);
-}
-.session-ex-time small {
-    font-weight: 400;
-    font-size: 12px;
-    opacity: .8;
 }
 
 /* Today's targets as full-width rows with a goal tick (Dec 2026,
@@ -4756,28 +4741,6 @@ label.data-row {
     font-size: 13px;
 }
 
-/* "Done" chip at the right of the exercise name in a planned workout. */
-.session-done-btn {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.session-done-btn.hidden {
-    display: none;
-}
 
 /* Corner rest timer (Dec 2026): tiny grey chips at the right end of the
    active tab's sub-tab row (#corner-timer, renderCornerTimer() in app.js).
