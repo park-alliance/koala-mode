@@ -364,8 +364,9 @@ filters and options.
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip at the end of the
-  same row (`.plan-toolbar`; the chips are round grey pills, see Style), and Start (solid) / Edit / Copy / Delete per
+  selected category) with "+ New Plan" as a ghost chip leading the
+  same row (`.plan-toolbar`; the chips are round grey pills, see Style; it
+  used to sit at the end and wrapped onto a line of its own on phones), and Start (solid) / Edit / Copy / Delete per
   plan. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
@@ -479,7 +480,9 @@ filters and options.
     Weight chart point just writes its weight over the dot and draws the
     dashed guide line - no panel under the chart (`wireTrendChart`'s
     `noPanel` option; the date + weight + delete-x panel was dropped as
-    unneeded, so there's currently no way to delete a weigh-in). The
+    unneeded). A small x beside that weight label deletes the weigh-in
+    (`deleteBodyweightOnDate()`, wired through `wireTrendChart`'s
+    `onDelete` option) with an Undo in the toast, no confirm. The
     Nutrition chart still opens a panel listing that date's entries with a
     delete button each (`tooltipHtml`/`onTooltipClick` options).
   - Same `.log-submit-row` date-next-to-button pattern as before is used

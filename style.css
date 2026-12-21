@@ -1151,8 +1151,9 @@ input, select {
     padding-right: 6px;
 }
 
-/* Plan Workout toolbar: category filter chips with "+ New Plan" as a
-   dashed ghost chip at the end of the same row. */
+/* Plan Workout toolbar: "+ New Plan" as a dashed ghost chip, then the
+   category filter chips. New Plan leads the row so it never wraps onto a
+   line of its own on a phone (it used to sit at the end). */
 .plan-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -1442,6 +1443,48 @@ input, select {
     display: inline-flex;
     flex-shrink: 0;
     padding: 2px;
+}
+
+/* The weight chart's delete x, placed beside the tapped dot's label by
+   wireTrendChart(). Small to look at, with a bigger tap area. */
+.trend-point-delete {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--danger);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.trend-point-delete svg {
+    width: 14px;
+    height: 14px;
+    padding: 2px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--border);
+}
+
+.trend-point-delete.hidden {
+    display: none;
+}
+
+.toast-undo-btn {
+    margin-left: 10px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .tooltip-delete-btn:active {
