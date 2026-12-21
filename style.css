@@ -17,6 +17,9 @@
     --accent-text: #ffffff;
     --berry: #c8364b;
     --berry-tint: #fbeaed;
+    /* Rep-band dot colors on the exercise plots (with --berry and --accent). */
+    --rep-gold: #e09a1a;
+    --rep-teal: #3aa6a0;
     --danger: #e0554e;
     --danger-tint: #fdf0ef;
     --shadow: 0 1px 3px rgba(20, 30, 40, 0.06);
@@ -1356,6 +1359,18 @@ input, select {
     display: block;
 }
 
+/* Rep counts drawn over the tapped day's dots, with a halo so they read
+   over the grid lines and other dots. */
+.tap-rep-label {
+    font-size: 9px;
+    font-weight: 600;
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 3px;
+    paint-order: stroke;
+    pointer-events: none;
+}
+
 .trend-guide {
     stroke: var(--accent);
     stroke-opacity: 0.35;
@@ -2039,6 +2054,27 @@ input[type="number"]::-webkit-inner-spin-button {
     background: var(--card-bg);
     color: var(--text);
     border-color: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+#google-signin-btn .google-g {
+    flex-shrink: 0;
+}
+
+/* Sign-in page buttons are pills, like Google's own sign-in button. */
+.auth-box .primary-btn {
+    border-radius: 999px;
+}
+
+.auth-box .auth-mode-link {
+    display: block;
+    margin: 18px auto 0;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
 }
 
 /* Focus ring in the theme color instead of the browser's black outline. */
@@ -2099,7 +2135,82 @@ input:focus, select:focus, textarea:focus {
 
 #tool-timer .rest-timer-controls {
     display: flex;
+    align-items: center;
     gap: 16px;
+}
+
+/* Progress ring around the clock: the navy arc shrinks as time runs down. */
+.rest-timer-dial {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rest-timer-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.rest-timer-ring circle {
+    fill: none;
+    stroke-width: 8;
+}
+
+.rest-timer-ring-track {
+    stroke: var(--track);
+}
+
+.rest-timer-ring-fill {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s;
+}
+
+#rest-timer.running .rest-timer-ring-fill {
+    transition: stroke-dashoffset 1s linear;
+}
+
+#rest-timer.done .rest-timer-ring-fill {
+    stroke: var(--danger);
+}
+
+#tool-timer .rest-timer-nudge {
+    width: 48px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 28px auto 0;
+    max-width: 360px;
+}
+
+.rest-timer-presets .bg-option {
+    padding: 7px 0;
+    width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Under reduced motion the ring steps instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+    .rest-timer-ring-fill,
+    #rest-timer.running .rest-timer-ring-fill {
+        transition: none;
+    }
 }
 
 /* A category's exercise page: back link and the category name share one
@@ -3214,4 +3325,8 @@ main {
 .summary-saved {
     color: var(--muted);
     margin: 0;
+/* Bigger play/pause glyph inside the 56px Timer-page button. */
+#tool-timer #rest-timer-toggle svg {
+    width: 20px;
+    height: 20px;
 }

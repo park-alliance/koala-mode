@@ -274,10 +274,14 @@ function buildTrendChartHTML(points) {
     let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
-        if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
+        const showSub = p.sublabel && points.length <= 20 && x - lastLabelX >= 16;
+        // A point with no label showing gets its rep count when tapped
+        // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
+        const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
+        if (showSub) {
             lastLabelX = x;
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
@@ -313,9 +317,37 @@ function wireTrendChart(containerEl, opts = {}) {
     guide.setAttribute('y2', String(vb.height - 22));
     svg.insertBefore(guide, svg.firstChild);
     let openDate = null;
+    // Rep counts ("x3") over the tapped day's dots in the chart itself -
+    // any mark carrying data-rep-date / data-rep-label (every All sets dot,
+    // Est. 1RM / Heaviest points without a label already).
+    const clearRepLabels = () => svg.querySelectorAll('.tap-rep-label').forEach(t => t.remove());
+    const showRepLabels = date => {
+        clearRepLabels();
+        // Same-height dots (several sets at one weight, fanned out sideways)
+        // share one label - "x10, 10, 8" - instead of stacking on top.
+        const rows = new Map();
+        svg.querySelectorAll('[data-rep-date]').forEach(m => {
+            if (m.dataset.repDate !== date) return;
+            const cy = m.getAttribute('cy');
+            if (!rows.has(cy)) rows.set(cy, { xs: [], labels: [], r: parseFloat(m.getAttribute('r') || 4) });
+            const row = rows.get(cy);
+            row.xs.push(parseFloat(m.getAttribute('cx')));
+            row.labels.push(m.dataset.repLabel);
+        });
+        rows.forEach((row, cy) => {
+            const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            t.setAttribute('class', 'tap-rep-label');
+            t.setAttribute('x', ((Math.min(...row.xs) + Math.max(...row.xs)) / 2).toFixed(1));
+            t.setAttribute('y', (parseFloat(cy) - row.r - 3).toFixed(1));
+            t.setAttribute('text-anchor', 'middle');
+            t.textContent = row.labels.map((l, i) => i === 0 ? l : l.replace(/^x/, '')).join(', ');
+            svg.appendChild(t);
+        });
+    };
     const hide = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
+        clearRepLabels();
         openDate = null;
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
@@ -329,6 +361,7 @@ function wireTrendChart(containerEl, opts = {}) {
             guide.setAttribute('x2', x);
             guide.classList.add('visible');
             tooltip.classList.add('visible');
+            showRepLabels(pt.dataset.date);
         });
     });
     svg.addEventListener('click', hide);
@@ -417,7 +450,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null, band = null;
+        let value, best, label, sublabel = null, band = null, repLabel = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -430,19 +463,21 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            // No point labels on the Est. 1RM line - tap a point for its set.
+            // No rep labels on the Est. 1RM line, not even on tap - it's one
+            // estimate per day, not a set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
+            repLabel = sublabel;
             band = repBand(best.reps);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel, band };
+        return { date, value, label, sublabel, band, repLabel };
     }).filter(Boolean);
 }
 
@@ -1317,11 +1352,13 @@ function daySetsLabel(day) {
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
-// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is a
-// color (singles in berry so they stand out, then dark to light navy);
-// every dot is the same size. Size-by-reps was tried and was too subtle.
+// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is its
+// own hue - berry, gold, navy, teal - so they tell apart at a glance; every
+// dot is the same size. Size-by-reps was too subtle, three shades of navy
+// read as one color, and a 3-band version and shapes per band were
+// previewed and not picked.
 const REP_BANDS = ['1', '2-4', '5-10', '11+'];
-const REP_BAND_COLORS = ['var(--berry)', 'var(--accent-dark)', 'var(--accent-mid)', 'var(--accent-light)'];
+const REP_BAND_COLORS = ['var(--berry)', 'var(--rep-gold)', 'var(--accent)', 'var(--rep-teal)'];
 function repBand(reps) {
     return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
 }
@@ -1430,7 +1467,7 @@ function buildAllSetsChartHTML(days) {
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
             const b = repBand(l.reps);
             const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8" data-rep-date="${escapeHtml(day.date)}" data-rep-label="x${l.reps}"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -3583,13 +3620,22 @@ function showApp(user) {
 let authMode = 'signin';
 
 function initAuthUI() {
-    document.getElementById('auth-toggle-mode-btn').addEventListener('click', () => {
-        authMode = authMode === 'signin' ? 'signup' : 'signin';
-        document.getElementById('auth-submit-btn').textContent = authMode === 'signin' ? 'Sign In' : 'Sign Up';
-        document.getElementById('auth-toggle-mode-btn').textContent =
-            authMode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in';
+    // Sign-in page: email form + Google, then a lone "Sign up" link. That
+    // link turns it into the sign-up page (Create Account, Sign up with
+    // Google, "Back to sign in").
+    const setAuthMode = mode => {
+        authMode = mode;
+        const signup = mode === 'signup';
+        document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
+        document.getElementById('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
+        document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
+        document.getElementById('auth-toggle-mode-btn').classList.toggle('hidden', signup);
+        document.getElementById('auth-back-to-signin').classList.toggle('hidden', !signup);
         document.getElementById('auth-error').classList.add('hidden');
-    });
+        document.getElementById('auth-email').focus();
+    };
+    document.getElementById('auth-toggle-mode-btn').addEventListener('click', () => setAuthMode('signup'));
+    document.getElementById('auth-back-to-signin').addEventListener('click', () => setAuthMode('signin'));
 
     document.getElementById('auth-form').addEventListener('submit', async e => {
         e.preventDefault();
@@ -3609,6 +3655,8 @@ function initAuthUI() {
         }
     });
 
+    // Google's popup creates the account on first use, so the one button
+    // serves both pages - only its label changes.
     document.getElementById('google-signin-btn').addEventListener('click', async () => {
         const errorEl = document.getElementById('auth-error');
         errorEl.classList.add('hidden');
@@ -3646,10 +3694,13 @@ let restTimerDefault = 120;
 let restTimerRemaining = restTimerDefault;
 let restTimerEndAt = null; // epoch ms the timer hits zero, or null when paused/stopped
 let restTimerInterval = null;
+// Length of the current countdown, for the progress ring (the default, a
+// preset, or that plus any +15s taps).
+let restTimerTotal = restTimerDefault;
 
 function saveRestTimerState() {
     try {
-        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining }));
+        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining, restTimerTotal }));
     } catch (e) { /* localStorage unavailable (e.g. private browsing) - timer still works, just won't resume across reloads */ }
 }
 
@@ -3659,6 +3710,7 @@ function loadRestTimerState() {
         if (!raw) return;
         const saved = JSON.parse(raw);
         if (saved.restTimerDefault) restTimerDefault = saved.restTimerDefault;
+        restTimerTotal = saved.restTimerTotal ?? restTimerDefault;
         if (saved.restTimerEndAt) {
             restTimerEndAt = saved.restTimerEndAt;
             restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
@@ -3674,9 +3726,65 @@ function formatRestTimer(seconds) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+const REST_TIMER_RING_LENGTH = 2 * Math.PI * 100; // circumference of the r=100 ring
+
 function updateRestTimerDisplay() {
     document.getElementById('rest-timer-display').textContent = formatRestTimer(restTimerRemaining);
     document.getElementById('rest-timer').classList.toggle('done', restTimerRemaining === 0 && !restTimerInterval);
+    document.getElementById('rest-timer').classList.toggle('running', !!restTimerInterval);
+    const fill = document.getElementById('rest-timer-ring-fill');
+    if (fill) {
+        const total = Math.max(restTimerTotal, restTimerRemaining, 1);
+        fill.style.strokeDasharray = REST_TIMER_RING_LENGTH;
+        fill.style.strokeDashoffset = REST_TIMER_RING_LENGTH * (1 - restTimerRemaining / total);
+    }
+    document.querySelectorAll('#rest-timer-presets .bg-option').forEach(btn =>
+        btn.classList.toggle('selected', parseInt(btn.dataset.secs, 10) === restTimerDefault));
+}
+
+// ---- Alert at 0:00 ----
+// iOS only lets a page make sound from an AudioContext that was created or
+// resumed during a tap, so every timer button "unlocks" it.
+// navigator.vibrate is a no-op on iPhones; it buzzes on Android.
+let restTimerAudio = null;
+
+function unlockRestTimerAudio() {
+    try {
+        if (!restTimerAudio) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            restTimerAudio = new Ctx();
+        }
+        if (restTimerAudio.state === 'suspended') restTimerAudio.resume();
+    } catch (e) { /* no audio - the visual alert still shows */ }
+}
+
+function playRestTimerBeeps() {
+    if (!restTimerAudio) return;
+    const ctx = restTimerAudio;
+    const t0 = ctx.currentTime + 0.05;
+    [0, 0.3, 0.6].forEach(offset => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t0 + offset);
+        gain.gain.exponentialRampToValueAtTime(0.4, t0 + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0 + offset);
+        osc.stop(t0 + offset + 0.22);
+    });
+}
+
+function onRestTimerDone(endedAt) {
+    // Only alert for a timer that just ran out - not one that ended long ago
+    // while the app was in the background or closed.
+    if (Date.now() - endedAt > 10000) return;
+    playRestTimerBeeps();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    const onTimerPage = document.getElementById('tab-tools').classList.contains('active') && activeTool === 'timer';
+    if (!onTimerPage) showToast('Rest is up');
 }
 
 const REST_TIMER_PLAY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -3689,13 +3797,22 @@ function setRestTimerToggleIcon(running) {
 }
 
 function tickRestTimer() {
+    const endedAt = restTimerEndAt;
     restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
     updateRestTimerDisplay();
-    if (restTimerRemaining <= 0) pauseRestTimer();
+    if (restTimerRemaining <= 0) {
+        pauseRestTimer();
+        onRestTimerDone(endedAt);
+    }
 }
 
 function startRestTimer() {
-    if (restTimerRemaining <= 0) restTimerRemaining = restTimerDefault;
+    unlockRestTimerAudio();
+    if (restTimerRemaining <= 0) {
+        restTimerRemaining = restTimerDefault;
+        restTimerTotal = restTimerDefault;
+    }
+    clearInterval(restTimerInterval);
     restTimerEndAt = Date.now() + restTimerRemaining * 1000;
     setRestTimerToggleIcon(true);
     saveRestTimerState();
@@ -3717,10 +3834,36 @@ function resetRestTimer() {
     restTimerInterval = null;
     restTimerEndAt = null;
     restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
     setRestTimerToggleIcon(false);
     saveRestTimerState();
     updateRestTimerDisplay();
 }
+
+// Restart from the default - used by the presets.
+function restartRestTimer() {
+    restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
+    startRestTimer();
+}
+
+// +15s / -15s: works running or paused. Running down to 0 just ends it.
+function nudgeRestTimer(delta) {
+    unlockRestTimerAudio();
+    const remaining = restTimerInterval
+        ? Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000))
+        : restTimerRemaining;
+    const next = Math.max(0, Math.min(REST_TIMER_MAX_MINUTES * 60 + 59, remaining + delta));
+    restTimerRemaining = next;
+    if (delta > 0) restTimerTotal = Math.max(restTimerTotal, next);
+    if (restTimerInterval) {
+        if (next === 0) { pauseRestTimer(); return; }
+        restTimerEndAt = Date.now() + next * 1000;
+    }
+    saveRestTimerState();
+    updateRestTimerDisplay();
+}
+
 
 // ============ REST TIMER PICKER (scroll wheels, like a classic timer app) ============
 // No typing involved (mobile numeric keypads often can't enter ":" or "."
@@ -3770,6 +3913,7 @@ function applyRestTimerPicker() {
     if (total > 0) {
         restTimerDefault = total;
         restTimerRemaining = total;
+        restTimerTotal = total;
         saveRestTimerState();
     }
     updateRestTimerDisplay();
@@ -3806,6 +3950,17 @@ function initRestTimer() {
         else startRestTimer();
     });
     document.getElementById('rest-timer-reset').addEventListener('click', resetRestTimer);
+    document.getElementById('rest-timer-minus').addEventListener('click', () => nudgeRestTimer(-15));
+    document.getElementById('rest-timer-plus').addEventListener('click', () => nudgeRestTimer(15));
+
+    // Presets set the default (what Reset goes back to)
+    // and start counting right away.
+    document.getElementById('rest-timer-presets').addEventListener('click', e => {
+        const btn = e.target.closest('[data-secs]');
+        if (!btn) return;
+        restTimerDefault = parseInt(btn.dataset.secs, 10);
+        restartRestTimer();
+    });
 }
 
 // ============ TOOLS TAB ============
@@ -3977,18 +4132,15 @@ function initOneRmTool() {
         });
     });
     // Tapping a percent row opens that exercise's set log on the Workout
-    // tab with the weight filled in. With "Enter manually" there's no
-    // exercise to open, so it loads the weight on the Plates tool instead.
+    // tab with the weight filled in.
     document.getElementById('onerm-table').addEventListener('click', e => {
         const row = e.target.closest('tr[data-load]');
         if (!row) return;
         const weight = parseFloat(row.dataset.load);
         const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
-        if (!exercise) {
-            loadPlatesForTarget(weight);
-            showTool('plates');
-            return;
-        }
+        // With "Enter manually" there's no exercise to open (the Plates tool
+        // this used to load is hidden for now), so the tap does nothing.
+        if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);

@@ -218,9 +218,11 @@ filters and options.
   workout"; its dots use the same rep-band colors and legend as All sets,
   on a lighter line), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
-  11+ light navy, with a legend under the chart; size-by-reps, size+color
-  and tick-mark versions were previewed and dropped); tap a day for its full set list; every other day gets a
+  color = rep band (`repBand()`: 1 berry, 2-4 gold `--rep-gold`, 5-10
+  navy, 11+ teal `--rep-teal`, with a legend under the chart; it was
+  three shades of navy, which read as one color; size-by-reps,
+  size+color, tick-mark, a 3-band (1-3 / 4-7 / 8+) and a shape-per-band
+  version were previewed and dropped); tap a day for its full set list; every other day gets a
   faint shaded column so each day's dots read as one group - a
   per-day lightest-to-heaviest range bar was previewed and dropped).
   Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
@@ -241,7 +243,13 @@ filters and options.
 - Tapping a chart point opens its detail as a panel UNDER the chart
   (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
   dashed guide line at that day (`wireTrendChart()`); tap again or tap the
-  chart background to close. On exercise charts the panel is the date
+  chart background to close. The tap also writes rep counts ("x3") over
+  that day's marks in the chart itself (`.tap-rep-label`, removed on
+  close): every All sets dot (sets at the same weight share one label,
+  "x3, 3, 3"), and the Heaviest point (the set behind it) when it isn't
+  already labeled - any mark with `data-rep-date` / `data-rep-label` gets
+  one. Not on Est. 1RM (one estimate per day, not a set; tried and
+  dropped). On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
   colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
@@ -250,7 +258,7 @@ filters and options.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
-  (1RM, Plates, and the rest timer described below),
+  (1RM, Plates - hidden - and the rest timer described below),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -264,7 +272,10 @@ filters and options.
     the weight filled in (it used to load the plate loader; with "Enter
     manually" selected there's no exercise, so it still loads Plates). No caption text
     (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
-  - **Plates**: no instruction text (the tap hints and "tap to add a
+  - **Plates** (hidden for now: `.hidden` on its `#tools-subtabs` button,
+    code untouched - remove the class to bring it back; while hidden, a
+    1RM percent-row tap with "Enter manually" does nothing instead of
+    loading Plates): no instruction text (the tap hints and "tap to add a
     pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) (its tiny "45 lb bar" label) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
@@ -348,9 +359,19 @@ filters and options.
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
-  `#tool-timer`): one big centered clock with round Start/Pause and reset
-  icon buttons under it. It used to sit in the Workout tab's header. The
+- Rest timer is its own Tools sub-page (Tools = 1RM / Timer; Plates is
+  hidden, see below; `#tool-timer`): one big centered clock inside a
+  progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
+  red at 0:00), with -15s / Start-Pause / reset / +15s under it
+  (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00
+  / 5:00 (tap = make it the default and start now). At 0:00 it always
+  beeps 3 times via Web Audio (unlocked on each timer tap, since iOS needs
+  a tap first), plus `navigator.vibrate` where supported - not iPhones;
+  only for a timer that just ran out, not one that ended while the app was
+  closed; and a "Rest is up" toast when you're not on the Timer page.
+  `restTimerTotal` (for the ring) is saved with the timer, read with a `??`
+  default. "Sound when done" and "Start after each set" option chips were
+  tried and dropped. It used to sit in the Workout tab's header. The
   timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=
@@ -394,6 +415,17 @@ filters and options.
   (`#review-gear-hint`, `initReviewGearHint()`) points at the settings gear
   icon until dismissed or used once.
 - Offline support via service worker (network-first)
+- Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
+  placeholder text (no labels; `aria-label`s), then two pill-shaped
+  (999px radius) buttons stacked - Sign In and an outlined "Sign in with
+  Google" with the official 4-color Google "G" (inline SVG) - no "or"
+  between them, and a lone "Sign up" link at the bottom
+  (`#auth-toggle-mode-btn`). That link turns it into the sign-up page:
+  "Create Account", the same Google button relabeled "Sign up with Google"
+  (one popup call; Google creates the account on first use) and a "Back
+  to sign in" link. Tried and dropped: "Need an account? Sign up" above
+  "or", and a "New to Koala Mode?" section with side-by-side "Sign up with
+  email" / "Sign up with Google" buttons.
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log
   Directly, a category's exercise list, Review settings) as a
