@@ -152,13 +152,13 @@ filters and options.
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
 - Preset exercises: the "New" field under a category's exercise list
-  (`showNewExerciseField()`) shows preset chips from `exercise-presets.js`
+  (`showNewExerciseField()`) shows preset rows (the same plain `.log-list` rows, a + instead of the chevron; wrapping chips came first) from `exercise-presets.js`
   under it - with the field empty, the groups the category's name points
   at (`presetGroupsForCategory()`: "Push" -> Chest / Shoulders / Triceps,
   "Legs (Posterior)" -> Hamstrings & Glutes / Calves, the cardio category
   -> Cardio; an unmatched name shows none), and typing searches the whole
   library (own groups first, 16 max). Exercises already in the category
-  are left out. Tapping a chip adds it as a normal exercise and reopens
+  are left out. Tapping one adds it as a normal exercise and reopens
   the field (no keyboard) so several can be added in a row. The setup
   wizard lists the same extras, unchecked, behind a "More (N)" link per
   category (`setupMorePresetsHtml()`); the category's check-all box

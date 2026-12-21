@@ -208,6 +208,7 @@ const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
+const ICON_PLUS = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
@@ -909,7 +910,9 @@ function showNewExerciseField(category, query = '', focus = true) {
 
 function presetSuggestionsHtml(category, query) {
     const have = new Set(getExercises().filter(e => e.category === category).map(e => e.name.toLowerCase()));
-    const chip = name => `<button type="button" class="preset-chip" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`;
+    // Same plain rows as the exercise list above, with a + instead of the
+    // chevron (chips were tried first and looked out of place next to it).
+    const chip = name => `<button type="button" class="log-list-row preset-chip" data-name="${escapeHtml(name)}"><span>${escapeHtml(name)}</span>${ICON_PLUS}</button>`;
     const q = query.trim().toLowerCase();
     const groups = presetGroupsForCategory(category, category === getCardioCategory());
     if (q) {
@@ -919,14 +922,14 @@ function presetSuggestionsHtml(category, query) {
         const words = q.split(/\s+/);
         const hits = ordered.filter(n => !have.has(n.toLowerCase())
             && words.every(w => n.toLowerCase().includes(w))).slice(0, 16);
-        return hits.length ? `<div class="preset-chips">${hits.map(chip).join('')}</div>` : '';
+        return hits.length ? `<div class="log-list preset-list">${hits.map(chip).join('')}</div>` : '';
     }
     const shown = new Set();
     return groups.map(g => {
         const names = PRESET_EXERCISE_GROUPS[g].filter(n => !have.has(n.toLowerCase()) && !shown.has(n));
         names.forEach(n => shown.add(n));
         if (!names.length) return '';
-        return `<div class="preset-group-label">${escapeHtml(g)}</div><div class="preset-chips">${names.map(chip).join('')}</div>`;
+        return `<div class="preset-group-label">${escapeHtml(g)}</div><div class="log-list preset-list">${names.map(chip).join('')}</div>`;
     }).join('');
 }
 

@@ -2813,42 +2813,31 @@ main {
 }
 
 /* Preset suggestions under the exercise "New" field
-   (showNewExerciseField()): muted group labels, then small outlined
-   chips like the set-log chips; tap one to add it. */
+   (showNewExerciseField()): the same plain .log-list rows as the
+   exercise list, with a + at the right, under muted group labels; tap
+   one to add it. Wrapping chips were tried first and dropped for
+   matching the lists. */
 .preset-suggest {
     margin-top: 4px;
 }
 
 .preset-group-label {
-    margin: 14px 0 6px;
+    margin: 18px 0 0;
     color: var(--muted);
     font-size: 12px;
 }
 
-.preset-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+.preset-list {
+    margin-top: 0;
 }
 
-.preset-suggest > .preset-chips:first-child {
-    margin-top: 10px;
+.preset-suggest > .preset-list:first-child {
+    margin-top: 6px;
 }
 
-.preset-chip {
-    height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text);
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.preset-chip:active {
-    border-color: var(--accent);
+.preset-chip .log-list-chev {
     color: var(--accent);
+    opacity: 1;
 }
 
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,
