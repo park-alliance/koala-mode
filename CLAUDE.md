@@ -60,10 +60,18 @@ lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 `weight`/`reps` may be null (decide on the day); `warmup: true` only when
 on. Plans without `targets` behave as before. Copy deep-copies it.
 
-`programs` = `[{ id, name, startDate, status: 'active' | 'finished' | 'ended',
+`programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, Mon first], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId? }]` - one active at a time.
+The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
+goals, perWeek - no startDate / baseline / done). Start on a saved one
+(`programBegin()`) adds a new `'active'` copy with its own id, the chosen
+start date, baseline from today's maxes and `sourceId` = the saved one's id;
+the saved program stays for next time. Saved ones live in "Your programs"
+on the Program home (open in place: weeks strip, week, start date, Start /
+Edit / Delete); while one is running, "Your programs" under its overview
+shows the same list, and starting another takes a second tap.
 Sessions are numbered `n` in order (weeks x the pattern's plan days); the
 schedule is computed from `done` + `pins` + today, never stored, so a missed
 day slides the rest. `activeSession.program = { id, n }` (optional) ties a
