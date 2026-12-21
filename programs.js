@@ -270,7 +270,7 @@ function programHomeHtml() {
     } else {
         html += `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
             `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button>`
-            + `<button type="button" class="prog-info" data-prog-why title="Why it's built this way" aria-label="Why it's built this way">i</button></div>`).join('') + `</div>`;
+            + `</div>`).join('') + `</div>`;
     }
     const past = getPrograms().filter(p => p.status === 'finished').sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || ''));
     if (past.length) {
@@ -279,21 +279,35 @@ function programHomeHtml() {
             return `<button type="button" class="log-list-row prog-past" data-prog-story="${p.id}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${progMonthDay(p.startDate)} - ${progMonthDay(p.finishedAt || p.startDate)}${st.best && st.best.after > st.best.before ? ` - ${escapeHtml(st.best.name)} +${st.best.after - st.best.before} lb` : ''}</span></span>${ICON_CHEVRON}</button>`;
         }).join('') + `</div>`;
     }
-    html += `<p class="prog-note">A program is a run of weeks on top of your plans. Each week type sets the weights for your key lifts, so a plan is written once and climbs week to week.</p>`;
+    html += `<button type="button" class="prog-how" data-prog-why><span class="prog-info" aria-hidden="true">i</span><span>A program is a run of weeks on top of your plans. Each week type sets the weights for your key lifts, so a plan is written once and climbs week to week. <u>How it's laid out</u></span></button>`;
     return html;
 }
 
+// How the templates are laid out, step by step, with the studies behind each step.
+// Kept short on purpose: what each step is, and links to the sources.
 function programWhyHtml() {
-    const items = [
-        ['Weeks change on purpose', 'Planned changes in weight and reps (periodization) build a bit more strength than doing the same thing every week, at the same total work.', 'Williams 2017; Moesgaard 2022, Sports Medicine meta-analyses', 'https://pubmed.ncbi.nlm.nih.gov/35044672/'],
-        ['A lighter week every 4-8 weeks', 'A deload of about a week with fewer sets, and often lighter weights, helps you recover and keep progressing.', 'Bell 2023, international expert consensus on deloading', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/'],
-        ['Heavier as you go', 'Most lifters do best with a range of reps, moving toward heavier sets of 1-6 later in a block, adding 2-10% once the reps come easily.', 'American College of Sports Medicine guidelines, 2009', 'https://pubmed.ncbi.nlm.nih.gov/19204579/'],
-        ['Each muscle twice a week', 'Training each muscle group at least twice a week grows more muscle than once a week.', 'Schoenfeld 2016, Sports Medicine meta-analysis', 'https://pubmed.ncbi.nlm.nih.gov/27102172/'],
-        ['Test, then retest', 'A 1 rep max test gives nearly the same number when repeated, so week 1 against the last week is a fair comparison.', 'Grgic 2020, review of 1RM test-retest reliability', 'https://pubmed.ncbi.nlm.nih.gov/32681399/'],
+    const src = {
+        grgic: ['Grgic 2020', 'https://pubmed.ncbi.nlm.nih.gov/32681399/'],
+        acsm: ['ACSM 2009', 'https://pubmed.ncbi.nlm.nih.gov/19204579/'],
+        williams: ['Williams 2017', 'https://pubmed.ncbi.nlm.nih.gov/28497285/'],
+        moesgaard: ['Moesgaard 2022', 'https://pubmed.ncbi.nlm.nih.gov/35044672/'],
+        bell: ['Bell 2023', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/'],
+        schoenfeld: ['Schoenfeld 2016', 'https://pubmed.ncbi.nlm.nih.gov/27102172/'],
+    };
+    const steps = [
+        ['test', 'Baseline test', 'Week 1', 'Find your starting max on each key lift.', ['grgic']],
+        ['build', 'Build', '3-4 weeks', 'Moderate weight, more reps, a little heavier each week.', ['acsm', 'williams']],
+        ['off', 'Rest week', '1 week', 'Lighter weight and fewer sets.', ['bell']],
+        ['push', 'Push', '2-4 weeks', 'Heavier weight, fewer reps.', ['acsm', 'moesgaard']],
+        ['peak', 'Peak', '1 week', 'Singles and doubles near your max.', ['acsm']],
+        ['test', 'Test', 'Last week', 'Same test as week 1, to see what changed.', ['grgic']],
     ];
-    return `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-home>&larr; Programs</button><h2>Why it's built this way</h2></div>`
-        + items.map(([h, p, ref, url]) => `<div class="prog-sec">${h}</div><p class="prog-why-p">${p}</p><a class="prog-ref" href="${url}" target="_blank" rel="noopener">${ref}</a>`).join('')
-        + `<p class="prog-note">Templates are starting points, not a prescription. Showing up matters most: the best program is the one you finish.</p>`;
+    const links = keys => keys.map(k => `<a class="prog-ref" href="${src[k][1]}" target="_blank" rel="noopener">${src[k][0]}</a>`).join('');
+    return `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-home>&larr; Programs</button><h2>How it's laid out</h2></div>`
+        + `<div class="prog-how-list">` + steps.map(([t, h, when, line, keys]) =>
+            `<div class="prog-how-step"><i style="background:${PROGRAM_TYPES[t].color}"></i><div><div class="prog-how-head"><b>${h}</b><span class="prog-muted">${when}</span></div><p>${line}</p><div class="prog-refs">${links(keys)}</div></div></div>`).join('')
+        + `<div class="prog-how-step"><i class="prog-how-week"></i><div><div class="prog-how-head"><b>Each week</b></div><p>Each muscle about twice a week.</p><div class="prog-refs">${links(['schoenfeld'])}</div></div></div>`
+        + `</div>`;
 }
 
 // ---- builder ----
