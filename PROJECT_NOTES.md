@@ -50,8 +50,10 @@ Review tab hidden.
 ## To-do / ideas
 - Import (Koala Mode backups, Strong/Hevy CSVs): on hold, earlier code is in
   PR 15's first commit
-- From the competitor comparison: "last time" line plus next-weight
-  suggestion on the set log; optional RIR/RPE effort chips
+- From the competitor comparison: optional RIR/RPE effort chips. (A "last
+  time" line + next-weight suggestion on the set log was mocked up Dec 21 and
+  shelved: the history plot already covers it. Mockups in project files,
+  previews/last-time)
 - Possibly take down the Christmas theme after the holidays
 - Time range chips for plots (e.g. 1M / 3M / 1Y / All), raised Dec 21
 
