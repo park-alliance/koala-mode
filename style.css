@@ -1215,10 +1215,13 @@ input, select {
     color: var(--muted);
 }
 
+/* Planned-workout exercise list: plain hairline rows like the Log tab's
+   lists (was a stack of bordered cards). The current exercise is bold
+   accent text with a thin accent bar at its left; done ones are muted and
+   struck through. */
 .session-strip {
     display: flex;
     flex-direction: column;
-    gap: 6px;
     margin-bottom: 12px;
 }
 
@@ -1226,15 +1229,10 @@ input, select {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--card-bg);
-}
-
-.session-pill-row.completed {
-    background: var(--accent-tint);
-    border-color: var(--accent);
+    min-height: 44px;
+    padding: 0 2px 0 8px;
+    border-bottom: 1px solid var(--border);
+    border-left: 3px solid transparent;
 }
 
 .session-pill-row.completed .session-pill-name {
@@ -1243,8 +1241,7 @@ input, select {
 }
 
 .session-pill-row.current {
-    border-color: var(--accent);
-    border-width: 2px;
+    border-left-color: var(--accent);
 }
 
 .session-complete-cb {
@@ -1258,9 +1255,11 @@ input, select {
     padding: 10px 0;
     border: none;
     background: none;
+    color: var(--text);
     text-align: left;
     cursor: pointer;
-    font-size: 14px;
+    font: inherit;
+    font-size: 16px;
 }
 
 .session-pill-row.current .session-pill-name {
@@ -2705,6 +2704,58 @@ input:focus, select:focus, textarea:focus {
     font-style: italic;
 }
 
+/* Exercise picker (plan editor, planned workout Add / Swap) reuses the
+   Log list rows. Its drilled-in category gets the same nav row; no
+   negative top margin there since nothing with a hairline sits above. */
+.picker-list {
+    margin-top: 0;
+}
+
+.picker-nav-row {
+    margin-bottom: 4px;
+}
+
+.picker-nav-row .back-btn {
+    padding: 8px 0;
+}
+
+/* A plan's own exercises in the editor: list rows, not tappable as a
+   whole, with small icon actions at the right. */
+.plan-editor-list {
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
+.plan-editor-row {
+    cursor: default;
+    gap: 8px;
+}
+
+.plan-editor-row:active {
+    background: transparent;
+}
+
+.plan-editor-row-name {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plan-editor-row-num {
+    color: var(--muted);
+    font-size: 13px;
+    min-width: 12px;
+}
+
+.plan-editor-row .icon-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
 .log-list-link svg {
     width: 15px;
     height: 15px;
@@ -3124,4 +3175,10 @@ main {
 
 .cal-cat-name {
     color: var(--text);
+}
+
+/* Space between a planned workout's Add / Swap picker and the set-log
+   form under it. */
+#session-picker-panel {
+    margin-bottom: 24px;
 }
