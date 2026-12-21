@@ -7,7 +7,8 @@ is in `CLAUDE.md`.
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
 on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
-Weight & Nutrition, Tools (1RM, Timer, Data; Plates hidden), Calendar.
+Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
+The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.
 
 ## Recently shipped (PRs 11-21, Dec 20-21)
@@ -52,6 +53,13 @@ Review tab hidden.
   filters hidden until 2+ plans; placeholders that looked like real numbers
   replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
   project files, previews/first-run
+
+- Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
+  tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
+  berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
+  (no auto-start after Log Set). Tools > Timer hidden. Mockup in project
+  files, previews/timer-corner. Later: rest per exercise in plans, iOS Lock
+  Screen / Dynamic Island timer in the native app
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards

@@ -943,6 +943,7 @@ function initTabs() {
 function switchTab(tab) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    moveCornerTimer(tab);
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
     if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
     if (tab === 'calendar') renderCalendar(); // picks up a new day after midnight
@@ -4899,6 +4900,7 @@ function updateRestTimerDisplay() {
     }
     document.querySelectorAll('#rest-timer-presets .bg-option').forEach(btn =>
         btn.classList.toggle('selected', parseInt(btn.dataset.secs, 10) === restTimerDefault));
+    renderCornerTimer();
 }
 
 // ---- Alert at 0:00 ----
@@ -4942,8 +4944,8 @@ function onRestTimerDone(endedAt) {
     if (Date.now() - endedAt > 10000) return;
     playRestTimerBeeps();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    const onTimerPage = document.getElementById('tab-tools').classList.contains('active') && activeTool === 'timer';
-    if (!onTimerPage) showToast('Rest is up');
+    flashCornerTimerDone();
+    if (!cornerTimerInView()) showToast('Rest is up');
 }
 
 const REST_TIMER_PLAY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -5080,6 +5082,7 @@ function applyRestTimerPicker() {
 }
 
 function initRestTimer() {
+    initCornerTimer();
     // Restore whatever was running/set before the app was closed or reloaded.
     loadRestTimerState();
     if (restTimerEndAt && restTimerRemaining > 0) {
@@ -5120,6 +5123,153 @@ function initRestTimer() {
         restTimerDefault = parseInt(btn.dataset.secs, 10);
         restartRestTimer();
     });
+}
+
+// ============ CORNER REST TIMER ============
+// Tiny chips at the right end of the active tab's sub-tab row (Log / Plan
+// Workout, Month / 3 Months / Year, ...), so the rest timer is one tap away
+// on every tab without a page of its own. Same state as the Tools timer
+// above (which is hidden now): idle = "2:00" + play; tap the time for
+// - / + 15s chips; running = navy countdown with a thin bar that drains +
+// pause; at 0:00 it flashes berry, beeps, then goes back to idle. Long-press
+// the time (not running) for the scroll-wheel picker. Never starts on its
+// own - no auto-start after Log Set, by choice.
+// One element, moved into whichever tab is showing (moveCornerTimer()).
+
+const CORNER_TIMER_CLOCK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>';
+const CORNER_TIMER_PLAY = '<svg width="9" height="10" viewBox="0 0 10 11" aria-hidden="true"><path d="M1.5 1v9l7.5-4.5z" fill="currentColor"/></svg>';
+const CORNER_TIMER_PAUSE = '<svg width="9" height="10" viewBox="0 0 10 11" aria-hidden="true"><rect x="1.5" y="1" width="2.4" height="9" rx=".6" fill="currentColor"/><rect x="6.1" y="1" width="2.4" height="9" rx=".6" fill="currentColor"/></svg>';
+const CORNER_TIMER_RESET = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><polyline points="4 3 4 8 9 8"/></svg>';
+
+let cornerTimerOpen = false;     // - / + chips showing
+let cornerTimerDoneUntil = 0;    // epoch ms the berry 0:00 flash ends
+let cornerTimerCloseTimeout = null;
+let cornerTimerDoneTimeout = null;
+
+function cornerTimerEl() {
+    return document.getElementById('corner-timer');
+}
+
+function cornerTimerRemaining() {
+    return restTimerInterval
+        ? Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000))
+        : restTimerRemaining;
+}
+
+function renderCornerTimer() {
+    const el = cornerTimerEl();
+    if (!el) return;
+    const running = !!restTimerInterval;
+    const done = !running && Date.now() < cornerTimerDoneUntil;
+    // A timer that ran out while the app was closed shows the default (play restarts from it).
+    const left = cornerTimerRemaining();
+    const remaining = done ? 0 : (!running && left <= 0 ? restTimerDefault : left);
+    const paused = !running && !done && remaining !== restTimerDefault;
+    const total = Math.max(restTimerTotal, remaining, 1);
+    const timeCls = running ? ' run' : done ? ' done' : paused ? ' paused' : '';
+    const showClock = !running && !done && !cornerTimerOpen;
+    let html = '';
+    if (cornerTimerOpen && !done) html += '<button type="button" class="ct-chip ct-icon ct-pm" data-ct="minus" aria-label="15 seconds less">&minus;</button>';
+    html += `<button type="button" class="ct-chip ct-time${timeCls}" data-ct="time" aria-label="Rest timer">${showClock ? CORNER_TIMER_CLOCK : ''}<span>${formatRestTimer(remaining)}</span>`
+        + (running ? `<i class="ct-bar" style="width:${Math.round(100 * remaining / total)}%"></i>` : '') + '</button>';
+    if (cornerTimerOpen && !done) html += '<button type="button" class="ct-chip ct-icon ct-pm" data-ct="plus" aria-label="15 seconds more">+</button>';
+    if (cornerTimerOpen && paused) html += `<button type="button" class="ct-chip ct-icon" data-ct="reset" aria-label="Reset">${CORNER_TIMER_RESET}</button>`;
+    html += running
+        ? `<button type="button" class="ct-chip ct-icon" data-ct="toggle" aria-label="Pause">${CORNER_TIMER_PAUSE}</button>`
+        : `<button type="button" class="ct-chip ct-icon ct-play" data-ct="toggle" aria-label="Start">${CORNER_TIMER_PLAY}</button>`;
+    el.innerHTML = html;
+}
+
+// Put the chips in the sub-tab row of the tab that's showing.
+function moveCornerTimer(tab) {
+    const el = cornerTimerEl();
+    const row = document.querySelector(`#tab-${tab} .subtabs`);
+    if (el && row && el.parentElement !== row) row.appendChild(el);
+}
+
+// The - / + chips fold away again after a few quiet seconds.
+function keepCornerTimerOpen() {
+    clearTimeout(cornerTimerCloseTimeout);
+    cornerTimerCloseTimeout = setTimeout(() => { cornerTimerOpen = false; renderCornerTimer(); }, 5000);
+}
+
+function flashCornerTimerDone() {
+    cornerTimerOpen = false;
+    cornerTimerDoneUntil = Date.now() + 3000;
+    renderCornerTimer();
+    clearTimeout(cornerTimerDoneTimeout);
+    cornerTimerDoneTimeout = setTimeout(() => {
+        cornerTimerDoneUntil = 0;
+        if (!restTimerInterval && restTimerRemaining <= 0) resetRestTimer();
+        else renderCornerTimer();
+    }, 3000);
+}
+
+function cornerTimerInView() {
+    const el = cornerTimerEl();
+    if (!el || !el.offsetParent) return false;
+    const r = el.getBoundingClientRect();
+    const m = document.querySelector('main').getBoundingClientRect();
+    return r.bottom > m.top && r.top < m.bottom;
+}
+
+function initCornerTimer() {
+    const el = document.createElement('div');
+    el.id = 'corner-timer';
+    el.className = 'corner-timer';
+    let pressTimer = null;
+    let longPressed = false;
+    el.addEventListener('click', e => {
+        const btn = e.target.closest('[data-ct]');
+        if (!btn) return;
+        e.stopPropagation(); // the sub-tab rows listen for clicks too
+        if (longPressed) { longPressed = false; return; }
+        unlockRestTimerAudio();
+        const action = btn.dataset.ct;
+        if (action === 'time') {
+            if (Date.now() < cornerTimerDoneUntil) return;
+            cornerTimerOpen = !cornerTimerOpen;
+            if (cornerTimerOpen) keepCornerTimerOpen(); else clearTimeout(cornerTimerCloseTimeout);
+            renderCornerTimer();
+        } else if (action === 'minus' || action === 'plus') {
+            const delta = action === 'plus' ? 15 : -15;
+            const atDefault = !restTimerInterval && restTimerRemaining === restTimerDefault;
+            if (atDefault) {
+                // Idle: change the default rest itself, so it sticks for next time.
+                restTimerDefault = Math.max(15, Math.min(REST_TIMER_MAX_MINUTES * 60 + 45, restTimerDefault + delta));
+                restTimerRemaining = restTimerDefault;
+                restTimerTotal = restTimerDefault;
+                saveRestTimerState();
+                updateRestTimerDisplay();
+            } else {
+                nudgeRestTimer(delta);
+            }
+            keepCornerTimerOpen();
+        } else if (action === 'reset') {
+            resetRestTimer();
+            keepCornerTimerOpen();
+        } else if (action === 'toggle') {
+            cornerTimerDoneUntil = 0;
+            if (restTimerInterval) pauseRestTimer();
+            else {
+                cornerTimerOpen = false;
+                startRestTimer();
+            }
+        }
+    });
+    // Long-press the time to pick an exact rest on the scroll wheels.
+    el.addEventListener('pointerdown', e => {
+        if (!e.target.closest('[data-ct="time"]') || restTimerInterval) return;
+        longPressed = false;
+        pressTimer = setTimeout(() => { longPressed = true; openRestTimerPicker(); }, 550);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+        el.addEventListener(ev, () => clearTimeout(pressTimer)));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    const activeTab = document.querySelector('.tab-btn.active')?.dataset.tab || 'log';
+    document.body.appendChild(el);
+    moveCornerTimer(activeTab);
+    renderCornerTimer();
 }
 
 // ============ TOOLS TAB ============
