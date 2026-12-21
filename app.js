@@ -170,9 +170,9 @@ function slugify(text) {
     return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-function uniqueExerciseId(category, name, exercises = getExercises()) {
+function uniqueExerciseId(category, name) {
     const base = `${slugify(category)}__${slugify(name)}`;
-    const existingIds = new Set(exercises.map(e => e.id));
+    const existingIds = new Set(getExercises().map(e => e.id));
     if (!existingIds.has(base)) return base;
     let n = 2;
     while (existingIds.has(`${base}-${n}`)) n++;
@@ -3649,7 +3649,6 @@ function initToolsTab() {
     });
     initOneRmTool();
     initPlateLoader();
-    initDataTool();
 }
 
 function showTool(tool) {
@@ -3661,67 +3660,32 @@ function showTool(tool) {
     document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
     if (tool === 'onerm') renderOneRmTool(false);
     else if (tool === 'plates') renderPlateLoader();
-    else if (tool === 'data') renderDataTool();
+    else if (tool === 'data') renderExportTool();
 }
 
-// ---- Data (export / import) ----
-// Export: CSVs of sets / bodyweight / nutrition (for spreadsheets) and a
-// full JSON backup of every DATA_KEYS doc (for restoring). Import reads
-// those same files back, plus Strong and Hevy CSV exports. CSV imports only
-// ADD rows (skipping ones already logged), and still go through save*() with
-// the whole array, since syncWrite() overwrites the doc. A backup restore
-// replaces every key it contains, after a preview the user has to confirm.
+// ---- Export ----
+// One CSV of everything: workout sets, cardio, bodyweight and nutrition,
+// one row each with a Type column, sorted by date. Columns that don't apply
+// to a row's type are left blank, so it filters cleanly in a spreadsheet.
 
 const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
-const BACKUP_FORMAT = 'koala-mode-backup';
-const KG_TO_LB = 2.20462;
-const KM_TO_MI = 0.621371;
-const IMPORTED_CATEGORY = 'Imported';
-let pendingImport = null;
-
-const SETS_CSV_HEADERS = ['Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'Effort', 'Failed', 'Note', 'Time (min)', 'Distance (mi)'];
-const BODYWEIGHT_CSV_HEADERS = ['Date', 'Bodyweight (lb)', 'Note'];
-const NUTRITION_CSV_HEADERS = ['Date', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)'];
-
-function initDataTool() {
-    document.getElementById('data-import-file').addEventListener('change', async e => {
-        const file = e.target.files[0];
-        e.target.value = ''; // so picking the same file again still fires
-        if (!file) return;
-        try {
-            const text = await file.text();
-            pendingImport = parseImportFile(file.name, text);
-        } catch (err) {
-            console.error('Import failed to read:', err);
-            pendingImport = { error: "Couldn't read that file." };
-        }
-        renderImportPreview();
-    });
-}
+const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'Effort', 'Failed',
+    'Time (min)', 'Distance (mi)', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
 
 function plural(n, word) {
     const many = word.endsWith('entry') ? word.replace(/entry$/, 'entries') : `${word}s`;
     return `${n.toLocaleString()} ${n === 1 ? word : many}`;
 }
 
-function renderDataTool() {
-    const logs = getLogs();
-    const rows = [
-        { kind: 'sets', label: 'Workout sets', sub: `CSV - ${plural(logs.length, 'set')}` },
-        { kind: 'bodyweight', label: 'Bodyweight', sub: `CSV - ${plural(getBodyweight().length, 'entry')}` },
-        { kind: 'nutrition', label: 'Nutrition', sub: `CSV - ${plural(getNutrition().length, 'entry')}` },
-        { kind: 'backup', label: 'Full backup', sub: 'JSON - everything, can be restored here' },
-    ];
+function renderExportTool() {
+    const counts = [plural(getLogs().length, 'set'), plural(getBodyweight().length, 'weigh-in'),
+        plural(getNutrition().length, 'nutrition entry')].join(', ');
     const list = document.getElementById('data-export-list');
-    list.innerHTML = rows.map(r =>
-        `<button type="button" class="log-list-row data-row" data-export="${r.kind}"><span class="data-row-text"><span>${r.label}</span><span class="card-sub">${r.sub}</span></span>${ICON_DOWNLOAD}</button>`
-    ).join('');
-    list.querySelectorAll('[data-export]').forEach(btn => {
-        btn.addEventListener('click', () => exportData(btn.dataset.export));
+    list.innerHTML = `<button type="button" class="log-list-row data-row" id="export-all-btn"><span class="data-row-text"><span>Export all data</span><span class="card-sub">CSV - ${counts}</span></span>${ICON_DOWNLOAD}</button>`;
+    document.getElementById('export-all-btn').addEventListener('click', () => {
+        saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
     });
 }
-
-// ---- export ----
 
 function csvCell(v) {
     if (v === null || v === undefined) return '';
@@ -3729,53 +3693,55 @@ function csvCell(v) {
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function toCsv(headers, rows) {
-    return [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
-
-function buildSetsCsv() {
+function buildExportCsv() {
     const exById = new Map(getExercises().map(e => [e.id, e]));
-    const logs = [...getLogs()].sort((a, b) =>
-        a.date.localeCompare(b.date)
-        || (exById.get(a.exerciseId)?.name || '').localeCompare(exById.get(b.exerciseId)?.name || '')
-        || (a.set ?? 0) - (b.set ?? 0)
-        || a.id - b.id);
-    const rows = logs.map(l => {
+    const cardioCat = getCardioCategory();
+    const blank = () => Object.fromEntries(EXPORT_CSV_HEADERS.map(h => [h, '']));
+    // order: within a day, sets/cardio first (by exercise, then set), then
+    // bodyweight, then nutrition.
+    const rows = [];
+    getLogs().forEach(l => {
         const ex = exById.get(l.exerciseId);
-        return [l.date, ex ? ex.name : l.exerciseId, ex ? ex.category : '', l.set ?? '', l.weight ?? '', l.reps ?? '',
-            l.effort || '', l.failed ? 'yes' : '', l.comment || '', l.totalTime ?? '', l.distance ?? ''];
+        const isCardio = (ex && ex.category === cardioCat) || l.totalTime != null || l.distance != null;
+        const r = blank();
+        Object.assign(r, {
+            'Type': isCardio ? 'Cardio' : 'Set',
+            'Date': l.date,
+            'Exercise': ex ? ex.name : l.exerciseId,
+            'Category': ex ? ex.category : '',
+            'Note': l.comment || '',
+        });
+        if (isCardio) {
+            Object.assign(r, { 'Time (min)': l.totalTime ?? '', 'Distance (mi)': l.distance ?? '' });
+        } else {
+            Object.assign(r, {
+                'Set': l.set ?? '', 'Weight (lb)': l.weight ?? '', 'Reps': l.reps ?? '',
+                'Effort': l.effort || '', 'Failed': l.failed ? 'yes' : '',
+            });
+        }
+        rows.push({ r, order: 0, sub: r['Exercise'], n: l.set ?? 0, id: l.id });
     });
-    return toCsv(SETS_CSV_HEADERS, rows);
-}
-
-function buildBodyweightCsv() {
-    const rows = [...getBodyweight()].sort((a, b) => a.date.localeCompare(b.date))
-        .map(b => [b.date, b.weight ?? '', b.comment || '']);
-    return toCsv(BODYWEIGHT_CSV_HEADERS, rows);
-}
-
-function buildNutritionCsv() {
-    const rows = [...getNutrition()].sort((a, b) => a.date.localeCompare(b.date))
-        .map(n => [n.date, n.meal || '', n.calories ?? '', n.protein ?? '', n.fat ?? '', n.carbs ?? '']);
-    return toCsv(NUTRITION_CSV_HEADERS, rows);
-}
-
-function buildBackupJson() {
-    const data = {};
-    DATA_KEYS.forEach(k => { data[k] = cloudData[k]; });
-    return JSON.stringify({ format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
-}
-
-function exportData(kind) {
-    const stamp = todayStr();
-    const files = {
-        sets: () => [`koala-mode-sets-${stamp}.csv`, buildSetsCsv(), 'text/csv'],
-        bodyweight: () => [`koala-mode-bodyweight-${stamp}.csv`, buildBodyweightCsv(), 'text/csv'],
-        nutrition: () => [`koala-mode-nutrition-${stamp}.csv`, buildNutritionCsv(), 'text/csv'],
-        backup: () => [`koala-mode-backup-${stamp}.json`, buildBackupJson(), 'application/json'],
-    };
-    const [name, text, type] = files[kind]();
-    saveFile(name, text, type);
+    getBodyweight().forEach(b => {
+        const r = blank();
+        Object.assign(r, { 'Type': 'Bodyweight', 'Date': b.date, 'Bodyweight (lb)': b.weight ?? '', 'Note': b.comment || '' });
+        rows.push({ r, order: 1, sub: '', n: 0, id: b.id });
+    });
+    getNutrition().forEach(e => {
+        const r = blank();
+        Object.assign(r, {
+            'Type': 'Nutrition', 'Date': e.date, 'Meal': e.meal || '',
+            'Calories': e.calories ?? '', 'Protein (g)': e.protein ?? '', 'Fat (g)': e.fat ?? '', 'Carbs (g)': e.carbs ?? '',
+        });
+        rows.push({ r, order: 2, sub: '', n: 0, id: e.id });
+    });
+    rows.sort((a, b) => a.r['Date'].localeCompare(b.r['Date'])
+        || a.order - b.order
+        || a.sub.localeCompare(b.sub)
+        || a.n - b.n
+        || a.id - b.id);
+    const lines = [EXPORT_CSV_HEADERS, ...rows.map(x => EXPORT_CSV_HEADERS.map(h => x.r[h]))];
+    // BOM so Excel reads it as UTF-8 (exercise names / notes with accents).
+    return '\uFEFF' + lines.map(line => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 // On a phone the share sheet is the way to get a file into Files / Drive /
@@ -3801,436 +3767,6 @@ async function saveFile(name, text, type) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-// ---- import: parsing ----
-
-// RFC 4180-ish: quoted fields, "" escapes, CRLF/LF, a leading BOM, and
-// comma or semicolon delimiters (Strong uses ; in some locales).
-function parseCsv(text) {
-    text = text.replace(/^\uFEFF/, '');
-    const firstLine = text.slice(0, text.search(/\r?\n|$/));
-    const delim = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
-    const rows = [];
-    let row = [], field = '', inQuotes = false;
-    for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-        if (inQuotes) {
-            if (c === '"') {
-                if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-            } else field += c;
-        } else if (c === '"') inQuotes = true;
-        else if (c === delim) { row.push(field); field = ''; }
-        else if (c === '\n' || c === '\r') {
-            if (c === '\r' && text[i + 1] === '\n') i++;
-            row.push(field); rows.push(row); row = []; field = '';
-        } else field += c;
-    }
-    if (field !== '' || row.length) { row.push(field); rows.push(row); }
-    return rows.filter(r => r.some(v => v.trim() !== ''));
-}
-
-const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
-// Returns YYYY-MM-DD or null. Handles ISO ("2026-12-21", "2026-12-21 08:30:00",
-// Strong), "21 Dec 2026, 08:30" (Hevy) and US "12/21/2026".
-function parseImportDate(raw) {
-    const s = (raw || '').trim();
-    const pad = n => String(n).padStart(2, '0');
-    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
-    m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})/);
-    if (m && MONTHS[m[2].toLowerCase()]) return `${m[3]}-${pad(MONTHS[m[2].toLowerCase()])}-${pad(m[1])}`;
-    m = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/);
-    if (m && MONTHS[m[1].toLowerCase()]) return `${m[3]}-${pad(MONTHS[m[1].toLowerCase()])}-${pad(m[2])}`;
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    if (m) return `${m[3]}-${pad(m[1])}-${pad(m[2])}`;
-    return null;
-}
-
-function num(raw) {
-    if (raw === undefined || raw === null) return null;
-    const s = String(raw).trim().replace(',', '.');
-    if (s === '') return null;
-    const n = parseFloat(s);
-    return Number.isFinite(n) ? n : null;
-}
-
-function round1(n) { return n === null ? null : Math.round(n * 10) / 10; }
-
-// Header lookup that ignores case and anything in parentheses, so
-// "Weight (lb)" and "weight" both match "weight".
-function headerIndex(headers) {
-    const norm = h => h.trim().toLowerCase();
-    const idx = {};
-    headers.forEach((h, i) => { idx[norm(h)] = i; });
-    return name => idx[name] ?? -1;
-}
-
-function parseImportFile(name, text) {
-    const trimmed = text.replace(/^\uFEFF/, '').trim();
-    if (/\.json$/i.test(name) || trimmed.startsWith('{')) return parseBackup(trimmed);
-    const rows = parseCsv(text);
-    if (rows.length < 2) return { error: 'That file has no rows to import.' };
-    const headers = rows[0].map(h => h.trim());
-    const col = headerIndex(headers);
-    const body = rows.slice(1);
-    const get = (r, h) => { const i = col(h); return i >= 0 ? (r[i] ?? '').trim() : ''; };
-
-    if (col('exercise name') >= 0 && col('set order') >= 0) return parseStrongRows(body, col, get);
-    if (col('exercise_title') >= 0 && col('set_index') >= 0) return parseHevyRows(body, col, get);
-    if (col('exercise') >= 0 && col('date') >= 0) return parseKoalaSetRows(body, get);
-    if (col('bodyweight (lb)') >= 0) return parseBodyweightRows(body, get);
-    if (col('calories') >= 0 && col('meal') >= 0) return parseNutritionRows(body, get);
-    return { error: "Didn't recognize that CSV. It needs to be a Koala Mode export, or a Strong or Hevy CSV export." };
-}
-
-function parseBackup(text) {
-    let parsed;
-    try { parsed = JSON.parse(text); } catch (e) { return { error: "That file isn't valid JSON." }; }
-    if (!parsed || parsed.format !== BACKUP_FORMAT || !parsed.data || typeof parsed.data !== 'object') {
-        return { error: "That JSON file isn't a Koala Mode backup." };
-    }
-    const data = {};
-    for (const key of DATA_KEYS) {
-        if (!(key in parsed.data)) continue;
-        const v = parsed.data[key];
-        if (Array.isArray(DATA_DEFAULTS[key]) && !Array.isArray(v)) {
-            return { error: `The backup's ${key} isn't a list, so it wasn't restored.` };
-        }
-        data[key] = v;
-    }
-    if (!Object.keys(data).length) return { error: 'That backup is empty.' };
-    return { type: 'backup', data, exportedAt: parsed.exportedAt || null };
-}
-
-// Each parser returns rows shaped like
-// { date, exercise, category, set, weight, reps, effort, failed, comment, totalTime, distance }
-// and mergeSetRows() turns them into log entries.
-
-function parseKoalaSetRows(body, get) {
-    const sets = [];
-    let skipped = 0;
-    body.forEach(r => {
-        const date = parseImportDate(get(r, 'date'));
-        const exercise = get(r, 'exercise');
-        if (!date || !exercise) { skipped++; return; }
-        const effort = get(r, 'effort').toLowerCase();
-        sets.push({
-            date, exercise,
-            category: get(r, 'category') || null,
-            set: num(get(r, 'set')),
-            weight: num(get(r, 'weight (lb)')),
-            reps: num(get(r, 'reps')),
-            effort: ['warmup', 'working', 'max'].includes(effort) ? effort : null,
-            failed: /^(yes|true|1)$/i.test(get(r, 'failed')),
-            comment: get(r, 'note') || null,
-            totalTime: num(get(r, 'time (min)')),
-            distance: num(get(r, 'distance (mi)')),
-        });
-    });
-    return { type: 'sets', source: 'Koala Mode', sets, skipped };
-}
-
-// Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight,
-// Reps, Distance, Seconds, Notes, Workout Notes, RPE (+ Weight Unit /
-// Distance Unit in some versions). Set Order is a number, or W (warm-up),
-// D (drop set) or F (to failure). Weight is in the app's unit; kg is only
-// detectable when a Weight Unit column says so.
-function parseStrongRows(body, col, get) {
-    const sets = [];
-    let skipped = 0;
-    body.forEach(r => {
-        const date = parseImportDate(get(r, 'date'));
-        const exercise = get(r, 'exercise name');
-        if (!date || !exercise) { skipped++; return; }
-        const order = get(r, 'set order').toUpperCase();
-        // Newer Strong exports add "Rest Timer" rows between sets - not sets.
-        if (!/^(\d+|W|D|F)$/.test(order)) { skipped++; return; }
-        let weight = num(get(r, 'weight'));
-        if (weight !== null && /kg/i.test(get(r, 'weight unit'))) weight = weight * KG_TO_LB;
-        let distance = num(get(r, 'distance'));
-        if (distance !== null && /km/i.test(get(r, 'distance unit'))) distance = distance * KM_TO_MI;
-        const seconds = num(get(r, 'seconds'));
-        const rpe = get(r, 'rpe');
-        const note = [get(r, 'notes'), rpe ? `RPE ${rpe}` : ''].filter(Boolean).join(' - ');
-        sets.push({
-            date, exercise, category: null,
-            set: /^\d+$/.test(order) ? parseInt(order, 10) : null,
-            weight: weight ? round1(weight) : null,
-            reps: num(get(r, 'reps')),
-            effort: order === 'W' ? 'warmup' : order === 'F' ? 'max' : null,
-            failed: false,
-            comment: note || null,
-            totalTime: seconds ? round1(seconds / 60) : null,
-            distance: distance ? Math.round(distance * 100) / 100 : null,
-        });
-    });
-    return { type: 'sets', source: 'Strong', sets, skipped };
-}
-
-// Hevy: title, start_time ("21 Dec 2026, 08:30"), exercise_title, set_index
-// (0-based), set_type (normal / warmup / failure / dropset), weight_lbs or
-// weight_kg, reps, distance_miles or distance_km, duration_seconds, rpe,
-// exercise_notes. A Hevy "failure" set is one taken to failure, so it maps to
-// Max effort, not Koala Mode's Failed.
-function parseHevyRows(body, col, get) {
-    const sets = [];
-    let skipped = 0;
-    body.forEach(r => {
-        const date = parseImportDate(get(r, 'start_time'));
-        const exercise = get(r, 'exercise_title');
-        if (!date || !exercise) { skipped++; return; }
-        const type = get(r, 'set_type').toLowerCase();
-        let weight = num(get(r, 'weight_lbs'));
-        if (weight === null && num(get(r, 'weight_kg')) !== null) weight = num(get(r, 'weight_kg')) * KG_TO_LB;
-        let distance = num(get(r, 'distance_miles'));
-        if (distance === null && num(get(r, 'distance_km')) !== null) distance = num(get(r, 'distance_km')) * KM_TO_MI;
-        const seconds = num(get(r, 'duration_seconds'));
-        const idx = num(get(r, 'set_index'));
-        const rpe = get(r, 'rpe');
-        const note = [get(r, 'exercise_notes'), rpe ? `RPE ${rpe}` : ''].filter(Boolean).join(' - ');
-        sets.push({
-            date, exercise, category: null,
-            set: idx === null ? null : idx + 1,
-            weight: weight ? round1(weight) : null,
-            reps: num(get(r, 'reps')),
-            effort: type === 'warmup' ? 'warmup' : type === 'failure' ? 'max' : null,
-            failed: false,
-            comment: note || null,
-            totalTime: seconds ? round1(seconds / 60) : null,
-            distance: distance ? Math.round(distance * 100) / 100 : null,
-        });
-    });
-    return { type: 'sets', source: 'Hevy', sets, skipped };
-}
-
-function parseBodyweightRows(body, get) {
-    const entries = [];
-    let skipped = 0;
-    body.forEach(r => {
-        const date = parseImportDate(get(r, 'date'));
-        const weight = num(get(r, 'bodyweight (lb)'));
-        if (!date || weight === null) { skipped++; return; }
-        entries.push({ date, weight, comment: get(r, 'note') || null });
-    });
-    return { type: 'bodyweight', entries, skipped };
-}
-
-function parseNutritionRows(body, get) {
-    const entries = [];
-    let skipped = 0;
-    body.forEach(r => {
-        const date = parseImportDate(get(r, 'date'));
-        const e = {
-            date, meal: get(r, 'meal') || null,
-            calories: num(get(r, 'calories')), protein: num(get(r, 'protein (g)')),
-            fat: num(get(r, 'fat (g)')), carbs: num(get(r, 'carbs (g)')),
-        };
-        if (!date || [e.calories, e.protein, e.fat, e.carbs].every(v => v === null)) { skipped++; return; }
-        entries.push(e);
-    });
-    return { type: 'nutrition', entries, skipped };
-}
-
-// ---- import: planning + applying ----
-
-// Works out what a sets import would change without saving anything, so the
-// preview can show real numbers and Import just applies the plan.
-// Exercises match an existing one by name (case-insensitive), preferring the
-// same category; unknown ones are created in the file's category (Koala Mode
-// CSVs), the cardio category (rows with only time/distance), or "Imported".
-// A row is a duplicate when an existing set has the same date, exercise,
-// weight, reps, time and distance - matched one-for-one, so re-importing a
-// file adds nothing but a day with two identical sets keeps both.
-function planSetsImport(parsed) {
-    const exercises = getExercises().map(e => ({ ...e }));
-    const categories = [...getCategories()];
-    const logs = getLogs();
-    const cardioCat = getCardioCategory();
-    const newExercises = [];
-    const newCategories = [];
-    const findExercise = (name, cat) => {
-        const lower = name.toLowerCase();
-        return exercises.find(e => e.name.toLowerCase() === lower && (!cat || e.category === cat))
-            || exercises.find(e => e.name.toLowerCase() === lower);
-    };
-    const isCardioRow = s => !s.weight && !s.reps && (s.totalTime !== null || s.distance !== null);
-
-    const dupKey = l => [l.date, l.exerciseId, l.weight ?? '', l.reps ?? '', l.totalTime ?? '', l.distance ?? ''].join('|');
-    const existingCounts = new Map();
-    logs.forEach(l => existingCounts.set(dupKey(l), (existingCounts.get(dupKey(l)) || 0) + 1));
-
-    let nextId = logs.reduce((max, l) => Math.max(max, l.id), 0) + 1;
-    const maxSet = new Map(); // date|exerciseId -> highest set number so far
-    logs.forEach(l => {
-        const k = `${l.date}|${l.exerciseId}`;
-        if (l.set) maxSet.set(k, Math.max(maxSet.get(k) || 0, l.set));
-    });
-
-    const added = [];
-    let duplicates = 0, empty = 0;
-    parsed.sets.forEach(s => {
-        if ([s.weight, s.reps, s.totalTime, s.distance].every(v => v === null)) { empty++; return; }
-        let ex = findExercise(s.exercise, s.category);
-        if (!ex) {
-            const cat = s.category || (isCardioRow(s) ? cardioCat : IMPORTED_CATEGORY);
-            if (!categories.includes(cat)) { categories.push(cat); newCategories.push(cat); }
-            ex = { id: uniqueExerciseId(cat, s.exercise, exercises), name: s.exercise, category: cat };
-            exercises.push(ex);
-            newExercises.push(ex);
-        }
-        const cardio = ex.category === cardioCat;
-        const entry = { id: 0, date: s.date, exerciseId: ex.id };
-        if (cardio) {
-            entry.totalTime = s.totalTime;
-            entry.distance = s.distance;
-            entry.segments = [];
-        } else {
-            entry.weight = s.weight;
-            entry.reps = s.reps;
-        }
-        const key = dupKey(entry);
-        if (existingCounts.get(key) > 0) {
-            existingCounts.set(key, existingCounts.get(key) - 1);
-            duplicates++;
-            return;
-        }
-        if (!cardio) {
-            const k = `${s.date}|${ex.id}`;
-            const setNum = s.set && s.set > (maxSet.get(k) || 0) ? s.set : (maxSet.get(k) || 0) + 1;
-            maxSet.set(k, setNum);
-            entry.set = setNum;
-            if (s.effort) entry.effort = s.effort;
-            if (s.failed) entry.failed = true;
-        }
-        entry.comment = s.comment;
-        entry.id = nextId++;
-        added.push(entry);
-    });
-
-    return { added, duplicates, empty, newExercises, newCategories, categories, exercises };
-}
-
-function planSimpleImport(parsed, existing, keyFn) {
-    const counts = new Map();
-    existing.forEach(e => counts.set(keyFn(e), (counts.get(keyFn(e)) || 0) + 1));
-    const added = [];
-    let duplicates = 0;
-    let id = Date.now();
-    parsed.entries.forEach(e => {
-        const k = keyFn(e);
-        if (counts.get(k) > 0) { counts.set(k, counts.get(k) - 1); duplicates++; return; }
-        added.push({ id: id++, ...e });
-    });
-    return { added, duplicates };
-}
-
-const bodyweightKey = e => `${e.date}|${e.weight}`;
-const nutritionKey = e => [e.date, e.meal || '', e.calories ?? '', e.protein ?? '', e.fat ?? '', e.carbs ?? ''].join('|');
-
-function dateRange(items) {
-    if (!items.length) return '';
-    const dates = items.map(i => i.date).sort();
-    const fmt = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    const first = fmt(dates[0]), last = fmt(dates[dates.length - 1]);
-    return first === last ? first : `${first} to ${last}`;
-}
-
-function renderImportPreview() {
-    const el = document.getElementById('data-import-preview');
-    const p = pendingImport;
-    if (!p) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-    el.classList.remove('hidden');
-
-    const actions = (label, enabled = true) => `<div class="data-import-actions">
-        <button type="button" class="link-btn" id="data-import-cancel">Cancel</button>
-        ${enabled ? `<button type="button" class="primary-btn" id="data-import-confirm">${label}</button>` : ''}
-    </div>`;
-    const skippedLine = p.skipped ? `<li>${plural(p.skipped, 'row')} skipped (blank, a rest timer, or no date)</li>` : '';
-    let html;
-
-    if (p.error) {
-        html = `<p class="data-import-title">Can't import this file</p><p class="card-sub">${escapeHtml(p.error)}</p>${actions('', false)}`;
-    } else if (p.type === 'backup') {
-        const d = p.data;
-        const count = (k, word) => (Array.isArray(d[k]) ? plural(d[k].length, word) : null);
-        const parts = [count('logs', 'set'), count('exercises', 'exercise'), count('plans', 'plan'),
-            count('bodyweight', 'bodyweight entry'), count('nutrition', 'nutrition entry')]
-            .filter(Boolean).map(s => s);
-        const when = p.exportedAt ? ` from ${escapeHtml(dateRange([{ date: p.exportedAt.slice(0, 10) }]))}` : '';
-        html = `<p class="data-import-title">Restore backup${when}</p>
-            <ul class="data-import-summary"><li>${parts.join(', ')}</li></ul>
-            <p class="data-import-warning">This replaces everything in this account (${plural(getLogs().length, 'set')} now) with the backup. Export a backup first if you might want today's data back.</p>
-            ${actions('Replace all data')}`;
-    } else if (p.type === 'sets') {
-        p.plan = planSetsImport(p);
-        const pl = p.plan;
-        const lines = [];
-        if (pl.added.length) lines.push(`<li>${plural(pl.added.length, 'set')}, ${escapeHtml(dateRange(pl.added))}</li>`);
-        if (pl.newExercises.length) {
-            const names = pl.newExercises.slice(0, 6).map(e => escapeHtml(e.name)).join(', ') + (pl.newExercises.length > 6 ? ', ...' : '');
-            lines.push(`<li>${plural(pl.newExercises.length, 'new exercise')}: ${names}</li>`);
-        }
-        if (pl.newCategories.length) lines.push(`<li>New ${pl.newCategories.length === 1 ? 'category' : 'categories'}: ${pl.newCategories.map(escapeHtml).join(', ')}</li>`);
-        if (pl.duplicates) lines.push(`<li>${plural(pl.duplicates, 'set')} already logged, skipped</li>`);
-        if (pl.empty) lines.push(`<li>${plural(pl.empty, 'empty set')}, skipped</li>`);
-        const unitNote = p.source === 'Strong' ? '<p class="card-sub">Strong weights are read as lb unless the file says kg.</p>' : '';
-        const moveNote = pl.newCategories.includes(IMPORTED_CATEGORY) ? `<p class="card-sub">New exercises go in "${IMPORTED_CATEGORY}" - move them with Edit under that category.</p>` : '';
-        html = `<p class="data-import-title">Import from ${escapeHtml(p.source)}</p>
-            <ul class="data-import-summary">${lines.join('')}${skippedLine}</ul>${unitNote}${moveNote}
-            ${pl.added.length ? actions(`Add ${plural(pl.added.length, 'set')}`) : `<p class="card-sub">Nothing new to add.</p>${actions('', false)}`}`;
-    } else {
-        const isBw = p.type === 'bodyweight';
-        p.plan = planSimpleImport(p, isBw ? getBodyweight() : getNutrition(), isBw ? bodyweightKey : nutritionKey);
-        const pl = p.plan;
-        const noun = isBw ? 'bodyweight entry' : 'nutrition entry';
-        const lines = [];
-        if (pl.added.length) lines.push(`<li>${plural(pl.added.length, noun)}, ${escapeHtml(dateRange(pl.added))}</li>`);
-        if (pl.duplicates) lines.push(`<li>${plural(pl.duplicates, 'entry')} already logged, skipped</li>`);
-        html = `<p class="data-import-title">Import ${isBw ? 'bodyweight' : 'nutrition'}</p>
-            <ul class="data-import-summary">${lines.join('')}${skippedLine}</ul>
-            ${pl.added.length ? actions(`Add ${plural(pl.added.length, 'entry')}`) : `<p class="card-sub">Nothing new to add.</p>${actions('', false)}`}`;
-    }
-
-    el.innerHTML = html;
-    document.getElementById('data-import-cancel').addEventListener('click', () => {
-        pendingImport = null;
-        renderImportPreview();
-    });
-    const confirmBtn = document.getElementById('data-import-confirm');
-    if (confirmBtn) confirmBtn.addEventListener('click', applyPendingImport);
-}
-
-function applyPendingImport() {
-    const p = pendingImport;
-    if (!p || p.error) return;
-    let msg;
-    if (p.type === 'backup') {
-        Object.entries(p.data).forEach(([key, value]) => {
-            cloudData[key] = value;
-            syncWrite(key, value);
-        });
-        msg = 'Backup restored';
-    } else if (p.type === 'sets') {
-        // Re-plan against the latest data in case anything synced meanwhile.
-        const pl = planSetsImport(p);
-        if (pl.newCategories.length) saveCategories(pl.categories);
-        if (pl.newExercises.length) saveExercises(pl.exercises);
-        saveLogs([...getLogs(), ...pl.added]);
-        msg = `Added ${plural(pl.added.length, 'set')}`;
-    } else if (p.type === 'bodyweight') {
-        const pl = planSimpleImport(p, getBodyweight(), bodyweightKey);
-        saveBodyweight([...getBodyweight(), ...pl.added]);
-        msg = `Added ${plural(pl.added.length, 'bodyweight entry')}`;
-    } else if (p.type === 'nutrition') {
-        const pl = planSimpleImport(p, getNutrition(), nutritionKey);
-        saveNutrition([...getNutrition(), ...pl.added]);
-        msg = `Added ${plural(pl.added.length, 'nutrition entry')}`;
-    }
-    pendingImport = null;
-    renderImportPreview();
-    renderEverything();
-    showToast(escapeHtml(msg));
 }
 
 // ---- 1RM ----
@@ -4574,7 +4110,7 @@ function renderEverything() {
     renderQuestionsManager();
     refreshReviewView();
     renderCalendar();
-    if (activeTool === 'data') renderDataTool();
+    if (activeTool === 'data') renderExportTool();
 }
 
 // Every date input in the app is visually hidden (.visually-hidden-date) in
