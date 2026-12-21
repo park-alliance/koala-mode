@@ -17,6 +17,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `style.css` - styles
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
+- `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
@@ -150,6 +151,18 @@ filters and options.
   "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
+- Preset exercises: the "New" field under a category's exercise list
+  (`showNewExerciseField()`) shows preset chips from `exercise-presets.js`
+  under it - with the field empty, the groups the category's name points
+  at (`presetGroupsForCategory()`: "Push" -> Chest / Shoulders / Triceps,
+  "Legs (Posterior)" -> Hamstrings & Glutes / Calves, the cardio category
+  -> Cardio; an unmatched name shows none), and typing searches the whole
+  library (own groups first, 16 max). Exercises already in the category
+  are left out. Tapping a chip adds it as a normal exercise and reopens
+  the field (no keyboard) so several can be added in a row. The setup
+  wizard lists the same extras, unchecked, behind a "More (N)" link per
+  category (`setupMorePresetsHtml()`); the category's check-all box
+  ignores them.
 - Exercise/category management lives on the Log tab: the "New" link
   under a list swaps the links for an inline name field with Add / Cancel
   (`showInlineNewField()`; a `prompt()` pop-up was used before and is

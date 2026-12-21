@@ -162,6 +162,13 @@ body {
     flex-shrink: 0;
 }
 
+.setup-more-btn {
+    margin: 2px 0 4px;
+    padding: 4px 0;
+    font-size: 13px;
+    font-style: italic;
+}
+
 .setup-add-custom {
     display: flex;
     gap: 8px;
@@ -2803,6 +2810,45 @@ main {
 
 .log-new-row .log-new-cancel {
     font-style: italic;
+}
+
+/* Preset suggestions under the exercise "New" field
+   (showNewExerciseField()): muted group labels, then small outlined
+   chips like the set-log chips; tap one to add it. */
+.preset-suggest {
+    margin-top: 4px;
+}
+
+.preset-group-label {
+    margin: 14px 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.preset-suggest > .preset-chips:first-child {
+    margin-top: 10px;
+}
+
+.preset-chip {
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.preset-chip:active {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,
