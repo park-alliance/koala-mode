@@ -17,6 +17,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `style.css` - styles
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
+- `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
@@ -111,7 +112,7 @@ the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Timer / Export, Plates hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
@@ -150,6 +151,29 @@ filters and options.
   "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
+- Exercise pickers elsewhere (plan editor's "Add exercise", a planned
+  workout's "+ Add exercise" / Swap) use the same flow and rows as the Log
+  tab: a `.log-list` of categories with chevrons, tap one for a
+  "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
+  right (`renderExercisePickerButtons()`, open category kept per picker in
+  `pickerOpenCategory`). The plan editor stays in the category after a
+  pick and drops back to the categories once it's empty. This replaced
+  collapsible category labels over a 2-column grid of big tile buttons.
+  The plan's own exercises in the editor are the same hairline rows with
+  small up / down / x icons, and a planned workout's exercise list is
+  plain hairline rows too (current one = accent bar + bold), no cards.
+- Preset exercises: the "New" field under a category's exercise list
+  (`showNewExerciseField()`) shows preset rows (the same plain `.log-list` rows, a + instead of the chevron; wrapping chips came first) from `exercise-presets.js`
+  under it - with the field empty, the groups the category's name points
+  at (`presetGroupsForCategory()`: "Push" -> Chest / Shoulders / Triceps,
+  "Legs (Posterior)" -> Hamstrings & Glutes / Calves, the cardio category
+  -> Cardio; an unmatched name shows none), and typing searches the whole
+  library (own groups first, 16 max). Exercises already in the category
+  are left out. Tapping one adds it as a normal exercise and reopens
+  the field (no keyboard) so several can be added in a row. The setup
+  wizard lists the same extras, unchecked, behind a "More (N)" link per
+  category (`setupMorePresetsHtml()`); the category's check-all box
+  ignores them.
 - Exercise/category management lives on the Log tab: the "New" link
   under a list swaps the links for an inline name field with Add / Cancel
   (`showInlineNewField()`; a `prompt()` pop-up was used before and is
@@ -218,9 +242,11 @@ filters and options.
   workout"; its dots use the same rep-band colors and legend as All sets,
   on a lighter line), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
-  11+ light navy, with a legend under the chart; size-by-reps, size+color
-  and tick-mark versions were previewed and dropped); tap a day for its full set list; every other day gets a
+  color = rep band (`repBand()`: 1 berry, 2-4 gold `--rep-gold`, 5-10
+  navy, 11+ teal `--rep-teal`, with a legend under the chart; it was
+  three shades of navy, which read as one color; size-by-reps,
+  size+color, tick-mark, a 3-band (1-3 / 4-7 / 8+) and a shape-per-band
+  version were previewed and dropped); tap a day for its full set list; every other day gets a
   faint shaded column so each day's dots read as one group - a
   per-day lightest-to-heaviest range bar was previewed and dropped).
   Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
@@ -241,7 +267,13 @@ filters and options.
 - Tapping a chart point opens its detail as a panel UNDER the chart
   (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
   dashed guide line at that day (`wireTrendChart()`); tap again or tap the
-  chart background to close. On exercise charts the panel is the date
+  chart background to close. The tap also writes rep counts ("x3") over
+  that day's marks in the chart itself (`.tap-rep-label`, removed on
+  close): every All sets dot (sets at the same weight share one label,
+  "x3, 3, 3"), and the Heaviest point (the set behind it) when it isn't
+  already labeled - any mark with `data-rep-date` / `data-rep-label` gets
+  one. Not on Est. 1RM (one estimate per day, not a set; tried and
+  dropped). On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
   colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
@@ -250,7 +282,7 @@ filters and options.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
-  (1RM, Plates, the rest timer described below, and Export),
+  (1RM, Plates - hidden -, the rest timer described below, and Export),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -264,7 +296,10 @@ filters and options.
     the weight filled in (it used to load the plate loader; with "Enter
     manually" selected there's no exercise, so it still loads Plates). No caption text
     (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
-  - **Plates**: no instruction text (the tap hints and "tap to add a
+  - **Plates** (hidden for now: `.hidden` on its `#tools-subtabs` button,
+    code untouched - remove the class to bring it back; while hidden, a
+    1RM percent-row tap with "Enter manually" does nothing instead of
+    loading Plates): no instruction text (the tap hints and "tap to add a
     pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) (its tiny "45 lb bar" label) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
@@ -336,9 +371,41 @@ filters and options.
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
-  `#tool-timer`): one big centered clock with round Start/Pause and reset
-  icon buttons under it. It used to sit in the Workout tab's header. The
+- Workout summary: tapping Finish Workout on a planned workout shows a
+  summary in place of the session (`finishSession()` /
+  `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
+  then time, sets and PR count (an "lb lifted" volume stat was tried and dropped),
+  a trophy row per exercise that hit a PR, and each exercise's sets in the
+  calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
+  goes back to the plan list. `activeSession` now carries optional
+  `startedAt` (ms) and `logIds` (sets logged during it, via
+  `noteSessionLog()`); a session started before those existed falls back to
+  that day's sets of the plan's exercises and shows no time. A duration
+  over 5 hours (session left open) is hidden. Nothing is stored for the
+  summary itself. Exit still ends a session with no summary.
+  Workouts logged straight from the Log tab (no plan) get the same summary
+  from a "Today's workout" row under the category list
+  (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
+  not in the active session, `directWorkoutLogs()`), titled by its
+  categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
+  name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
+  the exercises in the order they were done. Once a plan with exactly
+  those exercises in that order exists, the link is replaced by "Saved as
+  plan ..." (checked live, nothing stored). There's no finished state, so
+  the row stays all day and always shows the latest sets.
+- Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
+  hidden, see below; `#tool-timer`): one big centered clock inside a
+  progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
+  red at 0:00), with -15s / Start-Pause / reset / +15s under it
+  (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00
+  / 5:00 (tap = make it the default and start now). At 0:00 it always
+  beeps 3 times via Web Audio (unlocked on each timer tap, since iOS needs
+  a tap first), plus `navigator.vibrate` where supported - not iPhones;
+  only for a timer that just ran out, not one that ended while the app was
+  closed; and a "Rest is up" toast when you're not on the Timer page.
+  `restTimerTotal` (for the ring) is saved with the timer, read with a `??`
+  default. "Sound when done" and "Start after each set" option chips were
+  tried and dropped. It used to sit in the Workout tab's header. The
   timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=
@@ -382,6 +449,17 @@ filters and options.
   (`#review-gear-hint`, `initReviewGearHint()`) points at the settings gear
   icon until dismissed or used once.
 - Offline support via service worker (network-first)
+- Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
+  placeholder text (no labels; `aria-label`s), then two pill-shaped
+  (999px radius) buttons stacked - Sign In and an outlined "Sign in with
+  Google" with the official 4-color Google "G" (inline SVG) - no "or"
+  between them, and a lone "Sign up" link at the bottom
+  (`#auth-toggle-mode-btn`). That link turns it into the sign-up page:
+  "Create Account", the same Google button relabeled "Sign up with Google"
+  (one popup call; Google creates the account on first use) and a "Back
+  to sign in" link. Tried and dropped: "Need an account? Sign up" above
+  "or", and a "New to Koala Mode?" section with side-by-side "Sign up with
+  email" / "Sign up with Google" buttons.
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log
   Directly, a category's exercise list, Review settings) as a

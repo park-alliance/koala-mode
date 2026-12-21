@@ -1,0 +1,109 @@
+// Preset exercise library: names only (no demos, no per-user storage).
+// Used by the "New" field under a category's exercise list (tap a
+// suggestion to add it) and by the setup wizard's "More" lists. Picking
+// one just creates a normal exercise - nothing here is written to
+// Firestore, so the list can grow or be renamed freely.
+
+const PRESET_EXERCISE_GROUPS = {
+    'Chest': [
+        'Bench Press', 'Incline Bench Press', 'Decline Bench Press', 'Close-Grip Bench Press',
+        'Dumbbell Press', 'Incline Dumbbell Press', 'Decline Dumbbell Press', 'Floor Press',
+        'Machine Chest Press', 'Incline Machine Press', 'Smith Machine Bench Press', 'Smith Machine Incline Press',
+        'Chest Fly', 'Incline Dumbbell Fly', 'Pec Deck', 'Cable Crossover', 'Low-to-High Cable Fly',
+        'Push-ups', 'Incline Push-ups', 'Deficit Push-ups', 'Weighted Push-ups', 'Chest Dips', 'Svend Press',
+    ],
+    'Back': [
+        'Pull-ups', 'Chin-ups', 'Weighted Pull-ups', 'Assisted Pull-ups', 'Neutral-Grip Pull-ups',
+        'Lat Pulldown', 'Close-Grip Lat Pulldown', 'Single Arm Lat Pulldown', 'Straight Arm Pulldown',
+        'Barbell Row', 'Pendlay Row', 'Dumbbell Row', 'Chest-Supported Row', 'T-Bar Row', 'Seal Row',
+        'Seated Cable Row', 'Single Arm Cable Row', 'Machine Row', 'Inverted Row', 'Meadows Row',
+        'Deadlift', 'Rack Pull', 'Back Extension', 'Good Morning', 'Shrugs', 'Dumbbell Shrugs', 'Dumbbell Pullover',
+    ],
+    'Shoulders': [
+        'Overhead Press', 'Seated Dumbbell Press', 'Standing Dumbbell Press', 'Arnold Press', 'Push Press',
+        'Machine Shoulder Press', 'Smith Machine Shoulder Press', 'Landmine Press',
+        'Lateral Raise', 'Cable Lateral Raise', 'Machine Lateral Raise', 'Front Raise', 'Plate Front Raise',
+        'Rear Delt Fly', 'Reverse Pec Deck', 'Face Pulls', 'Upright Row', 'Y Raise', 'Handstand Push-ups',
+    ],
+    'Biceps': [
+        'Bicep Curl', 'Barbell Curl', 'EZ Bar Curl', 'Dumbbell Curl', 'Hammer Curl', 'Preacher Curl',
+        'Incline Dumbbell Curl', 'Cable Curl', 'Concentration Curl', 'Spider Curl', 'Bayesian Curl',
+        'Rope Hammer Curl', 'Reverse Curl', 'Machine Curl',
+    ],
+    'Triceps': [
+        'Tricep Pushdown', 'Rope Pushdown', 'Overhead Tricep Extension', 'Cable Overhead Extension',
+        'Skull Crushers', 'Dumbbell Skull Crushers', 'JM Press', 'Tricep Dips', 'Bench Dips',
+        'Diamond Push-ups', 'Tricep Kickback', 'Single Arm Pushdown', 'Machine Tricep Extension',
+    ],
+    'Forearms': [
+        'Wrist Curl', 'Reverse Wrist Curl', "Farmer's Carry", 'Dead Hang', 'Plate Pinch',
+    ],
+    'Quads': [
+        'Squat', 'Front Squat', 'High Bar Squat', 'Box Squat', 'Pause Squat', 'Goblet Squat', 'Safety Bar Squat',
+        'Smith Machine Squat', 'Hack Squat', 'Incline Hack Squat', 'Decline Hack Squat', 'Pendulum Squat', 'Belt Squat',
+        'Leg Press', 'Single Leg Press', 'Quad Extension Machine', 'Sissy Squat',
+        'Bulgarian Split Squat', 'Lunges', 'Walking Lunges', 'Reverse Lunges', 'Step-ups',
+    ],
+    'Hamstrings & Glutes': [
+        'Deadlift', 'Romanian Deadlift', 'Sumo Deadlift', 'Trap Bar Deadlift', 'Stiff Leg Deadlift',
+        'Single Leg RDL', 'Dumbbell RDL', 'Hamstring Machine', 'Seated Leg Curl', 'Lying Leg Curl', 'Nordic Curl',
+        'Glute Ham Raise', 'Hip Thrust', 'Glute Bridge', 'Single Leg Hip Thrust', 'Cable Pull-Through',
+        'Single Leg Cable Kickback', 'Hip Abduction Machine', 'Hip Adduction Machine', 'Kettlebell Swing', 'Reverse Hyper',
+    ],
+    'Calves': [
+        'Calf Raise', 'Standing Calf Raise', 'Seated Calf Raise', 'Leg Press Calf Raise',
+        'Single Leg Calf Raise', 'Smith Machine Calf Raise', 'Tibialis Raise',
+    ],
+    'Core': [
+        'Crunches', 'Cable Crunch', 'Machine Crunch', 'Decline Sit-ups', 'Sit-ups',
+        'Leg Raises (Flat)', 'Leg Raises (Hanging)', "Captain's Chair Knee Raise", 'Toes to Bar',
+        'Ab Wheel Rollout', 'Plank', 'Side Plank', 'Dead Bug', 'Hollow Hold', 'Russian Twist',
+        'Pallof Press', 'Cable Woodchop', 'Bicycle Crunch', 'Mountain Climbers', 'Suitcase Carry',
+    ],
+    'Full Body': [
+        'Power Clean', 'Hang Clean', 'Clean and Jerk', 'Snatch', 'Hang Snatch', 'Thruster',
+        'Burpees', 'Turkish Get-up', 'Sled Push', 'Sled Pull', 'Battle Ropes', 'Box Jumps', 'Wall Balls',
+    ],
+    'Cardio': [
+        'Run', 'Treadmill', 'Incline Walk', 'Walk', 'Hike', 'Rowing Machine', 'Stairmaster',
+        'Elliptical', 'Assault Bike', 'Stationary Bike', 'Cycling', 'Spin Class', 'Swimming',
+        'Jump Rope', 'SkiErg', 'Jiu-Jitsu', 'Boxing', 'Yoga',
+    ],
+};
+
+// Which preset groups a category name points at, matched on words in the
+// name so the user's own category names ("Push Day", "Legs (Posterior)",
+// "Upper") still get sensible suggestions. No match = no browse list,
+// but typing still searches the whole library.
+const PRESET_CATEGORY_MATCHERS = [
+    [/posterior|ham|glute/i, ['Hamstrings & Glutes', 'Calves']],
+    [/anterior|quad/i, ['Quads']],
+    [/^(?!.*(posterior|anterior)).*(leg|lower)/i, ['Quads', 'Hamstrings & Glutes', 'Calves']],
+    [/push/i, ['Chest', 'Shoulders', 'Triceps']],
+    [/pull/i, ['Back', 'Biceps', 'Forearms']],
+    [/upper/i, ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps']],
+    [/\barms?\b/i, ['Biceps', 'Triceps', 'Forearms']],
+    [/chest|pec/i, ['Chest']],
+    [/back|\blats?\b/i, ['Back']],
+    [/shoulder|delt/i, ['Shoulders']],
+    [/bicep/i, ['Biceps']],
+    [/tricep/i, ['Triceps']],
+    [/forearm|grip/i, ['Forearms']],
+    [/calf|calves/i, ['Calves']],
+    [/core|abs?\b/i, ['Core']],
+    [/full|olympic|crossfit|conditioning/i, ['Full Body']],
+    [/cardio|run|endurance/i, ['Cardio']],
+];
+
+function presetGroupsForCategory(category, isCardio) {
+    if (isCardio) return ['Cardio'];
+    const groups = [];
+    PRESET_CATEGORY_MATCHERS.forEach(([re, list]) => {
+        if (re.test(category)) list.forEach(g => { if (!groups.includes(g)) groups.push(g); });
+    });
+    return groups;
+}
+
+function allPresetExerciseNames() {
+    return [...new Set(Object.values(PRESET_EXERCISE_GROUPS).flat())];
+}
