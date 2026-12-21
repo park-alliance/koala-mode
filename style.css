@@ -3762,11 +3762,16 @@ main {
 }
 
 /* Set log: % of Max, Effort, the History list/plot toggle, Filter and Plot
-   are the same grey pills; Attributes (Set N / date / Note / Failed) stay
+   are the same grey pills (also the edit-set form's effort chips - its
+   Failed chip stays square - the plan editor's lb / % of Max and the
+   setup wizard's Female / Male), keeping their own sizes; Attributes (Set N / date / Note / Failed) stay
    square outlined chips. The list/plot toggle sits on the History line. */
 .log-actions .log-percent-chip,
 .log-effort-chip,
 #log-history-toggle .bg-option,
+.history-edit-chip:not(.history-edit-failed-chip),
+.plan-unit-chips .bg-option,
+#setup-profile-sex-picker .bg-option,
 #log-history-common-chips .weight-chip,
 #log-history-metrics .bg-option {
     border: 1px solid var(--chip-grey);
@@ -3778,6 +3783,9 @@ main {
 .log-actions .log-percent-chip.selected,
 .log-effort-chip.selected,
 #log-history-toggle .bg-option.selected,
+.history-edit-chip.selected:not(.history-edit-failed-chip),
+.plan-unit-chips .bg-option.selected,
+#setup-profile-sex-picker .bg-option.selected,
 #log-history-common-chips .weight-chip.selected,
 #log-history-metrics .bg-option.selected {
     border-color: var(--accent);

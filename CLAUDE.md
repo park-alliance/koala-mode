@@ -574,7 +574,9 @@ filters and options.
   chip keeps the outlined 6px-radius look with a tinted selected state.
   On the set log, % of Max, Effort, the History list/plot toggle, Filter
   and Plot are the same grey pills, while Attributes (Set N / date / Note
-  / Failed) stay square. The list/plot toggle sits on the History line
+  / Failed) stay square. The edit-set form's Warmup / Working / Max, the
+  plan editor's lb / % of Max and the setup wizard's Female / Male are grey
+  pills too (edit-set Failed stays square). The list/plot toggle sits on the History line
   (`.history-head`); moving the Filter weights up there too, as a
   sideways-scrolling row, was previewed and not picked. Previewed and not picked: tinted /
   soft-blue / outline-only pills, lighter and blue-grey fills, a
