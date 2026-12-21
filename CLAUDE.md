@@ -389,7 +389,9 @@ filters and options.
   grey placeholder text (no labels above them; `aria-label`s instead), the
   Sign In button, "or", an outlined "Sign in with Google" button with the
   official 4-color Google "G" (inline SVG), and a lone "Sign up" link at
-  the bottom (`#auth-toggle-mode-btn`, flips to "Sign in" in sign-up mode;
+  the bottom (`#auth-toggle-mode-btn`, flips to "Sign in" in sign-up mode,
+  where the Google button reads "Sign up with Google" - same popup, which
+  creates the account on first use;
   it used to read "Need an account? Sign up" and sit above "or").
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log

@@ -3416,6 +3416,10 @@ function initAuthUI() {
         document.getElementById('auth-toggle-mode-btn').textContent =
             authMode === 'signin' ? 'Sign up' : 'Sign in';
         document.getElementById('auth-password').autocomplete = authMode === 'signin' ? 'current-password' : 'new-password';
+        // Google's popup creates the account on first use, so the same
+        // button works for both - only its label changes.
+        document.querySelector('#google-signin-btn span').textContent =
+            authMode === 'signin' ? 'Sign in with Google' : 'Sign up with Google';
         document.getElementById('auth-error').classList.add('hidden');
     });
 
