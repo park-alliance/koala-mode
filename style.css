@@ -3237,6 +3237,94 @@ main {
     color: var(--text);
 }
 
+/* Workout summary, shown in place of the session when Finish is tapped
+   (renderWorkoutSummary()). Stats reuse the Calendar summary's .cal-stat
+   and the exercise lines reuse the calendar day panel's .cal-ex rows. */
+.summary-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--berry);
+}
+
+.summary-title {
+    margin: 2px 0 0;
+}
+
+.summary-date {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+.summary-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 20px 0;
+}
+
+.summary-prs {
+    margin-bottom: 20px;
+}
+
+.summary-pr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+}
+
+.summary-pr-icon {
+    color: var(--berry);
+    display: flex;
+}
+
+.summary-pr-name {
+    font-weight: 600;
+    flex: 1;
+}
+
+.summary-pr-set {
+    color: var(--text);
+}
+
+.summary-ex-name {
+    font-weight: 600;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.summary-exercises {
+    margin-bottom: 24px;
+}
+
+#session-summary-done {
+    width: 100%;
+}
+
+/* "Today's workout" row under the Log tab's category list (sets logged
+   without a plan) and the summary's "Save as plan" link. */
+.log-list.log-today-list {
+    margin-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.log-today-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-left: 10px;
+}
+
+.summary-save-plan {
+    margin: -8px 0 20px;
+}
+
+.summary-saved {
+    color: var(--muted);
+    margin: 0;
 /* Bigger play/pause glyph inside the 56px Timer-page button. */
 #tool-timer #rest-timer-toggle svg {
     width: 20px;

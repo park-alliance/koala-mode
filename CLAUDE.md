@@ -337,6 +337,28 @@ filters and options.
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
+- Workout summary: tapping Finish Workout on a planned workout shows a
+  summary in place of the session (`finishSession()` /
+  `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
+  then time, sets and PR count (an "lb lifted" volume stat was tried and dropped),
+  a trophy row per exercise that hit a PR, and each exercise's sets in the
+  calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
+  goes back to the plan list. `activeSession` now carries optional
+  `startedAt` (ms) and `logIds` (sets logged during it, via
+  `noteSessionLog()`); a session started before those existed falls back to
+  that day's sets of the plan's exercises and shows no time. A duration
+  over 5 hours (session left open) is hidden. Nothing is stored for the
+  summary itself. Exit still ends a session with no summary.
+  Workouts logged straight from the Log tab (no plan) get the same summary
+  from a "Today's workout" row under the category list
+  (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
+  not in the active session, `directWorkoutLogs()`), titled by its
+  categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
+  name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
+  the exercises in the order they were done. Once a plan with exactly
+  those exercises in that order exists, the link is replaced by "Saved as
+  plan ..." (checked live, nothing stored). There's no finished state, so
+  the row stays all day and always shows the latest sets.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Timer; Plates is
   hidden, see below; `#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
