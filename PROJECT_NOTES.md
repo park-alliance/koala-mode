@@ -7,7 +7,7 @@ is in `CLAUDE.md`.
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
 on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
-Weight & Nutrition, Tools (1RM, Timer, Export; Plates hidden), Calendar.
+Weight & Nutrition, Tools (1RM, Timer, Data; Plates hidden), Calendar.
 Review tab hidden.
 
 ## Recently shipped (PRs 11-21, Dec 20-21)
@@ -53,8 +53,12 @@ Review tab hidden.
 - Mascot redesign was tried and dropped for now
 
 ## To-do / ideas
-- Import (Koala Mode backups, Strong/Hevy CSVs): on hold, earlier code is in
-  PR 15's first commit
+- Spreadsheet import, first pass (Dec 21, in review): Tools > Data (was
+  "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
+  match columns, match exercise names to your list or the library, review,
+  import, undo. Screens in project files, previews/import. Next ideas: a
+  Google Sheets picker (needs Google's app review), cardio rows, one sheet per
+  exercise layouts, JSON backup restore (old code in PR 15's first commit)
 - From the competitor comparison: optional RIR/RPE effort chips. (A "last
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
