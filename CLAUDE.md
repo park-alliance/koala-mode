@@ -17,6 +17,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `style.css` - styles
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
+- `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `app.js`, see Import below)
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
@@ -121,7 +122,7 @@ the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Timer / Export, Plates hidden (`#tools-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Timer / Data, Plates hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
@@ -356,7 +357,7 @@ filters and options.
     min 12 units wide so thin plates are tappable). Clear empties it. A
     "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
-- **Export** (Tools sub-page, `#tool-data`, `renderExportTool()`): one
+- **Data** (Tools sub-page, labeled "Data", was "Export"; `#tool-data`, `renderExportTool()`): one
   "Export all data" row that saves a single CSV of everything
   (`buildExportCsv()`): workout sets, cardio, bodyweight and nutrition, one
   row each with a Type column (Set / Cardio / Bodyweight / Nutrition),
@@ -364,8 +365,29 @@ filters and options.
   devices it uses the share sheet (`saveFile()`), since a download link in
   a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
   backup and an import (backup restore + Strong / Hevy CSVs) were built
-  first and pulled back to this one file; import is parked as a to-do - the
-  first version is in this branch's git history (PR 15's first commit).
+  first and pulled back to this one file (PR 15's first commit).
+- **Import from a spreadsheet** (Dec 2026, `spreadsheet-import.js`, a row
+  under Export on the Data page): for anyone backfilling their history.
+  Excel .xlsx (read with a small built-in zip/XML reader using
+  `DecompressionStream`, no library; date-formatted cells come out
+  YYYY-MM-DD) or CSV (comma / semicolon / tab). Google Sheets users download
+  as .xlsx or .csv first. Three screens in `#import-flow`, each a "<- Back"
+  nav row: **Columns** (Date and Exercise required; Weight, Reps, Sets
+  count, Set # and Notes optional; header guesses cover Strong and Hevy
+  exports; a plain `<select>` per role with sample values; grey pills for
+  Sheet - "All sheets" when several share one header row - and lb / kg),
+  **Exercises** (each name in the file -> one of your exercises, a library
+  preset created on import into the category whose preset groups fit, a new
+  exercise in "Imported", or Skip; guessed by `guessImportExercise()` with
+  normalizing and `IMPORT_ALIASES` like BP / OHP / RDL), **Review** (set
+  count, date range, new exercises, duplicates skipped). Shorthand handled:
+  "3x5 @ 225", "225x5", "3x5" or "5, 5, 4" in Reps, "BW", Strong "W" sets
+  (Warmup) and rest-timer rows, and a date / exercise only on a block's
+  first row (carried down). Duplicates = same date, exercise, weight and
+  reps, one-for-one. Imported sets and created exercises carry an optional
+  `importId` ('imp-<ms>'); "Undo last import" (two taps, no confirm())
+  removes those sets and any created exercise left with none. Not yet:
+  cardio rows, a sheet per exercise, dates as columns, a Google picker.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
   a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
@@ -495,6 +517,18 @@ filters and options.
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
+- Share image (Dec 2026): an outlined "Share image" button above Done on
+  the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
+  draws a 1080x1920 navy story image on a canvas - koala, "Workout
+  complete", plan name, date, big time / sets / PRs, a white PR box (max 4
+  rows, then "+ N more") and one row per exercise ("5 sets - top 205 lb",
+  cardio "30 min - 2 mi"; long workouts get a smaller koala and tighter
+  rows, then "+ N more exercises") - and shares only the file through the
+  share sheet (a title/text can hide iOS "Save Image"); download where
+  sharing files isn't supported. Lights, snow and the Santa cap are drawn
+  only while `.xmas-deco` is in the page, so the seasonal header controls
+  them. Option B of 3 mockups (project files, previews/share-image);
+  a white card and a set-dots card weren't picked. Nothing is stored.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
   hidden, see below; `#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,

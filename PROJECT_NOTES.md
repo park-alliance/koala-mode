@@ -7,7 +7,7 @@ is in `CLAUDE.md`.
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
 on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
-Weight & Nutrition, Tools (1RM, Timer, Export; Plates hidden), Calendar.
+Weight & Nutrition, Tools (1RM, Timer, Data; Plates hidden), Calendar.
 Review tab hidden.
 
 ## Recently shipped (PRs 11-21, Dec 20-21)
@@ -35,6 +35,11 @@ Review tab hidden.
 - Weight chart: tapping a day labels the dot with its weight, no panel
   plus a small x beside it to delete that weigh-in (with Undo)
 - "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
+- Share image on the workout summary (Dec 21): navy 9:16 story image
+  (koala, stats, PR box, exercise rows) via the iPhone share sheet (Save
+  Image / Messages / Instagram). Picked option B of 3 (previews/share-image).
+  Christmas touches follow the seasonal header. Native app would add direct
+  Instagram-story posting
 - Chart time range: one chip that cycles All / 1Y / 3M, on the History line
   (plot view) and next to the Weight / Nutrition headings; set-log Filter and
   Plot labels dropped, Plot chips moved under the chart
@@ -62,18 +67,26 @@ Review tab hidden.
 - Mascot redesign was tried and dropped for now
 
 ## To-do / ideas
-- Import (Koala Mode backups, Strong/Hevy CSVs): on hold, earlier code is in
-  PR 15's first commit
+- Spreadsheet import, first pass (Dec 21, in review): Tools > Data (was
+  "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
+  match columns, match exercise names to your list or the library, review,
+  import, undo. Screens in project files, previews/import. Next ideas: a
+  Google Sheets picker (needs Google's app review), cardio rows, one sheet per
+  exercise layouts, JSON backup restore (old code in PR 15's first commit)
 - From the competitor comparison: optional RIR/RPE effort chips. (A "last
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)
-- Possibly take down the Christmas theme after the holidays
-- App Store must-haves found in the first-run pass (not built): in-app
-  account deletion (Apple guideline 5.1.1(v)), and a privacy-friendly login
-  next to Google such as Sign in with Apple (4.8). Sign Out is only inside
-  the Edit panels today
-- When import is built, it could be a fourth row on the welcome screen
+- Retire the Christmas theme after the holidays (no date set); a spring
+  theme comes next (keep navy, grey round pills and the hand-drawn icons)
+- App Store launch (Dec 21 plan, "Koala Mode App Store launch plan" doc,
+  https://claude.ai/artifact/22Cd1BiGdfQB2q1WJwMBQD): wrap with Capacitor 8
+  (files bundled, not the Pages URL), custom HealthKit plugin (bodyweight
+  read/write, workout + nutrition write), add Delete account and Sign in
+  with Apple, privacy.html + support.html, TestFlight, then submit. Needs
+  Joseph's Mac/Xcode 26 and Apple accounts. Not started
+- Spreadsheet import could also be offered as a fourth row on the setup
+  wizard's welcome screen
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same

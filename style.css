@@ -3611,6 +3611,139 @@ main {
     font-size: 12px;
 }
 
+#data-import-rows {
+    margin-top: 0;
+}
+
+/* The file input stays in the layout (not display:none) so tapping its
+   <label> row opens the picker on iOS Safari too. */
+.data-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Global label styles stack their children; keep this one a normal row. */
+label.data-row {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: normal;
+}
+
+.import-undo-armed {
+    color: var(--berry);
+}
+
+/* ---- Tools > Data > Import (spreadsheet-import.js) ---- */
+.import-file-name {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+
+.import-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.import-col-list,
+.import-ex-list {
+    border-top: 1px solid var(--border);
+}
+
+.import-col-row,
+.import-ex-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--border);
+}
+
+.import-col-label,
+.import-ex-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.import-sample,
+.import-ex-text .card-sub {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.import-optional {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.import-ex-name {
+    overflow-wrap: anywhere;
+}
+
+.import-col-select,
+.import-ex-select {
+    flex-shrink: 0;
+    width: 46%;
+    max-width: 220px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 15px;
+}
+
+.import-warning {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.import-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.import-actions .primary-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.import-big {
+    margin: 12px 0 2px;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.import-range {
+    margin: 0 0 10px;
+}
+
+.import-summary {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
 /* Space between a planned workout's Add / Swap picker and the set-log
    form under it. */
 #session-picker-panel {
@@ -3994,6 +4127,29 @@ main {
     width: 100%;
 }
 
+/* "Share image" on the workout summary: outlined, so Done stays the one
+   solid button. */
+.share-image-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1.5px solid var(--accent);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.share-image-btn:disabled {
+    opacity: 0.5;
+}
+
 /* "Today's workout" row under the Log tab's category list (sets logged
    without a plan) and the summary's "Save as plan" link. */
 .log-list.log-today-list {
@@ -4101,7 +4257,8 @@ main {
 .plan-toolbar .bg-option,
 #nutrition-meal-picker .bg-option,
 #onerm-lift-chips .bg-option,
-.rest-timer-presets .bg-option {
+.rest-timer-presets .bg-option,
+.import-pills .bg-option {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4122,7 +4279,8 @@ main {
 .plan-toolbar .bg-option.selected,
 #nutrition-meal-picker .bg-option.selected,
 #onerm-lift-chips .bg-option.selected,
-.rest-timer-presets .bg-option.selected {
+.rest-timer-presets .bg-option.selected,
+.import-pills .bg-option.selected {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--accent-text);
