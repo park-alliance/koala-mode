@@ -151,7 +151,7 @@ filters and options.
 - Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
   `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
   exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the Effort chips, the row just carrying on for two more chips to the right (under the Log Set column; `syncEffortRowWidth()` sets the width, shrinking the chips only as far as needed when five don't fit - on a ~390px phone they come out a few px narrower than the effort chips). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. Chips are small rounded rectangles (6px radius), not ovals. Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the Effort chips, the row just carrying on for two more chips to the right (under the Log Set column; `syncEffortRowWidth()` sets the width, shrinking the chips only as far as needed when five don't fit - on a ~390px phone they come out a few px narrower than the effort chips). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. The % of Max and Effort chips are grey round pills (see Style); the Attributes chips are small rounded rectangles (6px radius). Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
 - The Log tab's category and exercise pickers are a one-column plain list
@@ -227,7 +227,7 @@ filters and options.
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle on the History heading's line (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
   plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
@@ -571,8 +571,12 @@ filters and options.
   picker, the 1RM lift chips and the timer presets are 34px pills with a
   grey fill (`--chip-grey`), no outline, and solid navy with white text
   when selected (one CSS block at the end of `style.css`). Every other
-  chip, including the whole set-log page, keeps the outlined 6px-radius
-  look with a tinted selected state. Previewed and not picked: tinted /
+  chip keeps the outlined 6px-radius look with a tinted selected state.
+  On the set log, % of Max, Effort, the History list/plot toggle, Filter
+  and Plot are the same grey pills, while Attributes (Set N / date / Note
+  / Failed) stay square. The list/plot toggle sits on the History line
+  (`.history-head`); moving the Filter weights up there too, as a
+  sideways-scrolling row, was previewed and not picked. Previewed and not picked: tinted /
   soft-blue / outline-only pills, lighter and blue-grey fills, a
   checkmark on selected, a raised selected chip and a hairline-edged grey
   pill (project files, previews/round-chips).

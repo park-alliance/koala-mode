@@ -3760,3 +3760,59 @@ main {
     background: transparent;
     color: var(--muted);
 }
+
+/* Set log: % of Max, Effort, the History list/plot toggle, Filter and Plot
+   are the same grey pills; Attributes (Set N / date / Note / Failed) stay
+   square outlined chips. The list/plot toggle sits on the History line. */
+.log-actions .log-percent-chip,
+.log-effort-chip,
+#log-history-toggle .bg-option,
+#log-history-common-chips .weight-chip,
+#log-history-metrics .bg-option {
+    border: 1px solid var(--chip-grey);
+    border-radius: 999px;
+    background: var(--chip-grey);
+    color: var(--text);
+}
+
+.log-actions .log-percent-chip.selected,
+.log-effort-chip.selected,
+#log-history-toggle .bg-option.selected,
+#log-history-common-chips .weight-chip.selected,
+#log-history-metrics .bg-option.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: normal;
+}
+
+.log-percent-chip .log-percent-pct {
+    color: inherit;
+    opacity: 0.7;
+}
+
+#log-history-common-chips .weight-chip.selected .weight-chip-count {
+    color: inherit;
+    opacity: 0.75;
+}
+
+.history-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.history-head h3 {
+    margin: 0;
+}
+
+.history-head .history-controls {
+    margin-bottom: 0;
+}
+
+#log-history-toggle .bg-option {
+    width: 44px;
+    height: 32px;
+    padding: 0;
+}
