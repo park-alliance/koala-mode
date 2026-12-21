@@ -1007,6 +1007,7 @@ label {
 
 button, input, select, textarea {
     color: var(--text);
+    font-family: inherit; /* browsers give buttons their own font otherwise */
 }
 
 input, select, textarea {
@@ -5020,3 +5021,97 @@ label.data-row {
 .prog-saved-actions .primary-btn { flex: none; padding: 0 22px; }
 .prog-saved-open .prog-start-row input[type="date"] { width: auto; }
 .prog-saved-actions .primary-btn { height: 36px; border-radius: 999px; }
+
+/* Koala screen while the app opens: same navy as the sign-in page and icon. */
+#boot-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: #fff;
+}
+#boot-screen.hidden { display: none; }
+#boot-screen .koala-mark { width: 104px; height: 104px; margin: 0; }
+#boot-error { padding: 12px 32px 0; text-align: center; font-size: 15px; }
+#boot-error p { margin: 0 0 16px; }
+#boot-retry {
+    padding: 10px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* iPhone-style alert and action sheet (openDialog() in app.js). */
+.ios-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    display: flex;
+    justify-content: center;
+    background: rgba(20, 28, 40, 0.4);
+    animation: ios-fade 0.18s ease-out;
+}
+.ios-dialog-box {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: center;
+}
+.ios-dialog-main { background: var(--card-bg); border-radius: 14px; overflow: hidden; }
+.ios-dialog-text { padding: 18px 16px; }
+.ios-dialog-text h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ios-dialog-text p { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: var(--text); }
+.ios-dialog-text input { margin-top: 14px; padding: 8px 10px; font-size: 16px; }
+.ios-dialog-btn {
+    width: 100%;
+    border: 0;
+    background: var(--card-bg);
+    color: var(--accent);
+    font-size: 17px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+.ios-dialog-btn:active { background: var(--accent-tint); }
+.ios-dialog-btn:focus { outline: none; }
+.ios-dialog-btn:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: -3px; }
+.ios-dialog-btn.danger { color: var(--berry); }
+
+.ios-alert { align-items: center; }
+.ios-alert.has-input { align-items: flex-start; padding-top: 20vh; } /* clear of the keyboard */
+.ios-alert .ios-dialog-box { width: 270px; animation: ios-pop 0.2s ease-out; }
+.ios-dialog-btns { display: flex; border-top: 1px solid var(--border); }
+.ios-dialog-btns .ios-dialog-btn { min-height: 44px; }
+.ios-dialog-btns .ios-dialog-btn + .ios-dialog-btn { border-left: 1px solid var(--border); }
+.ios-dialog-btns .ios-dialog-action { font-weight: 600; }
+
+.ios-sheet { align-items: flex-end; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.ios-sheet .ios-dialog-box { width: 100%; max-width: 420px; animation: ios-slide 0.25s ease-out; }
+.ios-sheet .ios-dialog-text h3 { font-size: 13px; color: var(--muted); }
+.ios-sheet .ios-dialog-text p { color: var(--muted); }
+.ios-sheet .ios-dialog-btn { min-height: 56px; }
+.ios-sheet .ios-dialog-action { border-top: 1px solid var(--border); }
+.ios-sheet .ios-dialog-cancel { margin-top: 8px; border-radius: 14px; font-weight: 600; }
+
+@keyframes ios-fade { from { opacity: 0; } }
+@keyframes ios-pop { from { transform: scale(1.1); } }
+@keyframes ios-slide { from { transform: translateY(100%); } }
+
+/* A field that still needs a value (flagField()). */
+.field-shake { border-color: var(--berry); animation: field-shake 0.35s ease-out; }
+@keyframes field-shake {
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ios-dialog, .ios-dialog-box { animation: none !important; }
+    .field-shake { animation-name: ios-fade; }
+}

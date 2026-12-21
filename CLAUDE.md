@@ -714,6 +714,19 @@ filters and options.
   (`#review-gear-hint`, `initReviewGearHint()`) points at the settings gear
   icon until dismissed or used once.
 - Offline support via service worker (network-first)
+- Dialogs (Dec 2026): no browser `alert()` / `confirm()` / `prompt()`
+  anywhere. `openDialog()` draws the iPhone versions: `showAlert()` (centered,
+  OK), `askName()` (centered with a name field, Cancel / Save) and
+  `confirmSheet()` (bottom action sheet, red action + Cancel; tapping outside
+  cancels). They're async, so re-read stored data after the `await`. Deletes
+  that can be put back (a set, cardio / nutrition entry, plan, empty category,
+  exercise with no sets, review) skip the question and show an Undo toast
+  (`deleteWithUndo()` / `showUndoToast()`); an exercise with logged sets
+  still asks. A missing field shakes and gets a toast (`flagField()`).
+- Opening screen (Dec 2026, `#boot-screen`, `setBootScreen()`): navy with the
+  koala, up until sign-in is known and the data has loaded, so the sign-in
+  page and empty lists don't flash. If loading fails it stays up with "Try
+  again" - an empty-looking app could be saved over real data.
 - Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
   placeholder text (no labels; `aria-label`s), then two pill-shaped
   (999px radius) buttons stacked - Sign In and an outlined "Sign in with

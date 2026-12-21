@@ -63,6 +63,106 @@ function showToast(html, ms = 4000) {
     toastTimeout = setTimeout(() => toast.classList.add('hidden'), ms);
 }
 
+// Toast with an Undo button: deletes happen right away, iPhone style,
+// instead of asking first. message is plain text. Undo is ignored if a
+// different account has signed in since.
+function showUndoToast(message, onUndo) {
+    const uid = currentUser && currentUser.uid;
+    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">Undo</button>`, 6000);
+    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+        document.getElementById('toast').classList.add('hidden');
+        if (currentUser && currentUser.uid === uid) onUndo();
+    });
+}
+
+// Removes the item with this id from a stored list and offers Undo, which
+// puts it back in its old place in the list as it is by then (so anything
+// logged in between is kept).
+function deleteWithUndo({ get, save, id, message, after }) {
+    const list = get();
+    const index = list.findIndex(x => String(x.id) === String(id));
+    if (index < 0) return;
+    const item = list[index];
+    save(list.filter((_, i) => i !== index));
+    after();
+    showUndoToast(message, () => {
+        const current = [...get()];
+        if (current.some(x => String(x.id) === String(id))) return;
+        current.splice(Math.min(index, current.length), 0, item);
+        save(current);
+        after();
+    });
+}
+
+// ============ DIALOGS (iPhone style) ============
+// In-app versions of alert() / confirm() / prompt(). Two looks, like iOS:
+// a centered alert (a message, or a name field) and an action sheet that
+// slides up from the bottom to confirm something that can't be undone.
+// Promise-based; opened synchronously so iOS shows the keyboard for a
+// name field. Resolves null on Cancel.
+let closeOpenDialog = null;
+function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null }) {
+    if (closeOpenDialog) closeOpenDialog(null);
+    return new Promise(resolve => {
+        const returnFocus = document.activeElement;
+        const el = document.createElement('div');
+        el.className = `ios-dialog ${sheet ? 'ios-sheet' : 'ios-alert'}${input !== null ? ' has-input' : ''}`;
+        const cancelBtn = cancel ? `<button type="button" class="ios-dialog-btn ios-dialog-cancel">${escapeHtml(cancel)}</button>` : '';
+        const actionBtn = `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
+        el.innerHTML = `<form class="ios-dialog-box" role="${sheet ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="ios-dialog-title" novalidate>
+            <div class="ios-dialog-main">
+                <div class="ios-dialog-text"><h3 id="ios-dialog-title">${escapeHtml(title)}</h3>${message ? `<p>${escapeHtml(message)}</p>` : ''}${input !== null ? `<input type="text" maxlength="60" autocomplete="off" aria-labelledby="ios-dialog-title" value="${escapeHtml(input)}">` : ''}</div>
+                ${sheet ? actionBtn : `<div class="ios-dialog-btns">${cancelBtn}${actionBtn}</div>`}
+            </div>
+            ${sheet ? cancelBtn : ''}
+        </form>`;
+        const field = el.querySelector('input');
+        const close = value => {
+            closeOpenDialog = null;
+            el.remove();
+            document.removeEventListener('keydown', onKey, true);
+            if (returnFocus && returnFocus.isConnected && returnFocus.tagName === 'BUTTON') returnFocus.focus({ preventScroll: true });
+            resolve(value);
+        };
+        const onKey = e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+            if (e.key !== 'Tab') return;
+            const stops = [...el.querySelectorAll('input, button')];
+            const at = stops.indexOf(document.activeElement);
+            e.preventDefault();
+            stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+        };
+        el.querySelector('form').addEventListener('submit', e => {
+            e.preventDefault();
+            if (field && !field.value.trim()) { field.focus(); return; }
+            close(field ? field.value.trim() : true);
+        });
+        if (cancel) el.querySelector('.ios-dialog-cancel').addEventListener('click', () => close(null));
+        // Tapping outside closes a sheet but not an alert, as on iOS.
+        if (sheet) el.addEventListener('click', e => { if (e.target === el) close(null); });
+        document.addEventListener('keydown', onKey, true);
+        closeOpenDialog = close;
+        document.body.appendChild(el);
+        if (field) { field.focus(); field.select(); }
+        else el.querySelector(sheet ? '.ios-dialog-cancel' : '.ios-dialog-action').focus({ preventScroll: true });
+    });
+}
+const showAlert = (title, message) => openDialog({ title, message, action: 'OK', cancel: null });
+const askName = (title, value = '', action = 'Save') => openDialog({ title, input: value, action });
+const confirmSheet = (title, message, action, danger = true) => openDialog({ sheet: true, title, message, action, danger });
+
+// A form field that still needs a value: shake it, focus it, say why.
+function flagField(id, message) {
+    const field = document.getElementById(id);
+    showToast(escapeHtml(message));
+    if (!field) return;
+    field.classList.remove('field-shake');
+    void field.offsetWidth; // restart the animation on a second try
+    field.classList.add('field-shake');
+    field.addEventListener('animationend', () => field.classList.remove('field-shake'), { once: true });
+    field.focus();
+}
+
 async function ensureSeeded() {
     const seededRef = userDoc('seeded');
     const snap = await seededRef.get();
@@ -1043,7 +1143,7 @@ function addCategoryFromPrompt(name) {
     if (!trimmed) return;
     const categories = getCategories();
     if (categories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
-        alert('That category already exists.');
+        showAlert('Name already used', 'You already have a category with that name.');
         return;
     }
     categories.push(trimmed);
@@ -1383,9 +1483,9 @@ function renderExerciseListManagerPanel(category) {
 
     panel.innerHTML = `<button type="button" class="small-btn gear-add-btn" id="add-exercise-btn">+ Add Exercise</button>${rowsHtml}<button type="button" class="link-btn sign-out-link" id="sign-out-btn-3">Sign Out</button>`;
 
-    document.getElementById('add-exercise-btn').addEventListener('click', () => {
-        const name = prompt('New exercise name:');
-        if (name && name.trim()) addExercise(category, name.trim());
+    document.getElementById('add-exercise-btn').addEventListener('click', async () => {
+        const name = await askName('New exercise', '', 'Add');
+        if (name) addExercise(category, name);
     });
     panel.querySelectorAll('.rename-ex-btn').forEach(btn => {
         btn.addEventListener('click', () => renameExercise(btn.dataset.id));
@@ -1974,7 +2074,11 @@ function saveHistoryEdit(row) {
     const field = f => row.querySelector(`[data-field="${f}"]`);
     const weightVal = field('weight').value;
     const repsVal = field('reps').value;
-    if (repsVal === '') { alert('Please enter reps.'); return; }
+    if (repsVal === '') {
+        showToast('Enter your reps.');
+        field('reps').focus();
+        return;
+    }
     const logs = getLogs();
     const entry = logs.find(l => l.id === id);
     if (!entry) return;
@@ -2084,10 +2188,21 @@ function initLogHistoryControls() {
     });
 }
 
+// Undo can be tapped after moving to another exercise, so this redraws
+// whichever history is showing now.
+function refreshOpenExerciseHistory() {
+    const exercise = getExercises().find(e => e.id === logCurrentExerciseId);
+    if (!exercise) return;
+    if (exercise.category === getCardioCategory()) renderCardioHistory(exercise.id);
+    else renderLogHistory(exercise.id);
+}
+
 function deleteLogEntry(id) {
-    if (!confirm('Delete this set?')) return;
-    saveLogs(getLogs().filter(l => l.id !== id));
-    renderLogHistory(logCurrentExerciseId);
+    editingLogId = null;
+    deleteWithUndo({
+        get: getLogs, save: saveLogs, id, message: 'Set deleted',
+        after: refreshOpenExerciseHistory,
+    });
 }
 
 // The set number auto-advances, so it's shown as plain text ("Set 3");
@@ -2270,10 +2385,9 @@ function initLogTab() {
         const setVal = document.getElementById('log-set-number').value;
         const comment = document.getElementById('log-comment').value.trim();
 
-        if (!date) { alert('Please choose a date.'); return; }
+        if (!date) { showToast('Choose a date first.'); return; }
         if (repsVal === '') {
-            alert(logSetFailed ? 'Enter how many reps you got (0 is fine).' : 'Please enter reps.');
-            document.getElementById('log-reps').focus();
+            flagField('log-reps', logSetFailed ? 'Enter how many reps you got (0 is fine).' : 'Enter your reps.');
             return;
         }
 
@@ -2394,9 +2508,10 @@ function renderCardioHistory(exerciseId) {
     container.innerHTML = html;
     container.querySelectorAll('.danger-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (!confirm('Delete this entry?')) return;
-            saveLogs(getLogs().filter(l => l.id !== parseInt(btn.dataset.id, 10)));
-            renderCardioHistory(exerciseId);
+            deleteWithUndo({
+                get: getLogs, save: saveLogs, id: btn.dataset.id, message: 'Entry deleted',
+                after: refreshOpenExerciseHistory,
+            });
         });
     });
 }
@@ -2411,7 +2526,7 @@ function initCardioForm() {
         const distanceVal = document.getElementById('cardio-distance').value;
         const commentVal = document.getElementById('cardio-comment').value.trim();
 
-        if (!date) { alert('Please choose a date.'); return; }
+        if (!date) { showToast('Choose a date first.'); return; }
 
         const segments = [];
         document.querySelectorAll('#cardio-segments-list .segment-row').forEach(row => {
@@ -2461,7 +2576,7 @@ function renderLogPlanPickerList() {
 function startSessionFromPlan(planId, program) {
     const plan = getPlans().find(p => p.id === planId);
     if (!plan || plan.exerciseIds.length === 0) {
-        alert('This plan has no exercises in it.');
+        showAlert('No exercises yet', 'Edit this plan and add an exercise before starting it.');
         return;
     }
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
@@ -3241,13 +3356,18 @@ function onSessionPickerPick(exerciseId) {
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
 }
 
-function removeCurrentFromSession() {
+async function removeCurrentFromSession() {
+    const session = activeSession;
+    const index = session.currentIndex;
     if (activeSession.exerciseIds.length <= 1) {
-        if (!confirm('This is the last exercise in the session. Removing it will end the planned workout. Continue?')) return;
+        const ok = await confirmSheet('End this workout?', 'This is its only exercise, so removing it ends the workout. Sets you logged stay saved.', 'Remove and End Workout');
+        if (!ok || activeSession !== session) return;
         exitSessionMode();
         return;
     }
-    if (!confirm('Remove this exercise from the current session? (The saved plan itself is not changed.)')) return;
+    const name = (getExercises().find(e => e.id === session.exerciseIds[index]) || {}).name || 'this exercise';
+    const ok = await confirmSheet(`Remove ${name}?`, "It's only removed from today's workout. Your saved plan stays the same.", 'Remove Exercise');
+    if (!ok || activeSession !== session || session.currentIndex !== index) return;
     activeSession.exerciseIds.splice(activeSession.currentIndex, 1);
     activeSession.completed.splice(activeSession.currentIndex, 1);
     if (activeSession.completedAt) activeSession.completedAt.splice(activeSession.currentIndex, 1);
@@ -3264,8 +3384,8 @@ function initSessionControls() {
         btn.addEventListener('click', () => showWorkoutPane(btn.dataset.pane));
     });
 
-    document.getElementById('log-session-exit').addEventListener('click', () => {
-        if (confirm('Exit this planned workout? Anything already logged stays saved.')) exitSessionMode();
+    document.getElementById('log-session-exit').addEventListener('click', async () => {
+        if (await confirmSheet('Exit this workout?', 'Sets you logged stay saved.', 'Exit Workout')) exitSessionMode();
     });
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
@@ -3418,9 +3538,10 @@ function wirePlanListActions(container) {
     });
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (!confirm('Delete this plan? (Your logged history is not affected.)')) return;
-            savePlans(getPlans().filter(p => p.id !== btn.dataset.delete));
-            renderPlanList();
+            deleteWithUndo({
+                get: getPlans, save: savePlans, id: btn.dataset.delete, message: 'Plan deleted',
+                after: renderPlanList,
+            });
         });
     });
 }
@@ -3978,8 +4099,8 @@ function renderCategoryManager() {
         </div>`;
     }).join('');
 
-    document.getElementById('add-category-btn').addEventListener('click', () => {
-        addCategoryFromPrompt(prompt('New category name:'));
+    document.getElementById('add-category-btn').addEventListener('click', async () => {
+        addCategoryFromPrompt(await askName('New category', '', 'Add'));
     });
     container.querySelectorAll('.rename-cat-btn').forEach(btn => {
         btn.addEventListener('click', () => renameCategory(btn.dataset.cat));
@@ -3993,7 +4114,7 @@ function addExercise(category, name) {
     if (!name) return;
     const exercises = getExercises();
     if (exercises.some(e => e.category === category && e.name.toLowerCase() === name.toLowerCase())) {
-        alert('That exercise already exists in this category.');
+        showAlert('Name already used', 'This category already has an exercise with that name.');
         return;
     }
     exercises.push({ id: uniqueExerciseId(category, name), name, category });
@@ -4002,34 +4123,55 @@ function addExercise(category, name) {
     refreshCategoryDependents();
 }
 
-function deleteExercise(id) {
-    const exercises = getExercises();
-    const exercise = exercises.find(e => e.id === id);
+async function deleteExercise(id) {
+    const exercise = getExercises().find(e => e.id === id);
     if (!exercise) return;
     const logCount = getLogs().filter(l => l.exerciseId === id).length;
-    const msg = logCount > 0
-        ? `Delete "${exercise.name}"? This will also delete its ${logCount} logged set(s).`
-        : `Delete "${exercise.name}"?`;
-    if (!confirm(msg)) return;
+    // Its history goes too, so this one asks first.
+    if (logCount > 0) {
+        const sets = `${logCount} logged ${logCount === 1 ? 'set' : 'sets'}`;
+        if (!await confirmSheet(`Delete ${exercise.name}?`, `This also deletes its ${sets}. You can't undo this.`, 'Delete Exercise')) return;
+    }
 
-    saveExercises(exercises.filter(e => e.id !== id));
-    saveLogs(getLogs().filter(l => l.exerciseId !== id));
+    // Read again: a sync may have landed while the sheet was open.
+    const index = getExercises().findIndex(e => e.id === id);
+    if (index < 0) return;
+    const plansWithIt = getPlans().filter(p => p.exerciseIds.includes(id));
+    saveExercises(getExercises().filter(e => e.id !== id));
+    if (logCount > 0) saveLogs(getLogs().filter(l => l.exerciseId !== id));
     savePlans(getPlans().map(p => ({ ...p, exerciseIds: p.exerciseIds.filter(exId => exId !== id) })));
     renderCategoryManager();
     refreshCategoryDependents();
+    if (logCount > 0) return;
+
+    showUndoToast(`${exercise.name} deleted`, () => {
+        const current = [...getExercises()];
+        if (current.some(e => e.id === id)) return;
+        current.splice(Math.min(index, current.length), 0, exercise);
+        saveExercises(current);
+        savePlans(getPlans().map(p => {
+            const old = plansWithIt.find(o => o.id === p.id);
+            if (!old || p.exerciseIds.includes(id)) return p;
+            const exerciseIds = [...p.exerciseIds];
+            exerciseIds.splice(old.exerciseIds.indexOf(id), 0, id);
+            return { ...p, exerciseIds };
+        }));
+        renderCategoryManager();
+        refreshCategoryDependents();
+    });
 }
 
-function renameExercise(id) {
+async function renameExercise(id) {
+    const before = getExercises().find(e => e.id === id);
+    if (!before) return;
+
+    const trimmed = await askName('Rename exercise', before.name);
     const exercises = getExercises();
     const exercise = exercises.find(e => e.id === id);
-    if (!exercise) return;
-
-    const newName = prompt('Rename exercise:', exercise.name);
-    if (!newName || !newName.trim() || newName.trim() === exercise.name) return;
-    const trimmed = newName.trim();
+    if (!trimmed || !exercise || trimmed === exercise.name) return;
 
     if (exercises.some(e => e.category === exercise.category && e.id !== id && e.name.toLowerCase() === trimmed.toLowerCase())) {
-        alert('That name is already used in this category.');
+        showAlert('Name already used', 'This category already has an exercise with that name.');
         return;
     }
 
@@ -4046,7 +4188,7 @@ function moveExercise(id, newCategory) {
     if (!exercise) return;
 
     if (exercises.some(e => e.category === newCategory && e.id !== id && e.name.toLowerCase() === exercise.name.toLowerCase())) {
-        alert(`"${exercise.name}" already exists in ${newCategory}.`);
+        showAlert('Already there', `${newCategory} already has an exercise named ${exercise.name}.`);
         return;
     }
 
@@ -4057,13 +4199,13 @@ function moveExercise(id, newCategory) {
     refreshCategoryDependents();
 }
 
-function renameCategory(oldName) {
-    const newName = prompt('Rename category:', oldName);
-    if (!newName || !newName.trim() || newName.trim() === oldName) return;
-    const trimmed = newName.trim();
+async function renameCategory(oldName) {
+    const trimmed = await askName('Rename category', oldName);
+    if (!trimmed || trimmed === oldName) return;
     const categories = getCategories();
-    if (categories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
-        alert('A category with that name already exists.');
+    if (!categories.includes(oldName)) return;
+    if (categories.some(c => c !== oldName && c.toLowerCase() === trimmed.toLowerCase())) {
+        showAlert('Name already used', 'You already have a category with that name.');
         return;
     }
 
@@ -4078,13 +4220,22 @@ function renameCategory(oldName) {
 function deleteCategory(cat) {
     const hasExercises = getExercises().some(e => e.category === cat);
     if (hasExercises) {
-        alert('This category still has exercises in it. Delete those first (or move them) before deleting the category.');
+        showAlert(`${cat} isn't empty`, 'Move or delete its exercises first, then delete the category.');
         return;
     }
-    if (!confirm(`Delete category "${cat}"?`)) return;
+    const index = getCategories().indexOf(cat);
+    if (index < 0) return;
     saveCategories(getCategories().filter(c => c !== cat));
     renderCategoryManager();
     refreshCategoryDependents();
+    showUndoToast(`${cat} deleted`, () => {
+        const current = [...getCategories()];
+        if (current.some(c => c.toLowerCase() === cat.toLowerCase())) return;
+        current.splice(Math.min(index, current.length), 0, cat);
+        saveCategories(current);
+        renderCategoryManager();
+        refreshCategoryDependents();
+    });
 }
 
 function refreshCategoryDependents() {
@@ -4491,11 +4642,14 @@ function renderNutritionChart() {
             const btn = e.target.closest('.tooltip-delete-btn');
             if (!btn) return;
             e.stopPropagation();
-            if (!confirm('Delete this entry?')) return;
-            saveNutrition(getNutrition().filter(x => String(x.id) !== btn.dataset.id));
             tooltipEl.classList.remove('visible');
-            renderNutritionChart();
-            renderNutritionToday();
+            deleteWithUndo({
+                get: getNutrition, save: saveNutrition, id: btn.dataset.id, message: 'Entry deleted',
+                after: () => {
+                    if (isBodyHistoryVisible()) renderNutritionChart();
+                    renderNutritionToday();
+                },
+            });
         },
     });
 }
@@ -4655,7 +4809,8 @@ function initBodyTab() {
         e.preventDefault();
         const date = document.getElementById('bw-date').value;
         const weightVal = document.getElementById('bw-weight').value;
-        if (!date || !weightVal) { alert('Please choose a date and enter a weight.'); return; }
+        if (!date) { showToast('Choose a date first.'); return; }
+        if (!weightVal) { flagField('bw-weight', 'Enter your weight.'); return; }
 
         const entries = getBodyweight();
         entries.push({ id: Date.now(), date, weight: parseFloat(weightVal), comment: null });
@@ -4673,7 +4828,8 @@ function initBodyTab() {
         const fatVal = document.getElementById('nutrition-fat').value;
         const carbsVal = document.getElementById('nutrition-carbs').value;
         if (!date || (!caloriesVal && !proteinVal && !fatVal && !carbsVal)) {
-            alert('Please choose a date and enter at least one of calories, protein, fat, or carbs.');
+            if (!date) showToast('Choose a date first.');
+            else flagField('nutrition-calories', 'Enter calories or at least one macro.');
             return;
         }
         const meal = document.querySelector('#nutrition-meal-picker .bg-option.selected').dataset.meal || null;
@@ -4818,9 +4974,10 @@ function renderReviewGrid() {
         </table>`;
     container.querySelectorAll('.danger-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (!confirm('Delete this review?')) return;
-            saveReviews(getReviews().filter(r => r.id != btn.dataset.id));
-            refreshReviewView();
+            deleteWithUndo({
+                get: getReviews, save: saveReviews, id: btn.dataset.id, message: 'Review deleted',
+                after: refreshReviewView,
+            });
         });
     });
 }
@@ -4900,10 +5057,9 @@ function saveQuestionsAndRefresh() {
     refreshReviewView();
 }
 
-function addQuestion() {
-    const label = prompt('New question:');
-    if (!label || !label.trim()) return;
-    const trimmed = label.trim();
+async function addQuestion() {
+    const trimmed = await askName('New question', '', 'Add');
+    if (!trimmed) return;
     const questions = getReviewQuestions();
     let id = slugify(trimmed) || `question-${Date.now()}`;
     if (questions.some(q => q.id === id)) id = `${id}-${Date.now()}`;
@@ -4911,19 +5067,20 @@ function addQuestion() {
     saveQuestionsAndRefresh();
 }
 
-function renameQuestion(qid) {
+async function renameQuestion(qid) {
+    const before = findQuestion(qid);
+    if (!before) return;
+    const label = await askName('Rename question', before.label);
     const q = findQuestion(qid);
-    if (!q) return;
-    const label = prompt('Rename question:', q.label);
-    if (!label || !label.trim()) return;
-    q.label = label.trim();
+    if (!label || !q) return;
+    q.label = label;
     saveQuestionsAndRefresh();
 }
 
-function deleteQuestion(qid) {
+async function deleteQuestion(qid) {
     const q = findQuestion(qid);
     if (!q) return;
-    if (!confirm(`Delete "${q.label}"? Past reviews keep their saved answer, but you won't be asked this going forward.`)) return;
+    if (!await confirmSheet(`Delete "${q.label}"?`, "Past reviews keep their answers, but you won't be asked this again.", 'Delete Question')) return;
     saveReviewQuestions(getReviewQuestions().filter(x => x.id !== qid));
     renderQuestionsManager();
     renderReviewFormFields();
@@ -4935,30 +5092,35 @@ function addOption(qid, name) {
     const q = findQuestion(qid);
     if (!q) return;
     if (q.options.some(o => o.toLowerCase() === name.toLowerCase())) {
-        alert('That option already exists for this question.');
+        showAlert('Name already used', 'This question already has that option.');
         return;
     }
     q.options.push(name);
     saveQuestionsAndRefresh();
 }
 
-function renameOption(qid, idx) {
+async function renameOption(qid, idx) {
+    const before = findQuestion(qid);
+    if (!before) return;
+    const oldName = before.options[idx];
+    const name = await askName('Rename option', oldName);
     const q = findQuestion(qid);
-    if (!q) return;
-    const name = prompt('Rename option:', q.options[idx]);
-    if (!name || !name.trim()) return;
-    q.options[idx] = name.trim();
+    if (!name || !q || q.options[idx] !== oldName) return;
+    q.options[idx] = name;
     saveQuestionsAndRefresh();
 }
 
-function deleteOption(qid, idx) {
-    const q = findQuestion(qid);
+async function deleteOption(qid, idx) {
+    let q = findQuestion(qid);
     if (!q) return;
     if (q.options.length <= 1) {
-        alert('A question needs at least one option. Delete the whole question instead if you no longer need it.');
+        showAlert('Last option', 'A question needs at least one option. You can delete the whole question instead.');
         return;
     }
-    if (!confirm(`Delete "${q.options[idx]}"?`)) return;
+    const name = q.options[idx];
+    if (!await confirmSheet(`Delete "${name}"?`, '', 'Delete Option')) return;
+    q = findQuestion(qid);
+    if (!q || q.options[idx] !== name) return;
     q.options.splice(idx, 1);
     saveQuestionsAndRefresh();
 }
@@ -5002,7 +5164,7 @@ function initReviewTab() {
     initReviewGearHint();
     resetReviewForm();
 
-    document.getElementById('review-form').addEventListener('submit', e => {
+    document.getElementById('review-form').addEventListener('submit', async e => {
         e.preventDefault();
         const date = document.getElementById('review-date').value;
         const note = document.getElementById('review-note').value.trim();
@@ -5016,13 +5178,14 @@ function initReviewTab() {
         });
 
         if (!date || !allAnswered) {
-            alert('Please answer every question before saving.');
+            showToast('Answer every question first.');
             return;
         }
 
+        if (getReviews().some(r => r.date === date)
+            && !await confirmSheet('Replace this review?', 'You already saved one for this day.', 'Replace')) return;
         const reviews = getReviews();
         const existingIdx = reviews.findIndex(r => r.date === date);
-        if (existingIdx >= 0 && !confirm('You already saved a review for this day. Overwrite it?')) return;
 
         const entry = {
             id: existingIdx >= 0 ? reviews[existingIdx].id : Date.now(),
@@ -5047,7 +5210,20 @@ function initReviewTab() {
 
 // ============ AUTH ============
 
+// The koala screen (#boot-screen in index.html) covers everything until we
+// know who's signed in and their data has loaded, so the sign-in page and
+// empty lists never flash by. If loading fails it stays up with a Try again
+// button: an app that looks empty could be saved over the real data.
+let bootSettled = false;
+function setBootScreen(show, failed = false) {
+    document.getElementById('boot-screen').classList.toggle('hidden', !show);
+    document.getElementById('boot-error').classList.toggle('hidden', !failed);
+}
+setTimeout(() => { if (!bootSettled) setBootScreen(true, true); }, 15000);
+document.getElementById('boot-retry').addEventListener('click', () => location.reload());
+
 function showAuthScreen() {
+    setBootScreen(false);
     document.getElementById('auth-screen').classList.remove('hidden');
     document.getElementById('app-shell').classList.add('hidden');
 }
@@ -6401,11 +6577,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // A different account starts the setup wizard fresh.
         setupSkipped = false;
         setupWizardShown = false;
+        bootSettled = true;
         if (user) {
             currentUser = user;
+            setBootScreen(true);
             showApp(user);
-            await ensureSeeded();
-            await initialLoadAndSync();
+            try {
+                await ensureSeeded();
+                await initialLoadAndSync();
+                if (currentUser === user) setBootScreen(false);
+            } catch (err) {
+                console.error('Failed to load data:', err);
+                if (currentUser === user) setBootScreen(true, true);
+            }
         } else {
             currentUser = null;
             showAuthScreen();

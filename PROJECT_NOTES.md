@@ -103,8 +103,14 @@ corner timer and Next up.
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
   an attendance dot grid and a "N missed. Life happens." line. Calendar
   shading of program days: not wanted
+- Less "vibe-coded" (Dec 21): checked the app against designers' tips. Built:
+  koala opening screen instead of a sign-in flash, iPhone-style alerts /
+  action sheets / Undo toasts instead of browser pop-ups, one font on every
+  button. Not done: settling on 2-3 button shapes and corner sizes (mock up
+  first), and a preview image + description for shared links
 
 ## Design direction
+- Prompts and deletes work the way most iPhone apps do
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
   presets, % of Max, Effort, Filter/Plot, edit-set Warmup/Working/Max,
