@@ -4383,3 +4383,189 @@ label.data-row {
 #log-history-metrics {
     margin-top: 6px;
 }
+
+/* Exercise history, one row per weight (Dec 2026): each day is a date
+   line with "N sets · e1RM" at the right, then its sets grouped by weight
+   in light grey ("205 × 5, 5"). Tapping the date opens that day's sets one
+   per row with the edit pencil; "Done" (same spot) closes it. Days are
+   split by a hairline; sets within a day have none. */
+.history-day {
+    padding: 10px 0 11px;
+    border-bottom: 1px solid var(--border);
+}
+.history-day-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 2px 0;
+    margin: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    color: var(--text);
+}
+.history-day-date {
+    font-weight: 600;
+    font-size: 15px;
+}
+.history-day-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.history-day.open .history-day-sub {
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+}
+.history-wrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.history-w {
+    min-width: 2.3em;
+    text-align: right;
+}
+.history-wrow .pr-badge {
+    margin-left: 2px;
+}
+.history-wrow .effort-badge,
+.history-wrow .failed-badge {
+    margin-left: 2px;
+}
+.history-day.open .history-set:last-child {
+    border-bottom: none;
+}
+
+/* Chart change line ("▲ 19 lb since Oct 12") above the Est. 1RM /
+   Heaviest charts, and the Weight chart's trend-weight headline. */
+.chart-change {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 4px 0 2px;
+    font-variant-numeric: tabular-nums;
+}
+.chart-change b {
+    font-weight: 600;
+    color: var(--rep-up, #2f8f5b);
+}
+.chart-change-arrow {
+    color: var(--rep-up, #2f8f5b);
+    font-size: 12px;
+    margin-right: 3px;
+}
+.chart-headline {
+    margin: 2px 0 4px;
+}
+.chart-headline-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.chart-headline-value {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+.chart-headline-value small {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-left: 3px;
+}
+
+/* Planned workout times: "Started 5:42 PM · 29 min" under the plan name,
+   and each checked-off exercise's minutes at the right of its row - a
+   navy pill for a few seconds right after the check-off, then grey text. */
+.session-started {
+    font-size: 13px;
+    color: var(--muted);
+    margin: -4px 0 8px;
+    font-variant-numeric: tabular-nums;
+}
+.session-ex-time {
+    margin-left: auto;
+    margin-right: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    border-radius: 999px;
+    padding: 4px 0;
+    transition: background-color .4s ease, color .4s ease, padding .4s ease;
+}
+.session-ex-time.flash {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+    padding: 4px 10px;
+    box-shadow: 0 2px 8px rgba(30, 58, 100, .3);
+}
+.session-ex-time small {
+    font-weight: 400;
+    font-size: 12px;
+    opacity: .8;
+}
+
+/* Today's targets as full-width rows with a goal tick (Dec 2026,
+   nutritionGoalBarHtml()): "Protein   12g over · 182 / 170g". Replaces
+   the Protein / Fat / Carbs side-by-side row. */
+#nutrition-today-bars {
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+#nutrition-today-bars .nutrition-goal-row:not([data-key="calorieTarget"]) .nutrition-goal-label {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+}
+.nutrition-goal-label > span:first-child {
+    font-size: 15px;
+    font-weight: 600;
+}
+#nutrition-today-bars .nutrition-goal-label > .nutrition-goal-numbers,
+#nutrition-today-bars .nutrition-goal-row:not([data-key="calorieTarget"]) .nutrition-goal-label > .nutrition-goal-numbers {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+.nutrition-goal-numbers b {
+    color: var(--text);
+    font-weight: 600;
+}
+.nutrition-goal-track {
+    position: relative;
+    overflow: visible;
+}
+.nutrition-goal-extra {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    background: var(--accent-dark);
+    opacity: .45;
+    border-radius: 0 4px 4px 0;
+}
+.nutrition-goal-tick {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text);
+    border-radius: 1px;
+}
