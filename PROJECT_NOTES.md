@@ -47,8 +47,7 @@ Review tab hidden.
 - Square chips for annotations/labels: set-log Attributes (Set, date, Note,
   Failed), history tags
 - Navy main color; hand-drawn icon style (black outline, red fill);
-  winter/Christmas theme with the original light header for now; it comes
-  down after the holidays and a spring theme is next
+  winter/Christmas theme with the original light header (keep it)
 - Prefers mockups to compare before building; keep things simple and
   uncluttered; dislikes "or" dividers and extra labels
 - Mascot redesign was tried and dropped for now
@@ -60,12 +59,14 @@ Review tab hidden.
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)
-- Take down the Christmas theme after the holidays; spring theme is next
-- App Store launch (Dec 21 plan, "Koala Mode App Store launch plan" doc):
-  wrap with Capacitor 8 (files bundled, not the Pages URL), custom HealthKit
-  plugin (bodyweight read/write, workout + nutrition write), add Delete
-  account and Sign in with Apple, privacy.html + support.html, TestFlight,
-  then submit. Needs Joseph's Mac/Xcode 26 and Apple accounts. Not started
+- Retire the Christmas theme after the holidays (no date set); a spring
+  theme comes next (keep navy, grey round pills and the hand-drawn icons)
+- App Store launch (Dec 21 plan, "Koala Mode App Store launch plan" doc,
+  https://claude.ai/artifact/22Cd1BiGdfQB2q1WJwMBQD): wrap with Capacitor 8
+  (files bundled, not the Pages URL), custom HealthKit plugin (bodyweight
+  read/write, workout + nutrition write), add Delete account and Sign in
+  with Apple, privacy.html + support.html, TestFlight, then submit. Needs
+  Joseph's Mac/Xcode 26 and Apple accounts. Not started
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same
