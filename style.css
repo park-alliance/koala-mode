@@ -4408,3 +4408,96 @@ label.data-row {
 #log-history-metrics {
     margin-top: 6px;
 }
+
+/* ---- Tools > Data: Account (who's signed in, privacy/support, Sign Out,
+   Delete account) ---- */
+.account-section {
+    margin-top: 28px;
+}
+
+.account-who {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 2px 6px;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.account-section a.log-list-row {
+    text-decoration: none;
+}
+
+.account-section .account-delete-row {
+    color: var(--danger);
+}
+
+.account-delete-panel {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--danger-tint);
+}
+
+.account-delete-title {
+    margin: 0 0 6px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.account-delete-note {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--text);
+}
+
+.account-delete-password {
+    width: 100%;
+    margin-bottom: 10px;
+    font-size: 16px;
+}
+
+.account-delete-error {
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: var(--danger);
+}
+
+.account-delete-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 18px;
+}
+
+.account-delete-confirm {
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 18px;
+    background: var(--danger);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.account-delete-confirm:disabled {
+    opacity: 0.6;
+}
+
+/* Sign in with Apple: Apple's own black button style, a pill like the others. */
+#apple-signin-btn {
+    background: #000;
+    color: #fff;
+    border-color: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin-top: 10px;
+}
+
+#apple-signin-btn .apple-logo {
+    flex-shrink: 0;
+    margin-top: -2px;
+}
