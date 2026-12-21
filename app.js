@@ -2008,16 +2008,11 @@ function computeWorkoutSummary(session) {
         const prIds = isCardio ? new Set() : computeExercisePRIds(id);
         return { id, ex, sets, isCardio, prs: sets.filter(l => prIds.has(l.id)) };
     });
+    // No "lb lifted" volume stat - it was tried and dropped.
     const lifts = logs.filter(l => l.reps != null);
-    // Volume counts what you actually lifted: warmups are left out, like
-    // every other stat in the app (countsTowardStats() also drops failed
-    // sets, but their reps were still lifted, so they count here).
-    const volume = lifts.reduce((sum, l) =>
-        sum + (l.weight != null && setEffort(l) !== 'warmup' ? l.weight * l.reps : 0), 0);
     return {
         duration: session.startedAt ? formatWorkoutDuration(Date.now() - session.startedAt) : null,
         setCount: lifts.length,
-        volume,
         exercises,
         prs: exercises.flatMap(e => e.prs),
     };
@@ -2032,7 +2027,6 @@ function renderWorkoutSummary(session) {
     html += `<div class="summary-stats">`
         + (s.duration ? stat(s.duration, 'time') : '')
         + stat(s.setCount, s.setCount === 1 ? 'set' : 'sets')
-        + (s.volume > 0 ? stat(Math.round(s.volume).toLocaleString('en-US'), 'lb lifted') : '')
         + stat(s.prs.length, s.prs.length === 1 ? 'PR' : 'PRs')
         + `</div>`;
     if (s.prs.length) {

@@ -329,7 +329,7 @@ filters and options.
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /
   `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
-  then time, sets, lb lifted (weight x reps, warmups left out) and PR count,
+  then time, sets and PR count (an "lb lifted" volume stat was tried and dropped),
   a trophy row per exercise that hit a PR, and each exercise's sets in the
   calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
   goes back to the plan list. `activeSession` now carries optional
