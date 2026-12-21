@@ -61,16 +61,14 @@
             </div>
 
             <div id="plan-editor" class="hidden">
-                <button class="back-btn" id="plan-editor-back">&larr; Plans</button>
-                <div class="form-row">
-                    <label>Plan name
-                        <input type="text" id="plan-name-input" placeholder="e.g. Push Day">
-                    </label>
+                <div class="plan-editor-header">
+                    <button type="button" class="back-btn plan-editor-back" id="plan-editor-back" title="Back to plans" aria-label="Back to plans">&larr;</button>
+                    <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Plan name" aria-label="Plan name" autocomplete="off">
+                    <button type="button" class="primary-btn plan-editor-save" id="plan-save-btn">Save</button>
                 </div>
-                <h3>Exercises in this plan</h3>
+                <div class="plan-editor-section">Exercises</div>
                 <div id="plan-editor-exercise-list"></div>
-                <button type="button" class="primary-btn" id="plan-save-btn">Save Plan</button>
-                <h3>Add exercise</h3>
+                <div class="plan-editor-section">Add exercise</div>
                 <div id="plan-editor-picker"></div>
             </div>
 

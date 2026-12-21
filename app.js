@@ -2757,8 +2757,9 @@ function setEditorTargetUnit(exerciseId, unit) {
     t.unit = unit;
 }
 
-// "Add warmups": a 50 / 70 / 85% ramp (x8 / x5 / x2) up to the first
-// working set's weight, inserted before the working sets.
+// "Add warmup": one warmup set at 60% of the first working set's weight,
+// x 8, inserted before the working sets (replacing any existing warmups).
+// A 3-set 50/70/85% ramp came first and was too many.
 function addEditorWarmups(exerciseId) {
     const t = editorTarget(exerciseId);
     const firstWork = t.sets.find(s => !s.warmup && s.weight != null);
@@ -2771,12 +2772,12 @@ function addEditorWarmups(exerciseId) {
         showToast('Set a working weight first');
         return;
     }
-    const ramp = [[0.5, 8], [0.7, 5], [0.85, 2]].map(([f, reps]) => ({
-        weight: t.unit === 'pct' ? Math.round(base * f) : roundToPlate(base * f),
-        reps,
+    const warm = {
+        weight: t.unit === 'pct' ? Math.round(base * 0.6) : roundToPlate(base * 0.6),
+        reps: 8,
         warmup: true,
-    }));
-    t.sets = [...ramp, ...t.sets.filter(s => !s.warmup)];
+    };
+    t.sets = [warm, ...t.sets.filter(s => !s.warmup)];
 }
 
 function planEditorSetRowsHtml(exerciseId, t) {
@@ -2787,8 +2788,8 @@ function planEditorSetRowsHtml(exerciseId, t) {
         const lb = pct ? resolvePlannedWeight(t, s, exerciseId) : null;
         return `
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
-            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="${pct ? '%' : 'lb'}">
-            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="reps">
+            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="-">
+            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="-">
             ${pct ? `<span class="plan-set-lb">${lb != null ? `${lb} lb` : ''}</span>` : ''}
             <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>`;
     }).join('');
@@ -2826,13 +2827,13 @@ function renderPlanEditorExerciseList() {
                 <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
                 <span class="plan-unit-chips">
                     <button type="button" class="bg-option${tt.unit !== 'pct' ? ' selected' : ''}" data-unit="lb">lb</button>
-                    <button type="button" class="bg-option${tt.unit === 'pct' ? ' selected' : ''}" data-unit="pct">% of Max</button>
+                    <button type="button" class="bg-option${tt.unit === 'pct' ? ' selected' : ''}" data-unit="pct">% Max</button>
                 </span>
             </div>
             ${planEditorSetRowsHtml(id, tt)}
             <div class="plan-editor-open-links">
                 <button type="button" class="link-btn" data-add-set="1">+ Set</button>
-                <button type="button" class="link-btn" data-warmups="1">Add warmups</button>
+                <button type="button" class="link-btn" data-warmups="1">Add warmup</button>
                 <span class="plan-editor-open-move">
                     <button type="button" class="icon-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON_ARROW_UP}</button>
                     <button type="button" class="icon-btn" data-down="${idx}" ${idx === last ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON_ARROW_DOWN}</button>
@@ -2980,8 +2981,12 @@ function initPlanTab() {
 
     document.getElementById('plan-save-btn').addEventListener('click', () => {
         const name = document.getElementById('plan-name-input').value.trim();
-        if (!name) { alert('Please name this plan.'); return; }
-        if (planEditorExerciseIds.length === 0) { alert('Add at least one exercise.'); return; }
+        if (!name) {
+            showToast('Name this plan first');
+            document.getElementById('plan-name-input').focus();
+            return;
+        }
+        if (planEditorExerciseIds.length === 0) { showToast('Add at least one exercise'); return; }
 
         const plans = getPlans();
         const idx = plans.findIndex(p => p.id === planEditorId);
