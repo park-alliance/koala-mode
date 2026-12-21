@@ -2038,12 +2038,17 @@ function initLogFailedToggle() {
     // needed when five don't fit (narrow phones).
     const logActions = document.querySelector('.log-actions');
     const CHIP_GAP = 5;
+    const EFFORT_CHIP_MIN = 68; // px, fits "Working" / "Warmup" comfortably
     const syncEffortRowWidth = () => {
         const a = attrChips.getBoundingClientRect();
         if (a.width <= 0) return;
-        document.querySelector('.log-effort-items').style.width = `${a.width}px`;
         const avail = logActions.getBoundingClientRect().right - a.left;
-        const chipW = Math.min((a.width - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        // In a planned workout the date chip is hidden, so the Attributes
+        // row gets narrow - never let that squeeze the Effort chips below
+        // what "Working" needs (it used to cut "Warmup" to "Warmu").
+        const effortW = Math.min(Math.max(a.width, 3 * EFFORT_CHIP_MIN + 2 * CHIP_GAP), avail);
+        document.querySelector('.log-effort-items').style.width = `${effortW}px`;
+        const chipW = Math.min((effortW - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
         const pct = document.querySelector('.log-actions .log-percent-items');
         if (pct) pct.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
     };
