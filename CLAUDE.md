@@ -123,7 +123,7 @@ the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Timer / Data, Plates hidden (`#tools-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Data, Plates and Timer hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
@@ -609,8 +609,25 @@ filters and options.
   only while `.xmas-deco` is in the page, so the seasonal header controls
   them. Option B of 3 mockups (project files, previews/share-image);
   a white card and a set-dots card weren't picked. Nothing is stored.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
-  hidden, see below; `#tool-timer`): one big centered clock inside a
+- Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
+  `initCornerTimer()`): tiny 22px grey chips at the right end of the
+  active tab's sub-tab row (one element, moved by `moveCornerTimer()` in
+  `switchTab()`), so the timer is on every tab. Idle: clock + default rest
+  ("2:00") and a play chip. Tap the time for - / + chips (15s; while idle
+  they change the default itself, so it sticks; while running/paused they
+  nudge the countdown; they fold away after 5 quiet seconds); paused
+  mid-count adds a reset chip. Running: the time chip goes navy with a
+  thin bar draining along its bottom, play becomes pause. At 0:00 it turns
+  berry for 3s with the beeps, then back to idle; the "Rest is up" toast
+  only shows when the chips are scrolled out of view. Long-press the time
+  (not running) for the scroll-wheel picker (its overlay now lives after
+  `</main>`, outside the tabs). Never auto-starts after Log Set, by choice
+  - Joseph wants it tap-to-start. Same timer state as below. Mockup:
+  project files, previews/timer-corner. A floating pill above the tab bar,
+  a clock chip in the Attributes row and a "Rest 2:00" prompt after Log
+  Set were discussed and not picked.
+- The old Tools > Timer page (hidden now: `.hidden` on its `#tools-subtabs`
+  button, code untouched, still driven by the same state) (`#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
   red at 0:00), with -15s / Start-Pause / reset / +15s under it
   (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00

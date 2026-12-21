@@ -437,7 +437,7 @@
             <div class="view-toggle subtabs" id="tools-subtabs">
                 <button type="button" class="bg-option selected" data-tool="onerm">1RM</button>
                 <button type="button" class="bg-option hidden" data-tool="plates">Plates</button>
-                <button type="button" class="bg-option" data-tool="timer">Timer</button>
+                <button type="button" class="bg-option hidden" data-tool="timer">Timer</button>
                 <button type="button" class="bg-option" data-tool="data">Data</button>
             </div>
 
@@ -504,23 +504,6 @@
                 <div id="account-section" class="account-section"></div>
             </div>
 
-            <div id="rest-timer-picker-overlay" class="modal-overlay hidden">
-                <div class="modal-card">
-                    <h3>Set Rest Timer</h3>
-                    <div class="wheel-picker-row">
-                        <div class="wheel-picker-highlight"></div>
-                        <div class="wheel-picker" id="rest-timer-minutes-wheel"></div>
-                        <div class="wheel-picker-unit">min</div>
-                        <div class="wheel-picker" id="rest-timer-seconds-wheel"></div>
-                        <div class="wheel-picker-unit">sec</div>
-                    </div>
-                    <div class="modal-actions">
-                        <button type="button" class="link-btn" id="rest-timer-picker-cancel">Cancel</button>
-                        <button type="button" class="primary-btn" id="rest-timer-picker-done">Done</button>
-                    </div>
-                </div>
-            </div>
-
             <div id="tool-plates" class="hidden">
                 <div class="plates-top-row">
                     <div class="plates-total">
@@ -560,6 +543,24 @@
             <div class="cal-summary" id="cal-summary"></div>
         </section>
     </main>
+
+    <!-- Rest timer picker: outside the tabs so the corner timer (any tab) can open it. -->
+    <div id="rest-timer-picker-overlay" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>Set Rest Timer</h3>
+            <div class="wheel-picker-row">
+                <div class="wheel-picker-highlight"></div>
+                <div class="wheel-picker" id="rest-timer-minutes-wheel"></div>
+                <div class="wheel-picker-unit">min</div>
+                <div class="wheel-picker" id="rest-timer-seconds-wheel"></div>
+                <div class="wheel-picker-unit">sec</div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="link-btn" id="rest-timer-picker-cancel">Cancel</button>
+                <button type="button" class="primary-btn" id="rest-timer-picker-done">Done</button>
+            </div>
+        </div>
+    </div>
 
     <nav id="tab-nav">
         <button class="tab-btn active" data-tab="log">

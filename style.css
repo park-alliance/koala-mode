@@ -4779,3 +4779,80 @@ label.data-row {
 .session-done-btn.hidden {
     display: none;
 }
+
+/* Corner rest timer (Dec 2026): tiny grey chips at the right end of the
+   active tab's sub-tab row (#corner-timer, renderCornerTimer() in app.js).
+   Deliberately small - it's always there. Idle grey, running navy with a
+   thin bar that drains, berry for a moment at 0:00. Replaced the Tools >
+   Timer page (hidden, code kept). Mockup: project files, previews/timer-corner. */
+.view-toggle.subtabs {
+    align-items: center;
+}
+
+.corner-timer {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.ct-chip {
+    position: relative;
+    overflow: hidden;
+    height: 22px;
+    min-width: 22px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 11px;
+    background: var(--chip-grey);
+    color: var(--muted);
+    font: 600 11.5px/22px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.ct-chip.ct-icon {
+    width: 22px;
+    padding: 0;
+}
+
+.ct-chip.ct-pm {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.ct-chip.ct-play {
+    color: var(--accent);
+}
+
+.ct-chip.ct-time.paused {
+    color: var(--accent);
+}
+
+.ct-chip.ct-time.run {
+    background: var(--accent);
+    color: #fff;
+}
+
+.ct-chip.ct-time.done {
+    background: var(--berry);
+    color: #fff;
+}
+
+.ct-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.55);
+    transition: width 1s linear;
+}
