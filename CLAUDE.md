@@ -151,6 +151,17 @@ filters and options.
   "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
+- Exercise pickers elsewhere (plan editor's "Add exercise", a planned
+  workout's "+ Add exercise" / Swap) use the same flow and rows as the Log
+  tab: a `.log-list` of categories with chevrons, tap one for a
+  "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
+  right (`renderExercisePickerButtons()`, open category kept per picker in
+  `pickerOpenCategory`). The plan editor stays in the category after a
+  pick and drops back to the categories once it's empty. This replaced
+  collapsible category labels over a 2-column grid of big tile buttons.
+  The plan's own exercises in the editor are the same hairline rows with
+  small up / down / x icons, and a planned workout's exercise list is
+  plain hairline rows too (current one = accent bar + bold), no cards.
 - Preset exercises: the "New" field under a category's exercise list
   (`showNewExerciseField()`) shows preset rows (the same plain `.log-list` rows, a + instead of the chevron; wrapping chips came first) from `exercise-presets.js`
   under it - with the field empty, the groups the category's name points

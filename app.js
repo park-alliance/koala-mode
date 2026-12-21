@@ -205,6 +205,9 @@ function escapeHtml(str) {
 // style matching the gear/timer icons.
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const ICON_PLUS_ROW = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+const ICON_ARROW_UP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>';
+const ICON_ARROW_DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
@@ -496,46 +499,65 @@ function computeBodyweightTrendPoints() {
 // ============ SHARED EXERCISE PICKER ============
 // Used by the plan editor ("add exercise") and the active-session swap/add controls.
 
-const pickerOpenCategories = {}; // containerId -> Set of category names currently expanded
+const pickerOpenCategory = {}; // containerId -> category name drilled into, or null for the category list
 
-function renderExercisePickerButtons(containerId, excludeIds, onPick) {
+// Exercise picker for the plan editor and a planned workout's Add / Swap:
+// the same flow and look as the Log tab - a plain one-column list of
+// categories (chevron rows), tap one to see its exercises A to Z with a
+// "<- Categories  Push" nav row, tap an exercise to pick it. Replaced
+// collapsible category labels over a 2-column grid of big tile buttons.
+// The plan editor stays inside the category after a pick (the picked
+// exercise drops out of the list), so several can be added in a row.
+function resetExercisePicker(containerId) {
+    pickerOpenCategory[containerId] = null;
+}
+
+// onClose (optional): shows a "<- Back" link above the category list that
+// closes the picker, so a picker with its own exit has one back link at a
+// time instead of two stacked.
+function renderExercisePickerButtons(containerId, excludeIds, onPick, onClose) {
     const container = document.getElementById(containerId);
     const categories = getCategories();
     const exercises = getExercises();
+    const available = cat => exercises.filter(e => e.category === cat && !excludeIds.includes(e.id)).sort(byExerciseName);
+    const rerender = () => renderExercisePickerButtons(containerId, excludeIds, onPick, onClose);
 
-    // Default to "all collapsed" the first time a given picker is used, so
-    // you're not stuck scrolling past every category to find the one you
-    // want - remember what the user expands across re-renders (e.g. after
-    // adding an exercise, which rebuilds this list to exclude the new pick).
-    if (!pickerOpenCategories[containerId]) {
-        pickerOpenCategories[containerId] = new Set();
+    let openCat = pickerOpenCategory[containerId] || null;
+    // Back to the category list once a category is gone or fully picked.
+    if (openCat && (!categories.includes(openCat) || available(openCat).length === 0)) openCat = pickerOpenCategory[containerId] = null;
+
+    if (!openCat) {
+        const rows = categories.filter(cat => available(cat).length > 0);
+        const backRow = onClose ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-close">&larr; Back</button></div>` : '';
+        container.innerHTML = backRow + (rows.length
+            ? `<div class="log-list picker-list">` + rows.map(cat =>
+                `<button type="button" class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
+            ).join('') + `</div>`
+            : '<p class="no-data">No more exercises available.</p>');
+        if (onClose) container.querySelector('.picker-close').addEventListener('click', onClose);
+        container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                pickerOpenCategory[containerId] = btn.dataset.cat;
+                rerender();
+            });
+        });
+        return;
     }
-    const openSet = pickerOpenCategories[containerId];
 
-    let html = '';
-    categories.forEach(cat => {
-        const list = exercises.filter(e => e.category === cat && !excludeIds.includes(e.id)).sort(byExerciseName);
-        if (list.length === 0) return;
-        const isOpen = openSet.has(cat);
-        html += `<div class="category-header" data-cat="${escapeHtml(cat)}"><span class="category-header-title">${escapeHtml(cat)}</span></div>`;
-        html += `<div class="category-body${isOpen ? ' open' : ''}"><div class="button-grid">`;
-        list.forEach(ex => {
-            html += `<button type="button" class="grid-btn picker-ex-btn" data-id="${ex.id}">${escapeHtml(ex.name)}</button>`;
-        });
-        html += `</div></div>`;
+    const list = available(openCat);
+    container.innerHTML = `<div class="step-nav-row picker-nav-row">
+            <button type="button" class="back-btn picker-back">&larr; Categories</button>
+            <h2>${escapeHtml(openCat)}</h2>
+        </div>`
+        + `<div class="log-list picker-list">` + list.map(ex =>
+            `<button type="button" class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_PLUS_ROW}</button>`
+        ).join('') + `</div>`;
+
+    container.querySelector('.picker-back').addEventListener('click', () => {
+        pickerOpenCategory[containerId] = null;
+        rerender();
     });
-
-    container.innerHTML = html || '<p class="no-data">No more exercises available.</p>';
-
-    container.querySelectorAll('.category-header').forEach(header => {
-        header.addEventListener('click', () => {
-            const cat = header.dataset.cat;
-            if (openSet.has(cat)) openSet.delete(cat);
-            else openSet.add(cat);
-            renderExercisePickerButtons(containerId, excludeIds, onPick);
-        });
-    });
-    container.querySelectorAll('.picker-ex-btn').forEach(btn => {
+    container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
         btn.addEventListener('click', () => onPick(btn.dataset.id));
     });
 }
@@ -2325,7 +2347,10 @@ function jumpToSessionIndex(idx) {
 function openSessionPicker(mode) {
     sessionPickerMode = mode;
     document.getElementById('session-picker-panel').classList.remove('hidden');
-    renderExercisePickerButtons('session-picker-list', activeSession.exerciseIds, onSessionPickerPick);
+    resetExercisePicker('session-picker-list');
+    renderExercisePickerButtons('session-picker-list', activeSession.exerciseIds, onSessionPickerPick, () => {
+        document.getElementById('session-picker-panel').classList.add('hidden');
+    });
 }
 
 function onSessionPickerPick(exerciseId) {
@@ -2372,9 +2397,6 @@ function initSessionControls() {
     document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
 
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
-    document.getElementById('session-picker-back').addEventListener('click', () => {
-        document.getElementById('session-picker-panel').classList.add('hidden');
-    });
 }
 
 function resumeSessionIfAny() {
@@ -2568,6 +2590,7 @@ function openPlanEditor(planId) {
     document.getElementById('plan-editor').classList.remove('hidden');
     document.getElementById('plan-name-input').value = plan ? plan.name : '';
 
+    resetExercisePicker('plan-editor-picker');
     renderPlanEditorExerciseList();
     renderPlanEditorPicker();
 }
@@ -2582,16 +2605,19 @@ function renderPlanEditorExerciseList() {
     container.innerHTML = planEditorExerciseIds.map((id, idx) => {
         const ex = exercises.find(e => e.id === id);
         const name = ex ? ex.name : '(deleted exercise)';
+        // Same plain 44px hairline rows as the Log tab lists; up / down /
+        // remove are small icon buttons instead of boxed buttons.
         return `
-        <div class="plan-exercise-row">
-            <span>${idx + 1}. ${escapeHtml(name)}</span>
+        <div class="log-list-row plan-editor-row">
+            <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
             <span class="plan-exercise-row-actions">
-                <button type="button" class="small-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
-                <button type="button" class="small-btn" data-down="${idx}" ${idx === planEditorExerciseIds.length - 1 ? 'disabled' : ''}>&darr;</button>
-                <button type="button" class="small-btn danger-btn" data-remove="${idx}">Remove</button>
+                <button type="button" class="icon-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON_ARROW_UP}</button>
+                <button type="button" class="icon-btn" data-down="${idx}" ${idx === planEditorExerciseIds.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON_ARROW_DOWN}</button>
+                <button type="button" class="icon-btn danger-btn" data-remove="${idx}" title="Remove" aria-label="Remove">${ICON_X}</button>
             </span>
         </div>`;
     }).join('');
+    container.innerHTML = `<div class="log-list plan-editor-list">${container.innerHTML}</div>`;
 
     container.querySelectorAll('[data-up]').forEach(btn => {
         btn.addEventListener('click', () => {
