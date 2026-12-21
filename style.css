@@ -3323,6 +3323,23 @@ main {
     color: var(--text);
 }
 
+/* ---- Tools > Export ---- */
+.data-row {
+    height: auto;
+    min-height: 56px;
+    padding: 8px 2px;
+}
+
+.data-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.data-row .card-sub {
+    font-size: 12px;
+}
+
 /* Space between a planned workout's Add / Swap picker and the set-log
    form under it. */
 #session-picker-panel {

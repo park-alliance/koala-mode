@@ -112,7 +112,7 @@ the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Plates (`#tools-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Timer / Export, Plates hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
@@ -281,8 +281,8 @@ filters and options.
   day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
-  (1RM, Plates - hidden - and the rest timer described below),
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
+  (1RM, Plates - hidden -, the rest timer described below, and Export),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -310,6 +310,16 @@ filters and options.
     min 12 units wide so thin plates are tappable). Clear empties it. A
     "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
+- **Export** (Tools sub-page, `#tool-data`, `renderExportTool()`): one
+  "Export all data" row that saves a single CSV of everything
+  (`buildExportCsv()`): workout sets, cardio, bodyweight and nutrition, one
+  row each with a Type column (Set / Cardio / Bodyweight / Nutrition),
+  sorted by date; columns that don't apply to a row are blank. On touch
+  devices it uses the share sheet (`saveFile()`), since a download link in
+  a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
+  backup and an import (backup restore + Strong / Hevy CSVs) were built
+  first and pulled back to this one file; import is parked as a to-do - the
+  first version is in this branch's git history (PR 15's first commit).
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
   a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
@@ -383,7 +393,7 @@ filters and options.
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Timer; Plates is
+- Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
   hidden, see below; `#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
   red at 0:00), with -15s / Start-Pause / reset / +15s under it

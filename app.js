@@ -4097,8 +4097,116 @@ function showTool(tool) {
     document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
     document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
+    document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
     if (tool === 'onerm') renderOneRmTool(false);
     else if (tool === 'plates') renderPlateLoader();
+    else if (tool === 'data') renderExportTool();
+}
+
+// ---- Export ----
+// One CSV of everything: workout sets, cardio, bodyweight and nutrition,
+// one row each with a Type column, sorted by date. Columns that don't apply
+// to a row's type are left blank, so it filters cleanly in a spreadsheet.
+
+const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'Effort', 'Failed',
+    'Time (min)', 'Distance (mi)', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
+
+function plural(n, word) {
+    const many = word.endsWith('entry') ? word.replace(/entry$/, 'entries') : `${word}s`;
+    return `${n.toLocaleString()} ${n === 1 ? word : many}`;
+}
+
+function renderExportTool() {
+    const counts = [plural(getLogs().length, 'set'), plural(getBodyweight().length, 'weigh-in'),
+        plural(getNutrition().length, 'nutrition entry')].join(', ');
+    const list = document.getElementById('data-export-list');
+    list.innerHTML = `<button type="button" class="log-list-row data-row" id="export-all-btn"><span class="data-row-text"><span>Export all data</span><span class="card-sub">CSV - ${counts}</span></span>${ICON_DOWNLOAD}</button>`;
+    document.getElementById('export-all-btn').addEventListener('click', () => {
+        saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
+    });
+}
+
+function csvCell(v) {
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function buildExportCsv() {
+    const exById = new Map(getExercises().map(e => [e.id, e]));
+    const cardioCat = getCardioCategory();
+    const blank = () => Object.fromEntries(EXPORT_CSV_HEADERS.map(h => [h, '']));
+    // order: within a day, sets/cardio first (by exercise, then set), then
+    // bodyweight, then nutrition.
+    const rows = [];
+    getLogs().forEach(l => {
+        const ex = exById.get(l.exerciseId);
+        const isCardio = (ex && ex.category === cardioCat) || l.totalTime != null || l.distance != null;
+        const r = blank();
+        Object.assign(r, {
+            'Type': isCardio ? 'Cardio' : 'Set',
+            'Date': l.date,
+            'Exercise': ex ? ex.name : l.exerciseId,
+            'Category': ex ? ex.category : '',
+            'Note': l.comment || '',
+        });
+        if (isCardio) {
+            Object.assign(r, { 'Time (min)': l.totalTime ?? '', 'Distance (mi)': l.distance ?? '' });
+        } else {
+            Object.assign(r, {
+                'Set': l.set ?? '', 'Weight (lb)': l.weight ?? '', 'Reps': l.reps ?? '',
+                'Effort': l.effort || '', 'Failed': l.failed ? 'yes' : '',
+            });
+        }
+        rows.push({ r, order: 0, sub: r['Exercise'], n: l.set ?? 0, id: l.id });
+    });
+    getBodyweight().forEach(b => {
+        const r = blank();
+        Object.assign(r, { 'Type': 'Bodyweight', 'Date': b.date, 'Bodyweight (lb)': b.weight ?? '', 'Note': b.comment || '' });
+        rows.push({ r, order: 1, sub: '', n: 0, id: b.id });
+    });
+    getNutrition().forEach(e => {
+        const r = blank();
+        Object.assign(r, {
+            'Type': 'Nutrition', 'Date': e.date, 'Meal': e.meal || '',
+            'Calories': e.calories ?? '', 'Protein (g)': e.protein ?? '', 'Fat (g)': e.fat ?? '', 'Carbs (g)': e.carbs ?? '',
+        });
+        rows.push({ r, order: 2, sub: '', n: 0, id: e.id });
+    });
+    rows.sort((a, b) => a.r['Date'].localeCompare(b.r['Date'])
+        || a.order - b.order
+        || a.sub.localeCompare(b.sub)
+        || a.n - b.n
+        || a.id - b.id);
+    const lines = [EXPORT_CSV_HEADERS, ...rows.map(x => EXPORT_CSV_HEADERS.map(h => x.r[h]))];
+    // BOM so Excel reads it as UTF-8 (exercise names / notes with accents).
+    return '\uFEFF' + lines.map(line => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+// On a phone the share sheet is the way to get a file into Files / Drive /
+// email (a download link in a home-screen PWA just opens a preview), so use
+// it there; everywhere else a normal download.
+async function saveFile(name, text, type) {
+    const file = new File([text], name, { type });
+    const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: name });
+            return;
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            console.warn('Share failed, falling back to download:', err);
+        }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---- 1RM ----
@@ -4439,6 +4547,7 @@ function renderEverything() {
     renderQuestionsManager();
     refreshReviewView();
     renderCalendar();
+    if (activeTool === 'data') renderExportTool();
 }
 
 // Every date input in the app is visually hidden (.visually-hidden-date) in
