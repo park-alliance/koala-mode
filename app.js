@@ -359,12 +359,12 @@ function wireTrendChart(containerEl, opts = {}) {
             e.stopPropagation();
             if (openDate === pt.dataset.date) { hide(); return; } // tap again to close
             openDate = pt.dataset.date;
-            tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date, pt.dataset.label) : escapeHtml(pt.dataset.label);
+            if (!opts.noPanel) tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date, pt.dataset.label) : escapeHtml(pt.dataset.label);
             const x = (parseFloat(pt.dataset.xPct) / 100 * vb.width).toFixed(1);
             guide.setAttribute('x1', x);
             guide.setAttribute('x2', x);
             guide.classList.add('visible');
-            tooltip.classList.add('visible');
+            if (!opts.noPanel) tooltip.classList.add('visible');
             showRepLabels(pt.dataset.date);
         });
     });
@@ -492,7 +492,8 @@ function computeBodyweightTrendPoints() {
     });
     return Object.keys(byDate).sort().map(date => {
         const e = byDate[date];
-        return { date, value: e.weight, label: `${formatDate(date)}: ${e.weight} lb${e.comment ? ' - ' + e.comment : ''}` };
+        // repLabel: tapping a day writes its weight over the dot (no panel).
+        return { date, value: e.weight, label: `${formatDate(date)}: ${e.weight} lb${e.comment ? ' - ' + e.comment : ''}`, repLabel: String(e.weight) };
     });
 }
 
@@ -3435,26 +3436,8 @@ function renderBodyweightChart() {
         return;
     }
     chartEl.innerHTML = buildTrendChartHTML(points);
-    const entryByDate = {};
-    getBodyweight().forEach(e => {
-        if (!entryByDate[e.date] || e.weight > entryByDate[e.date].weight) entryByDate[e.date] = e;
-    });
-    wireTrendChart(chartEl, {
-        tooltipHtml: date => {
-            const entry = entryByDate[date];
-            if (!entry) return '';
-            return `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>${tooltipDeleteRowHtml(`${entry.weight} lb`, entry.id)}`;
-        },
-        onTooltipClick: (e, tooltipEl) => {
-            const btn = e.target.closest('.tooltip-delete-btn');
-            if (!btn) return;
-            e.stopPropagation();
-            if (!confirm('Delete this entry?')) return;
-            saveBodyweight(getBodyweight().filter(x => String(x.id) !== btn.dataset.id));
-            tooltipEl.classList.remove('visible');
-            renderBodyweightChart();
-        },
-    });
+    // Tapping a day just labels its dot with the weight - no detail panel.
+    wireTrendChart(chartEl, { noPanel: true });
 }
 
 function computeNutritionCalorieTrendPoints() {

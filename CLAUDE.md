@@ -475,10 +475,13 @@ filters and options.
   - **History**: chart-only, no list (`renderBodyweightChart()` /
     `renderNutritionChart()`, the latter plots calories/day summed across
     that day's meals) - reuses the same trend-chart code as per-exercise
-    history (`buildTrendChartHTML()`/`wireTrendChart()`). Since there's no
-    list to delete a bad entry from, tapping a chart point opens a tooltip
-    listing that date's entries with a delete button each (`wireTrendChart`'s
-    `tooltipHtml`/`onTooltipClick` options) instead.
+    history (`buildTrendChartHTML()`/`wireTrendChart()`). Tapping a
+    Weight chart point just writes its weight over the dot and draws the
+    dashed guide line - no panel under the chart (`wireTrendChart`'s
+    `noPanel` option; the date + weight + delete-x panel was dropped as
+    unneeded, so there's currently no way to delete a weigh-in). The
+    Nutrition chart still opens a panel listing that date's entries with a
+    delete button each (`tooltipHtml`/`onTooltipClick` options).
   - Same `.log-submit-row` date-next-to-button pattern as before is used
     for the exercise set-log form and the Review tab's "Save Review" row
     too. Weight/Nutrition boxes and their submit buttons intentionally
