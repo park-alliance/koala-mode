@@ -970,66 +970,198 @@ function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', in
     input.focus();
 }
 
-// "New" under a category's exercise list: the same inline name field, plus
-// preset suggestions from PRESET_EXERCISE_GROUPS (exercise-presets.js)
-// under it. Empty field = the groups this category's name points at
-// (presetGroupsForCategory(), e.g. "Push" -> Chest / Shoulders / Triceps);
-// typing searches the whole library. Exercises already in the category
-// are left out. Tapping one adds it and keeps the field open (with the
-// typed text) so several can be added in a row.
-function showNewExerciseField(category, query = '', focus = true) {
-    const linksEl = document.getElementById('log-add-exercise-btn')?.parentElement;
-    if (!linksEl) return;
-    showInlineNewField(linksEl, 'Exercise name or search', name => addExercise(category, name));
-    const row = linksEl.nextElementSibling;
-    const input = row.querySelector('input');
-    input.value = query;
-    const box = document.createElement('div');
-    box.className = 'preset-suggest';
-    row.after(box);
-    // The Cancel link and Add both remove the row; take the list with it.
-    new MutationObserver((_, obs) => {
-        if (!row.isConnected) { box.remove(); obs.disconnect(); }
-    }).observe(row.parentElement, { childList: true });
+// "New" under a category's exercise list opens its own Add Exercise page
+// (#log-step-add), laid out like an iOS add-from-a-list screen: a
+// "Cancel | Add to Legs | Done" bar, a rounded search bar, round grey
+// muscle-group pills, then the preset library (PRESET_EXERCISE_GROUPS,
+// exercise-presets.js) under uppercase group headers, each row with a
+// navy + circle. Tapping + adds the exercise right away and turns the
+// circle into a check (tap the check to take it back). Typing searches the
+// whole library (the category's own groups first) and puts a
+// 'Create "..."' row on top for anything not in it. Done keeps what was
+// added; Cancel takes back everything added on this visit (only exercises
+// with no logged sets). Replaced a name field with preset rows under it.
+// Previewed against a search bar on the category page itself and a
+// pop-up sheet with tick-then-Add (project files, previews/add-exercise).
+const ICON_SEARCH = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="20" y2="20"/></svg>';
+const ICON_ADD_CIRCLE = '<span class="add-ex-circle" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>';
+const ICON_ADDED_CIRCLE = '<span class="add-ex-circle added" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17 19 7"/></svg></span>';
 
-    const render = () => { box.innerHTML = presetSuggestionsHtml(category, input.value); };
-    input.addEventListener('input', render);
-    box.addEventListener('click', e => {
-        const chip = e.target.closest('.preset-chip');
-        if (!chip) return;
-        const keep = input.value;
-        addExercise(category, chip.dataset.name);
-        // addExercise re-renders the list (and drops this field); reopen it.
-        showNewExerciseField(category, keep, false);
-    });
-    render();
-    // Reopened after a tap: don't pop the phone keyboard over the list.
-    if (!focus) input.blur();
+// Page state; only meaningful while #log-step-add is showing.
+let addExCategory = null;
+let addExGroup = null;     // selected pill: null = the category's own groups, 'All', or a group name
+let addExAdded = new Map(); // name (lowercase) -> exercise id, added on this visit
+
+function openAddExercisePage(category) {
+    addExCategory = category;
+    addExAdded = new Map();
+    const own = presetGroupsForCategory(category, category === getCardioCategory());
+    addExGroup = own.length ? null : 'All';
+    document.getElementById('add-ex-title').textContent = `Add to ${category}`;
+    const input = document.getElementById('add-ex-search');
+    input.value = '';
+    document.getElementById('log-step-exercise').classList.add('hidden');
+    document.getElementById('log-step-add').classList.remove('hidden');
+    document.querySelector('main').scrollTop = 0;
+    renderAddExerciseResults();
 }
 
-function presetSuggestionsHtml(category, query) {
-    const have = new Set(getExercises().filter(e => e.category === category).map(e => e.name.toLowerCase()));
-    // Same plain rows as the exercise list above, with a + instead of the
-    // chevron (chips were tried first and looked out of place next to it).
-    const chip = name => `<button type="button" class="log-list-row preset-chip" data-name="${escapeHtml(name)}"><span>${escapeHtml(name)}</span>${ICON_PLUS}</button>`;
-    const q = query.trim().toLowerCase();
-    const groups = presetGroupsForCategory(category, category === getCardioCategory());
-    if (q) {
-        // Matches from this category's own groups first, then the rest.
-        const own = groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]);
-        const ordered = [...new Set([...own, ...allPresetExerciseNames()])];
-        const words = q.split(/\s+/);
-        const hits = ordered.filter(n => !have.has(n.toLowerCase())
-            && words.every(w => n.toLowerCase().includes(w))).slice(0, 16);
-        return hits.length ? `<div class="log-list preset-list">${hits.map(chip).join('')}</div>` : '';
+function closeAddExercisePage(undo) {
+    if (undo && addExAdded.size) {
+        const ids = new Set(addExAdded.values());
+        const logged = new Set(getLogs().map(l => l.exerciseId));
+        const drop = [...ids].filter(id => !logged.has(id));
+        if (drop.length) {
+            saveExercises(getExercises().filter(e => !drop.includes(e.id)));
+            refreshCategoryDependents();
+        }
     }
-    const shown = new Set();
-    return groups.map(g => {
-        const names = PRESET_EXERCISE_GROUPS[g].filter(n => !have.has(n.toLowerCase()) && !shown.has(n));
-        names.forEach(n => shown.add(n));
-        if (!names.length) return '';
-        return `<div class="preset-group-label">${escapeHtml(g)}</div><div class="log-list preset-list">${names.map(chip).join('')}</div>`;
-    }).join('');
+    addExAdded = new Map();
+    document.getElementById('log-step-add').classList.add('hidden');
+    document.getElementById('log-step-exercise').classList.remove('hidden');
+}
+
+// "hatfield squat" -> "Hatfield Squat"; anything with a capital is kept as typed.
+function tidyExerciseName(name) {
+    const t = name.trim().replace(/\s+/g, ' ');
+    return t === t.toLowerCase() ? t.replace(/(^|\s)(\S)/g, (m, s, c) => s + c.toUpperCase()) : t;
+}
+
+function addExerciseFromAddPage(name) {
+    const key = name.toLowerCase();
+    if (addExAdded.has(key)) return;
+    const exercises = getExercises();
+    if (exercises.some(e => e.category === addExCategory && e.name.toLowerCase() === key)) return;
+    const id = uniqueExerciseId(addExCategory, name);
+    exercises.push({ id, name, category: addExCategory });
+    saveExercises(exercises);
+    addExAdded.set(key, id);
+    refreshCategoryDependents();
+}
+
+// Tapping a check takes that add back (only if nothing was logged to it).
+function removeExerciseFromAddPage(name) {
+    const key = name.toLowerCase();
+    const id = addExAdded.get(key);
+    if (!id) return;
+    addExAdded.delete(key);
+    if (getLogs().some(l => l.exerciseId === id)) return;
+    saveExercises(getExercises().filter(e => e.id !== id));
+    refreshCategoryDependents();
+}
+
+function renderAddExerciseResults() {
+    const category = addExCategory;
+    const query = document.getElementById('add-ex-search').value;
+    const q = query.trim().toLowerCase();
+    document.getElementById('add-ex-clear').classList.toggle('hidden', !q);
+    const own = presetGroupsForCategory(category, category === getCardioCategory());
+    const allGroups = [...own, ...Object.keys(PRESET_EXERCISE_GROUPS).filter(g => !own.includes(g))];
+    // Already in the category (from before this visit) = left out.
+    const have = new Set(getExercises().filter(e => e.category === category).map(e => e.name.toLowerCase()));
+    addExAdded.forEach((_, k) => have.delete(k));
+
+    const pillsEl = document.getElementById('add-ex-pills');
+    pillsEl.classList.toggle('hidden', !!q);
+    if (!q) {
+        const pills = [...(own.length ? [[null, category]] : []), ['All', 'All'], ...allGroups.map(g => [g, g])];
+        pillsEl.innerHTML = pills.map(([val, label]) =>
+            `<button type="button" class="bg-option add-ex-pill${val === addExGroup ? ' selected' : ''}" data-group="${escapeHtml(val ?? '')}">${escapeHtml(label)}</button>`
+        ).join('');
+    }
+
+    const row = name => {
+        const added = addExAdded.has(name.toLowerCase());
+        let label = escapeHtml(name);
+        if (q) {
+            // Bold the first typed word where it appears, like iOS search.
+            const w = q.split(/\s+/)[0];
+            const i = name.toLowerCase().indexOf(w);
+            if (i >= 0) label = escapeHtml(name.slice(0, i)) + '<b>' + escapeHtml(name.slice(i, i + w.length)) + '</b>' + escapeHtml(name.slice(i + w.length));
+        }
+        return `<button type="button" class="add-ex-row${added ? ' is-added' : ''}" data-name="${escapeHtml(name)}" aria-label="${added ? 'Remove' : 'Add'} ${escapeHtml(name)}"><span>${label}</span>${added ? ICON_ADDED_CIRCLE : ICON_ADD_CIRCLE}</button>`;
+    };
+    const section = (g, names) => names.length
+        ? `<div class="add-ex-section">${escapeHtml(g)}</div><div class="add-ex-list">${names.map(row).join('')}</div>` : '';
+
+    let html = '';
+    if (q) {
+        const words = q.split(/\s+/);
+        const shown = new Set();
+        const sections = allGroups.map(g => {
+            const names = PRESET_EXERCISE_GROUPS[g].filter(n => {
+                const l = n.toLowerCase();
+                if (shown.has(l) || have.has(l) || !words.every(w => l.includes(w))) return false;
+                shown.add(l);
+                return true;
+            });
+            return section(g, names);
+        }).join('');
+        const name = tidyExerciseName(query);
+        const lower = name.toLowerCase();
+        const inLibrary = allPresetExerciseNames().some(n => n.toLowerCase() === lower);
+        if (have.has(lower)) {
+            html += `<div class="add-ex-note">${escapeHtml(name)} is already in ${escapeHtml(category)}.</div>`;
+        } else if (addExAdded.has(lower) && !inLibrary) {
+            html += `<div class="add-ex-create is-added">${ICON_ADDED_CIRCLE}<span>Added "<b>${escapeHtml(name)}</b>"</span></div>`;
+        } else if (!inLibrary) {
+            html += `<button type="button" class="add-ex-create" data-create="${escapeHtml(name)}">${ICON_ADD_CIRCLE}<span>Create "<b>${escapeHtml(name)}</b>"</span></button>`;
+        }
+        html += sections || `<div class="add-ex-note">No matches in the exercise library.${inLibrary || have.has(lower) ? '' : '<br>Tap Create to add it as your own.'}</div>`;
+    } else {
+        const groups = addExGroup === null ? own : addExGroup === 'All' ? allGroups : [addExGroup];
+        const shown = new Set();
+        html = groups.map(g => section(g, PRESET_EXERCISE_GROUPS[g].filter(n => {
+            const l = n.toLowerCase();
+            if (shown.has(l) || have.has(l)) return false;
+            shown.add(l);
+            return true;
+        }))).join('');
+        if (!html) html = `<div class="add-ex-note">Everything here is already in ${escapeHtml(category)}.</div>`;
+    }
+    document.getElementById('add-ex-results').innerHTML = html;
+}
+
+function initAddExercisePage() {
+    const input = document.getElementById('add-ex-search');
+    document.querySelector('#add-ex-form .add-ex-search-icon').innerHTML = ICON_SEARCH;
+    input.addEventListener('input', renderAddExerciseResults);
+    document.getElementById('add-ex-form').addEventListener('submit', e => {
+        e.preventDefault();
+        // Return on the keyboard = Create, when that row is there.
+        const create = document.querySelector('#add-ex-results .add-ex-create[data-create]');
+        if (create) create.click();
+        else input.blur();
+    });
+    document.getElementById('add-ex-clear').addEventListener('click', () => {
+        input.value = '';
+        renderAddExerciseResults();
+        input.focus();
+    });
+    document.getElementById('add-ex-pills').addEventListener('click', e => {
+        const pill = e.target.closest('.add-ex-pill');
+        if (!pill) return;
+        addExGroup = pill.dataset.group || null;
+        renderAddExerciseResults();
+    });
+    document.getElementById('add-ex-results').addEventListener('click', e => {
+        const create = e.target.closest('.add-ex-create[data-create]');
+        if (create) {
+            const name = create.dataset.create;
+            addExerciseFromAddPage(name);
+            showToast(`Added ${escapeHtml(name)}`, 2000);
+            input.value = '';
+            renderAddExerciseResults();
+            return;
+        }
+        const row = e.target.closest('.add-ex-row');
+        if (!row) return;
+        if (row.classList.contains('is-added')) removeExerciseFromAddPage(row.dataset.name);
+        else addExerciseFromAddPage(row.dataset.name);
+        renderAddExerciseResults();
+    });
+    document.getElementById('add-ex-cancel').addEventListener('click', () => closeAddExercisePage(true));
+    document.getElementById('add-ex-done').addEventListener('click', () => closeAddExercisePage(false));
 }
 
 function syncLogCategoryGridVisibility() {
@@ -1111,7 +1243,7 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', () => showNewExerciseField(category));
+    document.getElementById('log-add-exercise-btn').addEventListener('click', () => openAddExercisePage(category));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();
@@ -1898,6 +2030,7 @@ function initLogTab() {
     initLogSetPicker();
     initLogCommentToggle();
     initLogFailedToggle();
+    initAddExercisePage();
 
     document.getElementById('log-back-to-category').addEventListener('click', () => {
         document.getElementById('log-step-exercise').classList.add('hidden');
@@ -2117,6 +2250,7 @@ function enterSessionMode() {
     document.getElementById('plan-editor').classList.add('hidden');
     document.getElementById('log-step-category').classList.add('hidden');
     document.getElementById('log-step-exercise').classList.add('hidden');
+    document.getElementById('log-step-add').classList.add('hidden');
     document.getElementById('log-back-to-exercise').classList.add('hidden');
     document.getElementById('session-picker-panel').classList.add('hidden');
     document.getElementById('log-session-summary').classList.add('hidden');
@@ -2297,7 +2431,7 @@ function setWorkoutSubtab(pane) {
 
 function showWorkoutPane(pane) {
     setWorkoutSubtab(pane);
-    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary']
+    ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');

@@ -19,7 +19,9 @@ Review tab hidden.
   shows "x3" rep labels on All sets and Heaviest (not on Est. 1RM)
 - Workout summary on Finish (time, sets, PRs); unplanned workouts get a
   "Today's workout" summary with Save as plan
-- ~200 preset exercises (shown as list rows under New)
+- ~200 preset exercises; "New" under a category opens an iOS-style Add
+  Exercise page (search bar, group pills, + per row, Create for your own).
+  Picked option A of 3 mockups on Dec 21 (previews/add-exercise)
 - Plan Workout: list-view exercise picker, expanding plan rows, per-set
   targets (set-by-set table, W tag for warmups, lb or % of Max), single
   "Add warmup" set at ~60% x 8; editor header = back arrow / big plan name / Save
