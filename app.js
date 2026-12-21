@@ -1332,11 +1332,13 @@ function daySetsLabel(day) {
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
-// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is a
-// color (singles in berry so they stand out, then dark to light navy);
-// every dot is the same size. Size-by-reps was tried and was too subtle.
+// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is its
+// own hue - berry, gold, navy, teal - so they tell apart at a glance; every
+// dot is the same size. Size-by-reps was too subtle, three shades of navy
+// read as one color, and a 3-band version and shapes per band were
+// previewed and not picked.
 const REP_BANDS = ['1', '2-4', '5-10', '11+'];
-const REP_BAND_COLORS = ['var(--berry)', 'var(--accent-dark)', 'var(--accent-mid)', 'var(--accent-light)'];
+const REP_BAND_COLORS = ['var(--berry)', 'var(--rep-gold)', 'var(--accent)', 'var(--rep-teal)'];
 function repBand(reps) {
     return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
 }

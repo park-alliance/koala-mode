@@ -17,6 +17,9 @@
     --accent-text: #ffffff;
     --berry: #c8364b;
     --berry-tint: #fbeaed;
+    /* Rep-band dot colors on the exercise plots (with --berry and --accent). */
+    --rep-gold: #e09a1a;
+    --rep-teal: #3aa6a0;
     --danger: #e0554e;
     --danger-tint: #fdf0ef;
     --shadow: 0 1px 3px rgba(20, 30, 40, 0.06);

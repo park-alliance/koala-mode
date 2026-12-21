@@ -218,9 +218,11 @@ filters and options.
   workout"; its dots use the same rep-band colors and legend as All sets,
   on a lighter line), and All sets
   (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
-  color = rep band (`repBand()`: 1 berry, 2-4 dark navy, 5-10 mid navy,
-  11+ light navy, with a legend under the chart; size-by-reps, size+color
-  and tick-mark versions were previewed and dropped); tap a day for its full set list; every other day gets a
+  color = rep band (`repBand()`: 1 berry, 2-4 gold `--rep-gold`, 5-10
+  navy, 11+ teal `--rep-teal`, with a legend under the chart; it was
+  three shades of navy, which read as one color; size-by-reps,
+  size+color, tick-mark, a 3-band (1-3 / 4-7 / 8+) and a shape-per-band
+  version were previewed and dropped); tap a day for its full set list; every other day gets a
   faint shaded column so each day's dots read as one group - a
   per-day lightest-to-heaviest range bar was previewed and dropped).
   Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
