@@ -6,12 +6,18 @@ is in `CLAUDE.md`.
 
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
-on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
+on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout /
+Program),
 Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
 The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.
 
-## Recently shipped (PRs 11-21, Dec 20-21)
+**Pause point, Dec 21:** every open feature PR (33-38) was merged together and
+tested as one app, so `master` / the live app has everything below. Nothing
+is waiting in a branch. Not yet tried on Joseph's own phone: Programs, the
+corner timer and Next up.
+
+## Recently shipped (PRs 11-38, Dec 20-21)
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)
 - Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
@@ -67,16 +73,17 @@ Review tab hidden.
   https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
   previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
   Liked, not built yet: exercise chips across the top of a planned workout
-  instead of the big list (previews/ux-research/6-session-chips.png). Rest
-  timer integration moved to its own thread. History one-line-per-day is
-  being handled in another thread
+  instead of the big list (previews/ux-research/6-session-chips.png). A
+  "Done" chip by the exercise name moves on early, so a workout can be
+  finished without logging every planned set
 - Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
   tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
   berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
   (no auto-start after Log Set). Tools > Timer hidden. Mockup in project
-  files, previews/timer-corner. Later: rest per exercise in plans, iOS Lock
+  files, previews/timer-corner. Opened, it lies over the end of the tab row
+  when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
   Screen / Dynamic Island timer in the native app
-- Programs, first pass (Dec 21, in review): Workout > Program sub-tab.
+- Programs, first pass (Dec 21): Workout > Program sub-tab.
   Multi-week programs built on top of existing plans: phases of week types
   (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
   with goals. Weights for key lifts follow the week type as % of max; other
@@ -91,8 +98,8 @@ Review tab hidden.
   https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
   stronger" headline (swapped for New maxes), a plot of every exercise on
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
-  an attendance dot grid and a "N missed. Life happens." line. Calendar shading of program days: not wanted. Not yet:
-  finishing a workout before every planned set is logged
+  an attendance dot grid and a "N missed. Life happens." line. Calendar
+  shading of program days: not wanted
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
@@ -108,7 +115,7 @@ Review tab hidden.
 - Mascot redesign was tried and dropped for now
 
 ## To-do / ideas
-- Spreadsheet import, first pass (Dec 21, in review): Tools > Data (was
+- Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
   import, undo. Screens in project files, previews/import. Next ideas: a
@@ -125,7 +132,7 @@ Review tab hidden.
   (files bundled, not the Pages URL), custom HealthKit plugin (bodyweight
   read/write, workout + nutrition write), add Delete account and Sign in
   with Apple, privacy.html + support.html, TestFlight, then submit. Needs
-  Joseph's Mac/Xcode 26 and Apple accounts. Web prep in review (Dec 21):
+  Joseph's Mac/Xcode 26 and Apple accounts. Web prep shipped (Dec 21):
   Delete account + Account section on Tools > Data, Sign in with Apple
   (hidden until set up in Firebase), privacy.html / support.html. Theme swap
   waits: Joseph wants to keep the Christmas theme for now

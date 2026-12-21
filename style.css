@@ -4800,6 +4800,29 @@ label.data-row {
     -webkit-touch-callout: none;
 }
 
+/* Opened (- / + chips, maybe reset) it can be wider than the room left beside
+   Log / Plan Workout / Program, so it lies over the row's right end instead of
+   running off the screen. It folds away again after 5s. */
+.view-toggle.subtabs {
+    position: relative;
+}
+
+.corner-timer.open {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding-left: 6px;
+    background: var(--bg);
+}
+
+/* Small phones: keep the three Workout tabs and the timer on one line. */
+@media (max-width: 370px) {
+    #workout-subtabs {
+        gap: 14px;
+    }
+}
+
 .ct-chip {
     position: relative;
     overflow: hidden;

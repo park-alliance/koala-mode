@@ -627,7 +627,9 @@ filters and options.
   `switchTab()`), so the timer is on every tab. Idle: clock + default rest
   ("2:00") and a play chip. Tap the time for - / + chips (15s; while idle
   they change the default itself, so it sticks; while running/paused they
-  nudge the countdown; they fold away after 5 quiet seconds); paused
+  nudge the countdown; they fold away after 5 quiet seconds; while open
+  `.open` lays them over the end of the tab row, since Log / Plan Workout /
+  Program leave no room for them on a phone); paused
   mid-count adds a reset chip. Running: the time chip goes navy with a
   thin bar draining along its bottom, play becomes pause. At 0:00 it turns
   berry for 3s with the beeps, then back to idle; the "Rest is up" toast

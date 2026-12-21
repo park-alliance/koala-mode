@@ -5592,6 +5592,7 @@ function renderCornerTimer() {
     html += running
         ? `<button type="button" class="ct-chip ct-icon" data-ct="toggle" aria-label="Pause">${CORNER_TIMER_PAUSE}</button>`
         : `<button type="button" class="ct-chip ct-icon ct-play" data-ct="toggle" aria-label="Start">${CORNER_TIMER_PLAY}</button>`;
+    el.classList.toggle('open', cornerTimerOpen && !done);
     el.innerHTML = html;
 }
 
