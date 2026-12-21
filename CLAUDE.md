@@ -364,7 +364,9 @@ filters and options.
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
   selected category) with "+ New Plan" as a ghost chip at the end of the
-  same row (`.plan-toolbar`), and Start (solid) / Edit / Copy / Delete per
+  same row (`.plan-toolbar`; the chips are round 32px pills, a selected one
+  filled navy with white text - rounded rectangles came first, and tinted,
+  grey-filled and checkmark pills were previewed), and Start (solid) / Edit / Copy / Delete per
   plan. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
