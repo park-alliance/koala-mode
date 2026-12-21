@@ -1685,20 +1685,6 @@ input, select {
     margin: 0 0 10px;
 }
 
-.weight-chips-label {
-    font-size: 12px;
-    color: var(--muted);
-    margin-right: 2px;
-}
-
-/* "Filter" and "Plot" row labels share one width so both chip rows start
-   in the same left-aligned column. */
-#log-history-common-chips .weight-chips-label,
-#log-history-metrics .weight-chips-label {
-    width: 40px;
-    flex-shrink: 0;
-}
-
 .weight-chip-count {
     margin-left: 4px;
     font-size: 10px;
@@ -4100,7 +4086,8 @@ main {
 .plan-unit-chips .bg-option,
 #setup-profile-sex-picker .bg-option,
 #log-history-common-chips .weight-chip,
-#log-history-metrics .bg-option {
+#log-history-metrics .bg-option,
+.chart-range-chip {
     border: 1px solid var(--chip-grey);
     border-radius: 999px;
     background: var(--chip-grey);
@@ -4114,7 +4101,8 @@ main {
 .plan-unit-chips .bg-option.selected,
 #setup-profile-sex-picker .bg-option.selected,
 #log-history-common-chips .weight-chip.selected,
-#log-history-metrics .bg-option.selected {
+#log-history-metrics .bg-option.selected,
+.chart-range-chip.selected {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-text);
@@ -4150,4 +4138,30 @@ main {
     width: 44px;
     height: 32px;
     padding: 0;
+}
+
+/* Chart time range: one grey pill that cycles All -> 1Y -> 3M (navy while a
+   range is on). On the History line for exercise plots, at the right of the
+   Weight / Nutrition headings on Weight & Nutrition. */
+.chart-range-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    height: 32px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+.chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* Plot chips sit under the exercise chart now. */
+#log-history-metrics {
+    margin-top: 6px;
 }

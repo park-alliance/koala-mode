@@ -190,6 +190,24 @@ function todayStr() {
     return local.toISOString().slice(0, 10);
 }
 
+// First date (YYYY-MM-DD) inside a chart range, or null for All.
+function chartRangeStart(range) {
+    if (range === 'all') return null;
+    const d = new Date(todayStr() + 'T00:00:00');
+    if (range === '1y') d.setFullYear(d.getFullYear() - 1);
+    else d.setMonth(d.getMonth() - 3);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function filterToChartRange(items, range) {
+    const start = chartRangeStart(range);
+    return start ? items.filter(x => x.date >= start) : items;
+}
+
+function cycleChartRange(key) {
+    chartRanges[key] = CHART_RANGES[(CHART_RANGES.indexOf(chartRanges[key]) + 1) % CHART_RANGES.length];
+}
+
 function formatDate(iso) {
     const [y, m, d] = iso.split('-');
     return `${m}/${d}/${y}`;
@@ -437,6 +455,11 @@ const BODYWEIGHT_HISTORY_METRICS = {
 };
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
+// Chart time range: one chip that cycles All -> 1Y -> 3M -> All. One state
+// per chart (exercise plot, bodyweight, nutrition), in memory only.
+const CHART_RANGES = ['all', '1y', '3m'];
+const CHART_RANGE_LABELS = { all: 'All', '1y': '1Y', '3m': '3M' };
+const chartRanges = { exercise: 'all', bodyweight: 'all', nutrition: 'all' };
 let historyMetric = 'e1rm';
 let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
@@ -1440,6 +1463,9 @@ function renderLogHistory(exerciseId) {
     document.getElementById('log-history-chart').classList.toggle('hidden', !isPlot);
     const metricChips = document.getElementById('log-history-metrics');
     metricChips.classList.toggle('hidden', !isPlot || metricChips.children.length < 2);
+    // The range only applies to the plot, so its chip shows in plot view only.
+    document.getElementById('log-history-range').classList.toggle('hidden', !isPlot);
+    syncChartRangeChip('exercise');
 }
 
 // Three weight-filter chips: the weight typed in the log form, plus the
@@ -1506,11 +1532,10 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
         .sort((a, b) => a.weight - b.weight);
     const row = document.getElementById('log-history-common-chips');
     row.classList.toggle('hidden', logs.length === 0 || merged.length === 0);
-    row.innerHTML = '<span class="weight-chips-label">Filter</span>' +
-        merged.map(o => weightChipHtml(o, weightFilter)).join('');
+    row.innerHTML = merged.map(o => weightChipHtml(o, weightFilter)).join('');
 
     const metricKeys = Object.keys(metrics).filter(k => !(k === 'heaviest' && isSingleWeightFilter(weightFilter)));
-    document.getElementById('log-history-metrics').innerHTML = '<span class="weight-chips-label">Plot</span>' + metricKeys.map(k =>
+    document.getElementById('log-history-metrics').innerHTML = metricKeys.map(k =>
         `<button type="button" class="bg-option${k === historyMetric ? ' selected' : ''}" data-metric="${k}">${metrics[k].label}</button>`).join('');
 }
 
@@ -1736,7 +1761,7 @@ function buildAllSetsChartHTML(days) {
 }
 
 function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
-    const days = computeExerciseDaySets(exerciseId, weightFilter);
+    const days = filterToChartRange(computeExerciseDaySets(exerciseId, weightFilter), chartRanges.exercise);
     const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (days.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
@@ -1757,7 +1782,7 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter);
         return;
     }
-    const points = computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter);
+    const points = filterToChartRange(computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter), chartRanges.exercise);
     const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (points.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
@@ -1797,6 +1822,18 @@ function saveHistoryEdit(row) {
 
 // Delegated once - the list/controls are re-rendered on every change.
 function initLogHistoryControls() {
+    document.getElementById('log-history-range').addEventListener('click', () => {
+        cycleChartRange('exercise');
+        renderLogHistory(logCurrentExerciseId);
+    });
+    document.getElementById('bodyweight-range').addEventListener('click', () => {
+        cycleChartRange('bodyweight');
+        renderBodyweightChart();
+    });
+    document.getElementById('nutrition-range').addEventListener('click', () => {
+        cycleChartRange('nutrition');
+        renderNutritionChart();
+    });
     document.querySelectorAll('#log-history-toggle .bg-option').forEach(btn => {
         btn.addEventListener('click', () => {
             historyView = btn.dataset.view;
@@ -3688,11 +3725,26 @@ function tooltipDeleteRowHtml(label, id) {
         </div>`;
 }
 
+// Range chips are static buttons (#log-history-range, #bodyweight-range,
+// #nutrition-range); this just updates the label and selected state.
+function syncChartRangeChip(key) {
+    const btn = document.getElementById(key === 'exercise' ? 'log-history-range' : `${key}-range`);
+    btn.textContent = CHART_RANGE_LABELS[chartRanges[key]];
+    btn.classList.toggle('selected', chartRanges[key] !== 'all');
+}
+
 function renderBodyweightChart() {
     const chartEl = document.getElementById('bodyweight-chart');
-    const points = computeBodyweightTrendPoints();
-    if (points.length === 0) {
+    const all = computeBodyweightTrendPoints();
+    const points = filterToChartRange(all, chartRanges.bodyweight);
+    document.getElementById('bodyweight-range').classList.toggle('hidden', all.length === 0);
+    syncChartRangeChip('bodyweight');
+    if (all.length === 0) {
         chartEl.innerHTML = '<p class="no-data">No weight entries yet.</p>';
+        return;
+    }
+    if (points.length === 0) {
+        chartEl.innerHTML = '<p class="no-data">No weigh-ins in this range.</p>';
         return;
     }
     chartEl.innerHTML = buildTrendChartHTML(points);
@@ -3734,9 +3786,16 @@ function computeNutritionCalorieTrendPoints() {
 
 function renderNutritionChart() {
     const chartEl = document.getElementById('nutrition-chart');
-    const points = computeNutritionCalorieTrendPoints();
-    if (points.length === 0) {
+    const all = computeNutritionCalorieTrendPoints();
+    const points = filterToChartRange(all, chartRanges.nutrition);
+    document.getElementById('nutrition-range').classList.toggle('hidden', all.length === 0);
+    syncChartRangeChip('nutrition');
+    if (all.length === 0) {
         chartEl.innerHTML = '<p class="no-data">No nutrition entries yet.</p>';
+        return;
+    }
+    if (points.length === 0) {
+        chartEl.innerHTML = '<p class="no-data">No entries in this range.</p>';
         return;
     }
     chartEl.innerHTML = buildTrendChartHTML(points);

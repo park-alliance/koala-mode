@@ -239,17 +239,27 @@ filters and options.
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle on the History heading's line (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
-  plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
+  plus a time-range chip (`#log-history-range`, plot view only) at the
+  end of the same line: one grey pill that cycles All (default) -> 1Y -> 3M
+  -> All, navy while a range is on (`chartRanges`, `cycleChartRange()`,
+  `filterToChartRange()`; in memory only, kept across exercises). The
+  Weight and Nutrition charts each get the same chip at the right of their
+  heading (`.chart-head`, `#bodyweight-range` / `#nutrition-range`). A row
+  of 1M / 3M / 1Y / All pills (as its own "Range" row, under the chart or
+  on the History line) and a labeled "Weight (lb)" / "Plot" layout with a
+  segmented control were previewed first (project files,
+  previews/time-range).
+  Under it ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
   (`historyWeightOptions()`, preferring weights with 2+ sets, falling back
   to any logged weight), plus up to 3 of the exercise's most-logged
   weights by set count (`historyCommonWeightOptions()`), de-duplicated,
   each with its set count. These used to be two rows ("Similar weights" /
-  "Most logged"). The row is labeled "Filter", and the metric chips row
-  under it is labeled "Plot"; both labels share one width so the chips
-  line up left. Plots have no caption above them - the selected Plot chip
-  says what's charted.
+  "Most logged"). Neither chip row has a label anymore (they were
+  "Filter" and "Plot"); the metric chips (Plot) sit UNDER the chart.
+  Plots have no caption above them - the selected Plot chip says what's
+  charted.
   Chips are multi-select (`historyWeightSel` is an array): tap several to
   filter both the set list and the plot to any of those weights, tap again
   to remove one. Chips update live as

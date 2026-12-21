@@ -35,6 +35,9 @@ Review tab hidden.
 - Weight chart: tapping a day labels the dot with its weight, no panel
   plus a small x beside it to delete that weigh-in (with Undo)
 - "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
+- Chart time range: one chip that cycles All / 1Y / 3M, on the History line
+  (plot view) and next to the Weight / Nutrition headings; set-log Filter and
+  Plot labels dropped, Plot chips moved under the chart
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
@@ -57,7 +60,6 @@ Review tab hidden.
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)
 - Possibly take down the Christmas theme after the holidays
-- Time range chips for plots (e.g. 1M / 3M / 1Y / All), raised Dec 21
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same

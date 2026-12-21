@@ -261,12 +261,13 @@
                             <button type="button" class="bg-option icon-only-option" data-view="plot" aria-label="Graph" title="Graph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 19.2 L8.4 12.6 L12.1 16.4 L17.6 9.2" stroke="currentColor" stroke-width="2.1"/><path d="M15.3 8.4 L20.6 3.7 L19.9 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.3"/></svg></button>
                         </div>
                         <div class="weight-chips hidden" id="log-history-weight-chips" aria-label="Filter by weight"></div>
+                        <button type="button" class="bg-option chart-range-chip" id="log-history-range" aria-label="Time range">All</button>
                     </div>
                 </div>
                 <div class="weight-chips common-weight-chips hidden" id="log-history-common-chips" aria-label="Filter by most-logged weight"></div>
-                <div class="view-toggle metric-chips hidden" id="log-history-metrics"></div>
                 <div id="log-history-list"></div>
                 <div id="log-history-chart" class="hidden"></div>
+                <div class="view-toggle metric-chips hidden" id="log-history-metrics"></div>
             </div>
         </section>
 
@@ -328,10 +329,16 @@
             </div>
 
             <div id="body-history-view" class="hidden">
-                <h3>Weight</h3>
+                <div class="chart-head">
+                    <h3>Weight</h3>
+                    <button type="button" class="bg-option chart-range-chip" id="bodyweight-range" aria-label="Time range">All</button>
+                </div>
                 <div id="bodyweight-chart"></div>
 
-                <h3>Nutrition (Calories)</h3>
+                <div class="chart-head">
+                    <h3>Nutrition (Calories)</h3>
+                    <button type="button" class="bg-option chart-range-chip" id="nutrition-range" aria-label="Time range">All</button>
+                </div>
                 <div id="nutrition-chart"></div>
             </div>
         </section>
