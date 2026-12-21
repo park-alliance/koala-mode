@@ -1725,13 +1725,10 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
     Object.keys(byDate).sort().reverse().forEach(date => {
         const sets = byDate[date].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
         const open = date === historyOpenDate;
-        const best = sets.filter(l => countsTowardStats(l) && l.weight > 0 && l.reps > 0)
-            .reduce((m, l) => Math.max(m, estimateOneRepMax(l.weight, l.reps)), 0);
-        const sub = `${sets.length} set${sets.length === 1 ? '' : 's'}${best ? ` · e1RM ${Math.round(best)}` : ''}`;
         html += `<div class="history-day${open ? ' open' : ''}">
             <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
                 <span class="history-day-date">${formatHistoryDate(date)}</span>
-                <span class="history-day-sub">${open ? 'Done' : sub}</span>
+                ${open ? '<span class="history-day-sub">Done</span>' : ''}
             </button>`;
         if (open) {
             // Newest set first, as before, each with its pencil.

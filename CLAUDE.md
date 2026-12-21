@@ -320,8 +320,8 @@ filters and options.
   checkbox were dropped in favor of the chips.
 - History list = one row per weight (Dec 2026, `renderHistorySetList()` /
   `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
-  `formatHistoryDate()`, year added when not this year) with "4 sets ·
-  e1RM 253" at the right, then its sets in set order grouped by weight in
+  `formatHistoryDate()`, year added when not this year; a "4 sets ·
+  e1RM 253" summary at the right was dropped as not needed), then its sets in set order grouped by weight in
   light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
   their own rows with their tag, PR trophy after the rep, notes in small
   text). Hairlines between days only. Tapping a date opens that day
