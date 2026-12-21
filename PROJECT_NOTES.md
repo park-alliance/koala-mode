@@ -12,12 +12,12 @@ Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
 The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.
 
-**Pause point, Dec 21:** every open feature PR (33-38) was merged together and
+**Pause point, Dec 21:** every open feature PR (33-38, then 40-44) was merged together and
 tested as one app, so `master` / the live app has everything below. Nothing
 is waiting in a branch. Not yet tried on Joseph's own phone: Programs, the
 corner timer and Next up.
 
-## Recently shipped (PRs 11-38, Dec 20-21)
+## Recently shipped (PRs 11-44, Dec 20-21)
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)
 - Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
@@ -85,6 +85,8 @@ corner timer and Next up.
   when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
   Screen / Dynamic Island timer in the native app
 - Programs, first pass (Dec 21): Workout > Program sub-tab.
+  Build and save a program ahead, then Start it from "Your programs" (saved
+  ones can be edited, deleted or run again).
   Multi-week programs built on top of existing plans: phases of week types
   (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
   with goals. Weights for key lifts follow the week type as % of max; other
