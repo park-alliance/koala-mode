@@ -6,11 +6,18 @@ is in `CLAUDE.md`.
 
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
-on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
-Weight & Nutrition, Tools (1RM, Timer, Data; Plates hidden), Calendar.
+on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout /
+Program),
+Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
+The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.
 
-## Recently shipped (PRs 11-21, Dec 20-21)
+**Pause point, Dec 21:** every open feature PR (33-38) was merged together and
+tested as one app, so `master` / the live app has everything below. Nothing
+is waiting in a branch. Not yet tried on Joseph's own phone: Programs, the
+corner timer and Next up.
+
+## Recently shipped (PRs 11-38, Dec 20-21)
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)
 - Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
@@ -53,6 +60,47 @@ Review tab hidden.
   replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
   project files, previews/first-run
 
+- UI research round (Dec 21, project files previews/ui-research and the
+  "Koala Mode UI improvements" doc): built the picks - history as one row
+  per weight per day (tap a day to edit), "▲ X lb since date" over the
+  exercise charts with round-number axes, trend lines on Weight (7-day,
+  with a trend-weight headline) and Est. 1RM (21-day), per-exercise
+  times flashed on check-off in a planned workout, macro bars with a
+  goal tick and "left / over", and the squashed Effort chips fix.
+  Dark mode: decided to wait until closer to the App Store launch.
+  Workout home "Last 7 days / Up next": mocked, no decision yet
+- Workout logging UX (Dec 21, research doc "Koala Mode: logging UX research",
+  https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
+  previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
+  Liked, not built yet: exercise chips across the top of a planned workout
+  instead of the big list (previews/ux-research/6-session-chips.png). A
+  "Done" chip by the exercise name moves on early, so a workout can be
+  finished without logging every planned set
+- Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
+  tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
+  berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
+  (no auto-start after Log Set). Tools > Timer hidden. Mockup in project
+  files, previews/timer-corner. Opened, it lies over the end of the tab row
+  when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
+  Screen / Dynamic Island timer in the native app
+- Programs, first pass (Dec 21): Workout > Program sub-tab.
+  Multi-week programs built on top of existing plans: phases of week types
+  (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
+  with goals. Weights for key lifts follow the week type as % of max; other
+  exercises keep the plan's sets (halved in Off weeks). Workouts run in
+  order, so a missed day slides the rest (Do it today / Skip); single days
+  can be moved and workout days changed. Test weeks set baseline and final
+  maxes. Finishing opens a Wrapped-style story of 3 cards: done +
+  workouts / sets / PRs; your new maxes (a weekly best e1RM plot per key
+  lift, +lb, biggest jump tag); the share image (biggest jump, stats and
+  the same new-max plots). Plan doc
+  https://claude.ai/artifact/Y8kLZTi3794KRWBdNmzKxs, prototype
+  https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
+  stronger" headline (swapped for New maxes), a plot of every exercise on
+  the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
+  an attendance dot grid and a "N missed. Life happens." line. Calendar
+  shading of program days: not wanted
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
@@ -67,7 +115,7 @@ Review tab hidden.
 - Mascot redesign was tried and dropped for now
 
 ## To-do / ideas
-- Spreadsheet import, first pass (Dec 21, in review): Tools > Data (was
+- Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
   import, undo. Screens in project files, previews/import. Next ideas: a
@@ -84,7 +132,23 @@ Review tab hidden.
   (files bundled, not the Pages URL), custom HealthKit plugin (bodyweight
   read/write, workout + nutrition write), add Delete account and Sign in
   with Apple, privacy.html + support.html, TestFlight, then submit. Needs
-  Joseph's Mac/Xcode 26 and Apple accounts. Not started
+  Joseph's Mac/Xcode 26 and Apple accounts. Web prep shipped (Dec 21):
+  Delete account + Account section on Tools > Data, Sign in with Apple
+  (hidden until set up in Firebase), privacy.html / support.html. Theme swap
+  waits: Joseph wants to keep the Christmas theme for now
+- Native iOS features after launch (Dec 21 plan, "Koala Mode: Apple Health
+  and iOS features plan" doc, https://claude.ai/artifact/D5jmoyQA8f1yCBJA4u2wAW;
+  mockups in project files, previews/ios-features): v1.1 = rest timer as a
+  Live Activity + AlarmKit alarm (Lock Screen, Dynamic Island, Watch) and a
+  Start rest control; v1.2 = workout Live Activity, 4 widgets, Siri actions,
+  live HealthKit session; Watch app later. Native-only, needs the Mac
+- Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
+  muscles turn red based on what was trained. Joseph likes the idea, but the
+  drawing needs more work to look right and it might clutter the app. Mocked:
+  3 drawing styles (icon sketch, marker scribble, buff koala) and 4 places
+  (workout summary, share image, program week, program finish story). None
+  picked. Mockups and the drawing code are in project files,
+  previews/muscle-map
 - Spreadsheet import could also be offered as a fourth row on the setup
   wizard's welcome screen
 

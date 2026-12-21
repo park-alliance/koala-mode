@@ -18,6 +18,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `app.js`, see Import below)
+- `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
@@ -26,6 +27,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `scripts/generate_icon.py` - one-off local helper script
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
+- `privacy.html` / `support.html` - standalone public pages (privacy policy and help, linked from Tools > Data > Account and needed for the App Store listing); support goes through GitHub issues until there's a dedicated email
 - `.gitignore` ignores `server.log` (local dev server log, not committed)
 
 ## Data storage (Firestore) - READ BEFORE CHANGING DATA SHAPES
@@ -36,7 +38,7 @@ Per-user data lives at `users/{uid}/appData/{key}`, one Firestore doc per key.
 Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
 `categories`, `exercises`, `logs`, `bodyweight`, `nutrition`, `reviews`,
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
-`nutritionGoals`, `profile`.
+`nutritionGoals`, `profile`, `programs`.
 
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
@@ -57,6 +59,17 @@ as too confusing, see git history if revisiting this.
 lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 `weight`/`reps` may be null (decide on the day); `warmup: true` only when
 on. Plans without `targets` behave as before. Copy deep-copies it.
+
+`programs` = `[{ id, name, startDate, status: 'active' | 'finished' | 'ended',
+phases: [{ type, weeks }], pattern: [planId|null x7, Mon first], liftIds,
+goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
+{ [n]: date }, missAck?, perWeek?, finishedAt? }]` - one active at a time.
+Sessions are numbered `n` in order (weeks x the pattern's plan days); the
+schedule is computed from `done` + `pins` + today, never stored, so a missed
+day slides the rest. `activeSession.program = { id, n }` (optional) ties a
+workout to its program; `programSessionTarget()` swaps in week-type weights
+for key lifts only. Test weeks write `baseline` (week 1) / `final` (last)
+from the best non-warmup e1RM.
 
 `cardioCategory` is a pointer (defaults to `'Cardio'`) to whichever category
 name currently gets the cardio log form instead of weight/reps - it's kept in
@@ -120,9 +133,9 @@ Mode" alone, and a full-width navy header band were all previewed and
 dropped. Every tab has `.subtabs` underline tabs (selected label and underline in
 the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
-sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
+sub-pages: Workout = Log / Plan Workout / Program (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Timer / Data, Plates hidden (`#tools-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Data, Plates and Timer hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
@@ -305,7 +318,17 @@ filters and options.
   weight `<select>` dropdown were tried and dropped as not useful; a "last
   3 sessions" box above the log form and a single "Only <weight>"
   checkbox were dropped in favor of the chips.
-- Logged sets can be edited inline from the history list (pencil icon, the
+- History list = one row per weight (Dec 2026, `renderHistorySetList()` /
+  `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
+  `formatHistoryDate()`, year added when not this year) with "4 sets ·
+  e1RM 253" at the right, then its sets in set order grouped by weight in
+  light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
+  their own rows with their tag, PR trophy after the rep, notes in small
+  text). Hairlines between days only. Tapping a date opens that day
+  (`historyOpenDate`, one at a time, reset per exercise) as the old one-
+  set-per-row list with pencils; its right side reads "Done" to close.
+  Previewed: one wrapped line per day (project files, previews/ui-research).
+- Logged sets can be edited inline from an opened history day (pencil icon, the
   only icon on a row - there's no separate delete x anymore):
   `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
   as two equal fields, a chip row Warmup / Working / Max / Failed (effort
@@ -327,7 +350,21 @@ filters and options.
   every weight; sets outside the current weight filter are faded. All sets
   day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
-  index, for every chart (exercise, bodyweight, nutrition).
+  index, for every chart (exercise, bodyweight, nutrition). The y axis is
+  on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
+  253) and the x axis shows month names at month starts over 50+ days,
+  otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
+  dots with a navy trailing-average line over them (`addTrendValues()`),
+  on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
+  keep their rep-band colors - Most reps; on those two the dots stay
+  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
+  days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
+  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
+  Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
+  (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
+  headline there was previewed and dropped. The Weight chart keeps a
+  headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
+  Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
   (1RM, Plates - hidden -, the rest timer described below, and Export),
   switched by the shared underline tabs (`#tools-subtabs`), styled
@@ -366,6 +403,23 @@ filters and options.
   a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
   backup and an import (backup restore + Strong / Hevy CSVs) were built
   first and pulled back to this one file (PR 15's first commit).
+- **Account** (Dec 2026, bottom of Tools > Data, `renderAccountSection()`):
+  "Signed in as ...", Privacy policy / Help and support rows (open
+  privacy.html / support.html), Sign Out, and a red "Delete account" row
+  that opens an inline panel (counts of what goes, a password box for
+  email accounts or a Google / Apple popup to re-confirm, Cancel / Delete
+  account). `deleteAccount()` re-authenticates first, then deletes every
+  doc under `users/{uid}/appData` (not just DATA_KEYS), then the Firebase
+  user, then clears `koala-mode*` localStorage, and lands on the sign-in
+  page with a navy "deleted" note. Required by App Review 5.1.1(v).
+  Tested end to end on throwaway accounts, never the owner's.
+- **Sign in with Apple** (Dec 2026): a black pill under the Google button
+  (`#apple-signin-btn`, `OAuthProvider('apple.com')` popup), hidden while
+  `APPLE_SIGN_IN_ENABLED` in app.js is false. Turning it on needs the
+  Apple Developer account, a Services ID + key, and the Apple provider
+  enabled in the Firebase console. Required next to Google sign-in by App
+  Review 4.8. In the native app it'll need a native sign-in plugin like
+  Google does.
 - **Import from a spreadsheet** (Dec 2026, `spreadsheet-import.js`, a row
   under Export on the Data page): for anyone backfilling their history.
   Excel .xlsx (read with a small built-in zip/XML reader using
@@ -507,8 +561,24 @@ filters and options.
     (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
     5), reps as the grey suggestion, Warmup marked for warmup sets. With
     planned sets the exercise checks itself off only once all are logged;
-    without, any logged set still does. Targets are read live from the
-    plan, not copied into `activeSession`.
+    without, any logged set still does. Once the last planned set is
+    logged, the set form gives way to "Next up" (`#session-next-up`,
+    `renderSessionNextUp()`): "<Exercise> done", a big "Next: <name> ->"
+    button (first unchecked exercise after this one, wrapping) that also
+    checks the finished one off, and a "Log another set" link that brings
+    the form back. When everything is checked the button is "Finish
+    Workout". Only for exercises with planned sets. Any time during a
+    planned workout, a small outlined "Done" chip at the right of the
+    exercise name (`#session-done-btn`, `syncSessionDoneLink()`) does the
+    same move-on, however many sets were logged (or planned), and so does
+    ticking the current exercise's checkbox; the chip hides once everything
+    is checked. A "Done with X - next: Y" link under the form came first. Targets are read live
+    from the plan, not copied into `activeSession`.
+- Log Set "pop" (`popLogSetButton()`): on each logged set the button
+  bounces and reads "Logged" with a check for ~0.9s (width pinned, no
+  motion under reduced motion), so you can tell it saved with the keypad
+  covering History. A confirm line + Undo under the form was mocked and
+  not picked (project files, previews/ux-research).
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /
   `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
@@ -517,7 +587,15 @@ filters and options.
   calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
   goes back to the plan list. `activeSession` now carries optional
   `startedAt` (ms) and `logIds` (sets logged during it, via
-  `noteSessionLog()`); a session started before those existed falls back to
+  `noteSessionLog()`), and `completedAt` (ms per exercise, parallel to
+  `completed`, null when not done; set by `setSessionDone()`). The
+  session shows "Started 5:42 PM · 29 min" under the plan name
+  (`renderSessionStartedLine()`, minutes up to the latest check-off, not
+  a live clock) and each checked-off exercise its own minutes - from the
+  previous check-off or the start (`sessionExerciseMinutes()`) - at the
+  right of its row: a navy pill "✓ 11 min · 29 total" for ~3.5s right
+  after the check-off, then plain grey "11 min" (a sticky always-on
+  header clock was previewed and not wanted); a session started before those existed falls back to
   that day's sets of the plan's exercises and shows no time. A duration
   over 5 hours (session left open) is hidden. Nothing is stored for the
   summary itself. Exit still ends a session with no summary.
@@ -543,8 +621,27 @@ filters and options.
   only while `.xmas-deco` is in the page, so the seasonal header controls
   them. Option B of 3 mockups (project files, previews/share-image);
   a white card and a set-dots card weren't picked. Nothing is stored.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Timer / Export; Plates is
-  hidden, see below; `#tool-timer`): one big centered clock inside a
+- Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
+  `initCornerTimer()`): tiny 22px grey chips at the right end of the
+  active tab's sub-tab row (one element, moved by `moveCornerTimer()` in
+  `switchTab()`), so the timer is on every tab. Idle: clock + default rest
+  ("2:00") and a play chip. Tap the time for - / + chips (15s; while idle
+  they change the default itself, so it sticks; while running/paused they
+  nudge the countdown; they fold away after 5 quiet seconds; while open
+  `.open` lays them over the end of the tab row, since Log / Plan Workout /
+  Program leave no room for them on a phone); paused
+  mid-count adds a reset chip. Running: the time chip goes navy with a
+  thin bar draining along its bottom, play becomes pause. At 0:00 it turns
+  berry for 3s with the beeps, then back to idle; the "Rest is up" toast
+  only shows when the chips are scrolled out of view. Long-press the time
+  (not running) for the scroll-wheel picker (its overlay now lives after
+  `</main>`, outside the tabs). Never auto-starts after Log Set, by choice
+  - Joseph wants it tap-to-start. Same timer state as below. Mockup:
+  project files, previews/timer-corner. A floating pill above the tab bar,
+  a clock chip in the Attributes row and a "Rest 2:00" prompt after Log
+  Set were discussed and not picked.
+- The old Tools > Timer page (hidden now: `.hidden` on its `#tools-subtabs`
+  button, code untouched, still driven by the same state) (`#tool-timer`): one big centered clock inside a
   progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
   red at 0:00), with -15s / Start-Pause / reset / +15s under it
   (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00
@@ -567,8 +664,12 @@ filters and options.
   History was previously always visible below the forms.
   - **Log**: a one-line Bodyweight row (`.bodyweight-log-card`, no
     longer an actual card), then a "Today" strip (`renderNutritionToday()`)
-    - Calories full width with a bigger bar, Protein/Fat/Carbs side by
-    side under it - against `nutritionGoals`, then the nutrition form - tap directly on a bar's row to edit
+    - Calories, Protein, Fat, Carbs as full-width rows (Dec 2026; were
+    side by side under Calories) against `nutritionGoals`, each bar with
+    a dark tick at the goal, filling toward it; past the goal it fills
+    to the tick and the extra runs on in a paler navy. The right side
+    reads "44g left · 196 / 240g" or "12g over · 182 / 170g"
+    (`nutritionGoalBarHtml()`), then the nutrition form - tap directly on a bar's row to edit
     that target inline (no gear icon/panel for this one). Nutrition
     entries carry an optional `meal` field (Whole Day/Breakfast/Lunch/
     Dinner/Snack chips, default Whole Day = `null`) so more than one entry
