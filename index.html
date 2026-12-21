@@ -113,7 +113,12 @@
             <div class="view-toggle subtabs" id="workout-subtabs">
                 <button type="button" class="bg-option selected" data-pane="log">Log</button>
                 <button type="button" class="bg-option" data-pane="plan">Plan Workout</button>
+                <button type="button" class="bg-option" data-pane="program">Program</button>
             </div>
+
+            <!-- Multi-week programs (programs.js): the list / builder / running
+                 program all render into this one pane. -->
+            <div id="program-pane" class="hidden"></div>
 
             <div id="log-plan-picker" class="hidden">
                 <div class="plan-toolbar">
@@ -165,6 +170,7 @@
                     <button type="button" class="link-btn sign-out-link" id="sign-out-btn-1">Sign Out</button>
                 </div>
 
+                <div id="program-up-next"></div>
                 <div id="log-category-list"></div>
             </div>
 
@@ -566,6 +572,8 @@
     </nav>
 
     <div id="toast" class="hidden" role="status"></div>
+    <!-- Program finish story (programs.js): full-screen tap-through cards. -->
+    <div id="program-story" class="hidden"></div>
     </div>
 
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -575,5 +583,6 @@
     <script src="exercise-presets.js"></script>
     <script src="app.js"></script>
     <script src="spreadsheet-import.js"></script>
+    <script src="programs.js"></script>
 </body>
 </html>

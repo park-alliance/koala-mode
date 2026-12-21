@@ -53,6 +53,21 @@ Review tab hidden.
   replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
   project files, previews/first-run
 
+- Programs, first pass (Dec 21, in review): Workout > Program sub-tab.
+  Multi-week programs built on top of existing plans: phases of week types
+  (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
+  with goals. Weights for key lifts follow the week type as % of max; other
+  exercises keep the plan's sets (halved in Off weeks). Workouts run in
+  order, so a missed day slides the rest (Do it today / Skip); single days
+  can be moved and workout days changed. Test weeks set baseline and final
+  maxes. Finishing opens a Wrapped-style story (new maxes, biggest jump,
+  workouts done) plus a share image. Plan doc
+  https://claude.ai/artifact/Y8kLZTi3794KRWBdNmzKxs, prototype
+  https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
+  stronger" headline (swapped for New maxes cards), a plot of every
+  exercise on the finish story. Not yet: calendar shading of program days,
+  finishing a workout before every planned set is logged
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer

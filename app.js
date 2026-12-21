@@ -4,7 +4,7 @@
 // listeners, and save*() updates the cache immediately (optimistic) then
 // writes through to Firestore in the background.
 
-const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile'];
+const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile', 'programs'];
 const DEFAULT_REVIEW_QUESTIONS = [
     { id: 'activity', label: 'Activity level', options: ['Not Active', 'Light', 'Moderate', 'High'] },
     { id: 'workout', label: 'Workout', options: ['Rest', 'Bad', 'Average', 'Good'] },
@@ -34,6 +34,7 @@ const DATA_DEFAULTS = {
     cardioCategory: 'Cardio',
     nutritionGoals: DEFAULT_NUTRITION_GOALS,
     profile: DEFAULT_PROFILE,
+    programs: [],
 };
 
 let currentUser = null;
@@ -153,6 +154,11 @@ function saveReviewQuestions(v) { cloudData.reviewQuestions = v; syncWrite('revi
 
 function getPlans() { return cloudData.plans; }
 function savePlans(v) { cloudData.plans = v; syncWrite('plans', v); }
+
+// Multi-week programs (programs.js): [{ id, name, startDate, phases, pattern, ... }].
+// New accounts have no doc for this key; it reads as [] until the first program.
+function getPrograms() { return cloudData.programs || []; }
+function savePrograms(v) { cloudData.programs = v; syncWrite('programs', v); }
 
 function getActiveSession() { return cloudData.activeSession; }
 function saveActiveSession(v) { cloudData.activeSession = v; syncWrite('activeSession', v); }
@@ -2280,20 +2286,25 @@ function renderLogPlanPickerList() {
     renderPlanList();
 }
 
-function startSessionFromPlan(planId) {
+// program (optional) = { id, n } from programs.js: which program day this
+// workout is, so finishing it marks that day done and its planned sets
+// follow the program's week type.
+function startSessionFromPlan(planId, program) {
     const plan = getPlans().find(p => p.id === planId);
     if (!plan || plan.exerciseIds.length === 0) {
         alert('This plan has no exercises in it.');
         return;
     }
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
+    if (program) activeSession.program = program;
     saveActiveSession(activeSession);
     enterSessionMode();
 }
 
 function enterSessionMode() {
     openSessionRowMenuIdx = null;
-    setWorkoutSubtab('plan');
+    setWorkoutSubtab(activeSession.program ? 'program' : 'plan');
+    document.getElementById('program-pane').classList.add('hidden');
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.add('hidden');
     document.getElementById('log-step-category').classList.add('hidden');
@@ -2769,6 +2780,10 @@ function finishSession() {
     saveActiveSession(null);
     summaryReturnPane = 'plan';
     ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    if (session.program && typeof programSessionFinished === 'function') {
+        summaryReturnPane = 'program';
+        programSessionFinished(session);
+    }
     renderWorkoutSummary(session);
     document.getElementById('log-session-summary').classList.remove('hidden');
     document.querySelector('main').scrollTop = 0;
@@ -2789,10 +2804,15 @@ function setWorkoutSubtab(pane) {
 
 function showWorkoutPane(pane) {
     setWorkoutSubtab(pane);
-    ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary']
+    ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary', 'program-pane']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');
+    } else if (pane === 'program' && activeSession && activeSession.program) {
+        enterSessionMode();
+    } else if (pane === 'program') {
+        document.getElementById('program-pane').classList.remove('hidden');
+        if (typeof renderProgramPane === 'function') renderProgramPane();
     } else if (activeSession) {
         enterSessionMode();
     } else {
@@ -2877,7 +2897,10 @@ function renderSessionStrip() {
 // workout's date, which is also what the Set N counter counts.
 function sessionTargetFor(exerciseId) {
     if (!activeSession || !activeSession.planId) return null;
-    return planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId);
+    const target = planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId);
+    // A program day: the week type (Build / Push / Off / Test...) reshapes it.
+    if (activeSession.program && typeof programSessionTarget === 'function') return programSessionTarget(activeSession.program, exerciseId, target);
+    return target;
 }
 
 function sessionSetsDone(exerciseId) {
@@ -5596,6 +5619,7 @@ function renderEverything() {
     refreshReviewView();
     renderCalendar();
     if (activeTool === 'data') renderExportTool();
+    if (typeof renderProgramViews === 'function') renderProgramViews();
 }
 
 // Every date input in the app is visually hidden (.visually-hidden-date) in

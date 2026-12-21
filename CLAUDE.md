@@ -18,6 +18,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `app.js` - all app logic (~85KB, single file)
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `app.js`, see Import below)
+- `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
@@ -36,7 +37,7 @@ Per-user data lives at `users/{uid}/appData/{key}`, one Firestore doc per key.
 Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
 `categories`, `exercises`, `logs`, `bodyweight`, `nutrition`, `reviews`,
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
-`nutritionGoals`, `profile`.
+`nutritionGoals`, `profile`, `programs`.
 
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
@@ -57,6 +58,17 @@ as too confusing, see git history if revisiting this.
 lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 `weight`/`reps` may be null (decide on the day); `warmup: true` only when
 on. Plans without `targets` behave as before. Copy deep-copies it.
+
+`programs` = `[{ id, name, startDate, status: 'active' | 'finished' | 'ended',
+phases: [{ type, weeks }], pattern: [planId|null x7, Mon first], liftIds,
+goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
+{ [n]: date }, missAck?, perWeek?, finishedAt? }]` - one active at a time.
+Sessions are numbered `n` in order (weeks x the pattern's plan days); the
+schedule is computed from `done` + `pins` + today, never stored, so a missed
+day slides the rest. `activeSession.program = { id, n }` (optional) ties a
+workout to its program; `programSessionTarget()` swaps in week-type weights
+for key lifts only. Test weeks write `baseline` (week 1) / `final` (last)
+from the best non-warmup e1RM.
 
 `cardioCategory` is a pointer (defaults to `'Cardio'`) to whichever category
 name currently gets the cardio log form instead of weight/reps - it's kept in
@@ -120,7 +132,7 @@ Mode" alone, and a full-width navy header band were all previewed and
 dropped. Every tab has `.subtabs` underline tabs (selected label and underline in
 the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
-sub-pages: Workout = Log / Plan Workout (`#workout-subtabs`,
+sub-pages: Workout = Log / Plan Workout / Program (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Timer / Data, Plates hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
