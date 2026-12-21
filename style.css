@@ -4532,20 +4532,11 @@ label.data-row {
 .story-lede b { color: #fff; }
 .story-hint { position: absolute !important; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; text-align: center; font-size: 13px; color: #cfdbec; }
 .story-foot { font-size: 14px; color: #cfdbec; margin-top: 14px; }
-.story-dots { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 7px; margin-top: 20px; max-width: 300px; }
-.story-dots i { aspect-ratio: 1; border-radius: 50%; background: #fff; animation: story-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both; }
-.story-dots i.miss { background: transparent; border: 2px solid rgba(255, 255, 255, 0.45); }
 .story-statrow { display: flex; gap: 28px; margin-top: 26px; }
 .story-statrow b { display: block; font-size: 40px; font-weight: 900; }
 .story-statrow > div > span { font-size: 13px; color: #cfdbec; }
 .story-max-name { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #cfdbec; }
 .story-statrow b small { font-size: 20px; font-weight: 700; color: #cfdbec; }
-.story-weekbars { display: block; width: 100%; height: auto; margin: 14px 0 8px; }
-.story-wb { transform-box: fill-box; transform-origin: bottom; animation: story-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-@keyframes story-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-.story-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #cfdbec; margin-bottom: 16px; }
-.story-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-.lg-test { background: #fff; } .lg-build { background: var(--rep-teal); } .lg-push { background: var(--rep-gold); } .lg-peak { background: var(--berry); } .lg-off { background: #b9c4ce; }
 .story-lifts { display: flex; flex-direction: column; gap: 14px; margin: 12px 0 4px; }
 .story-lift-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .story-lift-num { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
@@ -4572,6 +4563,6 @@ label.data-row {
 @keyframes story-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes story-fill { from { transform: translateX(-100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-    .story-card .pop, .story-koala, .story-dots i, .story-wb, .story-bars-top i.now::after { animation: none; }
+    .story-card .pop, .story-koala, .story-bars-top i.now::after { animation: none; }
     .story-spark-line { animation: none; stroke-dashoffset: 0; }
 }

@@ -32,7 +32,6 @@ const PROGRAM_TYPES = {
     peak: { name: 'Peak', color: 'var(--berry)', desc: '~90%, singles and doubles' },
     off: { name: 'Off', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
 };
-const PROGRAM_TYPE_ORDER = ['test', 'build', 'push', 'peak', 'off'];
 const PROGRAM_SCHEMES = {
     build: { sets: 4, reps: 8, pcts: [70, 72.5, 75, 77.5] },
     push: { sets: 4, reps: 4, pcts: [80, 82.5, 85, 87.5] },
@@ -566,9 +565,7 @@ function programStats(prog) {
         planned: sessions.length, done: done.length,
         sets: done.reduce((n, d) => n + (d.sets || 0), 0), prs: done.reduce((n, d) => n + (d.prs || 0), 0),
         lifts, best, top: topEx ? { name: topEx.name, sets: counts[topId] } : null,
-        doneNs: new Set(done.map(d => d.n)), weeks: programWeeks(prog).length,
-        weekSets: programWeeks(prog).map((w, wk) => ({ type: w.type,
-            sets: done.filter(d => (sessions[d.n] || {}).wk === wk).reduce((n, d) => n + (d.sets || 0), 0) })),
+        weeks: programWeeks(prog).length,
     };
 }
 
@@ -604,33 +601,15 @@ function programSparkSvg(l) {
         + `<circle cx="${fx}" cy="${fy}" r="4" fill="rgba(255,255,255,0.55)"/><circle cx="${lx}" cy="${ly}" r="6" fill="#fff"/></svg>`;
 }
 
-// Sets per week, one bar per week in its week type's color.
-function programWeekBarsSvg(st) {
-    const W = 320, H = 150, n = st.weekSets.length, gap = 5, bw = (W - gap * (n - 1)) / n;
-    const max = Math.max(1, ...st.weekSets.map(w => w.sets));
-    const color = { test: '#fff', build: 'var(--rep-teal)', push: 'var(--rep-gold)', peak: 'var(--berry)', off: '#b9c4ce' };
-    return `<svg class="story-weekbars" viewBox="0 0 ${W} ${H + 18}" aria-hidden="true">` + st.weekSets.map((w, k) => {
-        const h = Math.max(3, (H - 4) * w.sets / max), x = k * (bw + gap);
-        return `<rect class="story-wb" x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color[w.type] || '#fff'}" style="animation-delay:${200 + k * 60}ms"/>`
-            + `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 14}" text-anchor="middle" font-size="10" fill="#cfdbec">${k + 1}</text>`;
-    }).join('') + `</svg>`;
-}
-
 function programStoryCards(prog, st) {
     const cards = [];
     const dates = `${progMonthDay(prog.startDate)} - ${progMonthDay(prog.finishedAt || todayStr())}`;
     const koala = shareKoalaSvg(!!document.querySelector('.xmas-deco')).replace('width="256" height="256"', 'class="story-koala"');
-    // 1. Done + showing up.
-    const dots = Array.from({ length: st.planned }, (_, k) => `<i class="${st.doneNs.has(k) ? '' : 'miss'}" style="animation-delay:${600 + Math.min(k * 15, 1200)}ms"></i>`).join('');
+    // 1. Done: workouts, sets, PRs.
     cards.push(`<div class="story-card"><div class="story-blob sb1"></div><div class="story-blob sb2"></div>${koala}<div class="story-kicker pop">Program complete</div><div class="story-huge pop d1">${st.weeks} weeks.<br>Done.</div><div class="story-lede pop d2">${escapeHtml(prog.name)} - ${escapeHtml(dates)}</div>`
         + `<div class="story-statrow pop d2"><div><b><span data-count="${st.done}">${st.done}</span><small>/${st.planned}</small></b><span>workouts</span></div><div><b data-count="${st.sets}">${st.sets.toLocaleString()}</b><span>sets</span></div><div><b data-count="${st.prs}">${st.prs}</b><span>PRs</span></div></div>`
-        + `<div class="story-dots">${dots}</div><div class="story-foot pop d3">${st.planned > st.done ? `${st.planned - st.done} missed. Life happens.` : 'Not one missed.'}</div><div class="story-hint">Tap to see your program</div></div>`);
-    // 2. Week by week.
-    const used = PROGRAM_TYPE_ORDER.filter(t => st.weekSets.some(w => w.type === t));
-    cards.push(`<div class="story-card"><div class="story-blob sb3"></div><div class="story-kicker pop">Week by week</div><div class="story-mega pop d1"><span data-count="${st.sets}">${st.sets.toLocaleString()}</span><small> sets</small></div>`
-        + `<div class="pop d1">${programWeekBarsSvg(st)}</div><div class="story-legend pop d2">${used.map(t => `<span><i class="lg-${t}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
-        + (st.top ? `<div class="story-lede pop d3">Most done: <b>${escapeHtml(st.top.name)}</b>, ${st.top.sets} sets.</div>` : '') + `</div>`);
-    // 3. Stronger: each key lift's plot and new max.
+        + `<div class="story-hint">Tap to see your program</div></div>`);
+    // 2. Stronger: each key lift's plot and new max.
     if (st.lifts.length) {
         const bestId = st.best && st.best.after > st.best.before ? st.best.id : null;
         cards.push(`<div class="story-card story-card-top"><div class="story-blob sb5"></div><div class="story-kicker pop">Your new maxes</div><div class="story-lifts">`
@@ -691,11 +670,11 @@ async function buildProgramShareBlob(prog, st) {
     canvas.width = SHARE_W;
     canvas.height = SHARE_H;
     const ctx = canvas.getContext('2d');
-    const NAVY = '#1e3a64', PALE = '#a8b9d3', BERRY = '#c8364b', GOLD = '#e09a1a', TEAL = '#3aa6a0', INK = '#1b2530';
+    const NAVY = '#1e3a64', PALE = '#a8b9d3', BERRY = '#c8364b', GOLD = '#e09a1a', TEAL = '#3aa6a0';
     const PAD = 84, W = SHARE_W;
     ctx.fillStyle = NAVY;
     ctx.fillRect(0, 0, W, SHARE_H);
-    [[BERRY, 980, 120, 260], [TEAL, 40, 240, 110], [GOLD, 40, 1830, 170]].forEach(([c, x, y, r]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
+    [[BERRY, 980, 120, 260], [TEAL, 40, 240, 110], [GOLD, 20, 1915, 120]].forEach(([c, x, y, r]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     [[90, 185, 8], [905, 445, 6], [210, 455, 5], [604, 125, 5], [66, 785, 6], [1024, 905, 5], [140, 1600, 4], [990, 1750, 5]]
         .forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
@@ -734,44 +713,65 @@ async function buildProgramShareBlob(prog, st) {
         ctx.font = `500 32px ${SHARE_FONT}`;
         drawSpacedText(ctx, l, x, y + 55, 4);
     });
-    // Sets per week, one bar per week in its week type's color.
-    const COLORS = { test: '#ffffff', build: TEAL, push: GOLD, peak: BERRY, off: '#b9c4ce' };
-    const n = st.weekSets.length, gap = 10, cw = W - 2 * PAD, bwk = (cw - gap * (n - 1)) / n, bTop = y + 105, bH = 130;
-    const mx = Math.max(1, ...st.weekSets.map(w => w.sets));
-    st.weekSets.forEach((w, k) => {
-        const h = Math.max(6, bH * w.sets / mx);
-        ctx.fillStyle = COLORS[w.type] || '#fff';
-        roundRectPath(ctx, PAD + k * (bwk + gap), bTop + bH - h, bwk, h, 6);
-        ctx.fill();
-    });
-    ctx.fillStyle = PALE;
-    ctx.font = `500 28px ${SHARE_FONT}`;
-    drawSpacedText(ctx, 'SETS PER WEEK', W / 2, bTop + bH + 48, 4);
-    y = bTop + bH + 48;
+    // Your new maxes: each key lift's new max, gain and weekly best e1RM line.
     if (st.lifts.length) {
         const rows = st.lifts.slice(0, 4);
-        const by = y + 50, bw = W - 2 * PAD, bh = 100 + rows.length * 72;
-        ctx.fillStyle = '#fff';
-        roundRectPath(ctx, PAD, by, bw, bh, 42);
-        ctx.fill();
-        ctx.fillStyle = BERRY;
-        ctx.font = `800 32px ${SHARE_FONT}`;
-        drawSpacedText(ctx, 'KEY LIFTS, FIRST TO LAST TEST', PAD + 50, by + 72, 4, 'left');
+        const top = y + 140, rh = Math.min(190, (SHARE_H - 110 - top - 30) / rows.length);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PALE;
+        ctx.font = `700 32px ${SHARE_FONT}`;
+        drawSpacedText(ctx, 'YOUR NEW MAXES', W / 2, top, 6);
         rows.forEach((l, k) => {
-            const ry = by + 140 + k * 72;
+            const ry = top + 30 + k * rh, gain = l.after - l.before;
             ctx.textAlign = 'right';
-            ctx.font = `800 44px ${SHARE_FONT}`;
-            ctx.fillStyle = TEAL;
-            const gain = `${l.after - l.before >= 0 ? '+' : ''}${l.after - l.before}`;
-            ctx.fillText(gain, PAD + bw - 50, ry);
-            ctx.fillStyle = NAVY;
-            const val = `${l.before} \u2192 ${l.after}`;
-            ctx.fillText(val, PAD + bw - 190, ry);
-            const vw = ctx.measureText(val).width;
+            let x = W - PAD;
+            if (gain) {
+                ctx.font = `800 34px ${SHARE_FONT}`;
+                const gt = `${gain > 0 ? '+' : ''}${gain}`, gw = ctx.measureText(gt).width + 36;
+                ctx.fillStyle = TEAL;
+                roundRectPath(ctx, x - gw, ry + 14, gw, 52, 26);
+                ctx.fill();
+                ctx.fillStyle = '#0f2a2a';
+                ctx.textAlign = 'center';
+                ctx.fillText(gt, x - gw / 2, ry + 52);
+                x -= gw + 18;
+            }
+            ctx.textAlign = 'right';
+            ctx.fillStyle = PALE;
+            ctx.font = `700 30px ${SHARE_FONT}`;
+            ctx.fillText('lb', x, ry + 58);
+            x -= ctx.measureText('lb').width + 8;
+            ctx.fillStyle = '#fff';
+            ctx.font = `900 64px ${SHARE_FONT}`;
+            ctx.fillText(String(l.after), x, ry + 60);
+            x -= ctx.measureText(String(l.after)).width + 24;
             ctx.textAlign = 'left';
-            ctx.fillStyle = INK;
-            ctx.font = `700 44px ${SHARE_FONT}`;
-            ctx.fillText(clipText(ctx, l.name, bw - 100 - 190 - vw - 20), PAD + 50, ry);
+            ctx.fillStyle = '#e8eef6';
+            ctx.font = `700 36px ${SHARE_FONT}`;
+            ctx.fillText(clipText(ctx, l.name, x - PAD), PAD, ry + 56);
+            // Line: weekly best e1RM (or week 1 -> retest when there's too little data).
+            const pts = l.pts.length >= 2 ? l.pts : [{ wk: 0, value: l.before }, { wk: 1, value: l.after }];
+            const vals = pts.map(p => p.value), lo = Math.min(...vals), span = Math.max(1, Math.max(...vals) - lo);
+            const w0 = pts[0].wk, w1 = pts[pts.length - 1].wk, gy = ry + 80, gh = rh - 100;
+            const xy = pts.map(p => [PAD + (W - 2 * PAD) * ((p.wk - w0) / Math.max(1, w1 - w0)), gy + gh - gh * ((p.value - lo) / span)]);
+            ctx.beginPath();
+            xy.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+            ctx.lineTo(xy[xy.length - 1][0], gy + gh + 6);
+            ctx.lineTo(xy[0][0], gy + gh + 6);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255,255,255,0.10)';
+            ctx.fill();
+            ctx.beginPath();
+            xy.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 6;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(xy[xy.length - 1][0], xy[xy.length - 1][1], 11, 0, Math.PI * 2);
+            ctx.fill();
         });
     }
     ctx.textAlign = 'center';
