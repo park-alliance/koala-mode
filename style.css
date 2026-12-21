@@ -3934,6 +3934,29 @@ main {
     width: 100%;
 }
 
+/* "Share image" on the workout summary: outlined, so Done stays the one
+   solid button. */
+.share-image-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 12px;
+    border: 1.5px solid var(--accent);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.share-image-btn:disabled {
+    opacity: 0.5;
+}
+
 /* "Today's workout" row under the Log tab's category list (sets logged
    without a plan) and the summary's "Save as plan" link. */
 .log-list.log-today-list {
