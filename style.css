@@ -3505,16 +3505,56 @@ main {
     font-size: 13px;
 }
 
+/* Each set is its own grid row (so a picked row can be highlighted for
+   the % Max chips): label | lb | reps | grey hint (60% / 210 lb) | x. */
 .plan-set-grid {
-    display: grid;
-    grid-template-columns: 34px 1fr 1fr 28px;
-    gap: 6px 8px;
-    align-items: center;
     margin-top: 10px;
 }
 
-.plan-set-grid.pct {
-    grid-template-columns: 34px 1fr 1fr 56px 28px;
+.plan-set-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 1fr 44px 24px;
+    gap: 8px;
+    align-items: center;
+    padding: 3px 4px;
+    border-radius: 8px;
+}
+
+.plan-set-row.picked {
+    background: var(--accent-tint);
+    box-shadow: inset 0 0 0 1.5px var(--accent-light);
+}
+
+.plan-set-headrow {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* The set log's % of Max chips, under the sets, spread across the row. */
+.plan-pct-chips {
+    display: flex;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.plan-pct-chips .log-percent-chip {
+    flex: 1;
+    justify-content: center;
+    padding: 0 4px;
+    height: 32px;
+    border: 1px solid var(--chip-grey);
+    background: var(--chip-grey);
+    color: var(--text);
+}
+
+.plan-pct-chips .log-percent-chip.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.plan-pct-chips .log-percent-chip.selected .log-percent-pct {
+    color: var(--accent-light);
 }
 
 .plan-set-head {
@@ -3781,16 +3821,7 @@ main {
     border-top: 1px solid var(--border);
 }
 
-/* Tighter set table: 32px fields, narrower label and remove columns. */
-#plan-editor .plan-set-grid {
-    grid-template-columns: 28px 1fr 1fr 24px;
-    gap: 6px 8px;
-}
-
-#plan-editor .plan-set-grid.pct {
-    grid-template-columns: 28px 1fr 1fr 52px 24px;
-}
-
+/* Tighter set table: 32px fields. */
 /* 16px font keeps iOS Safari from zooming in on focus. */
 #plan-editor .plan-set-input {
     height: 32px;
