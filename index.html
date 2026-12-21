@@ -204,6 +204,8 @@
                 <div class="step-nav-row">
                     <button class="back-btn" id="log-back-to-exercise">&larr; Exercises</button>
                     <h2 id="log-detail-exercise-name"></h2>
+                    <!-- Planned workout: move on whenever you like (syncSessionDoneLink()). -->
+                    <button type="button" class="session-done-btn hidden" id="session-done-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>Done</button>
                 </div>
 
                 <form id="log-set-form">
@@ -260,6 +262,17 @@
                     </div>
                     </div>
                 </form>
+
+                <!-- Planned workout: replaces the set form once every planned set
+                     of the current exercise is logged (renderSessionNextUp()). -->
+                <div id="session-next-up" class="session-next-up hidden">
+                    <div class="session-next-done"><span class="session-next-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17 19 7"/></svg></span><span><b id="session-next-done-name"></b> <span class="session-next-muted" id="session-next-done-summary"></span></span></div>
+                    <button type="button" class="primary-btn session-next-btn" id="session-next-btn"></button>
+                    <div class="session-next-sub">
+                        <button type="button" class="link-btn" id="session-next-another">Log another set</button>
+                        <span class="session-next-muted" id="session-next-plan"></span>
+                    </div>
+                </div>
 
                 <form id="log-cardio-form" class="hidden">
                     <div class="date-row" id="cardio-date-row">

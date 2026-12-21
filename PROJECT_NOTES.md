@@ -62,6 +62,13 @@ Review tab hidden.
   goal tick and "left / over", and the squashed Effort chips fix.
   Dark mode: decided to wait until closer to the App Store launch.
   Workout home "Last 7 days / Up next": mocked, no decision yet
+- Workout logging UX (Dec 21, research doc "Koala Mode: logging UX research",
+  https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
+  previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
+  Liked, not built yet: exercise chips across the top of a planned workout
+  instead of the big list (previews/ux-research/6-session-chips.png). Rest
+  timer integration moved to its own thread. History one-line-per-day is
+  being handled in another thread
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
