@@ -5084,6 +5084,7 @@ function renderExportTool() {
     document.getElementById('export-all-btn').addEventListener('click', () => {
         saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
     });
+    if (typeof renderImportTool === 'function') renderImportTool(); // spreadsheet-import.js
 }
 
 function csvCell(v) {
