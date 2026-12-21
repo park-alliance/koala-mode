@@ -344,7 +344,9 @@ filters and options.
   not in the active session, `directWorkoutLogs()`), titled by its
   categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
   name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
-  the exercises in the order they were done. There's no finished state, so
+  the exercises in the order they were done. Once a plan with exactly
+  those exercises in that order exists, the link is replaced by "Saved as
+  plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
   `#tool-timer`): one big centered clock with round Start/Pause and reset

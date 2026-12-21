@@ -2061,11 +2061,16 @@ function renderWorkoutSummary(session) {
     // Logged straight from the Log tab (no plan): offer to keep this
     // workout as a plan, in the order the exercises were done.
     const savable = session.direct ? s.exercises.filter(e => e.ex).map(e => e.id) : [];
-    if (savable.length) {
+    // Already saved (a plan with exactly these exercises in this order):
+    // say so instead of offering to save it again. Nothing extra stored.
+    const saved = savable.length ? getPlans().find(p => p.exerciseIds.join() === savable.join()) : null;
+    if (saved) {
+        html += `<div class="summary-save-plan"><p class="summary-saved">Saved as plan "${escapeHtml(saved.name)}"</p></div>`;
+    } else if (savable.length) {
         html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save as plan</button></div></div>`;
     }
     document.getElementById('session-summary-body').innerHTML = html;
-    if (savable.length) {
+    if (savable.length && !saved) {
         document.getElementById('summary-save-plan-btn').addEventListener('click', e =>
             showInlineNewField(e.currentTarget.parentElement, 'Plan name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
     }
