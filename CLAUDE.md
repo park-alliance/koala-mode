@@ -244,9 +244,10 @@ filters and options.
   chart background to close. The tap also writes rep counts ("x3") over
   that day's marks in the chart itself (`.tap-rep-label`, removed on
   close): every All sets dot (sets at the same weight share one label,
-  "x3, 3, 3"), and the Est. 1RM / Heaviest point (the set behind it) when
-  it isn't already labeled - any mark with `data-rep-date` /
-  `data-rep-label` gets one. On exercise charts the panel is the date
+  "x3, 3, 3"), and the Heaviest point (the set behind it) when it isn't
+  already labeled - any mark with `data-rep-date` / `data-rep-label` gets
+  one. Not on Est. 1RM (one estimate per day, not a set; tried and
+  dropped). On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
   colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,

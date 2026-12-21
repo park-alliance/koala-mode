@@ -463,9 +463,8 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            // No point labels on the Est. 1RM line - tapping a point shows
-            // the reps of the set behind it.
-            repLabel = `x${best.reps}`;
+            // No rep labels on the Est. 1RM line, not even on tap - it's one
+            // estimate per day, not a set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
