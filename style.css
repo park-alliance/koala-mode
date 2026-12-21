@@ -17,6 +17,9 @@
     --accent-text: #ffffff;
     --berry: #c8364b;
     --berry-tint: #fbeaed;
+    /* Rep-band dot colors on the exercise plots (with --berry and --accent). */
+    --rep-gold: #e09a1a;
+    --rep-teal: #3aa6a0;
     --danger: #e0554e;
     --danger-tint: #fdf0ef;
     --shadow: 0 1px 3px rgba(20, 30, 40, 0.06);
@@ -160,6 +163,13 @@ body {
 .setup-checkbox-row input {
     width: auto;
     flex-shrink: 0;
+}
+
+.setup-more-btn {
+    margin: 2px 0 4px;
+    padding: 4px 0;
+    font-size: 13px;
+    font-style: italic;
 }
 
 .setup-add-custom {
@@ -1358,6 +1368,18 @@ input, select {
     display: block;
 }
 
+/* Rep counts drawn over the tapped day's dots, with a halo so they read
+   over the grid lines and other dots. */
+.tap-rep-label {
+    font-size: 9px;
+    font-weight: 600;
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 3px;
+    paint-order: stroke;
+    pointer-events: none;
+}
+
 .trend-guide {
     stroke: var(--accent);
     stroke-opacity: 0.35;
@@ -2041,6 +2063,27 @@ input[type="number"]::-webkit-inner-spin-button {
     background: var(--card-bg);
     color: var(--text);
     border-color: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+#google-signin-btn .google-g {
+    flex-shrink: 0;
+}
+
+/* Sign-in page buttons are pills, like Google's own sign-in button. */
+.auth-box .primary-btn {
+    border-radius: 999px;
+}
+
+.auth-box .auth-mode-link {
+    display: block;
+    margin: 18px auto 0;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
 }
 
 /* Focus ring in the theme color instead of the browser's black outline. */
@@ -2101,7 +2144,82 @@ input:focus, select:focus, textarea:focus {
 
 #tool-timer .rest-timer-controls {
     display: flex;
+    align-items: center;
     gap: 16px;
+}
+
+/* Progress ring around the clock: the navy arc shrinks as time runs down. */
+.rest-timer-dial {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rest-timer-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.rest-timer-ring circle {
+    fill: none;
+    stroke-width: 8;
+}
+
+.rest-timer-ring-track {
+    stroke: var(--track);
+}
+
+.rest-timer-ring-fill {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s;
+}
+
+#rest-timer.running .rest-timer-ring-fill {
+    transition: stroke-dashoffset 1s linear;
+}
+
+#rest-timer.done .rest-timer-ring-fill {
+    stroke: var(--danger);
+}
+
+#tool-timer .rest-timer-nudge {
+    width: 48px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 28px auto 0;
+    max-width: 360px;
+}
+
+.rest-timer-presets .bg-option {
+    padding: 7px 0;
+    width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Under reduced motion the ring steps instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+    .rest-timer-ring-fill,
+    #rest-timer.running .rest-timer-ring-fill {
+        transition: none;
+    }
 }
 
 /* A category's exercise page: back link and the category name share one
@@ -2859,6 +2977,34 @@ main {
     font-style: italic;
 }
 
+/* Preset suggestions under the exercise "New" field
+   (showNewExerciseField()): the same plain .log-list rows as the
+   exercise list, with a + at the right, under muted group labels; tap
+   one to add it. Wrapping chips were tried first and dropped for
+   matching the lists. */
+.preset-suggest {
+    margin-top: 4px;
+}
+
+.preset-group-label {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.preset-list {
+    margin-top: 0;
+}
+
+.preset-suggest > .preset-list:first-child {
+    margin-top: 6px;
+}
+
+.preset-chip .log-list-chev {
+    color: var(--accent);
+    opacity: 1;
+}
+
 /* Calendar tab (renderCalendar()): month name with prev/next chevrons,
    a Sunday-first 7-column grid of small rounded squares, each workout day
    filled navy, and the tapped day's panel under it (same look as the
@@ -3180,6 +3326,23 @@ main {
     color: var(--text);
 }
 
+/* ---- Tools > Export ---- */
+.data-row {
+    height: auto;
+    min-height: 56px;
+    padding: 8px 2px;
+}
+
+.data-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.data-row .card-sub {
+    font-size: 12px;
+}
+
 /* Space between a planned workout's Add / Swap picker and the set-log
    form under it. */
 #session-picker-panel {
@@ -3453,4 +3616,100 @@ main {
 .session-set-dots i.done {
     background: var(--accent);
     border-color: var(--accent);
+}
+
+/* Workout summary, shown in place of the session when Finish is tapped
+   (renderWorkoutSummary()). Stats reuse the Calendar summary's .cal-stat
+   and the exercise lines reuse the calendar day panel's .cal-ex rows. */
+.summary-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--berry);
+}
+
+.summary-title {
+    margin: 2px 0 0;
+}
+
+.summary-date {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+.summary-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 20px 0;
+}
+
+.summary-prs {
+    margin-bottom: 20px;
+}
+
+.summary-pr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+}
+
+.summary-pr-icon {
+    color: var(--berry);
+    display: flex;
+}
+
+.summary-pr-name {
+    font-weight: 600;
+    flex: 1;
+}
+
+.summary-pr-set {
+    color: var(--text);
+}
+
+.summary-ex-name {
+    font-weight: 600;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.summary-exercises {
+    margin-bottom: 24px;
+}
+
+#session-summary-done {
+    width: 100%;
+}
+
+/* "Today's workout" row under the Log tab's category list (sets logged
+   without a plan) and the summary's "Save as plan" link. */
+.log-list.log-today-list {
+    margin-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.log-today-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-left: 10px;
+}
+
+.summary-save-plan {
+    margin: -8px 0 20px;
+}
+
+.summary-saved {
+    color: var(--muted);
+    margin: 0;
+}
+
+/* Bigger play/pause glyph inside the 56px Timer-page button. */
+#tool-timer #rest-timer-toggle svg {
+    width: 20px;
+    height: 20px;
 }

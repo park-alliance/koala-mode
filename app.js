@@ -211,6 +211,7 @@ const ICON_ARROW_DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="n
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
+const ICON_PLUS = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 const ICON_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
 const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1"></path><path d="M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1"></path></svg>';
 
@@ -277,10 +278,14 @@ function buildTrendChartHTML(points) {
     let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
-        if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
+        const showSub = p.sublabel && points.length <= 20 && x - lastLabelX >= 16;
+        // A point with no label showing gets its rep count when tapped
+        // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
+        const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
+        if (showSub) {
             lastLabelX = x;
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
@@ -316,9 +321,37 @@ function wireTrendChart(containerEl, opts = {}) {
     guide.setAttribute('y2', String(vb.height - 22));
     svg.insertBefore(guide, svg.firstChild);
     let openDate = null;
+    // Rep counts ("x3") over the tapped day's dots in the chart itself -
+    // any mark carrying data-rep-date / data-rep-label (every All sets dot,
+    // Est. 1RM / Heaviest points without a label already).
+    const clearRepLabels = () => svg.querySelectorAll('.tap-rep-label').forEach(t => t.remove());
+    const showRepLabels = date => {
+        clearRepLabels();
+        // Same-height dots (several sets at one weight, fanned out sideways)
+        // share one label - "x10, 10, 8" - instead of stacking on top.
+        const rows = new Map();
+        svg.querySelectorAll('[data-rep-date]').forEach(m => {
+            if (m.dataset.repDate !== date) return;
+            const cy = m.getAttribute('cy');
+            if (!rows.has(cy)) rows.set(cy, { xs: [], labels: [], r: parseFloat(m.getAttribute('r') || 4) });
+            const row = rows.get(cy);
+            row.xs.push(parseFloat(m.getAttribute('cx')));
+            row.labels.push(m.dataset.repLabel);
+        });
+        rows.forEach((row, cy) => {
+            const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            t.setAttribute('class', 'tap-rep-label');
+            t.setAttribute('x', ((Math.min(...row.xs) + Math.max(...row.xs)) / 2).toFixed(1));
+            t.setAttribute('y', (parseFloat(cy) - row.r - 3).toFixed(1));
+            t.setAttribute('text-anchor', 'middle');
+            t.textContent = row.labels.map((l, i) => i === 0 ? l : l.replace(/^x/, '')).join(', ');
+            svg.appendChild(t);
+        });
+    };
     const hide = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
+        clearRepLabels();
         openDate = null;
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
@@ -332,6 +365,7 @@ function wireTrendChart(containerEl, opts = {}) {
             guide.setAttribute('x2', x);
             guide.classList.add('visible');
             tooltip.classList.add('visible');
+            showRepLabels(pt.dataset.date);
         });
     });
     svg.addEventListener('click', hide);
@@ -420,7 +454,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null, band = null;
+        let value, best, label, sublabel = null, band = null, repLabel = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -433,19 +467,21 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            // No point labels on the Est. 1RM line - tap a point for its set.
+            // No rep labels on the Est. 1RM line, not even on tap - it's one
+            // estimate per day, not a set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
+            repLabel = sublabel;
             band = repBand(best.reps);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel, band };
+        return { date, value, label, sublabel, band, repLabel };
     }).filter(Boolean);
 }
 
@@ -731,6 +767,25 @@ function calSetsLine(logs) {
     return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}` : `${g.reps.join(', ')} reps`).join(' · ');
 }
 
+// One exercise's sets as lines (calendar day panel, workout summary): cardio
+// as "30 min · 2 mi", lifts grouped by calSetsLine(), failed sets apart.
+function calExerciseLinesHtml(logs, isCardio) {
+    if (isCardio) {
+        return logs.map(l => {
+            const parts = [];
+            if (l.totalTime) parts.push(`${l.totalTime} min`);
+            if (l.distance) parts.push(`${l.distance} mi`);
+            return `<div class="cal-ex-line">${escapeHtml(parts.join(' · ') || 'Logged')}</div>`;
+        }).join('');
+    }
+    let html = '';
+    const done = logs.filter(l => !l.failed);
+    if (done.length) html += `<div class="cal-ex-line">${escapeHtml(calSetsLine(done))}</div>`;
+    const failed = logs.filter(l => l.failed);
+    if (failed.length) html += `<div class="cal-ex-line cal-ex-failed">Failed: ${escapeHtml(failed.map(setText).join(', '))}</div>`;
+    return html;
+}
+
 function renderCalendarDayPanel(days = calDaySummaries()) {
     const panel = document.getElementById('cal-day-panel');
     if (!calSelectedDate) { panel.innerHTML = ''; panel.classList.remove('visible'); return; }
@@ -756,19 +811,7 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
         const name = ex ? ex.name : 'Deleted exercise';
         html += `<div class="cal-ex">`;
         html += `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(name)}<span class="cal-ex-sets">${ex && ex.category === cardio ? '' : `${logs.length} set${logs.length === 1 ? '' : 's'}`}</span></button>`;
-        if (ex && ex.category === cardio) {
-            html += logs.map(l => {
-                const parts = [];
-                if (l.totalTime) parts.push(`${l.totalTime} min`);
-                if (l.distance) parts.push(`${l.distance} mi`);
-                return `<div class="cal-ex-line">${escapeHtml(parts.join(' · ') || 'Logged')}</div>`;
-            }).join('');
-        } else {
-            const done = logs.filter(l => !l.failed);
-            if (done.length) html += `<div class="cal-ex-line">${escapeHtml(calSetsLine(done))}</div>`;
-            const failed = logs.filter(l => l.failed);
-            if (failed.length) html += `<div class="cal-ex-line cal-ex-failed">Failed: ${escapeHtml(failed.map(setText).join(', '))}</div>`;
-        }
+        html += calExerciseLinesHtml(logs, !!ex && ex.category === cardio);
         html += `</div>`;
     });
     panel.innerHTML = html;
@@ -870,12 +913,12 @@ function addCategoryFromPrompt(name) {
 // "New" under a Log list: the New / Edit links swap for a name field with
 // Add / Cancel right there (replaced a prompt() pop-up). Enter adds,
 // Escape cancels; adding re-renders the list, which brings the links back.
-function showInlineNewField(linksEl, placeholder, onAdd) {
+function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', initialValue = '') {
     linksEl.classList.add('hidden');
     const row = document.createElement('form');
     row.className = 'log-new-row';
-    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" maxlength="60" autocomplete="off">`
-        + `<button type="submit" class="primary-btn">Add</button>`
+    row.innerHTML = `<input type="text" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(initialValue)}" maxlength="60" autocomplete="off">`
+        + `<button type="submit" class="primary-btn">${escapeHtml(buttonLabel)}</button>`
         + `<button type="button" class="link-btn log-new-cancel">Cancel</button>`;
     linksEl.after(row);
     const input = row.querySelector('input');
@@ -892,6 +935,68 @@ function showInlineNewField(linksEl, placeholder, onAdd) {
     input.focus();
 }
 
+// "New" under a category's exercise list: the same inline name field, plus
+// preset suggestions from PRESET_EXERCISE_GROUPS (exercise-presets.js)
+// under it. Empty field = the groups this category's name points at
+// (presetGroupsForCategory(), e.g. "Push" -> Chest / Shoulders / Triceps);
+// typing searches the whole library. Exercises already in the category
+// are left out. Tapping one adds it and keeps the field open (with the
+// typed text) so several can be added in a row.
+function showNewExerciseField(category, query = '', focus = true) {
+    const linksEl = document.getElementById('log-add-exercise-btn')?.parentElement;
+    if (!linksEl) return;
+    showInlineNewField(linksEl, 'Exercise name or search', name => addExercise(category, name));
+    const row = linksEl.nextElementSibling;
+    const input = row.querySelector('input');
+    input.value = query;
+    const box = document.createElement('div');
+    box.className = 'preset-suggest';
+    row.after(box);
+    // The Cancel link and Add both remove the row; take the list with it.
+    new MutationObserver((_, obs) => {
+        if (!row.isConnected) { box.remove(); obs.disconnect(); }
+    }).observe(row.parentElement, { childList: true });
+
+    const render = () => { box.innerHTML = presetSuggestionsHtml(category, input.value); };
+    input.addEventListener('input', render);
+    box.addEventListener('click', e => {
+        const chip = e.target.closest('.preset-chip');
+        if (!chip) return;
+        const keep = input.value;
+        addExercise(category, chip.dataset.name);
+        // addExercise re-renders the list (and drops this field); reopen it.
+        showNewExerciseField(category, keep, false);
+    });
+    render();
+    // Reopened after a tap: don't pop the phone keyboard over the list.
+    if (!focus) input.blur();
+}
+
+function presetSuggestionsHtml(category, query) {
+    const have = new Set(getExercises().filter(e => e.category === category).map(e => e.name.toLowerCase()));
+    // Same plain rows as the exercise list above, with a + instead of the
+    // chevron (chips were tried first and looked out of place next to it).
+    const chip = name => `<button type="button" class="log-list-row preset-chip" data-name="${escapeHtml(name)}"><span>${escapeHtml(name)}</span>${ICON_PLUS}</button>`;
+    const q = query.trim().toLowerCase();
+    const groups = presetGroupsForCategory(category, category === getCardioCategory());
+    if (q) {
+        // Matches from this category's own groups first, then the rest.
+        const own = groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]);
+        const ordered = [...new Set([...own, ...allPresetExerciseNames()])];
+        const words = q.split(/\s+/);
+        const hits = ordered.filter(n => !have.has(n.toLowerCase())
+            && words.every(w => n.toLowerCase().includes(w))).slice(0, 16);
+        return hits.length ? `<div class="log-list preset-list">${hits.map(chip).join('')}</div>` : '';
+    }
+    const shown = new Set();
+    return groups.map(g => {
+        const names = PRESET_EXERCISE_GROUPS[g].filter(n => !have.has(n.toLowerCase()) && !shown.has(n));
+        names.forEach(n => shown.add(n));
+        if (!names.length) return '';
+        return `<div class="preset-group-label">${escapeHtml(g)}</div><div class="log-list preset-list">${names.map(chip).join('')}</div>`;
+    }).join('');
+}
+
 function syncLogCategoryGridVisibility() {
     const panelOpen = !document.getElementById('exercise-manager-panel').classList.contains('hidden');
     document.getElementById('log-category-list').classList.toggle('hidden', panelOpen);
@@ -906,7 +1011,10 @@ function renderLogCategoryStep() {
         `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
     ).join('') + `</div><div class="log-list-links">`
         + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`;
+        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`
+        + todaysWorkoutRowHtml();
+    const todayRow = document.getElementById('log-today-workout');
+    if (todayRow) todayRow.addEventListener('click', openDirectWorkoutSummary);
 
     container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
         btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
@@ -921,6 +1029,16 @@ function renderLogCategoryStep() {
     });
 
     syncLogCategoryGridVisibility();
+}
+
+// Shown under the category list once anything has been logged today
+// outside a planned workout; opens that workout's summary.
+function todaysWorkoutRowHtml() {
+    const logs = directWorkoutLogs();
+    if (!logs.length) return '';
+    const exCount = new Set(logs.map(l => l.exerciseId)).size;
+    return `<div class="log-list log-today-list"><button type="button" class="log-list-row" id="log-today-workout">`
+        + `<span>Today's workout<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
 }
 
 function selectLogCategory(category) {
@@ -958,8 +1076,7 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', e =>
-        showInlineNewField(e.currentTarget.parentElement, 'Exercise name', name => addExercise(category, name)));
+    document.getElementById('log-add-exercise-btn').addEventListener('click', () => showNewExerciseField(category));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();
@@ -1320,11 +1437,13 @@ function daySetsLabel(day) {
 // reps from. Each day gets a tall
 // invisible .trend-point column so tapping anywhere near it shows the
 // day's sets via the existing wireTrendChart() tooltip.
-// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is a
-// color (singles in berry so they stand out, then dark to light navy);
-// every dot is the same size. Size-by-reps was tried and was too subtle.
+// Rep bands for the All sets plot: 1 / 2-4 / 5-10 / 11+. Each band is its
+// own hue - berry, gold, navy, teal - so they tell apart at a glance; every
+// dot is the same size. Size-by-reps was too subtle, three shades of navy
+// read as one color, and a 3-band version and shapes per band were
+// previewed and not picked.
 const REP_BANDS = ['1', '2-4', '5-10', '11+'];
-const REP_BAND_COLORS = ['var(--berry)', 'var(--accent-dark)', 'var(--accent-mid)', 'var(--accent-light)'];
+const REP_BAND_COLORS = ['var(--berry)', 'var(--rep-gold)', 'var(--accent)', 'var(--rep-teal)'];
 function repBand(reps) {
     return reps <= 1 ? 0 : reps <= 4 ? 1 : reps <= 10 ? 2 : 3;
 }
@@ -1433,7 +1552,7 @@ function buildAllSetsChartHTML(days) {
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
             const b = repBand(l.reps);
             const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8" data-rep-date="${escapeHtml(day.date)}" data-rep-label="x${l.reps}"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -1802,6 +1921,7 @@ function initLogTab() {
 
         renderLogHistory(logCurrentExerciseId);
 
+        noteSessionLog(newEntry);
         if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             // With planned sets, the exercise checks itself off once all of
             // them are logged; without, any logged set does (as before).
@@ -1910,7 +2030,7 @@ function initCardioForm() {
         });
 
         const logs = getLogs();
-        logs.push({
+        const newEntry = {
             id: nextLogId(),
             date,
             exerciseId: logCurrentExerciseId,
@@ -1918,8 +2038,10 @@ function initCardioForm() {
             distance: distanceVal ? parseFloat(distanceVal) : null,
             segments,
             comment: commentVal || null,
-        });
+        };
+        logs.push(newEntry);
         saveLogs(logs);
+        noteSessionLog(newEntry);
 
         resetCardioForm();
         renderCardioHistory(logCurrentExerciseId);
@@ -1948,7 +2070,7 @@ function startSessionFromPlan(planId) {
         alert('This plan has no exercises in it.');
         return;
     }
-    activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr() };
+    activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     saveActiveSession(activeSession);
     enterSessionMode();
 }
@@ -1962,6 +2084,7 @@ function enterSessionMode() {
     document.getElementById('log-step-exercise').classList.add('hidden');
     document.getElementById('log-back-to-exercise').classList.add('hidden');
     document.getElementById('session-picker-panel').classList.add('hidden');
+    document.getElementById('log-session-summary').classList.add('hidden');
 
     document.getElementById('log-session-view').classList.remove('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
@@ -1974,6 +2097,154 @@ function exitSessionMode() {
     activeSession = null;
     saveActiveSession(null);
     showWorkoutPane('log');
+}
+
+// ============ WORKOUT SUMMARY (ON FINISH) ============
+// activeSession.startedAt (ms) and .logIds (ids of sets logged during the
+// session) are optional: a session started before they existed has
+// neither, so its sets fall back to "that day's sets of the plan's
+// exercises" and it shows no duration. Nothing about the summary is
+// stored - it's computed from logs when Finish is tapped.
+
+function noteSessionLog(entry) {
+    if (!activeSession || !activeSession.exerciseIds.includes(entry.exerciseId)) return;
+    if (!Array.isArray(activeSession.logIds)) return; // older session: date fallback covers it
+    activeSession.logIds.push(entry.id);
+    saveActiveSession(activeSession);
+}
+
+function sessionLogs(session) {
+    const logs = getLogs();
+    if (Array.isArray(session.logIds)) {
+        const ids = new Set(session.logIds);
+        return logs.filter(l => ids.has(l.id)); // deleted sets drop out on their own
+    }
+    return logs.filter(l => l.date === session.date && session.exerciseIds.includes(l.exerciseId));
+}
+
+// "48 min", "1 h 05 min". Over 5 hours means the session was left open
+// (e.g. overnight), so no duration is shown rather than a silly one.
+function formatWorkoutDuration(ms) {
+    if (!(ms > 0) || ms > 5 * 3600 * 1000) return null;
+    const mins = Math.max(1, Math.round(ms / 60000));
+    return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`;
+}
+
+function computeWorkoutSummary(session) {
+    const logs = sessionLogs(session);
+    const cardio = getCardioCategory();
+    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
+    const order = [];
+    const byEx = {};
+    logs.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach(l => {
+        if (!byEx[l.exerciseId]) { byEx[l.exerciseId] = []; order.push(l.exerciseId); }
+        byEx[l.exerciseId].push(l);
+    });
+    const exercises = order.map(id => {
+        const ex = exById[id];
+        const sets = byEx[id].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
+        const isCardio = !!ex && ex.category === cardio;
+        const prIds = isCardio ? new Set() : computeExercisePRIds(id);
+        return { id, ex, sets, isCardio, prs: sets.filter(l => prIds.has(l.id)) };
+    });
+    // No "lb lifted" volume stat - it was tried and dropped.
+    const lifts = logs.filter(l => l.reps != null);
+    return {
+        duration: session.startedAt ? formatWorkoutDuration(Date.now() - session.startedAt) : null,
+        setCount: lifts.length,
+        exercises,
+        prs: exercises.flatMap(e => e.prs),
+    };
+}
+
+function renderWorkoutSummary(session) {
+    const s = computeWorkoutSummary(session);
+    const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
+    let html = `<div class="summary-kicker">Workout complete</div>`
+        + `<h2 class="summary-title">${escapeHtml(session.planName || 'Workout')}</h2>`
+        + `<div class="summary-date">${escapeHtml(calDayTitle(session.date || todayStr()))}</div>`;
+    html += `<div class="summary-stats">`
+        + (s.duration ? stat(s.duration, 'time') : '')
+        + stat(s.setCount, s.setCount === 1 ? 'set' : 'sets')
+        + stat(s.prs.length, s.prs.length === 1 ? 'PR' : 'PRs')
+        + `</div>`;
+    if (s.prs.length) {
+        // One row per exercise, even when it had several PR sets.
+        html += `<div class="summary-prs">` + s.exercises.filter(e => e.prs.length).map(e =>
+            `<div class="summary-pr"><span class="summary-pr-icon">${ICON_TROPHY}</span><span class="summary-pr-name">${escapeHtml(e.ex ? e.ex.name : 'Deleted exercise')}</span><span class="summary-pr-set">${escapeHtml(e.prs.map(setText).join(', '))}</span></div>`
+        ).join('') + `</div>`;
+    }
+    if (s.exercises.length) {
+        html += `<div class="summary-exercises">` + s.exercises.map(e => {
+            const lifts = e.sets.filter(l => !l.failed).length;
+            return `<div class="cal-ex"><div class="summary-ex-name">${escapeHtml(e.ex ? e.ex.name : 'Deleted exercise')}`
+                + (e.isCardio ? '' : `<span class="cal-ex-sets">${lifts} set${lifts === 1 ? '' : 's'}</span>`) + `</div>`
+                + calExerciseLinesHtml(e.sets, e.isCardio) + `</div>`;
+        }).join('') + `</div>`;
+    } else {
+        html += `<p class="cal-rest">No sets logged in this workout.</p>`;
+    }
+    // Logged straight from the Log tab (no plan): offer to keep this
+    // workout as a plan, in the order the exercises were done.
+    const savable = session.direct ? s.exercises.filter(e => e.ex).map(e => e.id) : [];
+    // Already saved (a plan with exactly these exercises in this order):
+    // say so instead of offering to save it again. Nothing extra stored.
+    const saved = savable.length ? getPlans().find(p => p.exerciseIds.join() === savable.join()) : null;
+    if (saved) {
+        html += `<div class="summary-save-plan"><p class="summary-saved">Saved as plan "${escapeHtml(saved.name)}"</p></div>`;
+    } else if (savable.length) {
+        html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save as plan</button></div></div>`;
+    }
+    document.getElementById('session-summary-body').innerHTML = html;
+    if (savable.length && !saved) {
+        document.getElementById('summary-save-plan-btn').addEventListener('click', e =>
+            showInlineNewField(e.currentTarget.parentElement, 'Plan name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
+    }
+}
+
+function saveWorkoutAsPlan(name, exerciseIds) {
+    const plans = getPlans();
+    plans.push({ id: `plan-${Date.now()}`, name, exerciseIds: [...exerciseIds] });
+    savePlans(plans);
+    document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved as plan "${escapeHtml(name)}"</p>`;
+}
+
+// Sets logged today straight from the Log tab, i.e. not part of the
+// planned workout in progress (if any). Sets from a planned workout that
+// was already finished today can't be told apart and are included.
+function directWorkoutLogs(date = todayStr()) {
+    const inSession = new Set(activeSession ? sessionLogs(activeSession).map(l => l.id) : []);
+    return getLogs().filter(l => l.date === date && !inSession.has(l.id));
+}
+
+// "Today's workout" row on the Log tab: the summary for sets logged
+// without a plan. Nothing is stored - there's no "finished" state, so the
+// row stays for the rest of the day and always reflects the latest sets.
+function openDirectWorkoutSummary() {
+    const logs = directWorkoutLogs().slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+    if (!logs.length) return;
+    const exerciseIds = [...new Set(logs.map(l => l.exerciseId))];
+    const label = planCategoryLabel({ exerciseIds }, getExercises());
+    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: todayStr(), exerciseIds, logIds: logs.map(l => l.id) };
+    summaryReturnPane = 'log';
+    ['log-step-category', 'log-step-exercise', 'log-step-detail'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    renderWorkoutSummary(session);
+    document.getElementById('log-session-summary').classList.remove('hidden');
+    document.querySelector('main').scrollTop = 0;
+}
+
+let summaryReturnPane = 'plan';
+
+// Finish: show the summary in place of the session, then end the session.
+function finishSession() {
+    const session = activeSession;
+    activeSession = null;
+    saveActiveSession(null);
+    summaryReturnPane = 'plan';
+    ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    renderWorkoutSummary(session);
+    document.getElementById('log-session-summary').classList.remove('hidden');
+    document.querySelector('main').scrollTop = 0;
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
@@ -1991,7 +2262,7 @@ function setWorkoutSubtab(pane) {
 
 function showWorkoutPane(pane) {
     setWorkoutSubtab(pane);
-    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view']
+    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');
@@ -2159,7 +2430,8 @@ function initSessionControls() {
         if (confirm('Exit this planned workout? Anything already logged stays saved.')) exitSessionMode();
     });
 
-    document.getElementById('session-finish-btn').addEventListener('click', exitSessionMode);
+    document.getElementById('session-finish-btn').addEventListener('click', finishSession);
+    document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
 
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
 }
@@ -2949,10 +3221,10 @@ function resetSetupWizard() {
     document.getElementById('setup-checklist-view').classList.add('hidden');
 }
 
-function setupCheckboxRowHtml(cat, name) {
+function setupCheckboxRowHtml(cat, name, checked = true) {
     return `
         <label class="setup-checkbox-row">
-            <input type="checkbox" checked data-cat="${escapeHtml(cat)}" data-name="${escapeHtml(name)}">
+            <input type="checkbox" ${checked ? 'checked' : ''} data-cat="${escapeHtml(cat)}" data-name="${escapeHtml(name)}">
             ${escapeHtml(name)}
         </label>`;
 }
@@ -2971,6 +3243,7 @@ function renderSetupChecklist(templateKey) {
             <div class="setup-exercise-list" data-cat-list="${escapeHtml(cat)}">
                 ${list.map(name => setupCheckboxRowHtml(cat, name)).join('')}
             </div>
+            ${setupMorePresetsHtml(cat, list)}
             <div class="setup-add-custom">
                 <input type="text" class="setup-custom-input" data-cat="${escapeHtml(cat)}" placeholder="Add your own exercise">
                 <button type="button" class="small-btn setup-custom-add-btn" data-cat="${escapeHtml(cat)}">+ Add</button>
@@ -2979,10 +3252,26 @@ function renderSetupChecklist(templateKey) {
     `).join('');
 }
 
+// Extra presets for a wizard category (from exercise-presets.js), listed
+// unchecked behind a "More (N)" link so the default checklist stays short.
+// Checking one there works like any other row.
+function setupMorePresetsHtml(cat, list) {
+    const have = new Set(list.map(n => n.toLowerCase()));
+    const extras = [...new Set(presetGroupsForCategory(cat, cat === 'Cardio').flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
+        .filter(n => !have.has(n.toLowerCase()))
+        .sort((a, b) => a.localeCompare(b));
+    if (!extras.length) return '';
+    return `
+            <button type="button" class="link-btn setup-more-btn" data-cat="${escapeHtml(cat)}">More (${extras.length})</button>
+            <div class="setup-exercise-list setup-more-list hidden" data-cat-more="${escapeHtml(cat)}">
+                ${extras.map(name => setupCheckboxRowHtml(cat, name, false)).join('')}
+            </div>`;
+}
+
 function syncSetupCategoryToggle(cat) {
     const catCb = document.querySelector(`.setup-cat-toggle[data-cat="${CSS.escape(cat)}"]`);
     if (!catCb) return;
-    const siblings = [...document.querySelectorAll(`#setup-checklist-list input[data-cat="${CSS.escape(cat)}"][data-name]`)];
+    const siblings = [...document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)];
     if (siblings.length === 0) { catCb.checked = true; catCb.indeterminate = false; return; }
     catCb.checked = siblings.every(s => s.checked);
     catCb.indeterminate = !catCb.checked && siblings.some(s => s.checked);
@@ -3002,13 +3291,20 @@ function initSetupChecklistDelegation() {
     container.addEventListener('change', e => {
         if (e.target.classList.contains('setup-cat-toggle')) {
             const cat = e.target.dataset.cat;
-            document.querySelectorAll(`#setup-checklist-list input[data-cat="${CSS.escape(cat)}"][data-name]`)
+            document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)
                 .forEach(cb => { cb.checked = e.target.checked; });
         } else if (e.target.matches('input[data-name]')) {
             syncSetupCategoryToggle(e.target.dataset.cat);
         }
     });
     container.addEventListener('click', e => {
+        const more = e.target.closest('.setup-more-btn');
+        if (more) {
+            const list = container.querySelector(`.setup-more-list[data-cat-more="${CSS.escape(more.dataset.cat)}"]`);
+            const open = list.classList.toggle('hidden') === false;
+            more.textContent = open ? 'Less' : `More (${list.children.length})`;
+            return;
+        }
         const btn = e.target.closest('.setup-custom-add-btn');
         if (!btn) return;
         const input = container.querySelector(`.setup-custom-input[data-cat="${CSS.escape(btn.dataset.cat)}"]`);
@@ -3757,13 +4053,22 @@ function showApp(user) {
 let authMode = 'signin';
 
 function initAuthUI() {
-    document.getElementById('auth-toggle-mode-btn').addEventListener('click', () => {
-        authMode = authMode === 'signin' ? 'signup' : 'signin';
-        document.getElementById('auth-submit-btn').textContent = authMode === 'signin' ? 'Sign In' : 'Sign Up';
-        document.getElementById('auth-toggle-mode-btn').textContent =
-            authMode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in';
+    // Sign-in page: email form + Google, then a lone "Sign up" link. That
+    // link turns it into the sign-up page (Create Account, Sign up with
+    // Google, "Back to sign in").
+    const setAuthMode = mode => {
+        authMode = mode;
+        const signup = mode === 'signup';
+        document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
+        document.getElementById('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
+        document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
+        document.getElementById('auth-toggle-mode-btn').classList.toggle('hidden', signup);
+        document.getElementById('auth-back-to-signin').classList.toggle('hidden', !signup);
         document.getElementById('auth-error').classList.add('hidden');
-    });
+        document.getElementById('auth-email').focus();
+    };
+    document.getElementById('auth-toggle-mode-btn').addEventListener('click', () => setAuthMode('signup'));
+    document.getElementById('auth-back-to-signin').addEventListener('click', () => setAuthMode('signin'));
 
     document.getElementById('auth-form').addEventListener('submit', async e => {
         e.preventDefault();
@@ -3783,6 +4088,8 @@ function initAuthUI() {
         }
     });
 
+    // Google's popup creates the account on first use, so the one button
+    // serves both pages - only its label changes.
     document.getElementById('google-signin-btn').addEventListener('click', async () => {
         const errorEl = document.getElementById('auth-error');
         errorEl.classList.add('hidden');
@@ -3820,10 +4127,13 @@ let restTimerDefault = 120;
 let restTimerRemaining = restTimerDefault;
 let restTimerEndAt = null; // epoch ms the timer hits zero, or null when paused/stopped
 let restTimerInterval = null;
+// Length of the current countdown, for the progress ring (the default, a
+// preset, or that plus any +15s taps).
+let restTimerTotal = restTimerDefault;
 
 function saveRestTimerState() {
     try {
-        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining }));
+        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining, restTimerTotal }));
     } catch (e) { /* localStorage unavailable (e.g. private browsing) - timer still works, just won't resume across reloads */ }
 }
 
@@ -3833,6 +4143,7 @@ function loadRestTimerState() {
         if (!raw) return;
         const saved = JSON.parse(raw);
         if (saved.restTimerDefault) restTimerDefault = saved.restTimerDefault;
+        restTimerTotal = saved.restTimerTotal ?? restTimerDefault;
         if (saved.restTimerEndAt) {
             restTimerEndAt = saved.restTimerEndAt;
             restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
@@ -3848,9 +4159,65 @@ function formatRestTimer(seconds) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+const REST_TIMER_RING_LENGTH = 2 * Math.PI * 100; // circumference of the r=100 ring
+
 function updateRestTimerDisplay() {
     document.getElementById('rest-timer-display').textContent = formatRestTimer(restTimerRemaining);
     document.getElementById('rest-timer').classList.toggle('done', restTimerRemaining === 0 && !restTimerInterval);
+    document.getElementById('rest-timer').classList.toggle('running', !!restTimerInterval);
+    const fill = document.getElementById('rest-timer-ring-fill');
+    if (fill) {
+        const total = Math.max(restTimerTotal, restTimerRemaining, 1);
+        fill.style.strokeDasharray = REST_TIMER_RING_LENGTH;
+        fill.style.strokeDashoffset = REST_TIMER_RING_LENGTH * (1 - restTimerRemaining / total);
+    }
+    document.querySelectorAll('#rest-timer-presets .bg-option').forEach(btn =>
+        btn.classList.toggle('selected', parseInt(btn.dataset.secs, 10) === restTimerDefault));
+}
+
+// ---- Alert at 0:00 ----
+// iOS only lets a page make sound from an AudioContext that was created or
+// resumed during a tap, so every timer button "unlocks" it.
+// navigator.vibrate is a no-op on iPhones; it buzzes on Android.
+let restTimerAudio = null;
+
+function unlockRestTimerAudio() {
+    try {
+        if (!restTimerAudio) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            restTimerAudio = new Ctx();
+        }
+        if (restTimerAudio.state === 'suspended') restTimerAudio.resume();
+    } catch (e) { /* no audio - the visual alert still shows */ }
+}
+
+function playRestTimerBeeps() {
+    if (!restTimerAudio) return;
+    const ctx = restTimerAudio;
+    const t0 = ctx.currentTime + 0.05;
+    [0, 0.3, 0.6].forEach(offset => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t0 + offset);
+        gain.gain.exponentialRampToValueAtTime(0.4, t0 + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0 + offset);
+        osc.stop(t0 + offset + 0.22);
+    });
+}
+
+function onRestTimerDone(endedAt) {
+    // Only alert for a timer that just ran out - not one that ended long ago
+    // while the app was in the background or closed.
+    if (Date.now() - endedAt > 10000) return;
+    playRestTimerBeeps();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    const onTimerPage = document.getElementById('tab-tools').classList.contains('active') && activeTool === 'timer';
+    if (!onTimerPage) showToast('Rest is up');
 }
 
 const REST_TIMER_PLAY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -3863,13 +4230,22 @@ function setRestTimerToggleIcon(running) {
 }
 
 function tickRestTimer() {
+    const endedAt = restTimerEndAt;
     restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
     updateRestTimerDisplay();
-    if (restTimerRemaining <= 0) pauseRestTimer();
+    if (restTimerRemaining <= 0) {
+        pauseRestTimer();
+        onRestTimerDone(endedAt);
+    }
 }
 
 function startRestTimer() {
-    if (restTimerRemaining <= 0) restTimerRemaining = restTimerDefault;
+    unlockRestTimerAudio();
+    if (restTimerRemaining <= 0) {
+        restTimerRemaining = restTimerDefault;
+        restTimerTotal = restTimerDefault;
+    }
+    clearInterval(restTimerInterval);
     restTimerEndAt = Date.now() + restTimerRemaining * 1000;
     setRestTimerToggleIcon(true);
     saveRestTimerState();
@@ -3891,10 +4267,36 @@ function resetRestTimer() {
     restTimerInterval = null;
     restTimerEndAt = null;
     restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
     setRestTimerToggleIcon(false);
     saveRestTimerState();
     updateRestTimerDisplay();
 }
+
+// Restart from the default - used by the presets.
+function restartRestTimer() {
+    restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
+    startRestTimer();
+}
+
+// +15s / -15s: works running or paused. Running down to 0 just ends it.
+function nudgeRestTimer(delta) {
+    unlockRestTimerAudio();
+    const remaining = restTimerInterval
+        ? Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000))
+        : restTimerRemaining;
+    const next = Math.max(0, Math.min(REST_TIMER_MAX_MINUTES * 60 + 59, remaining + delta));
+    restTimerRemaining = next;
+    if (delta > 0) restTimerTotal = Math.max(restTimerTotal, next);
+    if (restTimerInterval) {
+        if (next === 0) { pauseRestTimer(); return; }
+        restTimerEndAt = Date.now() + next * 1000;
+    }
+    saveRestTimerState();
+    updateRestTimerDisplay();
+}
+
 
 // ============ REST TIMER PICKER (scroll wheels, like a classic timer app) ============
 // No typing involved (mobile numeric keypads often can't enter ":" or "."
@@ -3944,6 +4346,7 @@ function applyRestTimerPicker() {
     if (total > 0) {
         restTimerDefault = total;
         restTimerRemaining = total;
+        restTimerTotal = total;
         saveRestTimerState();
     }
     updateRestTimerDisplay();
@@ -3980,6 +4383,17 @@ function initRestTimer() {
         else startRestTimer();
     });
     document.getElementById('rest-timer-reset').addEventListener('click', resetRestTimer);
+    document.getElementById('rest-timer-minus').addEventListener('click', () => nudgeRestTimer(-15));
+    document.getElementById('rest-timer-plus').addEventListener('click', () => nudgeRestTimer(15));
+
+    // Presets set the default (what Reset goes back to)
+    // and start counting right away.
+    document.getElementById('rest-timer-presets').addEventListener('click', e => {
+        const btn = e.target.closest('[data-secs]');
+        if (!btn) return;
+        restTimerDefault = parseInt(btn.dataset.secs, 10);
+        restartRestTimer();
+    });
 }
 
 // ============ TOOLS TAB ============
@@ -4004,8 +4418,116 @@ function showTool(tool) {
     document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
     document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
+    document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
     if (tool === 'onerm') renderOneRmTool(false);
     else if (tool === 'plates') renderPlateLoader();
+    else if (tool === 'data') renderExportTool();
+}
+
+// ---- Export ----
+// One CSV of everything: workout sets, cardio, bodyweight and nutrition,
+// one row each with a Type column, sorted by date. Columns that don't apply
+// to a row's type are left blank, so it filters cleanly in a spreadsheet.
+
+const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'Effort', 'Failed',
+    'Time (min)', 'Distance (mi)', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
+
+function plural(n, word) {
+    const many = word.endsWith('entry') ? word.replace(/entry$/, 'entries') : `${word}s`;
+    return `${n.toLocaleString()} ${n === 1 ? word : many}`;
+}
+
+function renderExportTool() {
+    const counts = [plural(getLogs().length, 'set'), plural(getBodyweight().length, 'weigh-in'),
+        plural(getNutrition().length, 'nutrition entry')].join(', ');
+    const list = document.getElementById('data-export-list');
+    list.innerHTML = `<button type="button" class="log-list-row data-row" id="export-all-btn"><span class="data-row-text"><span>Export all data</span><span class="card-sub">CSV - ${counts}</span></span>${ICON_DOWNLOAD}</button>`;
+    document.getElementById('export-all-btn').addEventListener('click', () => {
+        saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
+    });
+}
+
+function csvCell(v) {
+    if (v === null || v === undefined) return '';
+    const s = String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function buildExportCsv() {
+    const exById = new Map(getExercises().map(e => [e.id, e]));
+    const cardioCat = getCardioCategory();
+    const blank = () => Object.fromEntries(EXPORT_CSV_HEADERS.map(h => [h, '']));
+    // order: within a day, sets/cardio first (by exercise, then set), then
+    // bodyweight, then nutrition.
+    const rows = [];
+    getLogs().forEach(l => {
+        const ex = exById.get(l.exerciseId);
+        const isCardio = (ex && ex.category === cardioCat) || l.totalTime != null || l.distance != null;
+        const r = blank();
+        Object.assign(r, {
+            'Type': isCardio ? 'Cardio' : 'Set',
+            'Date': l.date,
+            'Exercise': ex ? ex.name : l.exerciseId,
+            'Category': ex ? ex.category : '',
+            'Note': l.comment || '',
+        });
+        if (isCardio) {
+            Object.assign(r, { 'Time (min)': l.totalTime ?? '', 'Distance (mi)': l.distance ?? '' });
+        } else {
+            Object.assign(r, {
+                'Set': l.set ?? '', 'Weight (lb)': l.weight ?? '', 'Reps': l.reps ?? '',
+                'Effort': l.effort || '', 'Failed': l.failed ? 'yes' : '',
+            });
+        }
+        rows.push({ r, order: 0, sub: r['Exercise'], n: l.set ?? 0, id: l.id });
+    });
+    getBodyweight().forEach(b => {
+        const r = blank();
+        Object.assign(r, { 'Type': 'Bodyweight', 'Date': b.date, 'Bodyweight (lb)': b.weight ?? '', 'Note': b.comment || '' });
+        rows.push({ r, order: 1, sub: '', n: 0, id: b.id });
+    });
+    getNutrition().forEach(e => {
+        const r = blank();
+        Object.assign(r, {
+            'Type': 'Nutrition', 'Date': e.date, 'Meal': e.meal || '',
+            'Calories': e.calories ?? '', 'Protein (g)': e.protein ?? '', 'Fat (g)': e.fat ?? '', 'Carbs (g)': e.carbs ?? '',
+        });
+        rows.push({ r, order: 2, sub: '', n: 0, id: e.id });
+    });
+    rows.sort((a, b) => a.r['Date'].localeCompare(b.r['Date'])
+        || a.order - b.order
+        || a.sub.localeCompare(b.sub)
+        || a.n - b.n
+        || a.id - b.id);
+    const lines = [EXPORT_CSV_HEADERS, ...rows.map(x => EXPORT_CSV_HEADERS.map(h => x.r[h]))];
+    // BOM so Excel reads it as UTF-8 (exercise names / notes with accents).
+    return '\uFEFF' + lines.map(line => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+// On a phone the share sheet is the way to get a file into Files / Drive /
+// email (a download link in a home-screen PWA just opens a preview), so use
+// it there; everywhere else a normal download.
+async function saveFile(name, text, type) {
+    const file = new File([text], name, { type });
+    const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: name });
+            return;
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            console.warn('Share failed, falling back to download:', err);
+        }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---- 1RM ----
@@ -4151,18 +4673,15 @@ function initOneRmTool() {
         });
     });
     // Tapping a percent row opens that exercise's set log on the Workout
-    // tab with the weight filled in. With "Enter manually" there's no
-    // exercise to open, so it loads the weight on the Plates tool instead.
+    // tab with the weight filled in.
     document.getElementById('onerm-table').addEventListener('click', e => {
         const row = e.target.closest('tr[data-load]');
         if (!row) return;
         const weight = parseFloat(row.dataset.load);
         const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
-        if (!exercise) {
-            loadPlatesForTarget(weight);
-            showTool('plates');
-            return;
-        }
+        // With "Enter manually" there's no exercise to open (the Plates tool
+        // this used to load is hidden for now), so the tap does nothing.
+        if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
@@ -4349,6 +4868,7 @@ function renderEverything() {
     renderQuestionsManager();
     refreshReviewView();
     renderCalendar();
+    if (activeTool === 'data') renderExportTool();
 }
 
 // Every date input in the app is visually hidden (.visually-hidden-date) in
