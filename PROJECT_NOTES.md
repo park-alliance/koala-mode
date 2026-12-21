@@ -10,7 +10,7 @@ on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout),
 Weight & Nutrition, Tools (1RM, Timer, Export; Plates hidden), Calendar.
 Review tab hidden.
 
-## Recently shipped (PRs 11-19, Dec 20-21)
+## Recently shipped (PRs 11-21, Dec 20-21)
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)
 - Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
@@ -23,6 +23,10 @@ Review tab hidden.
 - Plan Workout: list-view exercise picker, expanding plan rows, per-set
   targets (set-by-set table, W tag for warmups, lb or % of Max), single
   "Add warmup" set at ~60% x 8; editor header = back arrow / big plan name / Save
+- Plan editor % Max chip (Dec 21): shows the set log's % of Max chips under
+  the sets; tap a set, tap a chip, it fills weight + estimated reps and moves
+  on. Replaced the lb / % of Max switch. New exercises start 1 warmup + 3
+  working. Presets ("60 / 70 / 100") were mocked and dropped for this
 - Export: one combined CSV with a Type column
 - Joseph's own hand-drawn icons for the tab bar, graph toggle, pencil and gear (PR 18)
 - Chips: grey round pills, solid navy when selected (style "4A")
@@ -33,7 +37,7 @@ Review tab hidden.
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
   presets, % of Max, Effort, Filter/Plot, edit-set Warmup/Working/Max,
-  lb/% of Max, setup wizard)
+  plan editor % Max, setup wizard)
 - Square chips for annotations/labels: set-log Attributes (Set, date, Note,
   Failed), history tags
 - Navy main color; hand-drawn icon style (black outline, red fill);
