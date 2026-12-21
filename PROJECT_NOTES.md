@@ -41,7 +41,8 @@ corner timer and Next up.
 - Chips: grey round pills, solid navy when selected (style "4A")
 - Weight chart: tapping a day labels the dot with its weight, no panel
   plus a small x beside it to delete that weigh-in (with Undo)
-- "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
+- Plan Workout chip row: Favorites first, "+ New Plan" at the end (Dec 21;
+  it briefly led the row)
 - Share image on the workout summary (Dec 21): navy 9:16 story image
   (koala, stats, PR box, exercise rows) via the iPhone share sheet (Save
   Image / Messages / Instagram). Picked option B of 3 (previews/share-image).

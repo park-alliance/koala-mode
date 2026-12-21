@@ -491,9 +491,10 @@ filters and options.
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip leading the
-  same row (`.plan-toolbar`; the chips are round grey pills, see Style; it
-  used to sit at the end and wrapped onto a line of its own on phones). The
+  selected category) with "+ New Plan" as a ghost chip at the end of the
+  same row, Favorites first (`.plan-toolbar`; the chips are round grey
+  pills, see Style; New Plan led the row for a while and was moved back to
+  the end at Joseph's request). The
   filter chips only show once there are 2+ plans (`syncPlanFilterVisibility()`,
   which also clears any filter left on); with none, the list says to build
   one or use "Save as plan" under Today's workout. And Start (solid) / Edit / Copy / Delete per
