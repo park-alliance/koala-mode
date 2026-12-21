@@ -514,10 +514,11 @@ filters and options.
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
     Workout". Only for exercises with planned sets. Any time during a
-    planned workout, a "Done with <exercise> - next: <name> ->" link under
-    the form (`#session-done-row`, `syncSessionDoneLink()`) does the same
-    move-on, however many sets were logged (or planned); it hides once
-    everything is checked. Targets are read live
+    planned workout, a small outlined "Done" chip at the right of the
+    exercise name (`#session-done-btn`, `syncSessionDoneLink()`) does the
+    same move-on, however many sets were logged (or planned), and so does
+    ticking the current exercise's checkbox; the chip hides once everything
+    is checked. A "Done with X - next: Y" link under the form came first. Targets are read live
     from the plan, not copied into `activeSession`.
 - Log Set "pop" (`popLogSetButton()`): on each logged set the button
   bounces and reads "Logged" with a check for ~0.9s (width pinned, no

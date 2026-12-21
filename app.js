@@ -2873,6 +2873,11 @@ function renderSessionStrip() {
     container.querySelectorAll('.session-complete-cb').forEach(cb => {
         cb.addEventListener('change', () => {
             const idx = parseInt(cb.dataset.idx, 10);
+            // Ticking the exercise you're on = done with it: move to the next one.
+            if (cb.checked && idx === activeSession.currentIndex) {
+                moveOnFromSessionExercise(nextUndoneSessionIndex());
+                return;
+            }
             activeSession.completed[idx] = cb.checked;
             saveActiveSession(activeSession);
             renderSessionStrip();
@@ -2994,31 +2999,18 @@ function hideSessionNextUp() {
     syncSessionDoneLink();
 }
 
-// "Done with <exercise>" under the set form during a planned workout, so you
-// can move on whenever you like - fewer sets than planned, or a plan with no
-// planned sets at all. Checks the exercise off and opens the next unchecked
-// one (or just checks it off when it was the last, so Finish Workout shows).
+// A small "Done" chip at the right of the exercise name during a planned
+// workout, so you can move on whenever you like - fewer sets than planned,
+// or a plan with no planned sets at all. Checks the exercise off and opens
+// the next unchecked one (or just checks it off when it was the last, so
+// Finish Workout shows). Ticking the current exercise's checkbox does the same.
 function syncSessionDoneLink() {
-    const row = document.getElementById('session-done-row');
+    const btn = document.getElementById('session-done-btn');
     const nextUpShown = !document.getElementById('session-next-up').classList.contains('hidden');
     const curId = activeSession && activeSession.exerciseIds[activeSession.currentIndex];
-    if (!activeSession || !curId || curId !== logCurrentExerciseId || nextUpShown) {
-        row.classList.add('hidden');
-        return;
-    }
-    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
-    const nextIdx = nextUndoneSessionIndex();
-    if (nextIdx < 0 && activeSession.completed[activeSession.currentIndex]) {
-        row.classList.add('hidden'); // everything is checked: Finish Workout takes over
-        return;
-    }
-    const name = exById[curId]?.name || 'this exercise';
-    const btn = document.getElementById('session-done-btn');
-    btn.innerHTML = nextIdx >= 0
-        ? `Done with ${escapeHtml(name)} - next: ${escapeHtml(exById[activeSession.exerciseIds[nextIdx]]?.name || '(removed)')} ${ICON_ARROW_RIGHT}`
-        : `Done with ${escapeHtml(name)} ${ICON_ARROW_RIGHT}`;
-    btn.dataset.idx = nextIdx;
-    row.classList.remove('hidden');
+    const hide = !activeSession || !curId || curId !== logCurrentExerciseId || nextUpShown
+        || (activeSession.completed[activeSession.currentIndex] && nextUndoneSessionIndex() < 0);
+    btn.classList.toggle('hidden', !!hide);
 }
 
 function moveOnFromSessionExercise(nextIdx) {
@@ -3043,8 +3035,8 @@ function initSessionNextUp() {
         moveOnFromSessionExercise(idx);
         if (idx < 0) finishSession();
     });
-    document.getElementById('session-done-btn').addEventListener('click', e => {
-        moveOnFromSessionExercise(parseInt(e.currentTarget.dataset.idx, 10));
+    document.getElementById('session-done-btn').addEventListener('click', () => {
+        if (activeSession) moveOnFromSessionExercise(nextUndoneSessionIndex());
     });
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }

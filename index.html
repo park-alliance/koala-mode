@@ -199,6 +199,8 @@
                 <div class="step-nav-row">
                     <button class="back-btn" id="log-back-to-exercise">&larr; Exercises</button>
                     <h2 id="log-detail-exercise-name"></h2>
+                    <!-- Planned workout: move on whenever you like (syncSessionDoneLink()). -->
+                    <button type="button" class="session-done-btn hidden" id="session-done-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>Done</button>
                 </div>
 
                 <form id="log-set-form">
@@ -255,12 +257,6 @@
                     </div>
                     </div>
                 </form>
-
-                <!-- Planned workout: "Done with this exercise" at any point, planned
-                     sets or not (syncSessionDoneLink()). -->
-                <div id="session-done-row" class="session-done-row hidden">
-                    <button type="button" class="link-btn" id="session-done-btn"></button>
-                </div>
 
                 <!-- Planned workout: replaces the set form once every planned set
                      of the current exercise is logged (renderSessionNextUp()). -->
