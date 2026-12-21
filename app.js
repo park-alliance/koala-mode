@@ -274,10 +274,14 @@ function buildTrendChartHTML(points) {
     let lastLabelX = -Infinity; // skip a label that would overlap the previous one
     points.forEach((p, i) => {
         const x = xFor(i), y = yFor(p.value);
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"></circle>`;
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
-        if (p.sublabel && points.length <= 20 && x - lastLabelX >= 16) {
+        const showSub = p.sublabel && points.length <= 20 && x - lastLabelX >= 16;
+        // A point with no label showing gets its rep count when tapped
+        // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
+        const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
+        if (showSub) {
             lastLabelX = x;
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
@@ -313,9 +317,37 @@ function wireTrendChart(containerEl, opts = {}) {
     guide.setAttribute('y2', String(vb.height - 22));
     svg.insertBefore(guide, svg.firstChild);
     let openDate = null;
+    // Rep counts ("x3") over the tapped day's dots in the chart itself -
+    // any mark carrying data-rep-date / data-rep-label (every All sets dot,
+    // Est. 1RM / Heaviest points without a label already).
+    const clearRepLabels = () => svg.querySelectorAll('.tap-rep-label').forEach(t => t.remove());
+    const showRepLabels = date => {
+        clearRepLabels();
+        // Same-height dots (several sets at one weight, fanned out sideways)
+        // share one label - "x10, 10, 8" - instead of stacking on top.
+        const rows = new Map();
+        svg.querySelectorAll('[data-rep-date]').forEach(m => {
+            if (m.dataset.repDate !== date) return;
+            const cy = m.getAttribute('cy');
+            if (!rows.has(cy)) rows.set(cy, { xs: [], labels: [], r: parseFloat(m.getAttribute('r') || 4) });
+            const row = rows.get(cy);
+            row.xs.push(parseFloat(m.getAttribute('cx')));
+            row.labels.push(m.dataset.repLabel);
+        });
+        rows.forEach((row, cy) => {
+            const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            t.setAttribute('class', 'tap-rep-label');
+            t.setAttribute('x', ((Math.min(...row.xs) + Math.max(...row.xs)) / 2).toFixed(1));
+            t.setAttribute('y', (parseFloat(cy) - row.r - 3).toFixed(1));
+            t.setAttribute('text-anchor', 'middle');
+            t.textContent = row.labels.map((l, i) => i === 0 ? l : l.replace(/^x/, '')).join(', ');
+            svg.appendChild(t);
+        });
+    };
     const hide = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
+        clearRepLabels();
         openDate = null;
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
@@ -329,6 +361,7 @@ function wireTrendChart(containerEl, opts = {}) {
             guide.setAttribute('x2', x);
             guide.classList.add('visible');
             tooltip.classList.add('visible');
+            showRepLabels(pt.dataset.date);
         });
     });
     svg.addEventListener('click', hide);
@@ -417,7 +450,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
 
     return Object.keys(byDate).sort().map(date => {
         const sets = byDate[date];
-        let value, best, label, sublabel = null, band = null;
+        let value, best, label, sublabel = null, band = null, repLabel = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
@@ -430,19 +463,22 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
             label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
-            // No point labels on the Est. 1RM line - tap a point for its set.
+            // No point labels on the Est. 1RM line - tapping a point shows
+            // the reps of the set behind it.
+            repLabel = `x${best.reps}`;
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
+            repLabel = sublabel;
             band = repBand(best.reps);
         } else {
             value = best.reps;
             label = `${formatDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
-        return { date, value, label, sublabel, band };
+        return { date, value, label, sublabel, band, repLabel };
     }).filter(Boolean);
 }
 
@@ -1410,7 +1446,7 @@ function buildAllSetsChartHTML(days) {
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
             const b = repBand(l.reps);
             const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8" data-rep-date="${escapeHtml(day.date)}" data-rep-label="x${l.reps}"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));

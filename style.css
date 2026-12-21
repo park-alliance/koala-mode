@@ -1356,6 +1356,18 @@ input, select {
     display: block;
 }
 
+/* Rep counts drawn over the tapped day's dots, with a halo so they read
+   over the grid lines and other dots. */
+.tap-rep-label {
+    font-size: 9px;
+    font-weight: 600;
+    fill: var(--text);
+    stroke: var(--bg);
+    stroke-width: 3px;
+    paint-order: stroke;
+    pointer-events: none;
+}
+
 .trend-guide {
     stroke: var(--accent);
     stroke-opacity: 0.35;
