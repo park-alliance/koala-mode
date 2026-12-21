@@ -375,18 +375,26 @@ filters and options.
   nav row: **Columns** (Date and Exercise required; Weight, Reps, Sets
   count, Set # and Notes optional; header guesses cover Strong and Hevy
   exports; a plain `<select>` per role with sample values; grey pills for
-  Sheet - "All sheets" when several share one header row - and lb / kg),
+  Sheet - "All sheets" picks the biggest group of sheets sharing one header
+  row, so an "Exercise List" or "Notes" sheet is left out - and lb / kg),
   **Exercises** (each name in the file -> one of your exercises, a library
-  preset created on import into the category whose preset groups fit, a new
-  exercise in "Imported", or Skip; guessed by `guessImportExercise()` with
-  normalizing and `IMPORT_ALIASES` like BP / OHP / RDL), **Review** (set
-  count, date range, new exercises, duplicates skipped). Shorthand handled:
+  preset created on import, a new exercise, or Skip. New ones go in the
+  category named by their sheet when a file has several sheets ("Legs",
+  "Chest"; `sheetCategoryName()`, skipping "Sheet1" or names with digits),
+  else the category whose preset groups fit, else "Imported"; guessed by `guessImportExercise()` with
+  normalizing and `IMPORT_ALIASES` like BP / OHP / RDL; only equipment
+  suffixes like "(Barbell)" are dropped for matching, so "Dumbbell Press
+  (Incline)" and "(Flat)" stay two exercises), **Review** (set count, date
+  range, new exercises, duplicates skipped, and rows with an unreadable
+  date such as "02/72/26", quoted so they can be fixed). Shorthand handled:
   "3x5 @ 225", "225x5", "3x5" or "5, 5, 4" in Reps, "BW", Strong "W" sets
   (Warmup) and rest-timer rows, and a date / exercise only on a block's
   first row (carried down). Duplicates = same date, exercise, weight and
   reps, one-for-one. Imported sets and created exercises carry an optional
   `importId` ('imp-<ms>'); "Undo last import" (two taps, no confirm())
-  removes those sets and any created exercise left with none. Not yet:
+  removes those sets, any created exercise left with none, and any
+  category those exercises leave empty. Tested against the owner's own
+  multi-sheet tracker (not committed - the repo is public). Not yet:
   cardio rows, a sheet per exercise, dates as columns, a Google picker.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
