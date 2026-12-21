@@ -1197,9 +1197,8 @@ input, select {
     padding-right: 6px;
 }
 
-/* Plan Workout toolbar: "+ New Plan" as a dashed ghost chip, then the
-   category filter chips. New Plan leads the row so it never wraps onto a
-   line of its own on a phone (it used to sit at the end). */
+/* Plan Workout toolbar: the filter chips (Favorites first, then the
+   categories), then "+ New Plan" as a dashed ghost chip at the end. */
 .plan-toolbar {
     display: flex;
     flex-wrap: wrap;
