@@ -28,6 +28,9 @@ Review tab hidden.
 - Chips: grey round pills, solid navy when selected (style "4A")
 - Weight chart: tapping a day labels the dot with its weight, no panel
   (that panel was the only delete for a weigh-in)
+- Chart time range: one chip that cycles All / 1Y / 3M, on the History line
+  (plot view) and next to the Weight / Nutrition headings; set-log Filter and
+  Plot labels dropped, Plot chips moved under the chart
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
@@ -49,7 +52,6 @@ Review tab hidden.
 - From the competitor comparison: "last time" line plus next-weight
   suggestion on the set log; optional RIR/RPE effort chips
 - Possibly take down the Christmas theme after the holidays
-- Time range chips for plots (e.g. 1M / 3M / 1Y / All), raised Dec 21
 - A way to delete a wrong weigh-in, if needed (the chart tap panel is gone)
 
 ## Working notes
