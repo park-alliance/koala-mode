@@ -365,9 +365,7 @@ filters and options.
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
   selected category) with "+ New Plan" as a ghost chip at the end of the
-  same row (`.plan-toolbar`; the chips are round 32px pills, a selected one
-  filled navy with white text - rounded rectangles came first, and tinted,
-  grey-filled and checkmark pills were previewed), and Start (solid) / Edit / Copy / Delete per
+  same row (`.plan-toolbar`; the chips are round grey pills, see Style), and Start (solid) / Edit / Copy / Delete per
   plan. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
@@ -569,6 +567,15 @@ filters and options.
   everywhere; delete buttons use `.icon-btn.danger-btn` (transparent, soft
   red) instead of the old solid `.danger-btn` "Delete" text button. Moving
   an exercise to another category uses a plain `<select>`, not an icon.
+- Round grey pills (Dec 2026): the Plan Workout filters, the meal
+  picker, the 1RM lift chips and the timer presets are 34px pills with a
+  grey fill (`--chip-grey`), no outline, and solid navy with white text
+  when selected (one CSS block at the end of `style.css`). Every other
+  chip, including the whole set-log page, keeps the outlined 6px-radius
+  look with a tinted selected state. Previewed and not picked: tinted /
+  soft-blue / outline-only pills, lighter and blue-grey fills, a
+  checkmark on selected, a raised selected chip and a hairline-edged grey
+  pill (project files, previews/round-chips).
 - No number input in the app shows the browser's up/down spinner arrows
   (global `input[type="number"]` rule at the end of `style.css`; older
   per-class copies of it are redundant) - typing the exact

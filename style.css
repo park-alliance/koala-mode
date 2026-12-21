@@ -9,6 +9,7 @@
     --muted: #63707c;
     --border: #dfe6eb;
     --track: #e3e9ed;
+    --chip-grey: #e4e9ee; /* unselected round pill fill */
     --accent: #1e3a64;
     --accent-dark: #11233f;
     --accent-tint: #e6ecf5;
@@ -1161,23 +1162,6 @@ input, select {
 
 #plan-filter-chips {
     display: contents;
-}
-
-/* Round pills (Material-style choice chips); a selected chip is filled navy. */
-.plan-toolbar .bg-option {
-    display: inline-flex;
-    align-items: center;
-    height: 32px;
-    box-sizing: border-box;
-    padding: 0 14px;
-    border-radius: 999px;
-    font-size: 14px;
-}
-
-.plan-toolbar .bg-option.selected {
-    background: var(--accent);
-    color: var(--accent-text);
-    border-color: var(--accent);
 }
 
 .plan-toolbar .add-chip {
@@ -3734,4 +3718,45 @@ main {
 #tool-timer #rest-timer-toggle svg {
     width: 20px;
     height: 20px;
+}
+
+/* Round pills: the Plan Workout filters, the meal picker, the 1RM lift
+   chips and the timer presets. Grey fill with no outline, solid navy when
+   selected, all one 34px height. The set log's chips stay square. Tinted,
+   soft-blue, outlined, checkmark, raised and hairline versions were
+   previewed (project files, previews/round-chips). */
+.plan-toolbar .bg-option,
+#nutrition-meal-picker .bg-option,
+#onerm-lift-chips .bg-option,
+.rest-timer-presets .bg-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 15px;
+    border: 1px solid var(--chip-grey);
+    border-radius: 999px;
+    background: var(--chip-grey);
+    color: var(--text);
+    font-size: 14px;
+}
+
+.rest-timer-presets .bg-option {
+    padding: 0;
+}
+
+.plan-toolbar .bg-option.selected,
+#nutrition-meal-picker .bg-option.selected,
+#onerm-lift-chips .bg-option.selected,
+.rest-timer-presets .bg-option.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.plan-toolbar .add-chip {
+    border: 1px dashed #c3ccd4;
+    background: transparent;
+    color: var(--muted);
 }
