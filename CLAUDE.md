@@ -306,7 +306,17 @@ filters and options.
   weight `<select>` dropdown were tried and dropped as not useful; a "last
   3 sessions" box above the log form and a single "Only <weight>"
   checkbox were dropped in favor of the chips.
-- Logged sets can be edited inline from the history list (pencil icon, the
+- History list = one row per weight (Dec 2026, `renderHistorySetList()` /
+  `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
+  `formatHistoryDate()`, year added when not this year) with "4 sets ·
+  e1RM 253" at the right, then its sets in set order grouped by weight in
+  light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
+  their own rows with their tag, PR trophy after the rep, notes in small
+  text). Hairlines between days only. Tapping a date opens that day
+  (`historyOpenDate`, one at a time, reset per exercise) as the old one-
+  set-per-row list with pencils; its right side reads "Done" to close.
+  Previewed: one wrapped line per day (project files, previews/ui-research).
+- Logged sets can be edited inline from an opened history day (pencil icon, the
   only icon on a row - there's no separate delete x anymore):
   `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
   as two equal fields, a chip row Warmup / Working / Max / Failed (effort
@@ -328,7 +338,21 @@ filters and options.
   every weight; sets outside the current weight filter are faded. All sets
   day columns are one fixed width centered on each day.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
-  index, for every chart (exercise, bodyweight, nutrition).
+  index, for every chart (exercise, bodyweight, nutrition). The y axis is
+  on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
+  253) and the x axis shows month names at month starts over 50+ days,
+  otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
+  dots with a navy trailing-average line over them (`addTrendValues()`),
+  on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
+  keep their rep-band colors - Most reps; on those two the dots stay
+  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
+  days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
+  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
+  Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
+  (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
+  headline there was previewed and dropped. The Weight chart keeps a
+  headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
+  Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
   (1RM, Plates - hidden -, the rest timer described below, and Export),
   switched by the shared underline tabs (`#tools-subtabs`), styled
@@ -535,7 +559,15 @@ filters and options.
   calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
   goes back to the plan list. `activeSession` now carries optional
   `startedAt` (ms) and `logIds` (sets logged during it, via
-  `noteSessionLog()`); a session started before those existed falls back to
+  `noteSessionLog()`), and `completedAt` (ms per exercise, parallel to
+  `completed`, null when not done; set by `setSessionDone()`). The
+  session shows "Started 5:42 PM · 29 min" under the plan name
+  (`renderSessionStartedLine()`, minutes up to the latest check-off, not
+  a live clock) and each checked-off exercise its own minutes - from the
+  previous check-off or the start (`sessionExerciseMinutes()`) - at the
+  right of its row: a navy pill "✓ 11 min · 29 total" for ~3.5s right
+  after the check-off, then plain grey "11 min" (a sticky always-on
+  header clock was previewed and not wanted); a session started before those existed falls back to
   that day's sets of the plan's exercises and shows no time. A duration
   over 5 hours (session left open) is hidden. Nothing is stored for the
   summary itself. Exit still ends a session with no summary.
@@ -585,8 +617,12 @@ filters and options.
   History was previously always visible below the forms.
   - **Log**: a one-line Bodyweight row (`.bodyweight-log-card`, no
     longer an actual card), then a "Today" strip (`renderNutritionToday()`)
-    - Calories full width with a bigger bar, Protein/Fat/Carbs side by
-    side under it - against `nutritionGoals`, then the nutrition form - tap directly on a bar's row to edit
+    - Calories, Protein, Fat, Carbs as full-width rows (Dec 2026; were
+    side by side under Calories) against `nutritionGoals`, each bar with
+    a dark tick at the goal, filling toward it; past the goal it fills
+    to the tick and the extra runs on in a paler navy. The right side
+    reads "44g left · 196 / 240g" or "12g over · 182 / 170g"
+    (`nutritionGoalBarHtml()`), then the nutrition form - tap directly on a bar's row to edit
     that target inline (no gear icon/panel for this one). Nutrition
     entries carry an optional `meal` field (Whole Day/Breakfast/Lunch/
     Dinner/Snack chips, default Whole Day = `null`) so more than one entry

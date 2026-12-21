@@ -53,6 +53,16 @@ Review tab hidden.
   replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
   project files, previews/first-run
 
+- UI research round (Dec 21, project files previews/ui-research and the
+  "Koala Mode UI improvements" doc): built the picks - history as one row
+  per weight per day (tap a day to edit), "▲ X lb since date" over the
+  exercise charts with round-number axes, trend lines on Weight (7-day,
+  with a trend-weight headline) and Est. 1RM (21-day), per-exercise
+  times flashed on check-off in a planned workout, macro bars with a
+  goal tick and "left / over", and the squashed Effort chips fix.
+  Dark mode: decided to wait until closer to the App Store launch.
+  Workout home "Last 7 days / Up next": mocked, no decision yet
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer

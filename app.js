@@ -237,57 +237,117 @@ const ICON_TROPHY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
 // Plain inline SVG, no chart library - point counts here are at most in the low
 // hundreds (a single exercise's full history), so this renders instantly.
 
-function buildTrendChartHTML(points) {
+// Round grid steps for a value range: 1 / 2 / 2.5 / 5 x a power of ten,
+// aiming for 3-4 lines ("230, 240, 250, 260" instead of "234, 244, 253").
+function niceChartScale(min, max) {
+    let span = max - min;
+    if (span === 0) span = Math.max(Math.abs(max) * 0.04, 1);
+    const raw = span / 3;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw);
+    let lo = Math.floor(min / step) * step;
+    let hi = Math.ceil(max / step) * step;
+    if (hi === lo) { lo -= step; hi += step; }
+    const ticks = [];
+    for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(+v.toFixed(6));
+    return { lo, hi, step, ticks };
+}
+
+// opts.trendDays: draw each point as a small pale dot and a navy line
+// through the average of the points in the trailing N days (weight: 7,
+// Est. 1RM: 21), so day-to-day noise doesn't hide the direction.
+// Points carry .trend once this runs (used by chartChangeHtml()).
+function addTrendValues(points, days) {
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    points.forEach(p => {
+        const end = dayNum(p.date);
+        const win = points.filter(q => { const n = dayNum(q.date); return n <= end && n > end - days; });
+        p.trend = win.reduce((sum, q) => sum + q.value, 0) / win.length;
+    });
+    return points;
+}
+
+// "▲ 19 lb since Oct 12" above a chart: last minus first value in the
+// range shown (the trend line's, when there is one).
+function chartChangeHtml(points, unit = 'lb') {
+    if (points.length < 2) return '';
+    const key = points[0].trend != null ? 'trend' : 'value';
+    const diff = points[points.length - 1][key] - points[0][key];
+    const rounded = Math.abs(diff) >= 10 || unit === 'cal' ? Math.round(Math.abs(diff)) : Math.round(Math.abs(diff) * 10) / 10;
+    const [y, m, d] = points[0].date.split('-').map(Number);
+    const since = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const arrow = rounded === 0 ? '' : `<span class="chart-change-arrow">${diff > 0 ? '▲' : '▼'}</span>`;
+    return `<div class="chart-change">${rounded === 0 ? 'No change' : `${arrow}<b>${rounded} ${unit}</b>`} since ${since}</div>`;
+}
+
+function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
     const width = 360, height = 230;
-    const padding = { top: 20, right: 20, bottom: 24, left: 34 };
+    const padding = { top: 20, right: 20, bottom: 24, left: 38 };
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
+    const trend = !!opts.trendDays;
+    // opts.quietTrend: the dots stay the strong mark (Heaviest, Most reps)
+    // and the trend line goes light grey behind them.
+    const quiet = trend && !!opts.quietTrend;
+    const paleDots = trend && !quiet;
+    if (trend) addTrendValues(points, opts.trendDays);
     const values = points.map(p => p.value);
-    const originalMin = Math.min(...values);
-    const originalMax = Math.max(...values);
-    const range = originalMax - originalMin || 1;
-    const scaleMin = originalMin - range * 0.1;
-    const scaleMax = originalMax + range * 0.1;
+    const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
     // x is spaced by real calendar time, not by point index, so a 3-week
     // gap looks like a gap instead of the same distance as back-to-back days.
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const days = points.map(p => dayNum(p.date));
     const firstDay = days[0], spanDays = days[days.length - 1] - days[0];
-    const xFor = i => padding.left + (spanDays === 0 ? innerW / 2 : ((days[i] - firstDay) / spanDays) * innerW);
+    const xForDay = n => padding.left + (spanDays === 0 ? innerW / 2 : ((n - firstDay) / spanDays) * innerW);
+    const xFor = i => xForDay(days[i]);
     const yFor = v => padding.top + innerH - ((v - scaleMin) / (scaleMax - scaleMin)) * innerH;
 
     const linePoints = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ');
 
-    const gridVals = [originalMax, (originalMin + originalMax) / 2, originalMin];
+    // Grid lines on round numbers.
+    const decimals = step < 1 ? 1 : 0;
     let gridHtml = '';
-    gridVals.forEach(v => {
+    ticks.forEach(v => {
         const y = yFor(v);
         gridHtml += `<line x1="${padding.left}" y1="${y.toFixed(1)}" x2="${width - padding.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
-        gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="11" fill="var(--muted)" text-anchor="end">${Math.round(v)}</text>`;
+        gridHtml += `<text x="${padding.left - 6}" y="${(y + 3).toFixed(1)}" font-size="11" fill="var(--muted)" text-anchor="end">${v.toFixed(decimals)}</text>`;
     });
 
-    // Date labels at the first and last points, plus whichever point sits
-    // closest to the middle of the time range if it isn't crowding either end.
-    const labelIdxs = [0];
-    if (points.length > 2 && spanDays > 0) {
-        let mid = 1;
-        points.forEach((p, i) => {
-            if (Math.abs(days[i] - firstDay - spanDays / 2) < Math.abs(days[mid] - firstDay - spanDays / 2)) mid = i;
-        });
-        const frac = (days[mid] - firstDay) / spanDays;
-        if (frac > 0.2 && frac < 0.8) labelIdxs.push(mid);
-    }
-    if (points.length > 1) labelIdxs.push(points.length - 1);
+    // Date labels: month names at each month start over a long range
+    // ("Nov  Dec"), otherwise "Dec 6" at the first and last points plus
+    // whichever sits closest to the middle if it isn't crowding either end.
     let xLabelsHtml = '';
-    labelIdxs.forEach(i => {
-        const x = xFor(i);
-        const [, m, d] = points[i].date.split('-');
-        xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${m}/${d}</text>`;
-    });
+    const shortDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    if (spanDays >= 50) {
+        const [fy, fm] = points[0].date.split('-').map(Number);
+        for (let y = fy, m = fm + 1; ; m++) {
+            if (m > 12) { m = 1; y++; }
+            const n = Date.UTC(y, m - 1, 1) / 86400000;
+            if (n > days[days.length - 1]) break;
+            const x = xForDay(n);
+            const label = new Date(y, m - 1, 1).toLocaleDateString('en-US', m === 1 ? { month: 'short', year: 'numeric' } : { month: 'short' });
+            xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${label}</text>`;
+        }
+    } else {
+        const labelIdxs = [0];
+        if (points.length > 2 && spanDays > 0) {
+            let mid = 1;
+            points.forEach((p, i) => {
+                if (Math.abs(days[i] - firstDay - spanDays / 2) < Math.abs(days[mid] - firstDay - spanDays / 2)) mid = i;
+            });
+            const frac = (days[mid] - firstDay) / spanDays;
+            if (frac > 0.25 && frac < 0.75) labelIdxs.push(mid);
+        }
+        if (points.length > 1 && spanDays > 0) labelIdxs.push(points.length - 1);
+        labelIdxs.forEach((i, k) => {
+            const anchor = labelIdxs.length > 1 && k === 0 ? 'start' : (k === labelIdxs.length - 1 && k > 0 ? 'end' : 'middle');
+            xLabelsHtml += `<text x="${xFor(i).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="${anchor}">${shortDate(points[i].date)}</text>`;
+        });
+    }
 
     // Heaviest points carry a rep band - color them like the All sets plot
     // and add the same legend; the line goes light so the dots read first.
@@ -302,19 +362,33 @@ function buildTrendChartHTML(points) {
         // A point with no label showing gets its rep count when tapped
         // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
         const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
-        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.band != null ? REP_BAND_COLORS[p.band] : 'var(--accent)'}" stroke="#fff" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
+        dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${paleDots ? 3.2 : 4}" fill="${p.band != null ? REP_BAND_COLORS[p.band] : (paleDots ? 'var(--accent-light)' : 'var(--accent)')}" stroke="${paleDots ? 'none' : '#fff'}" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
         if (showSub) {
             lastLabelX = x;
             dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
 
+    // The trend line sits over the pale dots (pointer-events off so the
+    // dots stay tappable), ending in a solid dot at the latest value.
+    let trendLineHtml = '';
+    if (trend) {
+        const tp = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.trend).toFixed(1)}`).join(' ');
+        const last = points.length - 1;
+        trendLineHtml = quiet
+            ? `<polyline pointer-events="none" points="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            : `<g pointer-events="none"><polyline points="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+              + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
+    }
+
     return `
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
-                <polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                ${trend ? '' : `<polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`}
+                ${quiet ? trendLineHtml : ''}
                 ${dotsHtml}
+                ${trend && !quiet ? trendLineHtml : ''}
                 ${xLabelsHtml}
             </svg>
             <div class="trend-tooltip"></div>
@@ -464,6 +538,9 @@ let historyMetric = 'e1rm';
 let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
 let editingLogId = null;
+// The history day opened for editing (its sets shown one per row with a
+// pencil); every other day is a compact row per weight. Reset per exercise.
+let historyOpenDate = null;
 
 function exerciseUsesWeight(exerciseId) {
     return getLogs().some(l => l.exerciseId === exerciseId && l.weight != null);
@@ -1449,6 +1526,7 @@ function renderLogHistory(exerciseId) {
     if (historyExerciseId !== exerciseId) {
         historyExerciseId = exerciseId;
         editingLogId = null;
+        historyOpenDate = null;
         historyWeightSel = [];
     }
     const usesWeight = exerciseUsesWeight(exerciseId);
@@ -1608,11 +1686,55 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
 
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
-        html += `<div class="history-date-group"><div class="history-date-label">${formatDate(date)}</div>`;
-        byDate[date].forEach(l => { html += historySetRowHtml(l, prIds); });
+        const sets = byDate[date].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
+        const open = date === historyOpenDate;
+        const best = sets.filter(l => countsTowardStats(l) && l.weight > 0 && l.reps > 0)
+            .reduce((m, l) => Math.max(m, estimateOneRepMax(l.weight, l.reps)), 0);
+        const sub = `${sets.length} set${sets.length === 1 ? '' : 's'}${best ? ` · e1RM ${Math.round(best)}` : ''}`;
+        html += `<div class="history-day${open ? ' open' : ''}">
+            <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
+                <span class="history-day-date">${formatHistoryDate(date)}</span>
+                <span class="history-day-sub">${open ? 'Done' : sub}</span>
+            </button>`;
+        if (open) {
+            // Newest set first, as before, each with its pencil.
+            sets.slice().reverse().forEach(l => { html += historySetRowHtml(l, prIds); });
+        } else {
+            html += historyWeightRowsHtml(sets, prIds);
+        }
         html += `</div>`;
     });
     container.innerHTML = html;
+}
+
+// "Thu, Dec 17" (plus the year when it isn't this year).
+function formatHistoryDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const opts = { weekday: 'short', month: 'short', day: 'numeric' };
+    if (y !== new Date().getFullYear()) opts.year = 'numeric';
+    return date.toLocaleDateString('en-US', opts);
+}
+
+// A day's sets as one row per weight, in set order: back-to-back sets at
+// the same weight (and same warmup / failed state) share a row -
+// "205 × 5, 5". Warmups and failed sets get their tag, PRs a trophy after
+// the rep count, notes follow in small text. Tap the day to edit sets.
+function historyWeightRowsHtml(sets, prIds) {
+    const rows = [];
+    sets.forEach(l => {
+        const warm = setEffort(l) === 'warmup';
+        const last = rows[rows.length - 1];
+        if (last && last.weight === (l.weight ?? null) && last.warm === warm && last.failed === !!l.failed) last.sets.push(l);
+        else rows.push({ weight: l.weight ?? null, warm, failed: !!l.failed, sets: [l] });
+    });
+    return rows.map(r => {
+        const reps = r.sets.map(l => `${l.reps ?? '?'}${prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : ''}`).join(', ');
+        const weight = r.weight != null && r.weight !== '' ? `<span class="history-w">${formatLb(Number(r.weight))}</span><span>× ${reps}</span>` : `<span>${reps} reps</span>`;
+        const tag = r.warm ? '<span class="effort-badge effort-warmup">Warmup</span>' : r.failed ? '<span class="failed-badge">Failed</span>' : '';
+        const notes = r.sets.filter(l => l.comment).map(l => `<span class="card-sub">${escapeHtml(l.comment)}</span>`).join(' ');
+        return `<div class="history-wrow">${weight}${tag}${notes}</div>`;
+    }).join('');
 }
 
 // Every non-failed set grouped by day (failed sets stay off every plot), for the "All sets"
@@ -1799,7 +1921,11 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    chartEl.innerHTML = caption + buildTrendChartHTML(points);
+    // Every line chart gets a 3-week trend line (about once-a-week lifts,
+    // so a 7-day average would just retrace the dots); Heaviest keeps its
+    // rep-band dot colors under it. All sets is a scatter, no trend.
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: historyMetric !== 'e1rm' });
+    chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         // Summary = the point's own label minus its "Dec 9: " date prefix.
@@ -1901,6 +2027,13 @@ function initLogHistoryControls() {
                 chip.parentElement.querySelectorAll('[data-effort]').forEach(c => c.classList.remove('selected'));
                 chip.classList.toggle('selected', on);
             } else chip.classList.toggle('selected');
+            return;
+        }
+        const day = e.target.closest('.history-day-head');
+        if (day) {
+            historyOpenDate = historyOpenDate === day.dataset.date ? null : day.dataset.date;
+            editingLogId = null;
+            renderHistorySetList(logCurrentExerciseId, historyWeightSel.length ? historyWeightSel : null);
             return;
         }
         const edit = e.target.closest('.history-edit-btn');
@@ -2038,12 +2171,17 @@ function initLogFailedToggle() {
     // needed when five don't fit (narrow phones).
     const logActions = document.querySelector('.log-actions');
     const CHIP_GAP = 5;
+    const EFFORT_CHIP_MIN = 68; // px, fits "Working" / "Warmup" comfortably
     const syncEffortRowWidth = () => {
         const a = attrChips.getBoundingClientRect();
         if (a.width <= 0) return;
-        document.querySelector('.log-effort-items').style.width = `${a.width}px`;
         const avail = logActions.getBoundingClientRect().right - a.left;
-        const chipW = Math.min((a.width - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        // In a planned workout the date chip is hidden, so the Attributes
+        // row gets narrow - never let that squeeze the Effort chips below
+        // what "Working" needs (it used to cut "Warmup" to "Warmu").
+        const effortW = Math.min(Math.max(a.width, 3 * EFFORT_CHIP_MIN + 2 * CHIP_GAP), avail);
+        document.querySelector('.log-effort-items').style.width = `${effortW}px`;
+        const chipW = Math.min((effortW - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
         const pct = document.querySelector('.log-actions .log-percent-items');
         if (pct) pct.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
     };
@@ -2142,7 +2280,7 @@ function initLogTab() {
             // With planned sets, the exercise checks itself off once all of
             // them are logged; without, any logged set does (as before).
             const target = sessionTargetFor(logCurrentExerciseId);
-            if (!target || sessionSetsDone(logCurrentExerciseId) >= target.sets.length) activeSession.completed[activeSession.currentIndex] = true;
+            if (!target || sessionSetsDone(logCurrentExerciseId) >= target.sets.length) setSessionDone(activeSession.currentIndex, true);
             saveActiveSession(activeSession);
             renderSessionStrip();
         }
@@ -2263,7 +2401,7 @@ function initCardioForm() {
         renderCardioHistory(logCurrentExerciseId);
 
         if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
-            activeSession.completed[activeSession.currentIndex] = true;
+            setSessionDone(activeSession.currentIndex, true);
             saveActiveSession(activeSession);
             renderSessionStrip();
         }
@@ -2804,6 +2942,44 @@ function showWorkoutPane(pane) {
 
 const SESSION_GEAR_ICON = ICON_GEAR;
 
+// Exercise times in a planned workout (Dec 2026). activeSession gets an
+// optional completedAt (ms per exercise, null when not done) next to
+// completed; a session from before it has none and shows no times. An
+// exercise's time runs from the previous check-off (or the start) to its
+// own, so checking off Bench then Overhead Press reads "18 min", "11 min".
+let sessionFlashIdx = null;
+let sessionFlashTimer = null;
+
+function setSessionDone(idx, done) {
+    const wasDone = !!activeSession.completed[idx];
+    activeSession.completed[idx] = done;
+    if (!activeSession.startedAt) return;
+    const at = activeSession.completedAt || (activeSession.completedAt = activeSession.exerciseIds.map(() => null));
+    if (done && !wasDone) { at[idx] = Date.now(); sessionFlashIdx = idx; }
+    if (!done) at[idx] = null;
+}
+
+function sessionExerciseMinutes(idx) {
+    const at = activeSession.completedAt;
+    const start = activeSession.startedAt;
+    if (!start || !at || at[idx] == null) return null;
+    const t = at[idx];
+    const prev = at.reduce((m, v) => (v != null && v < t && v > m ? v : m), start);
+    return { ex: Math.max(1, Math.round((t - prev) / 60000)), total: Math.max(1, Math.round((t - start) / 60000)) };
+}
+
+// "Started 5:42 PM", plus the time at the latest check-off ("· 29 min").
+function renderSessionStartedLine() {
+    const el = document.getElementById('log-session-started');
+    if (!el) return;
+    const start = activeSession && activeSession.startedAt;
+    el.classList.toggle('hidden', !start);
+    if (!start) return;
+    const last = (activeSession.completedAt || []).reduce((m, v) => (v != null && v > m ? v : m), 0);
+    const time = new Date(start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    el.textContent = `Started ${time}${last ? ` · ${Math.max(1, Math.round((last - start) / 60000))} min` : ''}`;
+}
+
 let openSessionRowMenuIdx = null;
 
 function renderSessionStrip() {
@@ -2818,11 +2994,19 @@ function renderSessionStrip() {
         const done = target ? sessionSetsDone(id) : 0;
         const rowCls = `session-pill-row${isCurrent ? ' current' : ''}${isDone ? ' completed' : ''}`;
         const menuOpen = openSessionRowMenuIdx === idx;
+        const mins = isDone ? sessionExerciseMinutes(idx) : null;
+        // Just checked off: the time flashes as a navy pill ("✓ 11 min ·
+        // 29 total"), then settles to quiet grey text a few seconds later.
+        const timeHtml = mins == null ? ''
+            : idx === sessionFlashIdx
+                ? `<span class="session-ex-time flash">✓ ${mins.ex} min<small> · ${mins.total} total</small></span>`
+                : `<span class="session-ex-time">${mins.ex} min</span>`;
         return `
         <div class="${rowCls}">
             <input type="checkbox" class="session-complete-cb" data-idx="${idx}" ${isDone ? 'checked' : ''}>
             <button type="button" class="session-pill-name" data-idx="${idx}"><span class="session-pill-label">${escapeHtml(name)}</span>${target ? `<span class="session-pill-target">${escapeHtml(planTargetSummary(target))}</span>` : ''}</button>
-            ${target ? `<span class="session-set-dots" aria-label="${Math.min(done, target.sets.length)} of ${target.sets.length} sets">${target.sets.map((st, i) => `<i class="${i < done ? 'done' : ''}${st.warmup ? ' warm' : ''}"></i>`).join('')}</span>` : ''}
+            ${timeHtml}
+            ${target && mins == null ? `<span class="session-set-dots" aria-label="${Math.min(done, target.sets.length)} of ${target.sets.length} sets">${target.sets.map((st, i) => `<i class="${i < done ? 'done' : ''}${st.warmup ? ' warm' : ''}"></i>`).join('')}</span>` : ''}
             <button type="button" class="session-row-gear" data-idx="${idx}" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
         ${menuOpen ? `
@@ -2838,7 +3022,7 @@ function renderSessionStrip() {
     container.querySelectorAll('.session-complete-cb').forEach(cb => {
         cb.addEventListener('change', () => {
             const idx = parseInt(cb.dataset.idx, 10);
-            activeSession.completed[idx] = cb.checked;
+            setSessionDone(idx, cb.checked);
             saveActiveSession(activeSession);
             renderSessionStrip();
         });
@@ -2866,6 +3050,18 @@ function renderSessionStrip() {
     });
 
     document.getElementById('log-session-title').textContent = activeSession.planName;
+    renderSessionStartedLine();
+    if (sessionFlashIdx != null) {
+        clearTimeout(sessionFlashTimer);
+        sessionFlashTimer = setTimeout(() => {
+            sessionFlashIdx = null;
+            document.querySelectorAll('#log-session-strip .session-ex-time.flash').forEach(el => {
+                el.classList.remove('flash');
+                el.querySelector('small')?.remove();
+                el.textContent = el.textContent.replace('✓ ', '');
+            });
+        }, 3500);
+    }
 
     const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
     document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
@@ -2920,10 +3116,11 @@ function openSessionPicker(mode) {
 function onSessionPickerPick(exerciseId) {
     if (sessionPickerMode === 'swap') {
         activeSession.exerciseIds[activeSession.currentIndex] = exerciseId;
-        activeSession.completed[activeSession.currentIndex] = false;
+        setSessionDone(activeSession.currentIndex, false);
     } else if (sessionPickerMode === 'add') {
         activeSession.exerciseIds.push(exerciseId);
         activeSession.completed.push(false);
+        if (activeSession.completedAt) activeSession.completedAt.push(null);
     }
     saveActiveSession(activeSession);
     document.getElementById('session-picker-panel').classList.add('hidden');
@@ -2940,6 +3137,7 @@ function removeCurrentFromSession() {
     if (!confirm('Remove this exercise from the current session? (The saved plan itself is not changed.)')) return;
     activeSession.exerciseIds.splice(activeSession.currentIndex, 1);
     activeSession.completed.splice(activeSession.currentIndex, 1);
+    if (activeSession.completedAt) activeSession.completedAt.splice(activeSession.currentIndex, 1);
     if (activeSession.currentIndex >= activeSession.exerciseIds.length) {
         activeSession.currentIndex = activeSession.exerciseIds.length - 1;
     }
@@ -4086,10 +4284,36 @@ function renderBodyweightChart() {
         chartEl.innerHTML = '<p class="no-data">No weigh-ins in this range.</p>';
         return;
     }
-    chartEl.innerHTML = buildTrendChartHTML(points);
+    // Trend weight: a 7-day average line over the daily weigh-ins (water
+    // swings a pound or two day to day), with the latest trend value big
+    // above it and how it moved this week / over the range shown.
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 7 });
+    chartEl.innerHTML = bodyweightHeadlineHtml(points) + chartHtml;
     // Tapping a day just labels its dot with the weight - no detail panel -
     // plus a small x beside the label to delete that weigh-in, with Undo.
     wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate });
+}
+
+function bodyweightHeadlineHtml(points) {
+    const last = points[points.length - 1];
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    // Trend a week before the latest point (the nearest point at or before it).
+    const weekAgo = points.filter(p => dayNum(p.date) <= dayNum(last.date) - 7).pop();
+    const change = (diff, label) => {
+        const r = Math.round(Math.abs(diff) * 10) / 10;
+        return r === 0 ? `no change ${label}` : `<span class="chart-change-arrow">${diff > 0 ? '▲' : '▼'}</span><b>${r} lb</b> ${label}`;
+    };
+    const parts = [];
+    if (weekAgo) parts.push(change(last.trend - weekAgo.trend, 'this week'));
+    if (points.length > 1 && points[0] !== weekAgo) {
+        const [y, m, d] = points[0].date.split('-').map(Number);
+        parts.push(change(last.trend - points[0].trend, `since ${new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`));
+    }
+    return `<div class="chart-headline">
+        <div class="chart-headline-label">Trend weight</div>
+        <div class="chart-headline-value">${(Math.round(last.trend * 10) / 10).toFixed(1)}<small>lb</small></div>
+        ${parts.length ? `<div class="chart-change">${parts.join(' · ')}</div>` : ''}
+    </div>`;
 }
 
 // Deletes the weigh-in the chart shows for a date (the heaviest, if there
@@ -4137,7 +4361,8 @@ function renderNutritionChart() {
         chartEl.innerHTML = '<p class="no-data">No entries in this range.</p>';
         return;
     }
-    chartEl.innerHTML = buildTrendChartHTML(points);
+    // 7-day trend line over the daily totals.
+    chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 7 });
     const pointByDate = Object.fromEntries(points.map(p => [p.date, p]));
     wireTrendChart(chartEl, {
         tooltipHtml: date => {
@@ -4202,15 +4427,28 @@ let editingGoalKey = null;
 // this just avoids the extra round trip.
 let calorieTargetAutoBaselined = false;
 
-function nutritionGoalBarHtml(key, label, consumed, barGoal, editableValue, rightText, isOver) {
-    const pct = barGoal > 0 ? Math.min(100, (consumed / barGoal) * 100) : 0;
+// One target bar (Dec 2026): a thin dark tick marks the goal. Under it the
+// bar fills toward the tick; past it the bar fills to the tick and the
+// extra runs on in a paler navy, so "over" no longer looks like "exactly
+// on target". The right side leads with "44g left" / "12g over".
+function nutritionGoalBarHtml(key, label, consumed, goal, editableValue, unit) {
+    const over = goal > 0 && consumed > goal;
+    const scale = Math.max(consumed, goal);
+    const tickPct = scale > 0 ? (goal / scale) * 100 : 100;
+    const fillPct = goal > 0 ? (over ? tickPct : (consumed / goal) * 100) : 0;
+    const diff = Math.round(Math.abs(goal - consumed));
+    const lead = goal > 0 ? `<b>${diff}${unit} ${over ? 'over' : 'left'}</b> · ` : '';
     const rightHtml = editingGoalKey === key
         ? `<input type="number" class="nutrition-goal-edit-input" id="nutrition-goal-edit-input" data-key="${key}" value="${editableValue}" inputmode="numeric" step="1" min="0">`
-        : `<span class="${isOver ? 'over-text' : ''}">${escapeHtml(rightText)}</span>`;
+        : `<span class="nutrition-goal-numbers">${lead}${Math.round(consumed)} / ${goal}${unit}</span>`;
     return `
         <div class="nutrition-goal-row" data-key="${key}">
             <div class="nutrition-goal-label"><span>${escapeHtml(label)}</span>${rightHtml}</div>
-            <div class="nutrition-goal-track"><div class="nutrition-goal-fill${isOver ? ' over' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="nutrition-goal-track">
+                <div class="nutrition-goal-fill" style="width:${fillPct.toFixed(1)}%"></div>
+                ${over ? `<div class="nutrition-goal-extra" style="left:${tickPct.toFixed(1)}%"></div>` : ''}
+                ${goal > 0 ? `<div class="nutrition-goal-tick" style="left:${tickPct.toFixed(1)}%"></div>` : ''}
+            </div>
         </div>`;
 }
 
@@ -4234,22 +4472,11 @@ function renderNutritionToday() {
         }
     }
 
-    const calRemaining = calorieTarget - consumed.calories;
-    const calOver = calRemaining < 0;
-    const calText = calOver
-        ? `${Math.round(consumed.calories)} consumed · ${Math.round(Math.abs(calRemaining))} over`
-        : `${Math.round(consumed.calories)} consumed · ${Math.round(calRemaining)} remaining`;
-
-    const goalRow = (key, label, rightText) => {
-        const c = consumed[key], g = goals[key];
-        return nutritionGoalBarHtml(key, label, c, g, g, rightText, g > 0 && c > g);
-    };
-
     document.getElementById('nutrition-today-bars').innerHTML = `
-        ${nutritionGoalBarHtml('calorieTarget', 'Calories', consumed.calories, calorieTarget, calorieTarget, calText, calOver)}
-        ${goalRow('protein', 'Protein', `${Math.round(consumed.protein)} / ${goals.protein}g`)}
-        ${goalRow('fat', 'Fat', `${Math.round(consumed.fat)} / ${goals.fat}g`)}
-        ${goalRow('carbs', 'Carbs', `${Math.round(consumed.carbs)} / ${goals.carbs}g`)}
+        ${nutritionGoalBarHtml('calorieTarget', 'Calories', consumed.calories, calorieTarget, calorieTarget, '')}
+        ${nutritionGoalBarHtml('protein', 'Protein', consumed.protein, goals.protein, goals.protein, 'g')}
+        ${nutritionGoalBarHtml('fat', 'Fat', consumed.fat, goals.fat, goals.fat, 'g')}
+        ${nutritionGoalBarHtml('carbs', 'Carbs', consumed.carbs, goals.carbs, goals.carbs, 'g')}
     `;
 
     if (editingGoalKey) {
@@ -5537,7 +5764,8 @@ function renderOneRmTool(prefill) {
     trendSection.classList.toggle('hidden', points.length < 2);
     if (points.length >= 2) {
         const chartEl = document.getElementById('onerm-trend-chart');
-        chartEl.innerHTML = buildTrendChartHTML(points);
+        const chartHtml = buildTrendChartHTML(points, { trendDays: 21 });
+        chartEl.innerHTML = chartChangeHtml(points) + chartHtml;
         // Tap a point: that day's sets for the exercise, same panel and mini
         // plot as the Workout tab's history chart.
         const byDate = Object.fromEntries(computeExerciseDaySets(selectedId).map(d => [d.date, d]));
