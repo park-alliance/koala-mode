@@ -533,6 +533,16 @@ body {
 
 .tab-btn-icon {
     display: flex;
+    height: 22px;
+    align-items: center;
+}
+
+/* Tools tab icon is the owner's own toolbox sketch (a PNG, wider than the
+   22px line icons, since it was drawn wide). */
+.tab-icon-img {
+    display: block;
+    width: 28px;
+    height: auto;
 }
 
 .tab-btn-label {
