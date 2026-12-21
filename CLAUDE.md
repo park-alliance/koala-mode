@@ -326,6 +326,18 @@ filters and options.
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
+- Workout summary: tapping Finish Workout on a planned workout shows a
+  summary in place of the session (`finishSession()` /
+  `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
+  then time, sets, lb lifted (weight x reps, warmups left out) and PR count,
+  a trophy row per exercise that hit a PR, and each exercise's sets in the
+  calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
+  goes back to the plan list. `activeSession` now carries optional
+  `startedAt` (ms) and `logIds` (sets logged during it, via
+  `noteSessionLog()`); a session started before those existed falls back to
+  that day's sets of the plan's exercises and shows no time. A duration
+  over 5 hours (session left open) is hidden. Nothing is stored for the
+  summary itself. Exit still ends a session with no summary.
 - Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
   `#tool-timer`): one big centered clock with round Start/Pause and reset
   icon buttons under it. It used to sit in the Workout tab's header. The

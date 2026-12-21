@@ -709,6 +709,25 @@ function calSetsLine(logs) {
     return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}` : `${g.reps.join(', ')} reps`).join(' · ');
 }
 
+// One exercise's sets as lines (calendar day panel, workout summary): cardio
+// as "30 min · 2 mi", lifts grouped by calSetsLine(), failed sets apart.
+function calExerciseLinesHtml(logs, isCardio) {
+    if (isCardio) {
+        return logs.map(l => {
+            const parts = [];
+            if (l.totalTime) parts.push(`${l.totalTime} min`);
+            if (l.distance) parts.push(`${l.distance} mi`);
+            return `<div class="cal-ex-line">${escapeHtml(parts.join(' · ') || 'Logged')}</div>`;
+        }).join('');
+    }
+    let html = '';
+    const done = logs.filter(l => !l.failed);
+    if (done.length) html += `<div class="cal-ex-line">${escapeHtml(calSetsLine(done))}</div>`;
+    const failed = logs.filter(l => l.failed);
+    if (failed.length) html += `<div class="cal-ex-line cal-ex-failed">Failed: ${escapeHtml(failed.map(setText).join(', '))}</div>`;
+    return html;
+}
+
 function renderCalendarDayPanel(days = calDaySummaries()) {
     const panel = document.getElementById('cal-day-panel');
     if (!calSelectedDate) { panel.innerHTML = ''; panel.classList.remove('visible'); return; }
@@ -734,19 +753,7 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
         const name = ex ? ex.name : 'Deleted exercise';
         html += `<div class="cal-ex">`;
         html += `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(name)}<span class="cal-ex-sets">${ex && ex.category === cardio ? '' : `${logs.length} set${logs.length === 1 ? '' : 's'}`}</span></button>`;
-        if (ex && ex.category === cardio) {
-            html += logs.map(l => {
-                const parts = [];
-                if (l.totalTime) parts.push(`${l.totalTime} min`);
-                if (l.distance) parts.push(`${l.distance} mi`);
-                return `<div class="cal-ex-line">${escapeHtml(parts.join(' · ') || 'Logged')}</div>`;
-            }).join('');
-        } else {
-            const done = logs.filter(l => !l.failed);
-            if (done.length) html += `<div class="cal-ex-line">${escapeHtml(calSetsLine(done))}</div>`;
-            const failed = logs.filter(l => l.failed);
-            if (failed.length) html += `<div class="cal-ex-line cal-ex-failed">Failed: ${escapeHtml(failed.map(setText).join(', '))}</div>`;
-        }
+        html += calExerciseLinesHtml(logs, !!ex && ex.category === cardio);
         html += `</div>`;
     });
     panel.innerHTML = html;
@@ -1778,6 +1785,7 @@ function initLogTab() {
 
         renderLogHistory(logCurrentExerciseId);
 
+        noteSessionLog(newEntry);
         if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             activeSession.completed[activeSession.currentIndex] = true;
             saveActiveSession(activeSession);
@@ -1883,7 +1891,7 @@ function initCardioForm() {
         });
 
         const logs = getLogs();
-        logs.push({
+        const newEntry = {
             id: nextLogId(),
             date,
             exerciseId: logCurrentExerciseId,
@@ -1891,8 +1899,10 @@ function initCardioForm() {
             distance: distanceVal ? parseFloat(distanceVal) : null,
             segments,
             comment: commentVal || null,
-        });
+        };
+        logs.push(newEntry);
         saveLogs(logs);
+        noteSessionLog(newEntry);
 
         resetCardioForm();
         renderCardioHistory(logCurrentExerciseId);
@@ -1921,7 +1931,7 @@ function startSessionFromPlan(planId) {
         alert('This plan has no exercises in it.');
         return;
     }
-    activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr() };
+    activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     saveActiveSession(activeSession);
     enterSessionMode();
 }
@@ -1935,6 +1945,7 @@ function enterSessionMode() {
     document.getElementById('log-step-exercise').classList.add('hidden');
     document.getElementById('log-back-to-exercise').classList.add('hidden');
     document.getElementById('session-picker-panel').classList.add('hidden');
+    document.getElementById('log-session-summary').classList.add('hidden');
 
     document.getElementById('log-session-view').classList.remove('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
@@ -1947,6 +1958,111 @@ function exitSessionMode() {
     activeSession = null;
     saveActiveSession(null);
     showWorkoutPane('log');
+}
+
+// ============ WORKOUT SUMMARY (ON FINISH) ============
+// activeSession.startedAt (ms) and .logIds (ids of sets logged during the
+// session) are optional: a session started before they existed has
+// neither, so its sets fall back to "that day's sets of the plan's
+// exercises" and it shows no duration. Nothing about the summary is
+// stored - it's computed from logs when Finish is tapped.
+
+function noteSessionLog(entry) {
+    if (!activeSession || !activeSession.exerciseIds.includes(entry.exerciseId)) return;
+    if (!Array.isArray(activeSession.logIds)) return; // older session: date fallback covers it
+    activeSession.logIds.push(entry.id);
+    saveActiveSession(activeSession);
+}
+
+function sessionLogs(session) {
+    const logs = getLogs();
+    if (Array.isArray(session.logIds)) {
+        const ids = new Set(session.logIds);
+        return logs.filter(l => ids.has(l.id)); // deleted sets drop out on their own
+    }
+    return logs.filter(l => l.date === session.date && session.exerciseIds.includes(l.exerciseId));
+}
+
+// "48 min", "1 h 05 min". Over 5 hours means the session was left open
+// (e.g. overnight), so no duration is shown rather than a silly one.
+function formatWorkoutDuration(ms) {
+    if (!(ms > 0) || ms > 5 * 3600 * 1000) return null;
+    const mins = Math.max(1, Math.round(ms / 60000));
+    return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`;
+}
+
+function computeWorkoutSummary(session) {
+    const logs = sessionLogs(session);
+    const cardio = getCardioCategory();
+    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
+    const order = [];
+    const byEx = {};
+    logs.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach(l => {
+        if (!byEx[l.exerciseId]) { byEx[l.exerciseId] = []; order.push(l.exerciseId); }
+        byEx[l.exerciseId].push(l);
+    });
+    const exercises = order.map(id => {
+        const ex = exById[id];
+        const sets = byEx[id].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
+        const isCardio = !!ex && ex.category === cardio;
+        const prIds = isCardio ? new Set() : computeExercisePRIds(id);
+        return { id, ex, sets, isCardio, prs: sets.filter(l => prIds.has(l.id)) };
+    });
+    const lifts = logs.filter(l => l.reps != null);
+    // Volume counts what you actually lifted: warmups are left out, like
+    // every other stat in the app (countsTowardStats() also drops failed
+    // sets, but their reps were still lifted, so they count here).
+    const volume = lifts.reduce((sum, l) =>
+        sum + (l.weight != null && setEffort(l) !== 'warmup' ? l.weight * l.reps : 0), 0);
+    return {
+        duration: session.startedAt ? formatWorkoutDuration(Date.now() - session.startedAt) : null,
+        setCount: lifts.length,
+        volume,
+        exercises,
+        prs: exercises.flatMap(e => e.prs),
+    };
+}
+
+function renderWorkoutSummary(session) {
+    const s = computeWorkoutSummary(session);
+    const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
+    let html = `<div class="summary-kicker">Workout complete</div>`
+        + `<h2 class="summary-title">${escapeHtml(session.planName || 'Workout')}</h2>`
+        + `<div class="summary-date">${escapeHtml(calDayTitle(session.date || todayStr()))}</div>`;
+    html += `<div class="summary-stats">`
+        + (s.duration ? stat(s.duration, 'time') : '')
+        + stat(s.setCount, s.setCount === 1 ? 'set' : 'sets')
+        + (s.volume > 0 ? stat(Math.round(s.volume).toLocaleString('en-US'), 'lb lifted') : '')
+        + stat(s.prs.length, s.prs.length === 1 ? 'PR' : 'PRs')
+        + `</div>`;
+    if (s.prs.length) {
+        // One row per exercise, even when it had several PR sets.
+        html += `<div class="summary-prs">` + s.exercises.filter(e => e.prs.length).map(e =>
+            `<div class="summary-pr"><span class="summary-pr-icon">${ICON_TROPHY}</span><span class="summary-pr-name">${escapeHtml(e.ex ? e.ex.name : 'Deleted exercise')}</span><span class="summary-pr-set">${escapeHtml(e.prs.map(setText).join(', '))}</span></div>`
+        ).join('') + `</div>`;
+    }
+    if (s.exercises.length) {
+        html += `<div class="summary-exercises">` + s.exercises.map(e => {
+            const lifts = e.sets.filter(l => !l.failed).length;
+            return `<div class="cal-ex"><div class="summary-ex-name">${escapeHtml(e.ex ? e.ex.name : 'Deleted exercise')}`
+                + (e.isCardio ? '' : `<span class="cal-ex-sets">${lifts} set${lifts === 1 ? '' : 's'}</span>`) + `</div>`
+                + calExerciseLinesHtml(e.sets, e.isCardio) + `</div>`;
+        }).join('') + `</div>`;
+    } else {
+        html += `<p class="cal-rest">No sets logged in this workout.</p>`;
+    }
+    document.getElementById('session-summary-body').innerHTML = html;
+}
+
+// Finish: show the summary in place of the session, then end the session.
+function finishSession() {
+    const session = activeSession;
+    activeSession = null;
+    saveActiveSession(null);
+    ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    renderWorkoutSummary(session);
+    document.getElementById('log-session-summary').classList.remove('hidden');
+    document.querySelector('main').scrollTop = 0;
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
@@ -1964,7 +2080,7 @@ function setWorkoutSubtab(pane) {
 
 function showWorkoutPane(pane) {
     setWorkoutSubtab(pane);
-    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view']
+    ['log-step-category', 'log-step-exercise', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');
@@ -2097,7 +2213,8 @@ function initSessionControls() {
         if (confirm('Exit this planned workout? Anything already logged stays saved.')) exitSessionMode();
     });
 
-    document.getElementById('session-finish-btn').addEventListener('click', exitSessionMode);
+    document.getElementById('session-finish-btn').addEventListener('click', finishSession);
+    document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane('plan'));
 
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
     document.getElementById('session-picker-back').addEventListener('click', () => {
