@@ -59,7 +59,8 @@ Review tab hidden.
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)
-- Possibly take down the Christmas theme after the holidays
+- Retire the Christmas theme after the holidays (no date set); a spring
+  theme comes next (keep navy, grey round pills and the hand-drawn icons)
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same
