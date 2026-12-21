@@ -65,7 +65,7 @@ corner timer and Next up.
   per weight per day (tap a day to edit), "▲ X lb since date" over the
   exercise charts with round-number axes, trend lines on Weight (7-day,
   with a trend-weight headline) and Est. 1RM (21-day), per-exercise
-  times flashed on check-off in a planned workout, macro bars with a
+  times on check-off in a planned workout (grey text, no flash), macro bars with a
   goal tick and "left / over", and the squashed Effort chips fix.
   Dark mode: decided to wait until closer to the App Store launch.
   Workout home "Last 7 days / Up next": mocked, no decision yet
@@ -73,9 +73,9 @@ corner timer and Next up.
   https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
   previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
   Liked, not built yet: exercise chips across the top of a planned workout
-  instead of the big list (previews/ux-research/6-session-chips.png). A
-  "Done" chip by the exercise name moves on early, so a workout can be
-  finished without logging every planned set
+  instead of the big list (previews/ux-research/6-session-chips.png). Ticking
+  the current exercise's checkbox moves on early (a "Done" chip was
+  dropped), so a workout can be finished without every planned set
 - Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
   tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
   berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
