@@ -76,6 +76,23 @@ Review tab hidden.
   (no auto-start after Log Set). Tools > Timer hidden. Mockup in project
   files, previews/timer-corner. Later: rest per exercise in plans, iOS Lock
   Screen / Dynamic Island timer in the native app
+- Programs, first pass (Dec 21, in review): Workout > Program sub-tab.
+  Multi-week programs built on top of existing plans: phases of week types
+  (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
+  with goals. Weights for key lifts follow the week type as % of max; other
+  exercises keep the plan's sets (halved in Off weeks). Workouts run in
+  order, so a missed day slides the rest (Do it today / Skip); single days
+  can be moved and workout days changed. Test weeks set baseline and final
+  maxes. Finishing opens a Wrapped-style story of 3 cards: done +
+  workouts / sets / PRs; your new maxes (a weekly best e1RM plot per key
+  lift, +lb, biggest jump tag); the share image (biggest jump, stats and
+  the same new-max plots). Plan doc
+  https://claude.ai/artifact/Y8kLZTi3794KRWBdNmzKxs, prototype
+  https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
+  stronger" headline (swapped for New maxes), a plot of every exercise on
+  the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
+  an attendance dot grid and a "N missed. Life happens." line. Calendar shading of program days: not wanted. Not yet:
+  finishing a workout before every planned set is logged
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
