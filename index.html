@@ -30,6 +30,7 @@
                 <div class="form-row">
                     <input type="password" id="auth-password" placeholder="Password" aria-label="Password" autocomplete="current-password" required minlength="6">
                 </div>
+                <button type="button" class="link-btn auth-forgot-link" id="auth-forgot-btn">Forgot password?</button>
                 <button type="submit" class="primary-btn" id="auth-submit-btn">Sign In</button>
             </form>
             <button type="button" class="primary-btn" id="google-signin-btn"><svg class="google-g" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button>
@@ -47,6 +48,68 @@
         <div class="xmas-deco" aria-hidden="true"><div class="xmas-lights"></div><div class="xmas-snow"><span style="left:4%;animation-delay:-0s;animation-duration:7s;width:4.0px;height:4.0px"></span><span style="left:12%;animation-delay:-2.5s;animation-duration:9s;width:3.0px;height:3.0px"></span><span style="left:21%;animation-delay:-5s;animation-duration:8s;width:4.4px;height:4.4px"></span><span style="left:30%;animation-delay:-1s;animation-duration:10s;width:3.2px;height:3.2px"></span><span style="left:39%;animation-delay:-6.5s;animation-duration:7.5s;width:4.0px;height:4.0px"></span><span style="left:48%;animation-delay:-3s;animation-duration:9.5s;width:2.8px;height:2.8px"></span><span style="left:57%;animation-delay:-0.5s;animation-duration:8.5s;width:3.6px;height:3.6px"></span><span style="left:66%;animation-delay:-4.5s;animation-duration:7s;width:4.4px;height:4.4px"></span><span style="left:75%;animation-delay:-2s;animation-duration:10s;width:3.0px;height:3.0px"></span><span style="left:84%;animation-delay:-6s;animation-duration:8s;width:3.6px;height:3.6px"></span><span style="left:92%;animation-delay:-1.5s;animation-duration:9s;width:4.0px;height:4.0px"></span><span style="left:97%;animation-delay:-5.5s;animation-duration:7.5s;width:2.8px;height:2.8px"></span></div></div>
         <!-- LOG TAB -->
         <section id="tab-log" class="tab-panel active">
+            <!-- First-run setup (renderSetupWizard() in app.js): shown on its own,
+                 with the rest of the Workout tab hidden, while a user has no
+                 categories. Steps: split -> exercises (category rows, tap one
+                 to check exercises on/off) -> optional "About you". -->
+            <div id="setup-wizard" class="hidden">
+                <div id="setup-step-split">
+                    <h2 class="setup-welcome-title">Welcome to Koala Mode</h2>
+                    <p class="setup-intro">How do you split your workouts? You can change anything later.</p>
+                    <div class="setup-rows">
+                        <button type="button" class="setup-row setup-template-btn" data-template="ppl"><span><span class="setup-row-title">Push / Pull / Legs</span><span class="setup-row-sub">Push, Pull, Legs, Core, Cardio</span></span><span class="setup-chev"></span></button>
+                        <button type="button" class="setup-row setup-template-btn" data-template="muscle"><span><span class="setup-row-title">Muscle groups</span><span class="setup-row-sub">Chest, Back, Shoulders, Arms, Legs, Core, Cardio</span></span><span class="setup-chev"></span></button>
+                        <button type="button" class="setup-row" id="setup-skip-btn"><span><span class="setup-row-title">Start empty</span><span class="setup-row-sub">Make your own categories</span></span><span class="setup-chev"></span></button>
+                    </div>
+                </div>
+
+                <div id="setup-step-exercises" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="setup-back-btn">Back</button>
+                        <h2>Your exercises</h2>
+                        <button type="button" class="add-ex-navbtn add-ex-done" id="setup-next-btn">Next</button>
+                    </div>
+                    <p class="setup-intro">Starting set for each category. Tap one to change it.</p>
+                    <div class="setup-rows" id="setup-category-rows"></div>
+                </div>
+
+                <div id="setup-step-category" class="hidden">
+                    <div class="step-nav-row">
+                        <button type="button" class="back-btn" id="setup-category-back">&larr; Your exercises</button>
+                        <h2 id="setup-category-title"></h2>
+                    </div>
+                    <div id="setup-category-list"></div>
+                </div>
+
+                <div id="setup-step-about" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="setup-about-back">Back</button>
+                        <h2>About you</h2>
+                        <button type="button" class="add-ex-navbtn add-ex-done" id="setup-done-btn">Done</button>
+                    </div>
+                    <p class="setup-intro">Optional. Sets a starting daily calorie goal on Weight &amp; Nutrition.</p>
+                    <label class="setup-profile-question-label">Sex</label>
+                    <div class="button-group" id="setup-profile-sex-picker">
+                        <button type="button" class="bg-option" data-sex="female">Female</button>
+                        <button type="button" class="bg-option" data-sex="male">Male</button>
+                    </div>
+                    <label class="setup-profile-question-label">Height</label>
+                    <div class="height-ft-in-row">
+                        <input type="number" id="setup-profile-height-ft" class="height-ft-input" inputmode="numeric" step="1" min="0" placeholder="-" aria-label="Height, feet">
+                        <span class="height-ft-in-unit">ft</span>
+                        <input type="number" id="setup-profile-height-in" class="height-in-input" inputmode="numeric" step="1" min="0" max="11" placeholder="-" aria-label="Height, inches">
+                        <span class="height-ft-in-unit">in</span>
+                    </div>
+                    <label class="setup-profile-question-label">Bodyweight</label>
+                    <div class="height-ft-in-row">
+                        <input type="number" id="setup-profile-weight" class="setup-weight-input" inputmode="decimal" step="0.1" min="0" placeholder="-" aria-label="Bodyweight, lb">
+                        <span class="height-ft-in-unit">lb</span>
+                    </div>
+                </div>
+
+                <div class="setup-dots" id="setup-dots"><i></i><i></i><i></i></div>
+            </div>
+
             <div class="view-toggle subtabs" id="workout-subtabs">
                 <button type="button" class="bg-option selected" data-pane="log">Log</button>
                 <button type="button" class="bg-option" data-pane="plan">Plan Workout</button>
@@ -95,41 +158,6 @@
             <div id="log-step-category">
                 <div id="exercise-manager-panel" class="hidden">
                     <button type="button" class="back-btn" id="exercise-manager-gear-btn">&larr; Done</button>
-                    <div id="setup-wizard" class="hidden">
-                        <div class="setup-welcome">
-                            <h2 class="setup-welcome-title">Welcome to Koala Mode</h2>
-                            <p class="card-sub">Pick a template to set up your categories and exercises. Everything starts checked: uncheck what you don't want. You can add, rename or remove anything later.</p>
-                        </div>
-
-                        <div id="setup-template-choice">
-                            <div class="setup-profile-question">
-                                <label class="setup-profile-question-label">Sex</label>
-                                <div class="button-group" id="setup-profile-sex-picker">
-                                    <button type="button" class="bg-option" data-sex="female">Female</button>
-                                    <button type="button" class="bg-option" data-sex="male">Male</button>
-                                </div>
-                                <label class="setup-profile-question-label">Height</label>
-                                <div class="height-ft-in-row">
-                                    <input type="number" id="setup-profile-height-ft" class="height-ft-input" inputmode="numeric" step="1" min="0" placeholder="5">
-                                    <span class="height-ft-in-unit">ft</span>
-                                    <input type="number" id="setup-profile-height-in" class="height-in-input" inputmode="numeric" step="1" min="0" max="11" placeholder="8">
-                                    <span class="height-ft-in-unit">in</span>
-                                </div>
-                                <p class="card-sub">Used for a rough daily calorie-maintenance estimate on the Weight &amp; Nutrition tab.</p>
-                            </div>
-                            <button type="button" class="grid-btn setup-template-btn" data-template="ppl" style="display:block;width:100%;text-align:left;margin-bottom:10px;">Push / Pull / Legs / Core / Cardio</button>
-                            <button type="button" class="grid-btn setup-template-btn" data-template="muscle" style="display:block;width:100%;text-align:left;margin-bottom:10px;">Muscle Groups (Legs, Arms, Chest, Back, Shoulders, Core, Cardio)</button>
-                            <button type="button" class="link-btn" id="setup-skip-btn">Skip, I'll set up manually</button>
-                        </div>
-
-                        <div id="setup-checklist-view" class="hidden">
-                            <button class="back-btn" id="setup-back-btn">&larr; Choose a different template</button>
-                            <button type="button" class="primary-btn setup-confirm-btn" id="setup-confirm-btn-top">Accept Exercise List</button>
-                            <div id="setup-checklist-list"></div>
-                            <button type="button" class="primary-btn setup-confirm-btn" id="setup-confirm-btn">Accept Exercise List</button>
-                        </div>
-                    </div>
-
                     <div id="exercise-manager-normal">
                         <div id="category-manager-list"></div>
                     </div>
@@ -175,10 +203,10 @@
                 <form id="log-set-form">
                     <div class="form-row form-row-2">
                         <label>Weight (lb)
-                            <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="135">
+                            <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="lb">
                         </label>
                         <label>Reps
-                            <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="10">
+                            <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="reps">
                         </label>
                     </div>
                     <!-- 3-column grid: row label | pills | Log Set. The % pills stop at
@@ -295,16 +323,16 @@
                 <form id="log-nutrition-form" class="log-group log-group-nutrition">
                     <div class="form-row form-row-4">
                         <label>Calories
-                            <input type="number" id="nutrition-calories" step="1" inputmode="numeric" placeholder="2200">
+                            <input type="number" id="nutrition-calories" step="1" inputmode="numeric" placeholder="-">
                         </label>
                         <label>Protein (g)
-                            <input type="number" id="nutrition-protein" step="1" inputmode="numeric" placeholder="180">
+                            <input type="number" id="nutrition-protein" step="1" inputmode="numeric" placeholder="-">
                         </label>
                         <label>Fat (g)
-                            <input type="number" id="nutrition-fat" step="1" inputmode="numeric" placeholder="70">
+                            <input type="number" id="nutrition-fat" step="1" inputmode="numeric" placeholder="-">
                         </label>
                         <label>Carbs (g)
-                            <input type="number" id="nutrition-carbs" step="1" inputmode="numeric" placeholder="220">
+                            <input type="number" id="nutrition-carbs" step="1" inputmode="numeric" placeholder="-">
                         </label>
                     </div>
                     <div class="form-row">

@@ -137,58 +137,6 @@ body {
     margin: 14px 0;
 }
 
-.setup-category-group {
-    margin-bottom: 18px;
-}
-
-.setup-category-group h3 {
-    margin: 0;
-    color: var(--text);
-}
-
-.setup-category-toggle-row {
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 4px;
-}
-
-.setup-checkbox-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 0;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.setup-checkbox-row input {
-    width: auto;
-    flex-shrink: 0;
-}
-
-.setup-more-btn {
-    margin: 2px 0 4px;
-    padding: 4px 0;
-    font-size: 13px;
-    font-style: italic;
-}
-
-.setup-add-custom {
-    display: flex;
-    gap: 8px;
-    margin-top: 6px;
-}
-
-.setup-add-custom input {
-    flex: 1;
-    font-size: 14px;
-}
-
-#setup-confirm-btn-top {
-    display: block;
-    margin: 10px 0 16px;
-}
-
 .review-header-row,
 .log-directly-header-row {
     display: flex;
@@ -514,7 +462,8 @@ body {
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 8px 4px 6px;
+    min-width: 0;
+    padding: 8px 2px 6px;
     border: none;
     border-left: 1px solid var(--border);
     background: none;
@@ -549,6 +498,19 @@ body {
 .tab-btn-label {
     line-height: 1.15;
     text-align: center;
+    /* One line on every phone: "Weight & Nutrition" used to wrap to two lines
+       (always on a 375px phone, and on a 390px one once it went bold), which
+       made the whole tab bar jump taller. The size eases down on narrow
+       screens, and the active label is thickened with a stroke instead of
+       font-weight so it doesn't get wider than the plain one. */
+    white-space: nowrap;
+    font-size: min(11px, 2.65vw);
+    letter-spacing: -0.1px;
+}
+
+.tab-btn.active .tab-btn-label {
+    font-weight: normal;
+    -webkit-text-stroke: 0.45px currentColor;
 }
 
 main {
@@ -813,12 +775,6 @@ form {
     background: var(--accent-dark);
 }
 
-.setup-profile-question {
-    margin-bottom: 16px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
-}
-
 .setup-profile-question-label {
     display: block;
     font-size: 12px;
@@ -826,18 +782,108 @@ form {
     margin: 10px 0 6px;
 }
 
-.setup-profile-question-label:first-child {
-    margin-top: 0;
-}
-
-.setup-welcome {
-    margin-bottom: 14px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
+/* ---- First-run setup wizard (renderSetupWizard()) ----
+   Shown alone: .setup-mode on #tab-log hides everything else on the
+   Workout tab (sub-tabs, Edit panel, Sign Out) while it's up. */
+#tab-log.setup-mode > :not(#setup-wizard) {
+    display: none !important;
 }
 
 .setup-welcome-title {
-    margin: 0 0 6px;
+    margin: 18px 0 4px;
+    font-size: 22px;
+}
+
+.setup-intro {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.setup-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 2px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.setup-row:active {
+    background: var(--accent-tint);
+}
+
+.setup-row-title {
+    display: block;
+    font-size: 16px;
+}
+
+.setup-row-sub {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.setup-row-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.setup-circle-off {
+    border-color: #b9c3cc;
+}
+
+#setup-step-about .setup-profile-question-label {
+    font-size: 14px;
+    margin: 16px 0 6px;
+}
+
+.setup-weight-input {
+    width: 80px;
+}
+
+.setup-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin: 18px 0 6px;
+}
+
+.setup-dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #c9d1d9;
+}
+
+.setup-dots i.on {
+    background: var(--accent);
+}
+
+.plan-empty strong {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.log-empty-hint {
+    margin: 18px 2px 4px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.5;
 }
 
 .height-ft-in-row {
@@ -2118,6 +2164,20 @@ input[type="number"]::-webkit-inner-spin-button {
     margin: 18px auto 0;
     font-size: 14px;
     font-weight: 600;
+    text-decoration: none;
+}
+
+/* Reset-link confirmation reuses the error box in a calm navy tint. */
+.auth-error.auth-info {
+    background: var(--accent-tint);
+    color: var(--accent);
+}
+
+.auth-box .auth-forgot-link {
+    display: block;
+    margin: -4px 2px 12px auto;
+    padding: 2px 0;
+    font-size: 13px;
     text-decoration: none;
 }
 

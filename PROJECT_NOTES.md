@@ -39,6 +39,15 @@ Review tab hidden.
   (plot view) and next to the Weight / Nutrition headings; set-log Filter and
   Plot labels dropped, Plot chips moved under the chart
 
+- First-time experience (Dec 21): setup wizard rebuilt as 3 steps (pick a
+  split from list rows incl. Start empty / category rows with counts, tap one
+  to check exercises on or off ("option A") / optional About you incl.
+  bodyweight); one Legs category in templates, no Jiu-Jitsu; plain-English
+  sign-in errors, Forgot password?, "6+ characters" on sign-up; Plan Workout
+  filters hidden until 2+ plans; placeholders that looked like real numbers
+  replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
+  project files, previews/first-run
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
@@ -60,6 +69,11 @@ Review tab hidden.
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)
 - Possibly take down the Christmas theme after the holidays
+- App Store must-haves found in the first-run pass (not built): in-app
+  account deletion (Apple guideline 5.1.1(v)), and a privacy-friendly login
+  next to Google such as Sign in with Apple (4.8). Sign Out is only inside
+  the Edit panels today
+- When import is built, it could be a fourth row on the welcome screen
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same

@@ -192,8 +192,8 @@ filters and options.
   wasn't obviously a search; a search bar on the category page itself and
   a tick-several-then-Add pop-up sheet were mocked and not picked
   (project files, previews/add-exercise). The setup wizard lists the same
-  extras, unchecked, behind a "More (N)" link per category
-  (`setupMorePresetsHtml()`); the category's check-all box ignores them.
+  extras, unchecked, behind a "More exercises" row on each category's page
+  (`setupExtraPresets()`).
 - Exercise/category management lives on the Log tab: the "New" link
   under the category list (exercises: see Add Exercise page above) swaps the links for an inline name field with Add / Cancel
   (`showInlineNewField()`; a `prompt()` pop-up was used before and is
@@ -205,14 +205,30 @@ filters and options.
   "Legs") opens the panel where individual exercises get renamed, deleted,
   or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
   appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
-  per exercise) - `renderExerciseListManagerPanel()` in `app.js`. First-run
-  setup wizard (exercise templates by muscle group) auto-shows in the
-  category gear panel when a user has zero categories, and now leads with a
-  "Welcome to Koala Mode" heading plus an optional sex/height question
-  (see `profile` above) before the template choice - explicitly closes
-  itself (`exercise-manager-panel` back to `.hidden`) once setup finishes so
-  the tappable category grid is immediately visible, instead of leaving the
-  user staring at the now-populated-but-still-open management panel.
+  per exercise) - `renderExerciseListManagerPanel()` in `app.js`. 
+- First-run setup wizard (Dec 2026, `#setup-wizard`, `renderSetupWizard()`):
+  shown on its own while a user has zero categories - `.setup-mode` on
+  `#tab-log` hides the sub-tabs, Edit panel and Sign Out around it. Three
+  steps with dots: (1) "Welcome to Koala Mode", list rows Push / Pull / Legs,
+  Muscle groups, Start empty (each with a muted line listing its
+  categories); (2) "Back | Your exercises | Next" with one row per category
+  and its count; tap one for its exercises as check-circle rows A to Z
+  (all on to start) plus a "More exercises" row that lists the rest of the
+  preset library for it, unchecked; (3) optional "About you" - sex, height,
+  bodyweight - then Done. Sex/height save to `profile` as they change; the
+  bodyweight becomes today's weigh-in on Done, so the calorie goal seeds
+  from it. Nothing else is written until Done; state is in memory
+  (`setupLists` / `setupChecked`), and a re-render only resets it when the
+  wizard first appears (`syncSetupWizardVisibility()`). Templates: one Legs
+  category (Legs (Anterior) / (Posterior) were dropped), Deadlift only
+  under Legs, no Jiu-Jitsu in Cardio. Start empty (`setupSkipped`, per page
+  load) leaves the category list showing a one-line hint and a "New
+  category" link. Replaced: the wizard living inside the category Edit
+  panel (with its "<- Done" and Sign Out), sex/height asked first, white
+  template boxes, and one long page of ~60 checkboxes with two "Accept
+  Exercise List" buttons. A single long list with circles (option B) was
+  mocked and not picked (project files, previews/first-run). A spreadsheet
+  import could be a fourth row on step 1 later.
 - Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
   actions, between "% of Max" and "Attributes") with Warmup / Working /
   Max chips, laid out as 3 equal rectangles spanning exactly the
@@ -387,7 +403,10 @@ filters and options.
   the list (OR match: a plan shows if any of its exercises are in a
   selected category) with "+ New Plan" as a ghost chip leading the
   same row (`.plan-toolbar`; the chips are round grey pills, see Style; it
-  used to sit at the end and wrapped onto a line of its own on phones), and Start (solid) / Edit / Copy / Delete per
+  used to sit at the end and wrapped onto a line of its own on phones). The
+  filter chips only show once there are 2+ plans (`syncPlanFilterVisibility()`,
+  which also clears any filter left on); with none, the list says to build
+  one or use "Save as plan" under Today's workout. And Start (solid) / Edit / Copy / Delete per
   plan. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
@@ -548,6 +567,12 @@ filters and options.
   to sign in" link. Tried and dropped: "Need an account? Sign up" above
   "or", and a "New to Koala Mode?" section with side-by-side "Sign up with
   email" / "Sign up with Google" buttons.
+  Errors are plain English (`friendlyAuthError()` maps Firebase's
+  `auth/...` codes; a Google popup the user closed shows nothing), a
+  "Forgot password?" link under the password (sign-in only) sends
+  Firebase's reset email to the typed address and answers in a navy note
+  (`showAuthMessage(text, true)`), and on sign-up the password placeholder
+  reads "Password (6+ characters)".
 - No persistent top header bar (removed to save vertical space on phones).
   "Sign Out" instead lives inside each of the three gear panels (Log
   Directly, a category's exercise list, Review settings) as a
@@ -606,8 +631,10 @@ filters and options.
   Workout (red dumbbell), Weight & Nutrition (red flame, navy shadow),
   Tools (the sketch itself, `icon-toolbox.png`) and Calendar (red with
   white day squares) tab icons are full-color - black outline, red fill -
-  and stay in color on inactive tabs (the bold label marks the active
-  one). The plot toggle (arrowhead zigzag), `ICON_PENCIL` (a real pencil
+  and stay in color on inactive tabs (the bold label marks the active one - drawn with
+  `-webkit-text-stroke`, not font-weight, and every label is
+  `white-space: nowrap` at `min(11px, 2.65vw)`, so "Weight & Nutrition"
+  never wraps and the bar never changes height). The plot toggle (arrowhead zigzag), `ICON_PENCIL` (a real pencil
   with a squiggle) and `ICON_GEAR` (blocky hand-drawn teeth; also
   `SESSION_GEAR_ICON` and the Review gear) are the sketches in
   `currentColor`. A full catalog with the old stock icons and the mockups
@@ -633,6 +660,11 @@ filters and options.
   soft-blue / outline-only pills, lighter and blue-grey fills, a
   checkmark on selected, a raised selected chip and a hairline-edged grey
   pill (project files, previews/round-chips).
+- Placeholders never look like real numbers: the set log shows "lb" /
+  "reps" (the reps field still shows a grey suggested count when there is
+  one), the nutrition form and the setup wizard's fields show "-". A
+  first-time set log hides the list/plot toggle and says "Your sets show up
+  here. After a few, the chart and % of Max fill in."
 - No number input in the app shows the browser's up/down spinner arrows
   (global `input[type="number"]` rule at the end of `style.css`; older
   per-class copies of it are redundant) - typing the exact
