@@ -250,7 +250,7 @@ filters and options.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition).
 - Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), three sub-tools
-  (1RM, Plates, and the rest timer described below),
+  (1RM, Plates - hidden - and the rest timer described below),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
@@ -264,7 +264,10 @@ filters and options.
     the weight filled in (it used to load the plate loader; with "Enter
     manually" selected there's no exercise, so it still loads Plates). No caption text
     (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
-  - **Plates**: no instruction text (the tap hints and "tap to add a
+  - **Plates** (hidden for now: `.hidden` on its `#tools-subtabs` button,
+    code untouched - remove the class to bring it back; while hidden, a
+    1RM percent-row tap with "Enter manually" does nothing instead of
+    loading Plates): no instruction text (the tap hints and "tap to add a
     pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
     (`.bar-hit`) (its tiny "45 lb bar" label) to cycle its weight 45 (default) / 35 / 25 / 15 / none -
@@ -326,9 +329,21 @@ filters and options.
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
-- Rest timer is its own Tools sub-page (Tools = 1RM / Plates / Timer,
-  `#tool-timer`): one big centered clock with round Start/Pause and reset
-  icon buttons under it. It used to sit in the Workout tab's header. The
+- Rest timer is its own Tools sub-page (Tools = 1RM / Timer; Plates is
+  hidden, see below; `#tool-timer`): one big centered clock inside a
+  progress ring (`.rest-timer-ring`, navy arc shrinks as time runs down,
+  red at 0:00), with -15s / Start-Pause / reset / +15s under it
+  (`nudgeRestTimer()`), then preset chips 0:30 / 1:00 / 1:30 / 2:00 / 3:00
+  / 5:00 (tap = make it the default and start now) and two option chips:
+  "Sound when done" (on by default: 3 beeps via Web Audio, unlocked on
+  each timer tap / Log Set since iOS needs a tap first, plus
+  `navigator.vibrate` where supported - not iPhones; only for a timer that
+  just ran out, not one that ended while the app was closed; a "Rest is
+  up" toast when you're not on the Timer page) and "Start after each set"
+  (off by default: Log Set restarts the countdown from the default,
+  `restartRestTimer()`). Options live in the same localStorage object as
+  the timer (`restTimerSound` / `restTimerAutoStart` / `restTimerTotal`,
+  read with `??` defaults). It used to sit in the Workout tab's header. The
   timer keeps running while you switch tabs. Tapping the current time (when not
   running) opens a scroll-wheel minutes/seconds picker (`#rest-timer-
   picker-overlay`) instead of a text field - deliberate, since `inputmode=

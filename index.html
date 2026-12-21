@@ -365,7 +365,7 @@
         <section id="tab-tools" class="tab-panel">
             <div class="view-toggle subtabs" id="tools-subtabs">
                 <button type="button" class="bg-option selected" data-tool="onerm">1RM</button>
-                <button type="button" class="bg-option" data-tool="plates">Plates</button>
+                <button type="button" class="bg-option hidden" data-tool="plates">Plates</button>
                 <button type="button" class="bg-option" data-tool="timer">Timer</button>
             </div>
 
@@ -406,9 +406,24 @@
             <div id="tool-timer" class="hidden">
                 <div id="rest-timer">
                         <span id="rest-timer-label" aria-label="Rest timer" title="Rest timer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
-                        <button type="button" id="rest-timer-display" title="Set rest timer">2:00</button>
-                        <div class="rest-timer-controls"><button type="button" class="small-btn" id="rest-timer-toggle" title="Start"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></button><button type="button" class="small-btn" id="rest-timer-reset" title="Reset">&#8635;</button></div>
+                        <div class="rest-timer-dial">
+                            <svg class="rest-timer-ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="rest-timer-ring-track" cx="110" cy="110" r="100"></circle><circle class="rest-timer-ring-fill" id="rest-timer-ring-fill" cx="110" cy="110" r="100"></circle></svg>
+                            <button type="button" id="rest-timer-display" title="Set rest timer">2:00</button>
+                        </div>
+                        <div class="rest-timer-controls"><button type="button" class="link-btn rest-timer-nudge" id="rest-timer-minus" title="15 seconds less">-15s</button><button type="button" class="small-btn" id="rest-timer-toggle" title="Start"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></button><button type="button" class="small-btn" id="rest-timer-reset" title="Reset">&#8635;</button><button type="button" class="link-btn rest-timer-nudge" id="rest-timer-plus" title="15 seconds more">+15s</button></div>
                     </div>
+                <div class="rest-timer-presets" id="rest-timer-presets">
+                    <button type="button" class="bg-option" data-secs="30">0:30</button>
+                    <button type="button" class="bg-option" data-secs="60">1:00</button>
+                    <button type="button" class="bg-option" data-secs="90">1:30</button>
+                    <button type="button" class="bg-option" data-secs="120">2:00</button>
+                    <button type="button" class="bg-option" data-secs="180">3:00</button>
+                    <button type="button" class="bg-option" data-secs="300">5:00</button>
+                </div>
+                <div class="rest-timer-options">
+                    <button type="button" class="bg-option" id="rest-timer-sound-opt">Sound when done</button>
+                    <button type="button" class="bg-option" id="rest-timer-auto-opt">Start after each set</button>
+                </div>
             </div>
 
             <div id="rest-timer-picker-overlay" class="modal-overlay hidden">

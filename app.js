@@ -1777,6 +1777,7 @@ function initLogTab() {
         updateLogSetNumberUI(nextSet);
 
         renderLogHistory(logCurrentExerciseId);
+        if (restTimerAutoStart) restartRestTimer();
 
         if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             activeSession.completed[activeSession.currentIndex] = true;
@@ -3473,10 +3474,16 @@ let restTimerDefault = 120;
 let restTimerRemaining = restTimerDefault;
 let restTimerEndAt = null; // epoch ms the timer hits zero, or null when paused/stopped
 let restTimerInterval = null;
+// Length of the current countdown, for the progress ring (the default, a
+// preset, or that plus any +15s taps).
+let restTimerTotal = restTimerDefault;
+// Device-local options, stored with the timer state.
+let restTimerSound = true;      // beep (and vibrate where supported) at 0:00
+let restTimerAutoStart = false; // restart the countdown on every Log Set
 
 function saveRestTimerState() {
     try {
-        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining }));
+        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining, restTimerTotal, restTimerSound, restTimerAutoStart }));
     } catch (e) { /* localStorage unavailable (e.g. private browsing) - timer still works, just won't resume across reloads */ }
 }
 
@@ -3486,6 +3493,9 @@ function loadRestTimerState() {
         if (!raw) return;
         const saved = JSON.parse(raw);
         if (saved.restTimerDefault) restTimerDefault = saved.restTimerDefault;
+        restTimerTotal = saved.restTimerTotal ?? restTimerDefault;
+        restTimerSound = saved.restTimerSound ?? true;
+        restTimerAutoStart = saved.restTimerAutoStart ?? false;
         if (saved.restTimerEndAt) {
             restTimerEndAt = saved.restTimerEndAt;
             restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
@@ -3501,9 +3511,68 @@ function formatRestTimer(seconds) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+const REST_TIMER_RING_LENGTH = 2 * Math.PI * 100; // circumference of the r=100 ring
+
 function updateRestTimerDisplay() {
     document.getElementById('rest-timer-display').textContent = formatRestTimer(restTimerRemaining);
     document.getElementById('rest-timer').classList.toggle('done', restTimerRemaining === 0 && !restTimerInterval);
+    document.getElementById('rest-timer').classList.toggle('running', !!restTimerInterval);
+    const fill = document.getElementById('rest-timer-ring-fill');
+    if (fill) {
+        const total = Math.max(restTimerTotal, restTimerRemaining, 1);
+        fill.style.strokeDasharray = REST_TIMER_RING_LENGTH;
+        fill.style.strokeDashoffset = REST_TIMER_RING_LENGTH * (1 - restTimerRemaining / total);
+    }
+    document.querySelectorAll('#rest-timer-presets .bg-option').forEach(btn =>
+        btn.classList.toggle('selected', parseInt(btn.dataset.secs, 10) === restTimerDefault));
+}
+
+// ---- Alert at 0:00 ----
+// iOS only lets a page make sound from an AudioContext that was created or
+// resumed during a tap, so every timer button (and Log Set) "unlocks" it.
+// navigator.vibrate is a no-op on iPhones; it buzzes on Android.
+let restTimerAudio = null;
+
+function unlockRestTimerAudio() {
+    if (!restTimerSound) return;
+    try {
+        if (!restTimerAudio) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            restTimerAudio = new Ctx();
+        }
+        if (restTimerAudio.state === 'suspended') restTimerAudio.resume();
+    } catch (e) { /* no audio - the visual alert still shows */ }
+}
+
+function playRestTimerBeeps() {
+    if (!restTimerAudio) return;
+    const ctx = restTimerAudio;
+    const t0 = ctx.currentTime + 0.05;
+    [0, 0.3, 0.6].forEach(offset => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t0 + offset);
+        gain.gain.exponentialRampToValueAtTime(0.4, t0 + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.2);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0 + offset);
+        osc.stop(t0 + offset + 0.22);
+    });
+}
+
+function onRestTimerDone(endedAt) {
+    // Only alert for a timer that just ran out - not one that ended long ago
+    // while the app was in the background or closed.
+    if (Date.now() - endedAt > 10000) return;
+    if (restTimerSound) {
+        playRestTimerBeeps();
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    const onTimerPage = document.getElementById('tab-tools').classList.contains('active') && activeTool === 'timer';
+    if (!onTimerPage) showToast('Rest is up');
 }
 
 const REST_TIMER_PLAY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -3516,13 +3585,22 @@ function setRestTimerToggleIcon(running) {
 }
 
 function tickRestTimer() {
+    const endedAt = restTimerEndAt;
     restTimerRemaining = Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000));
     updateRestTimerDisplay();
-    if (restTimerRemaining <= 0) pauseRestTimer();
+    if (restTimerRemaining <= 0) {
+        pauseRestTimer();
+        onRestTimerDone(endedAt);
+    }
 }
 
 function startRestTimer() {
-    if (restTimerRemaining <= 0) restTimerRemaining = restTimerDefault;
+    unlockRestTimerAudio();
+    if (restTimerRemaining <= 0) {
+        restTimerRemaining = restTimerDefault;
+        restTimerTotal = restTimerDefault;
+    }
+    clearInterval(restTimerInterval);
     restTimerEndAt = Date.now() + restTimerRemaining * 1000;
     setRestTimerToggleIcon(true);
     saveRestTimerState();
@@ -3544,9 +3622,39 @@ function resetRestTimer() {
     restTimerInterval = null;
     restTimerEndAt = null;
     restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
     setRestTimerToggleIcon(false);
     saveRestTimerState();
     updateRestTimerDisplay();
+}
+
+// Restart from the default - used by the presets and by "Start after each set".
+function restartRestTimer() {
+    restTimerRemaining = restTimerDefault;
+    restTimerTotal = restTimerDefault;
+    startRestTimer();
+}
+
+// +15s / -15s: works running or paused. Running down to 0 just ends it.
+function nudgeRestTimer(delta) {
+    unlockRestTimerAudio();
+    const remaining = restTimerInterval
+        ? Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000))
+        : restTimerRemaining;
+    const next = Math.max(0, Math.min(REST_TIMER_MAX_MINUTES * 60 + 59, remaining + delta));
+    restTimerRemaining = next;
+    if (delta > 0) restTimerTotal = Math.max(restTimerTotal, next);
+    if (restTimerInterval) {
+        if (next === 0) { pauseRestTimer(); return; }
+        restTimerEndAt = Date.now() + next * 1000;
+    }
+    saveRestTimerState();
+    updateRestTimerDisplay();
+}
+
+function syncRestTimerOptionChips() {
+    document.getElementById('rest-timer-sound-opt').classList.toggle('selected', restTimerSound);
+    document.getElementById('rest-timer-auto-opt').classList.toggle('selected', restTimerAutoStart);
 }
 
 // ============ REST TIMER PICKER (scroll wheels, like a classic timer app) ============
@@ -3597,6 +3705,7 @@ function applyRestTimerPicker() {
     if (total > 0) {
         restTimerDefault = total;
         restTimerRemaining = total;
+        restTimerTotal = total;
         saveRestTimerState();
     }
     updateRestTimerDisplay();
@@ -3633,6 +3742,30 @@ function initRestTimer() {
         else startRestTimer();
     });
     document.getElementById('rest-timer-reset').addEventListener('click', resetRestTimer);
+    document.getElementById('rest-timer-minus').addEventListener('click', () => nudgeRestTimer(-15));
+    document.getElementById('rest-timer-plus').addEventListener('click', () => nudgeRestTimer(15));
+
+    // Presets set the default (what Reset and "Start after each set" use)
+    // and start counting right away.
+    document.getElementById('rest-timer-presets').addEventListener('click', e => {
+        const btn = e.target.closest('[data-secs]');
+        if (!btn) return;
+        restTimerDefault = parseInt(btn.dataset.secs, 10);
+        restartRestTimer();
+    });
+
+    document.getElementById('rest-timer-sound-opt').addEventListener('click', () => {
+        restTimerSound = !restTimerSound;
+        unlockRestTimerAudio();
+        saveRestTimerState();
+        syncRestTimerOptionChips();
+    });
+    document.getElementById('rest-timer-auto-opt').addEventListener('click', () => {
+        restTimerAutoStart = !restTimerAutoStart;
+        saveRestTimerState();
+        syncRestTimerOptionChips();
+    });
+    syncRestTimerOptionChips();
 }
 
 // ============ TOOLS TAB ============
@@ -3804,18 +3937,15 @@ function initOneRmTool() {
         });
     });
     // Tapping a percent row opens that exercise's set log on the Workout
-    // tab with the weight filled in. With "Enter manually" there's no
-    // exercise to open, so it loads the weight on the Plates tool instead.
+    // tab with the weight filled in.
     document.getElementById('onerm-table').addEventListener('click', e => {
         const row = e.target.closest('tr[data-load]');
         if (!row) return;
         const weight = parseFloat(row.dataset.load);
         const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
-        if (!exercise) {
-            loadPlatesForTarget(weight);
-            showTool('plates');
-            return;
-        }
+        // With "Enter manually" there's no exercise to open (the Plates tool
+        // this used to load is hidden for now), so the tap does nothing.
+        if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
