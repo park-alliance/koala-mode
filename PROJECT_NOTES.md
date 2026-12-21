@@ -68,7 +68,7 @@ Review tab hidden.
   https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
   stronger" headline (swapped for New maxes), a plot of every exercise on
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
-  an attendance dot grid and a "N missed. Life happens." line. Not yet: calendar shading of program days,
+  an attendance dot grid and a "N missed. Life happens." line. Calendar shading of program days: not wanted. Not yet:
   finishing a workout before every planned set is logged
 
 ## Design direction
