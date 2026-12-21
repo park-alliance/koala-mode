@@ -26,6 +26,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `scripts/generate_icon.py` - one-off local helper script
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
+- `privacy.html` / `support.html` - standalone public pages (privacy policy and help, linked from Tools > Data > Account and needed for the App Store listing); support goes through GitHub issues until there's a dedicated email
 - `.gitignore` ignores `server.log` (local dev server log, not committed)
 
 ## Data storage (Firestore) - READ BEFORE CHANGING DATA SHAPES
@@ -366,6 +367,23 @@ filters and options.
   a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
   backup and an import (backup restore + Strong / Hevy CSVs) were built
   first and pulled back to this one file (PR 15's first commit).
+- **Account** (Dec 2026, bottom of Tools > Data, `renderAccountSection()`):
+  "Signed in as ...", Privacy policy / Help and support rows (open
+  privacy.html / support.html), Sign Out, and a red "Delete account" row
+  that opens an inline panel (counts of what goes, a password box for
+  email accounts or a Google / Apple popup to re-confirm, Cancel / Delete
+  account). `deleteAccount()` re-authenticates first, then deletes every
+  doc under `users/{uid}/appData` (not just DATA_KEYS), then the Firebase
+  user, then clears `koala-mode*` localStorage, and lands on the sign-in
+  page with a navy "deleted" note. Required by App Review 5.1.1(v).
+  Tested end to end on throwaway accounts, never the owner's.
+- **Sign in with Apple** (Dec 2026): a black pill under the Google button
+  (`#apple-signin-btn`, `OAuthProvider('apple.com')` popup), hidden while
+  `APPLE_SIGN_IN_ENABLED` in app.js is false. Turning it on needs the
+  Apple Developer account, a Services ID + key, and the Apple provider
+  enabled in the Firebase console. Required next to Google sign-in by App
+  Review 4.8. In the native app it'll need a native sign-in plugin like
+  Google does.
 - **Import from a spreadsheet** (Dec 2026, `spreadsheet-import.js`, a row
   under Export on the Data page): for anyone backfilling their history.
   Excel .xlsx (read with a small built-in zip/XML reader using

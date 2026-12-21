@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Help and support - Koala Mode</title>
+    <meta name="theme-color" content="#1e3a64">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <style>
+:root { --accent: #1e3a64; --text: #1b2430; --muted: #5b6673; --border: #dde3e9; --bg: #f3f6f8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+header { background: var(--accent); color: #fff; padding: 28px 20px 24px; padding-top: calc(28px + env(safe-area-inset-top, 0px)); }
+header .wrap { display: flex; align-items: center; gap: 12px; }
+.koala { width: 44px; height: 36px; flex: none; }
+header h1 { margin: 0; font-size: 22px; }
+header p { margin: 2px 0 0; opacity: .8; font-size: 14px; }
+.wrap { max-width: 680px; margin: 0 auto; }
+main { padding: 8px 20px 48px; }
+h2 { font-size: 18px; margin: 28px 0 6px; }
+ul { padding-left: 20px; margin: 6px 0; }
+li { margin: 4px 0; }
+a { color: var(--accent); }
+.muted { color: var(--muted); font-size: 14px; }
+.back { display: inline-block; margin-top: 28px; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><svg class="koala" viewBox="0 8 64 52" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/></svg><div><h1>Help and support</h1><p>Questions, answers and how to reach us</p></div></div></header>
+<main><div class="wrap">
+<p>Koala Mode is a simple log for lifting: sets, plans, bodyweight and nutrition, with charts of your progress.</p>
+
+<h2>Common questions</h2>
+<p><strong>I forgot my password.</strong> On the sign-in screen, type your email and tap "Forgot password?". A reset link comes by email.</p>
+<p><strong>Does it work offline?</strong> Yes. Sets you log without a connection are saved on the phone and sync once you're back online.</p>
+<p><strong>How do I get my data out?</strong> Tools &gt; Data &gt; Export all data saves one CSV file with every set, weigh-in and nutrition entry.</p>
+<p><strong>Can I bring in my old log?</strong> Tools &gt; Data &gt; Import from a spreadsheet reads Excel or CSV files, including exports from Strong and Hevy.</p>
+<p><strong>How do I delete my account?</strong> Tools &gt; Data &gt; Delete account. It removes your account and everything in it. Export first if you want a copy.</p>
+
+<h2>Contact</h2>
+<p>For a bug, a question or an idea, <a href="https://github.com/park-alliance/koala-mode/issues" rel="noopener">open an issue on GitHub</a>. Please don't include your password or other private details.</p>
+
+<p class="muted">See also the <a href="privacy.html">privacy policy</a>.</p>
+<a class="back" href="./">&larr; Back to Koala Mode</a>
+</div></main>
+</body>
+</html>

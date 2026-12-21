@@ -4718,6 +4718,18 @@ function showApp(user) {
 
 let authMode = 'signin';
 
+// Sign in with Apple needs setup outside this code first: an Apple Developer
+// account, a Services ID + key, and the Apple provider turned on in the
+// Firebase console (Authentication > Sign-in method). Flip this to true once
+// that's done; until then the button stays hidden.
+const APPLE_SIGN_IN_ENABLED = false;
+
+function appleAuthProvider() {
+    const provider = new firebase.auth.OAuthProvider('apple.com');
+    provider.addScope('email');
+    return provider;
+}
+
 function initAuthUI() {
     // Sign-in page: email form + Google, then a lone "Sign up" link. That
     // link turns it into the sign-up page (Create Account, Sign up with
@@ -4730,6 +4742,7 @@ function initAuthUI() {
         document.getElementById('auth-password').placeholder = signup ? 'Password (6+ characters)' : 'Password';
         document.getElementById('auth-forgot-btn').classList.toggle('hidden', signup);
         document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
+        document.querySelector('#apple-signin-btn span').textContent = signup ? 'Sign up with Apple' : 'Sign in with Apple';
         document.getElementById('auth-toggle-mode-btn').classList.toggle('hidden', signup);
         document.getElementById('auth-back-to-signin').classList.toggle('hidden', !signup);
         document.getElementById('auth-error').classList.add('hidden');
@@ -4782,6 +4795,19 @@ function initAuthUI() {
         }
     });
 
+    // Sign in with Apple works the same way (one popup, account made on first
+    // use). Hidden until the Apple provider is turned on in Firebase.
+    const appleBtn = document.getElementById('apple-signin-btn');
+    appleBtn.classList.toggle('hidden', !APPLE_SIGN_IN_ENABLED);
+    appleBtn.addEventListener('click', async () => {
+        showAuthMessage(null);
+        try {
+            await auth.signInWithPopup(appleAuthProvider());
+        } catch (err) {
+            showAuthMessage(friendlyAuthError(err));
+        }
+    });
+
     // Sign Out lives inside each gear panel (Log Directly, exercise list, Daily
     // Review settings) instead of its own dedicated header/gear - #sign-out-btn-3
     // is re-rendered dynamically and wires itself in renderExerciseListManagerPanel().
@@ -4825,8 +4851,13 @@ function friendlyAuthError(err) {
             return 'This account has been turned off.';
         case 'auth/account-exists-with-different-credential':
             return 'That email already signs in a different way. Try your email and password.';
+        case 'auth/operation-not-allowed':
+            return "That sign-in option isn't turned on yet.";
+        case 'auth/popup-blocked':
+            return 'The sign-in window was blocked. Allow pop-ups and try again.';
         case 'auth/popup-closed-by-user':
         case 'auth/cancelled-popup-request':
+        case 'auth/user-cancelled':
             return null;
         case 'auth/popup-blocked':
             return 'The Google sign-in window was blocked. Allow pop-ups and try again.';
@@ -5173,6 +5204,159 @@ function renderExportTool() {
         saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
     });
     if (typeof renderImportTool === 'function') renderImportTool(); // spreadsheet-import.js
+    renderAccountSection();
+}
+
+// ============ ACCOUNT (Tools > Data) ============
+// Who's signed in, privacy / support links, Sign Out, and Delete account.
+// Apple requires an in-app way to delete an account (App Review 5.1.1(v)).
+
+let accountDeleteOpen = false;
+
+function signInMethod() {
+    const ids = (currentUser && currentUser.providerData || []).map(p => p.providerId);
+    if (ids.includes('password')) return 'password';
+    if (ids.includes('google.com')) return 'google';
+    if (ids.includes('apple.com')) return 'apple';
+    return 'password';
+}
+
+function renderAccountSection() {
+    const el = document.getElementById('account-section');
+    if (!el || !currentUser) return;
+    const who = currentUser.email ? escapeHtml(currentUser.email) : 'your account';
+    const linkRow = (href, label) => `<a class="log-list-row" href="${href}" target="_blank" rel="noopener"><span>${label}</span>${ICON_CHEVRON}</a>`;
+    let html = `<div class="account-who">Signed in as ${who}</div>
+        <div class="log-list">
+            ${linkRow('privacy.html', 'Privacy policy')}
+            ${linkRow('support.html', 'Help and support')}
+            <button type="button" class="log-list-row" id="account-sign-out">Sign Out</button>
+            <button type="button" class="log-list-row account-delete-row" id="account-delete-btn">Delete account</button>
+        </div>`;
+    if (accountDeleteOpen) html += accountDeletePanelHtml();
+    // A data sync can re-render this page while the password is being typed.
+    const oldPw = document.getElementById('account-delete-password');
+    const typed = oldPw ? oldPw.value : '';
+    el.innerHTML = html;
+    const newPw = document.getElementById('account-delete-password');
+    if (newPw && typed) newPw.value = typed;
+
+    document.getElementById('account-sign-out').addEventListener('click', () => auth.signOut());
+    document.getElementById('account-delete-btn').addEventListener('click', () => {
+        accountDeleteOpen = !accountDeleteOpen;
+        renderAccountSection();
+        if (accountDeleteOpen) {
+            const pw = document.getElementById('account-delete-password');
+            (pw || document.getElementById('account-delete-confirm')).scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+    });
+    if (accountDeleteOpen) wireAccountDeletePanel();
+}
+
+function accountDeletePanelHtml() {
+    const counts = [plural(getLogs().length, 'set'), plural(getPlans().length, 'plan'),
+        plural(getBodyweight().length, 'weigh-in'), plural(getNutrition().length, 'nutrition entry')].join(', ');
+    const method = signInMethod();
+    const confirmLine = method === 'password'
+        ? '<input type="password" id="account-delete-password" class="account-delete-password" placeholder="Your password" aria-label="Your password" autocomplete="current-password">'
+        : `<p class="account-delete-note">You'll sign in with ${method === 'google' ? 'Google' : 'Apple'} once more to confirm.</p>`;
+    return `<div class="account-delete-panel" id="account-delete-panel">
+        <p class="account-delete-title">Delete your account?</p>
+        <p class="account-delete-note">This removes your sign-in and everything saved with it: ${escapeHtml(counts)}, exercises and settings. It can't be undone. To keep a copy, use Export all data above first.</p>
+        ${confirmLine}
+        <div class="account-delete-error hidden" id="account-delete-error"></div>
+        <div class="account-delete-actions">
+            <button type="button" class="link-btn" id="account-delete-cancel">Cancel</button>
+            <button type="button" class="account-delete-confirm" id="account-delete-confirm">Delete account</button>
+        </div>
+    </div>`;
+}
+
+function wireAccountDeletePanel() {
+    document.getElementById('account-delete-cancel').addEventListener('click', () => {
+        accountDeleteOpen = false;
+        renderAccountSection();
+    });
+    const pw = document.getElementById('account-delete-password');
+    if (pw) pw.addEventListener('keydown', e => { if (e.key === 'Enter') deleteAccount(); });
+    document.getElementById('account-delete-confirm').addEventListener('click', deleteAccount);
+}
+
+function showAccountDeleteError(text) {
+    const el = document.getElementById('account-delete-error');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+}
+
+let accountDeleting = false;
+
+// Order matters: confirm the sign-in first (Firebase only deletes a user who
+// signed in recently, and it proves it's really them), then delete the data
+// while still signed in (the security rules need the uid), then the user.
+async function deleteAccount() {
+    if (accountDeleting) return;
+    showAccountDeleteError(null);
+    if (!navigator.onLine) {
+        showAccountDeleteError('No connection. Deleting needs the internet, so try again once you are online.');
+        return;
+    }
+    const user = auth.currentUser;
+    if (!user) return;
+    const method = signInMethod();
+    const btn = document.getElementById('account-delete-confirm');
+
+    try {
+        if (method === 'password') {
+            const password = document.getElementById('account-delete-password').value;
+            if (!password) {
+                showAccountDeleteError('Type your password to confirm.');
+                document.getElementById('account-delete-password').focus();
+                return;
+            }
+            await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, password));
+        } else {
+            await user.reauthenticateWithPopup(method === 'google' ? new firebase.auth.GoogleAuthProvider() : appleAuthProvider());
+        }
+    } catch (err) {
+        const wrongPw = ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password'].includes(err && err.code);
+        showAccountDeleteError(wrongPw ? "That password isn't right." : friendlyAuthError(err));
+        return;
+    }
+
+    accountDeleting = true;
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+    try {
+        stopSync(); // no listeners re-rendering (or re-saving) while the docs disappear
+        const uid = user.uid;
+        const appData = await db.collection('users').doc(uid).collection('appData').get();
+        // Every doc under appData, not just DATA_KEYS - this also catches the
+        // "seeded" marker and anything a future key adds.
+        const refs = appData.docs.map(d => d.ref);
+        for (let i = 0; i < refs.length; i += 400) {
+            const batch = db.batch();
+            refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
+            await batch.commit();
+        }
+        await user.delete();
+        // Device-local leftovers (rest timer, plate loader, import history, hints).
+        try {
+            Object.keys(localStorage).filter(k => k.startsWith('koala-mode')).forEach(k => localStorage.removeItem(k));
+        } catch (e) { /* storage unavailable - nothing to clear */ }
+        accountDeleteOpen = false;
+        // Land on the sign-in page (not sign-up, if this page load started there).
+        if (authMode !== 'signin') document.getElementById('auth-back-to-signin').click();
+        showAuthMessage('Your account and all of its data were deleted.', true);
+    } catch (err) {
+        console.error('Delete account failed:', err);
+        // Data may be partly gone at this point; reloading resyncs what's left.
+        showAccountDeleteError("Something went wrong and the account wasn't fully deleted. Reload and try again.");
+        btn.disabled = false;
+        btn.textContent = 'Delete account';
+    } finally {
+        accountDeleting = false;
+    }
 }
 
 function csvCell(v) {
