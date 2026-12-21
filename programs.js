@@ -32,6 +32,7 @@ const PROGRAM_TYPES = {
     peak: { name: 'Peak', color: 'var(--berry)', desc: '~90%, singles and doubles' },
     off: { name: 'Off', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
 };
+const PROGRAM_TYPE_ORDER = ['test', 'build', 'push', 'peak', 'off'];
 const PROGRAM_SCHEMES = {
     build: { sets: 4, reps: 8, pcts: [70, 72.5, 75, 77.5] },
     push: { sets: 4, reps: 4, pcts: [80, 82.5, 85, 87.5] },
@@ -543,7 +544,16 @@ function programStats(prog) {
         const ex = getExercises().find(e => e.id === id);
         const before = (prog.baseline || {})[id];
         const after = (prog.final || {})[id];
-        return ex && before && after ? { id, name: ex.name, before, after } : null;
+        if (!ex || !before || !after) return null;
+        // Best est. 1RM per program week, for the story's mini plots (per day is too jumpy).
+        const to = prog.finishedAt || todayStr(), byWeek = {};
+        getLogs().forEach(l => {
+            if (l.exerciseId !== id || l.date < prog.startDate || l.date > to || !countsTowardStats(l) || l.weight == null || !(l.reps > 0) || l.reps > 10) return;
+            const wk = Math.floor((progDate(l.date) - progDate(prog.startDate)) / 864e5 / 7);
+            byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(estimateOneRepMax(l.weight, l.reps)));
+        });
+        const pts = Object.keys(byWeek).map(Number).sort((x, y) => x - y).map(wk => ({ wk, value: byWeek[wk] }));
+        return { id, name: ex.name, before, after, pts };
     }).filter(Boolean);
     const best = lifts.slice().sort((x, y) => (y.after - y.before) - (x.after - x.before))[0] || null;
     // Most-logged exercise across the program's dates.
@@ -557,6 +567,8 @@ function programStats(prog) {
         sets: done.reduce((n, d) => n + (d.sets || 0), 0), prs: done.reduce((n, d) => n + (d.prs || 0), 0),
         lifts, best, top: topEx ? { name: topEx.name, sets: counts[topId] } : null,
         doneNs: new Set(done.map(d => d.n)), weeks: programWeeks(prog).length,
+        weekSets: programWeeks(prog).map((w, wk) => ({ type: w.type,
+            sets: done.filter(d => (sessions[d.n] || {}).wk === wk).reduce((n, d) => n + (d.sets || 0), 0) })),
     };
 }
 
@@ -578,23 +590,55 @@ function closeProgramStory() {
     storyProgramId = null;
 }
 
+// Mini e1RM plot for one lift: white line on navy, first and last point marked.
+function programSparkSvg(l) {
+    const pts = l.pts.length >= 2 ? l.pts : [{ wk: 0, value: l.before }, { wk: 1, value: l.after }];
+    const W = 300, H = 64, P = 6;
+    const vals = pts.map(p => p.value), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+    const w0 = pts[0].wk, w1 = pts[pts.length - 1].wk;
+    const xy = pts.map(p => [P + (W - 2 * P) * ((p.wk - w0) / Math.max(1, w1 - w0)), H - P - (H - 2 * P) * ((p.value - lo) / span)]);
+    const d = xy.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+    const area = `${d}L${xy[xy.length - 1][0].toFixed(1)},${H}L${xy[0][0].toFixed(1)},${H}Z`;
+    const [fx, fy] = xy[0], [lx, ly] = xy[xy.length - 1];
+    return `<svg class="story-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${area}" fill="rgba(255,255,255,0.10)"/><path class="story-spark-line" d="${d}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>`
+        + `<circle cx="${fx}" cy="${fy}" r="4" fill="rgba(255,255,255,0.55)"/><circle cx="${lx}" cy="${ly}" r="6" fill="#fff"/></svg>`;
+}
+
+// Sets per week, one bar per week in its week type's color.
+function programWeekBarsSvg(st) {
+    const W = 320, H = 150, n = st.weekSets.length, gap = 5, bw = (W - gap * (n - 1)) / n;
+    const max = Math.max(1, ...st.weekSets.map(w => w.sets));
+    const color = { test: '#fff', build: 'var(--rep-teal)', push: 'var(--rep-gold)', peak: 'var(--berry)', off: '#b9c4ce' };
+    return `<svg class="story-weekbars" viewBox="0 0 ${W} ${H + 18}" aria-hidden="true">` + st.weekSets.map((w, k) => {
+        const h = Math.max(3, (H - 4) * w.sets / max), x = k * (bw + gap);
+        return `<rect class="story-wb" x="${x.toFixed(1)}" y="${(H - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color[w.type] || '#fff'}" style="animation-delay:${200 + k * 60}ms"/>`
+            + `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 14}" text-anchor="middle" font-size="10" fill="#cfdbec">${k + 1}</text>`;
+    }).join('') + `</svg>`;
+}
+
 function programStoryCards(prog, st) {
     const cards = [];
     const dates = `${progMonthDay(prog.startDate)} - ${progMonthDay(prog.finishedAt || todayStr())}`;
     const koala = shareKoalaSvg(!!document.querySelector('.xmas-deco')).replace('width="256" height="256"', 'class="story-koala"');
-    cards.push(`<div class="story-card"><div class="story-blob sb1"></div><div class="story-blob sb2"></div>${koala}<div class="story-kicker pop">Program complete</div><div class="story-huge pop d2">${st.weeks} weeks.<br>Done.</div><div class="story-lede pop d3">${escapeHtml(prog.name)}<br>${escapeHtml(dates)}</div><div class="story-hint">Tap to see your program</div></div>`);
-    const dots = Array.from({ length: st.planned }, (_, k) => `<i class="${st.doneNs.has(k) ? '' : 'miss'}" style="animation-delay:${Math.min(k * 18, 1400)}ms"></i>`).join('');
-    cards.push(`<div class="story-card"><div class="story-blob sb3"></div><div class="story-kicker pop">You showed up</div><div class="story-mega pop d1"><span data-count="${st.done}">${st.done}</span></div><div class="story-lede pop d2">times, out of ${st.planned} planned. That's ${Math.round(st.done / Math.max(1, st.planned) * 100)}%.</div><div class="story-dots">${dots}</div>${st.planned > st.done ? `<div class="story-foot pop d3">${st.planned - st.done} missed. Life happens.</div>` : `<div class="story-foot pop d3">Not one missed.</div>`}</div>`);
-    if (st.top) cards.push(`<div class="story-card"><div class="story-blob sb4"></div><div class="story-kicker pop">Your ride or die</div><div class="story-big pop d1">${escapeHtml(st.top.name)}</div><div class="story-lede pop d2"><b data-count="${st.top.sets}">${st.top.sets}</b> sets. More than anything else you did.</div><div class="story-statrow pop d3"><div><b data-count="${st.sets}">${st.sets}</b><span>sets logged</span></div><div><b data-count="${st.prs}">${st.prs}</b><span>PRs</span></div></div></div>`);
+    // 1. Done + showing up.
+    const dots = Array.from({ length: st.planned }, (_, k) => `<i class="${st.doneNs.has(k) ? '' : 'miss'}" style="animation-delay:${600 + Math.min(k * 15, 1200)}ms"></i>`).join('');
+    cards.push(`<div class="story-card"><div class="story-blob sb1"></div><div class="story-blob sb2"></div>${koala}<div class="story-kicker pop">Program complete</div><div class="story-huge pop d1">${st.weeks} weeks.<br>Done.</div><div class="story-lede pop d2">${escapeHtml(prog.name)} - ${escapeHtml(dates)}</div>`
+        + `<div class="story-statrow pop d2"><div><b><span data-count="${st.done}">${st.done}</span><small>/${st.planned}</small></b><span>workouts</span></div><div><b data-count="${st.sets}">${st.sets.toLocaleString()}</b><span>sets</span></div><div><b data-count="${st.prs}">${st.prs}</b><span>PRs</span></div></div>`
+        + `<div class="story-dots">${dots}</div><div class="story-foot pop d3">${st.planned > st.done ? `${st.planned - st.done} missed. Life happens.` : 'Not one missed.'}</div><div class="story-hint">Tap to see your program</div></div>`);
+    // 2. Week by week.
+    const used = PROGRAM_TYPE_ORDER.filter(t => st.weekSets.some(w => w.type === t));
+    cards.push(`<div class="story-card"><div class="story-blob sb3"></div><div class="story-kicker pop">Week by week</div><div class="story-mega pop d1"><span data-count="${st.sets}">${st.sets.toLocaleString()}</span><small> sets</small></div>`
+        + `<div class="pop d1">${programWeekBarsSvg(st)}</div><div class="story-legend pop d2">${used.map(t => `<span><i class="lg-${t}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
+        + (st.top ? `<div class="story-lede pop d3">Most done: <b>${escapeHtml(st.top.name)}</b>, ${st.top.sets} sets.</div>` : '') + `</div>`);
+    // 3. Stronger: each key lift's plot and new max.
     if (st.lifts.length) {
-        const maxA = Math.max(...st.lifts.map(l => Math.max(l.after, l.before)));
-        // Where you are now: each key lift's new estimated max, counting up from its week 1 number.
-        cards.push(`<div class="story-card"><div class="story-blob sb5"></div><div class="story-kicker pop">Your new maxes</div>`
-            + `<div class="story-maxes">${st.lifts.map((l, k) => { const g = l.after - l.before; return `<div class="story-max pop" style="animation-delay:${200 + k * 180}ms"><span class="story-max-name">${escapeHtml(l.name)}</span><b data-count="${l.after}" data-from="${l.before}">${l.after}</b><small>lb</small>${g ? `<em>${g > 0 ? '+' : ''}${g}</em>` : ''}</div>`; }).join('')}</div>`
-            + `<div class="story-lede pop d3">Estimated 1 rep max at the retest, up from week 1.</div></div>`);
-        if (st.best && st.best.after > st.best.before) {
-            cards.push(`<div class="story-card"><div class="story-blob sb6"></div><div class="story-trophy pop">${ICON_TROPHY.replace('width="14" height="14"', 'width="64" height="64"')}</div><div class="story-kicker pop d1">Biggest jump</div><div class="story-big pop d2">${escapeHtml(st.best.name)}</div><div class="story-mega pop d3">+<span data-count="${st.best.after - st.best.before}">${st.best.after - st.best.before}</span><small> lb</small></div><div class="story-lede pop d3">${st.best.before} in week 1. ${st.best.after} at the retest.</div></div>`);
-        }
+        const bestId = st.best && st.best.after > st.best.before ? st.best.id : null;
+        cards.push(`<div class="story-card story-card-top"><div class="story-blob sb5"></div><div class="story-kicker pop">Your new maxes</div><div class="story-lifts">`
+            + st.lifts.slice(0, 4).map((l, k) => {
+                const g = l.after - l.before;
+                return `<div class="story-lift pop" style="animation-delay:${150 + k * 180}ms"><div class="story-lift-head"><span class="story-max-name">${escapeHtml(l.name)}${l.id === bestId ? ` <em class="story-jump">Biggest jump</em>` : ''}</span><span class="story-lift-num"><b data-count="${l.after}" data-from="${l.before}">${l.after}</b><small>lb</small>${g ? `<em>${g > 0 ? '+' : ''}${g}</em>` : ''}</span></div>${programSparkSvg(l)}</div>`;
+            }).join('')
+            + `</div><div class="story-foot pop d3">Estimated 1 rep max, week 1 to the retest.</div></div>`);
     }
     cards.push(`<div class="story-card story-last"><div class="story-kicker pop">Your program in one picture</div><div class="story-img pop d1" id="story-img"></div><div class="story-btns pop d2"><button type="button" class="story-btn" id="story-share">Share image</button><button type="button" class="story-btn ghost" id="story-done">Done</button></div></div>`);
     return cards;
@@ -677,7 +721,7 @@ async function buildProgramShareBlob(prog, st) {
         ctx.fillStyle = PALE;
         ctx.font = `700 40px ${SHARE_FONT}`;
         drawSpacedText(ctx, clipText(ctx, `ON YOUR ${jump.name.toUpperCase()}`, W - 2 * PAD - 120), W / 2, 970, 8);
-        y = 1130;
+        y = 1110;
     } else {
         y = 880;
     }
@@ -690,9 +734,23 @@ async function buildProgramShareBlob(prog, st) {
         ctx.font = `500 32px ${SHARE_FONT}`;
         drawSpacedText(ctx, l, x, y + 55, 4);
     });
+    // Sets per week, one bar per week in its week type's color.
+    const COLORS = { test: '#ffffff', build: TEAL, push: GOLD, peak: BERRY, off: '#b9c4ce' };
+    const n = st.weekSets.length, gap = 10, cw = W - 2 * PAD, bwk = (cw - gap * (n - 1)) / n, bTop = y + 105, bH = 130;
+    const mx = Math.max(1, ...st.weekSets.map(w => w.sets));
+    st.weekSets.forEach((w, k) => {
+        const h = Math.max(6, bH * w.sets / mx);
+        ctx.fillStyle = COLORS[w.type] || '#fff';
+        roundRectPath(ctx, PAD + k * (bwk + gap), bTop + bH - h, bwk, h, 6);
+        ctx.fill();
+    });
+    ctx.fillStyle = PALE;
+    ctx.font = `500 28px ${SHARE_FONT}`;
+    drawSpacedText(ctx, 'SETS PER WEEK', W / 2, bTop + bH + 48, 4);
+    y = bTop + bH + 48;
     if (st.lifts.length) {
-        const rows = st.lifts.slice(0, 5);
-        const by = y + 120, bw = W - 2 * PAD, bh = 110 + rows.length * 82;
+        const rows = st.lifts.slice(0, 4);
+        const by = y + 50, bw = W - 2 * PAD, bh = 100 + rows.length * 72;
         ctx.fillStyle = '#fff';
         roundRectPath(ctx, PAD, by, bw, bh, 42);
         ctx.fill();
@@ -700,7 +758,7 @@ async function buildProgramShareBlob(prog, st) {
         ctx.font = `800 32px ${SHARE_FONT}`;
         drawSpacedText(ctx, 'KEY LIFTS, FIRST TO LAST TEST', PAD + 50, by + 72, 4, 'left');
         rows.forEach((l, k) => {
-            const ry = by + 150 + k * 82;
+            const ry = by + 140 + k * 72;
             ctx.textAlign = 'right';
             ctx.font = `800 44px ${SHARE_FONT}`;
             ctx.fillStyle = TEAL;

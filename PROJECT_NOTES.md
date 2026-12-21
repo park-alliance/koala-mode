@@ -60,12 +60,14 @@ Review tab hidden.
   exercises keep the plan's sets (halved in Off weeks). Workouts run in
   order, so a missed day slides the rest (Do it today / Skip); single days
   can be moved and workout days changed. Test weeks set baseline and final
-  maxes. Finishing opens a Wrapped-style story (new maxes, biggest jump,
-  workouts done) plus a share image. Plan doc
+  maxes. Finishing opens a Wrapped-style story of 4 cards: done + workouts
+  / sets / PRs + attendance dots; week by week (sets per week bars in week
+  type colors); your new maxes (a weekly best e1RM plot per key lift, +lb,
+  biggest jump tag); the share image (also has the sets-per-week bars). Plan doc
   https://claude.ai/artifact/Y8kLZTi3794KRWBdNmzKxs, prototype
   https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
-  stronger" headline (swapped for New maxes cards), a plot of every
-  exercise on the finish story. Not yet: calendar shading of program days,
+  stronger" headline (swapped for New maxes), a plot of every exercise on
+  the finish story, 6 sparse one-stat cards (merged into 4 fuller ones). Not yet: calendar shading of program days,
   finishing a workout before every planned set is logged
 
 ## Design direction
