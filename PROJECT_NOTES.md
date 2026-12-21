@@ -44,6 +44,15 @@ Review tab hidden.
   (plot view) and next to the Weight / Nutrition headings; set-log Filter and
   Plot labels dropped, Plot chips moved under the chart
 
+- First-time experience (Dec 21): setup wizard rebuilt as 3 steps (pick a
+  split from list rows incl. Start empty / category rows with counts, tap one
+  to check exercises on or off ("option A") / optional About you incl.
+  bodyweight); one Legs category in templates, no Jiu-Jitsu; plain-English
+  sign-in errors, Forgot password?, "6+ characters" on sign-up; Plan Workout
+  filters hidden until 2+ plans; placeholders that looked like real numbers
+  replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
+  project files, previews/first-run
+
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
@@ -76,6 +85,8 @@ Review tab hidden.
   read/write, workout + nutrition write), add Delete account and Sign in
   with Apple, privacy.html + support.html, TestFlight, then submit. Needs
   Joseph's Mac/Xcode 26 and Apple accounts. Not started
+- Spreadsheet import could also be offered as a fourth row on the setup
+  wizard's welcome screen
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same

@@ -1197,6 +1197,14 @@ function renderLogCategoryStep() {
     const categories = getCategories();
     // One-column plain list (hairlines, chevron), then italic "New" /
     // "Edit" text links under it (no icons). Replaced a 2-column tile grid.
+    if (categories.length === 0) {
+        // "Start empty" from the setup wizard (or every category deleted).
+        container.innerHTML = `<p class="log-empty-hint">Make a category for each kind of workout, like Push or Legs, then add exercises to it.</p>`
+            + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="log-add-category-btn">New category</button></div>`;
+        document.getElementById('log-add-category-btn').addEventListener('click', e =>
+            showInlineNewField(e.currentTarget.parentElement, 'Category name', name => addCategoryFromPrompt(name)));
+        return;
+    }
     container.innerHTML = `<div class="log-list">` + categories.map(cat =>
         `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
     ).join('') + `</div><div class="log-list-links">`
@@ -1339,7 +1347,10 @@ function populateDetailView(exerciseId) {
         renderLogHistory(exerciseId);
     }
 
-    document.getElementById('log-history-controls').classList.toggle('hidden', isCardio);
+    // No list/plot toggle until there's a set to show (renderHistoryControls
+    // hides it too, but this runs after it).
+    const hasLogs = getLogs().some(l => l.exerciseId === exerciseId);
+    document.getElementById('log-history-controls').classList.toggle('hidden', isCardio || !hasLogs);
     if (isCardio) {
         document.getElementById('log-history-list').classList.remove('hidden');
         document.getElementById('log-history-chart').classList.add('hidden');
@@ -1584,7 +1595,7 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
     const container = document.getElementById('log-history-list');
     const all = getLogs().filter(l => l.exerciseId === exerciseId);
     if (all.length === 0) {
-        container.innerHTML = '<p class="no-data">No history yet. Log your first set above.</p>';
+        container.innerHTML = '<p class="no-data">Your sets show up here. After a few, the chart and % of Max fill in.</p>';
         return;
     }
     const logs = all
@@ -1995,7 +2006,7 @@ let logSetEffort = null;
 // Reps suggested by a % of Max preset (or a Tools 1RM row) show as grey
 // placeholder text, not a typed value; logging with the field empty uses
 // the suggestion. Typing a number overrides it.
-const LOG_REPS_DEFAULT_PLACEHOLDER = '10';
+const LOG_REPS_DEFAULT_PLACEHOLDER = 'reps';
 function setLogRepsSuggestion(reps) {
     const input = document.getElementById('log-reps');
     input.value = '';
@@ -3180,12 +3191,25 @@ function renderPlanFilterChips() {
     });
 }
 
+// Filters only show once there are 2+ plans - with 0 or 1 there's nothing
+// to narrow down. Clears any filter left on so it can't hide a plan unseen.
+function syncPlanFilterVisibility() {
+    const show = getPlans().length >= 2;
+    document.getElementById('plan-filter-chips').classList.toggle('hidden', !show);
+    if (!show && (planFilterFavorites || planFilterCategories.size)) {
+        planFilterFavorites = false;
+        planFilterCategories.clear();
+        renderPlanFilterChips();
+    }
+}
+
 function renderPlanList() {
     const container = document.getElementById('plan-list');
     const allPlans = getPlans();
     const exercises = getExercises();
+    syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data">No saved plans yet. Tap + New Plan.</p>';
+        container.innerHTML = '<p class="no-data plan-empty">No plans yet.<br>Build one with + New Plan, or after a workout tap <strong>Save as plan</strong> under Today\'s workout.</p>';
         return;
     }
 
@@ -3616,33 +3640,16 @@ function initPlanTab() {
 
 function renderCategoryManager() {
     const categories = getCategories();
-
-    // Brand-new users (zero categories) always see this panel, regardless of
-    // the gear toggle, so the setup wizard / empty state is never hidden behind a click.
-    if (categories.length === 0) {
-        document.getElementById('exercise-manager-panel').classList.remove('hidden');
-    }
+    syncSetupWizardVisibility();
+    // Nothing to rename/delete with zero categories: close the Edit panel so
+    // the empty-state hint in the category list shows instead.
+    if (categories.length === 0) document.getElementById('exercise-manager-panel').classList.add('hidden');
     syncLogCategoryGridVisibility();
-
-    const showWizard = categories.length === 0 && !setupSkipped;
-    document.getElementById('setup-wizard').classList.toggle('hidden', !showWizard);
-    document.getElementById('exercise-manager-normal').classList.toggle('hidden', showWizard);
-    if (showWizard) {
-        resetSetupWizard();
-        return;
-    }
+    if (categories.length === 0) return;
 
     const container = document.getElementById('category-manager-list');
     const exercises = getExercises();
     const addCategoryBtnHtml = `<button type="button" class="small-btn gear-add-btn" id="add-category-btn">+ Add Category</button>`;
-
-    if (categories.length === 0) {
-        container.innerHTML = addCategoryBtnHtml + '<p class="no-data">No categories yet. Use + Add Category above.</p>';
-        document.getElementById('add-category-btn').addEventListener('click', () => {
-            addCategoryFromPrompt(prompt('New category name:'));
-        });
-        return;
-    }
 
     // Category settings is just rename/delete for the category itself now -
     // moving/renaming/deleting individual exercises lives in that category's
@@ -3796,183 +3803,168 @@ function initExerciseManagerPanels() {
 const SHARED_SETUP_LEGS_ANTERIOR = ['Hack Squat', 'Incline Hack Squat', 'Decline Hack Squat', 'Quad Extension Machine', 'Bulgarian Split Squat'];
 const SHARED_SETUP_LEGS_POSTERIOR = ['Hamstring Machine', 'Hip Thrust', 'Single Leg RDL', 'Single Leg Cable Kickback', 'Calf Raise'];
 
+// One Legs category (it used to also add Legs (Anterior) and Legs
+// (Posterior), which repeated the same exercises three times). Deadlift
+// lives here only, not also under Pull / Back.
 const SHARED_SETUP_LEGS = {
     'Legs': ['Squat', 'Deadlift', 'Leg Press', 'Lunges', ...SHARED_SETUP_LEGS_ANTERIOR, ...SHARED_SETUP_LEGS_POSTERIOR],
-    'Legs (Anterior)': SHARED_SETUP_LEGS_ANTERIOR,
-    'Legs (Posterior)': SHARED_SETUP_LEGS_POSTERIOR,
 };
 
 const SHARED_SETUP_CORE_CARDIO = {
     'Core': ['Crunches', 'Leg Raises (Flat)', 'Leg Raises (Hanging)', 'Cable Crunch'],
-    'Cardio': ['Run', 'Walk', 'Rowing Machine', 'Stairmaster', 'Assault Bike', 'Swimming', 'Jiu-Jitsu'],
+    'Cardio': ['Run', 'Walk', 'Rowing Machine', 'Stairmaster', 'Assault Bike', 'Swimming'],
 };
 
 const SETUP_TEMPLATES = {
     ppl: {
         categories: {
             'Push': ['Bench Press', 'Overhead Press', 'Incline Bench Press', 'Dumbbell Press', 'Chest Fly', 'Push-ups', 'Cable Crossover', 'Tricep Pushdown', 'Overhead Tricep Extension', 'Lateral Raise', 'Front Raise'],
-            'Pull': ['Pull-ups', 'Barbell Row', 'Lat Pulldown', 'Seated Cable Row', 'Deadlift', 'Bicep Curl', 'Hammer Curl', 'Preacher Curl', 'Face Pulls', 'Shrugs'],
+            'Pull': ['Pull-ups', 'Barbell Row', 'Lat Pulldown', 'Seated Cable Row', 'Bicep Curl', 'Hammer Curl', 'Preacher Curl', 'Face Pulls', 'Shrugs'],
             ...SHARED_SETUP_LEGS,
             ...SHARED_SETUP_CORE_CARDIO,
         },
     },
     muscle: {
         categories: {
-            ...SHARED_SETUP_LEGS,
-            'Arms': ['Bicep Curl', 'Hammer Curl', 'Tricep Pushdown', 'Overhead Tricep Extension', 'Preacher Curl'],
             'Chest': ['Bench Press', 'Incline Bench Press', 'Dumbbell Press', 'Chest Fly', 'Push-ups', 'Cable Crossover'],
-            'Back': ['Pull-ups', 'Lat Pulldown', 'Barbell Row', 'Seated Cable Row', 'Deadlift'],
+            'Back': ['Pull-ups', 'Lat Pulldown', 'Barbell Row', 'Seated Cable Row'],
             'Shoulders': ['Overhead Press', 'Lateral Raise', 'Front Raise', 'Face Pulls', 'Shrugs'],
+            'Arms': ['Bicep Curl', 'Hammer Curl', 'Tricep Pushdown', 'Overhead Tricep Extension', 'Preacher Curl'],
+            ...SHARED_SETUP_LEGS,
             ...SHARED_SETUP_CORE_CARDIO,
         },
     },
 };
 
+// Wizard state lives in memory only until Done - nothing is written until
+// then (except "About you", saved as each field changes). setupSkipped is
+// "Start empty": per page load, so a reload with still no categories shows
+// the wizard again.
 let setupSkipped = false;
+let setupWizardShown = false;
+let setupStep = 'split'; // 'split' | 'exercises' | 'category' | 'about'
+let setupLists = {};     // { [category]: [names shown on its page] }
+let setupChecked = {};   // { [category]: Set of checked names }
+let setupMoreOpen = {};  // { [category]: true once "More exercises" was tapped }
+let setupOpenCat = null;
 
-function resetSetupWizard() {
-    document.getElementById('setup-template-choice').classList.remove('hidden');
-    document.getElementById('setup-checklist-view').classList.add('hidden');
+function isSetupWizardActive() {
+    return getCategories().length === 0 && !setupSkipped;
 }
 
-function setupCheckboxRowHtml(cat, name, checked = true) {
-    return `
-        <label class="setup-checkbox-row">
-            <input type="checkbox" ${checked ? 'checked' : ''} data-cat="${escapeHtml(cat)}" data-name="${escapeHtml(name)}">
-            ${escapeHtml(name)}
-        </label>`;
+// Called from renderCategoryManager() on every render. Only resets the
+// wizard when it first appears, so a snapshot re-render mid-setup (e.g.
+// after a profile field saves) doesn't throw the user back to step 1.
+function syncSetupWizardVisibility() {
+    const active = isSetupWizardActive();
+    document.getElementById('tab-log').classList.toggle('setup-mode', active);
+    document.getElementById('setup-wizard').classList.toggle('hidden', !active);
+    if (active && !setupWizardShown) {
+        setupStep = 'split';
+        renderSetupWizard();
+    }
+    setupWizardShown = active;
 }
 
-function renderSetupChecklist(templateKey) {
-    document.getElementById('setup-template-choice').classList.add('hidden');
-    document.getElementById('setup-checklist-view').classList.remove('hidden');
-
-    const template = SETUP_TEMPLATES[templateKey];
-    document.getElementById('setup-checklist-list').innerHTML = Object.entries(template.categories).map(([cat, list]) => `
-        <div class="setup-category-group">
-            <label class="setup-checkbox-row setup-category-toggle-row">
-                <input type="checkbox" checked class="setup-cat-toggle" data-cat="${escapeHtml(cat)}">
-                <h3>${escapeHtml(cat)}</h3>
-            </label>
-            <div class="setup-exercise-list" data-cat-list="${escapeHtml(cat)}">
-                ${list.map(name => setupCheckboxRowHtml(cat, name)).join('')}
-            </div>
-            ${setupMorePresetsHtml(cat, list)}
-            <div class="setup-add-custom">
-                <input type="text" class="setup-custom-input" data-cat="${escapeHtml(cat)}" placeholder="Add your own exercise">
-                <button type="button" class="small-btn setup-custom-add-btn" data-cat="${escapeHtml(cat)}">+ Add</button>
-            </div>
-        </div>
-    `).join('');
+function setupCategoryNames() {
+    return Object.keys(setupLists);
 }
 
-// Extra presets for a wizard category (from exercise-presets.js), listed
-// unchecked behind a "More (N)" link so the default checklist stays short.
-// Checking one there works like any other row.
-function setupMorePresetsHtml(cat, list) {
-    const have = new Set(list.map(n => n.toLowerCase()));
-    const extras = [...new Set(presetGroupsForCategory(cat, cat === 'Cardio').flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
-        .filter(n => !have.has(n.toLowerCase()))
-        .sort((a, b) => a.localeCompare(b));
-    if (!extras.length) return '';
-    return `
-            <button type="button" class="link-btn setup-more-btn" data-cat="${escapeHtml(cat)}">More (${extras.length})</button>
-            <div class="setup-exercise-list setup-more-list hidden" data-cat-more="${escapeHtml(cat)}">
-                ${extras.map(name => setupCheckboxRowHtml(cat, name, false)).join('')}
-            </div>`;
-}
-
-function syncSetupCategoryToggle(cat) {
-    const catCb = document.querySelector(`.setup-cat-toggle[data-cat="${CSS.escape(cat)}"]`);
-    if (!catCb) return;
-    const siblings = [...document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)];
-    if (siblings.length === 0) { catCb.checked = true; catCb.indeterminate = false; return; }
-    catCb.checked = siblings.every(s => s.checked);
-    catCb.indeterminate = !catCb.checked && siblings.some(s => s.checked);
-}
-
-function addCustomSetupExercise(cat, name) {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const list = document.querySelector(`.setup-exercise-list[data-cat-list="${CSS.escape(cat)}"]`);
-    if (!list) return;
-    list.insertAdjacentHTML('beforeend', setupCheckboxRowHtml(cat, trimmed));
-    syncSetupCategoryToggle(cat);
-}
-
-function initSetupChecklistDelegation() {
-    const container = document.getElementById('setup-checklist-list');
-    container.addEventListener('change', e => {
-        if (e.target.classList.contains('setup-cat-toggle')) {
-            const cat = e.target.dataset.cat;
-            document.querySelectorAll(`#setup-checklist-list [data-cat-list] input[data-cat="${CSS.escape(cat)}"][data-name]`)
-                .forEach(cb => { cb.checked = e.target.checked; });
-        } else if (e.target.matches('input[data-name]')) {
-            syncSetupCategoryToggle(e.target.dataset.cat);
-        }
+function startSetupTemplate(templateKey) {
+    const cats = SETUP_TEMPLATES[templateKey].categories;
+    setupLists = {};
+    setupChecked = {};
+    setupMoreOpen = {};
+    Object.entries(cats).forEach(([cat, list]) => {
+        setupLists[cat] = [...list];
+        setupChecked[cat] = new Set(list);
     });
-    container.addEventListener('click', e => {
-        const more = e.target.closest('.setup-more-btn');
-        if (more) {
-            const list = container.querySelector(`.setup-more-list[data-cat-more="${CSS.escape(more.dataset.cat)}"]`);
-            const open = list.classList.toggle('hidden') === false;
-            more.textContent = open ? 'Less' : `More (${list.children.length})`;
-            return;
+    setupStep = 'exercises';
+    renderSetupWizard();
+}
+
+// Presets from exercise-presets.js for this category that aren't already
+// in its starting list - shown unchecked under "More exercises".
+function setupExtraPresets(cat) {
+    const groups = presetGroupsForCategory(cat, cat === 'Cardio');
+    const have = new Set(setupLists[cat].map(n => n.toLowerCase()));
+    const extras = [];
+    groups.forEach(g => (PRESET_EXERCISE_GROUPS[g] || []).forEach(n => {
+        if (!have.has(n.toLowerCase()) && !extras.includes(n)) extras.push(n);
+    }));
+    return extras.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true }));
+}
+
+function setupCheckRowHtml(cat, name) {
+    const on = setupChecked[cat].has(name);
+    return `<button type="button" class="add-ex-row setup-check-row" data-name="${escapeHtml(name)}" aria-pressed="${on}"><span>${escapeHtml(name)}</span>${on ? ICON_ADDED_CIRCLE : '<span class="add-ex-circle setup-circle-off" aria-hidden="true"></span>'}</button>`;
+}
+
+function renderSetupWizard() {
+    const steps = ['split', 'exercises', 'category', 'about'];
+    steps.forEach(st => document.getElementById(`setup-step-${st}`).classList.toggle('hidden', st !== setupStep));
+    // Dots: split = 1, exercises / a category's page = 2, about = 3.
+    const dot = { split: 0, exercises: 1, category: 1, about: 2 }[setupStep];
+    document.getElementById('setup-dots').classList.toggle('hidden', setupStep === 'category');
+    document.querySelectorAll('#setup-dots i').forEach((d, i) => d.classList.toggle('on', i === dot));
+    document.querySelector('main').scrollTop = 0;
+
+    if (setupStep === 'exercises') {
+        document.getElementById('setup-category-rows').innerHTML = setupCategoryNames().map(cat => {
+            const n = setupChecked[cat].size;
+            return `<button type="button" class="setup-row" data-cat="${escapeHtml(cat)}"><span class="setup-row-title">${escapeHtml(cat)}</span><span class="setup-row-count">${plural(n, 'exercise')}${ICON_CHEVRON}</span></button>`;
+        }).join('');
+    }
+    if (setupStep === 'category') {
+        const cat = setupOpenCat;
+        document.getElementById('setup-category-title').textContent = cat;
+        const names = [...setupLists[cat]].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true }));
+        let html = names.map(n => setupCheckRowHtml(cat, n)).join('');
+        const extras = setupExtraPresets(cat);
+        if (setupMoreOpen[cat]) {
+            if (extras.length) html += `<div class="add-ex-section">More</div>` + extras.map(n => setupCheckRowHtml(cat, n)).join('');
+        } else if (extras.length) {
+            html += `<button type="button" class="add-ex-create setup-more-btn">${ICON_ADD_CIRCLE}<span>More exercises</span></button>`;
         }
-        const btn = e.target.closest('.setup-custom-add-btn');
-        if (!btn) return;
-        const input = container.querySelector(`.setup-custom-input[data-cat="${CSS.escape(btn.dataset.cat)}"]`);
-        addCustomSetupExercise(btn.dataset.cat, input.value);
-        input.value = '';
-        input.focus();
-    });
-    container.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && e.target.classList.contains('setup-custom-input')) {
-            e.preventDefault();
-            addCustomSetupExercise(e.target.dataset.cat, e.target.value);
-            e.target.value = '';
-        }
-    });
+        document.getElementById('setup-category-list').innerHTML = html;
+    }
 }
 
 function confirmSetupWizard() {
-    const checked = [...document.querySelectorAll('#setup-checklist-list input[data-name]:checked')];
-    if (checked.length === 0) {
-        alert("Select at least one exercise, or use \"Skip\" to set up manually.");
-        return;
+    const categoriesToAdd = setupCategoryNames().filter(cat => setupChecked[cat].size > 0);
+    const exercisesToAdd = [];
+    categoriesToAdd.forEach(cat => {
+        // Starting list order first, then any "More" picks.
+        const ordered = [...setupLists[cat], ...setupExtraPresets(cat)].filter(n => setupChecked[cat].has(n));
+        ordered.forEach(name => exercisesToAdd.push({ id: `${slugify(cat)}__${slugify(name)}`, name, category: cat }));
+    });
+
+    // Optional bodyweight from "About you" becomes today's weigh-in, so the
+    // calorie goal can be seeded from it (computeMaintenanceCalories()).
+    const weight = parseFloat(document.getElementById('setup-profile-weight').value);
+    if (weight > 0) {
+        const entries = getBodyweight();
+        entries.push({ id: Date.now(), date: todayStr(), weight, comment: null });
+        saveBodyweight(entries);
     }
 
-    const categoriesToAdd = [...new Set(checked.map(cb => cb.dataset.cat))];
-    const exercisesToAdd = checked.map(cb => ({
-        id: `${slugify(cb.dataset.cat)}__${slugify(cb.dataset.name)}`,
-        name: cb.dataset.name,
-        category: cb.dataset.cat,
-    }));
-
+    if (!categoriesToAdd.length) setupSkipped = true;
     saveCategories(categoriesToAdd);
     saveExercises(exercisesToAdd);
-
     renderCategoryManager();
     refreshCategoryDependents();
-
-    // Setup wizard force-opens this panel for brand-new users (see
-    // renderCategoryManager); nothing closes it back up once they're done,
-    // which leaves the category grid they actually need to tap hidden behind
-    // it. Close it now so finishing setup drops them straight into logging.
-    document.getElementById('exercise-manager-panel').classList.add('hidden');
     syncLogCategoryGridVisibility();
 }
 
 // Sex/height feed computeMaintenanceCalories() on the Weight & Nutrition tab
-// - captured here (optionally) since this is the one screen every brand-new
-// user sees; saved as each field changes rather than needing its own
-// confirm step, independent of the exercise-template choice below it.
+// - asked on the wizard's optional last step; saved as each field changes.
 function initSetupProfileQuestion() {
     document.querySelectorAll('#setup-profile-sex-picker .bg-option').forEach(btn => {
         btn.addEventListener('click', () => {
+            const wasOn = btn.classList.contains('selected');
             document.querySelectorAll('#setup-profile-sex-picker .bg-option').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-            saveProfile({ ...getProfile(), sex: btn.dataset.sex });
+            if (!wasOn) btn.classList.add('selected');
+            saveProfile({ ...getProfile(), sex: wasOn ? null : btn.dataset.sex });
         });
     });
     const saveHeight = () => {
@@ -3985,16 +3977,52 @@ function initSetupProfileQuestion() {
 }
 
 function initSetupWizard() {
+    const go = step => { setupStep = step; renderSetupWizard(); };
+    document.querySelectorAll('#setup-step-split .setup-chev').forEach(el => { el.outerHTML = ICON_CHEVRON; });
     document.querySelectorAll('.setup-template-btn').forEach(btn => {
-        btn.addEventListener('click', () => renderSetupChecklist(btn.dataset.template));
+        btn.addEventListener('click', () => startSetupTemplate(btn.dataset.template));
     });
-    document.getElementById('setup-back-btn').addEventListener('click', resetSetupWizard);
     document.getElementById('setup-skip-btn').addEventListener('click', () => {
         setupSkipped = true;
         renderCategoryManager();
+        syncLogCategoryGridVisibility();
+        renderLogCategoryStep();
     });
-    document.querySelectorAll('.setup-confirm-btn').forEach(btn => btn.addEventListener('click', confirmSetupWizard));
-    initSetupChecklistDelegation();
+    document.getElementById('setup-back-btn').addEventListener('click', () => go('split'));
+    document.getElementById('setup-next-btn').addEventListener('click', () => {
+        if (!setupCategoryNames().some(cat => setupChecked[cat].size > 0)) {
+            showToast('Pick at least one exercise, or go Back and choose Start empty.');
+            return;
+        }
+        go('about');
+    });
+    document.getElementById('setup-category-rows').addEventListener('click', e => {
+        const row = e.target.closest('.setup-row[data-cat]');
+        if (!row) return;
+        setupOpenCat = row.dataset.cat;
+        go('category');
+    });
+    document.getElementById('setup-category-back').addEventListener('click', () => go('exercises'));
+    document.getElementById('setup-category-list').addEventListener('click', e => {
+        if (e.target.closest('.setup-more-btn')) {
+            setupMoreOpen[setupOpenCat] = true;
+            renderSetupWizard();
+            return;
+        }
+        const row = e.target.closest('.setup-check-row');
+        if (!row) return;
+        const set = setupChecked[setupOpenCat];
+        const name = row.dataset.name;
+        if (set.has(name)) set.delete(name); else set.add(name);
+        const scroll = document.querySelector('main').scrollTop;
+        renderSetupWizard();
+        document.querySelector('main').scrollTop = scroll;
+    });
+    document.getElementById('setup-about-back').addEventListener('click', () => go('exercises'));
+    document.getElementById('setup-done-btn').addEventListener('click', () => {
+        document.activeElement?.blur?.(); // saves a height still being typed
+        confirmSetupWizard();
+    });
     initSetupProfileQuestion();
 }
 
@@ -4699,6 +4727,8 @@ function initAuthUI() {
         const signup = mode === 'signup';
         document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
         document.getElementById('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
+        document.getElementById('auth-password').placeholder = signup ? 'Password (6+ characters)' : 'Password';
+        document.getElementById('auth-forgot-btn').classList.toggle('hidden', signup);
         document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
         document.getElementById('auth-toggle-mode-btn').classList.toggle('hidden', signup);
         document.getElementById('auth-back-to-signin').classList.toggle('hidden', !signup);
@@ -4712,8 +4742,7 @@ function initAuthUI() {
         e.preventDefault();
         const email = document.getElementById('auth-email').value.trim();
         const password = document.getElementById('auth-password').value;
-        const errorEl = document.getElementById('auth-error');
-        errorEl.classList.add('hidden');
+        showAuthMessage(null);
         try {
             if (authMode === 'signin') {
                 await auth.signInWithEmailAndPassword(email, password);
@@ -4721,21 +4750,35 @@ function initAuthUI() {
                 await auth.createUserWithEmailAndPassword(email, password);
             }
         } catch (err) {
-            errorEl.textContent = err.message;
-            errorEl.classList.remove('hidden');
+            showAuthMessage(friendlyAuthError(err));
+        }
+    });
+
+    // Firebase sends the reset email itself. It doesn't say whether the
+    // address has an account (email enumeration protection), so neither do we.
+    document.getElementById('auth-forgot-btn').addEventListener('click', async () => {
+        const email = document.getElementById('auth-email').value.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showAuthMessage('Type your email above, then tap Forgot password? again.');
+            document.getElementById('auth-email').focus();
+            return;
+        }
+        try {
+            await auth.sendPasswordResetEmail(email);
+            showAuthMessage(`If there's an account for ${email}, a reset link is on its way. Check your email.`, true);
+        } catch (err) {
+            showAuthMessage(friendlyAuthError(err));
         }
     });
 
     // Google's popup creates the account on first use, so the one button
     // serves both pages - only its label changes.
     document.getElementById('google-signin-btn').addEventListener('click', async () => {
-        const errorEl = document.getElementById('auth-error');
-        errorEl.classList.add('hidden');
+        showAuthMessage(null);
         try {
             await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
         } catch (err) {
-            errorEl.textContent = err.message;
-            errorEl.classList.remove('hidden');
+            showAuthMessage(friendlyAuthError(err));
         }
     });
 
@@ -4745,6 +4788,51 @@ function initAuthUI() {
     document.querySelectorAll('.sign-out-link').forEach(btn => {
         btn.addEventListener('click', () => auth.signOut());
     });
+}
+
+// The sign-in box's message line: an error (red) or, with info = true, a
+// calm navy note (the password-reset confirmation). null hides it.
+function showAuthMessage(text, info = false) {
+    const el = document.getElementById('auth-error');
+    el.textContent = text || '';
+    el.classList.toggle('auth-info', info);
+    el.classList.toggle('hidden', !text);
+}
+
+// Plain-English versions of Firebase Auth's error codes instead of its raw
+// "Firebase: Error (auth/...)" text. Returns null for a Google popup the
+// user closed themselves - nothing went wrong there.
+function friendlyAuthError(err) {
+    switch (err && err.code) {
+        case 'auth/invalid-credential':
+        case 'auth/invalid-login-credentials':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+            return 'Wrong email or password.';
+        case 'auth/invalid-email':
+        case 'auth/missing-email':
+            return "That email address doesn't look right.";
+        case 'auth/email-already-in-use':
+            return 'There is already an account with that email. Go back and sign in instead.';
+        case 'auth/weak-password':
+        case 'auth/missing-password':
+            return 'Passwords need at least 6 characters.';
+        case 'auth/too-many-requests':
+            return 'Too many tries. Wait a few minutes and try again.';
+        case 'auth/network-request-failed':
+            return 'No connection. Check your internet and try again.';
+        case 'auth/user-disabled':
+            return 'This account has been turned off.';
+        case 'auth/account-exists-with-different-credential':
+            return 'That email already signs in a different way. Try your email and password.';
+        case 'auth/popup-closed-by-user':
+        case 'auth/cancelled-popup-request':
+            return null;
+        case 'auth/popup-blocked':
+            return 'The Google sign-in window was blocked. Allow pop-ups and try again.';
+        default:
+            return 'Something went wrong. Please try again.';
+    }
 }
 
 // ============ REST TIMER ============
@@ -5633,6 +5721,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     auth.onAuthStateChanged(async user => {
         stopSync();
+        // A different account starts the setup wizard fresh.
+        setupSkipped = false;
+        setupWizardShown = false;
         if (user) {
             currentUser = user;
             showApp(user);
