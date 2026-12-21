@@ -392,13 +392,24 @@ filters and options.
     a number, or a "W" tag for a warmup - tap it to switch. "lb / % of
     Max" chips per exercise (switching converts through the recent-best
     1RM, `setEditorTargetUnit()`; % mode shows the lb it works out to).
-    "+ Set" copies the last set, "Add warmups" inserts a 50/70/85% ramp
-    (x8/x5/x2) to the first working weight. A new exercise starts with 3
+    "+ Set" copies the last set, "Add warmup" inserts one warmup set at
+    60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
+    first and was too many). A new exercise starts with 3
     blank working sets, and typing in a working set fills later working
     sets that still match its old value, so straight sets are typed once.
     Blank weight/reps = decide on the day. Move up/down and Remove live
     in the opened exercise. Grouped warmup/working blocks and tappable set
     tiles with a bottom panel were previewed and not picked.
+  - **Editor header** (`.plan-editor-header`): one row - back arrow, the
+    plan name typed straight into a big 22px bold title line (no box, an
+    underline; grey "Plan name" placeholder, `.plan-name-title`), and a
+    solid Save at the right. Under it small uppercase "Exercises" / "Add
+    exercise" labels (`.plan-editor-section`). Replaced "<- Plans", a
+    labeled "Plan name" box and a Save Plan button under the exercises.
+    Set fields are 32px tall with "-" placeholders and "lb / % Max" chips.
+    A missing name or no exercises shows a toast instead of an alert.
+    Previewed against a "<- Plans | Save" row with the title under it,
+    and that plus one-line set rows.
   - **During the workout**: each exercise row shows its plan summary and
     one dot per planned set (small = warmup, filled = logged; sets done =
     that exercise's logs on the workout date, same count as Set N). The

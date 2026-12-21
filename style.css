@@ -3723,3 +3723,83 @@ main {
     width: 20px;
     height: 20px;
 }
+
+/* Plan editor header: back arrow, the plan name typed straight into a big
+   title line (no box, just an underline; grey "Plan name" placeholder),
+   and Save - all one row. Replaced "<- Plans", a labeled name box and a
+   Save Plan button under the exercises. */
+.plan-editor-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.plan-editor-back {
+    margin: 0;
+    padding: 6px 4px 6px 0;
+    font-size: 20px;
+    line-height: 1;
+}
+
+.plan-name-title {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    border-bottom: 1.5px solid var(--accent-light);
+    border-radius: 0;
+    background: transparent;
+    padding: 2px 0 4px;
+    color: var(--text);
+    font: inherit;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.plan-name-title::placeholder {
+    color: #a7b1bb;
+}
+
+.plan-name-title:focus {
+    outline: none;
+    border-bottom-color: var(--accent);
+}
+
+.plan-editor-save.primary-btn {
+    flex-shrink: 0;
+    padding: 7px 16px;
+    font-size: 15px;
+    border-radius: 8px;
+}
+
+/* Small muted section labels instead of h3 headings. */
+.plan-editor-section {
+    margin: 16px 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+#plan-editor .plan-editor-list {
+    border-top: 1px solid var(--border);
+}
+
+/* Tighter set table: 32px fields, narrower label and remove columns. */
+#plan-editor .plan-set-grid {
+    grid-template-columns: 28px 1fr 1fr 24px;
+    gap: 6px 8px;
+}
+
+#plan-editor .plan-set-grid.pct {
+    grid-template-columns: 28px 1fr 1fr 52px 24px;
+}
+
+/* 16px font keeps iOS Safari from zooming in on focus. */
+#plan-editor .plan-set-input {
+    height: 32px;
+}
+
+#plan-editor .plan-set-label {
+    height: 32px;
+}
