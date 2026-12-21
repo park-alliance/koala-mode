@@ -92,9 +92,10 @@ function initImportTool() {
             const sheets = await readSpreadsheetFile(file);
             if (!sheets.length) throw new Error('That file has no rows to import.');
             importState = { fileName: file.name, sheets, sheetIdx: 0, unit: 'lb', step: 'columns', choices: {} };
-            const firstWithData = sheets.findIndex(s => s.rows.length >= 2);
             importState.canAll = sameLayoutSheets().length > 1;
-            importLoadSheet(importState.canAll ? -1 : Math.max(firstWithData, 0));
+            const tables = sheets.map(sheetTable);
+            const biggest = tables.reduce((best, t, i) => (t.body.length > tables[best].body.length ? i : best), 0);
+            importLoadSheet(importState.canAll ? -1 : biggest);
             renderImportFlow();
         } catch (err) {
             console.error('Import failed to read:', err);
@@ -323,16 +324,33 @@ function sheetTable(sheet) {
     const h = findHeaderRow(rows);
     const width = rows.reduce((m, r) => Math.max(m, r.length), 0);
     const headers = Array.from({ length: width }, (_, i) => (rows[h] && rows[h][i]) || `Column ${columnLetter(i)}`);
-    return { headers, body: rows.slice(h + 1), key: headers.join('|').toLowerCase() };
+    return { name: sheet.name, headers, body: rows.slice(h + 1), key: headers.join('|').toLowerCase() };
 }
 
-// Sheets laid out the same way (one per year or month is common) can be
-// imported together: idx -1 = "All sheets", every sheet with the same
-// header row as the first one that has data.
+// Sheets laid out the same way (one per year, month or muscle group is
+// common) can be imported together: idx -1 = "All sheets", the biggest group
+// of sheets with data that share one header row. An "Exercise List" or
+// "Notes" sheet laid out differently is left out.
 function sameLayoutSheets() {
-    const tables = importState.sheets.map(sheetTable);
-    const first = tables.find(t => t.body.length);
-    return first ? tables.filter(t => t.body.length && t.key === first.key) : [];
+    const groups = new Map();
+    importState.sheets.map(sheetTable).filter(t => t.body.length).forEach(t => {
+        if (!groups.has(t.key)) groups.set(t.key, []);
+        groups.get(t.key).push(t);
+    });
+    const rowCount = g => g.reduce((n, t) => n + t.body.length, 0);
+    return [...groups.values()].sort((a, b) => b.length - a.length || rowCount(b) - rowCount(a))[0] || [];
+}
+
+// In a file with several sheets, a sheet's name ("Legs", "Chest") is
+// usually its category, so new exercises go there instead of "Imported".
+// Generic names ("Sheet1", "2024 log") don't count.
+function sheetCategoryName(sheetName) {
+    const st = importState;
+    if (!st || st.sheets.length < 2 || !sheetName) return null;
+    const name = sheetName.trim();
+    if (/^sheet\s*\d*$/i.test(name) || /\d/.test(name) || name.length > 30) return null;
+    const existing = getCategories().find(c => c.toLowerCase() === name.toLowerCase());
+    return existing || tidyExerciseName(name);
 }
 
 function importLoadSheet(idx) {
@@ -342,10 +360,12 @@ function importLoadSheet(idx) {
         const tables = sameLayoutSheets();
         st.headers = tables[0].headers;
         st.body = tables.flatMap(t => t.body);
+        st.rowSheets = tables.flatMap(t => t.body.map(() => t.name));
     } else {
         const t = sheetTable(st.sheets[idx]);
         st.headers = t.headers;
         st.body = t.body;
+        st.rowSheets = t.body.map(() => t.name);
     }
     st.map = guessImportColumns(st.headers, st.body);
     st.unit = /kg/i.test(st.headers[st.map.weight] || '') ? 'kg' : 'lb';
@@ -467,34 +487,56 @@ function importRecords() {
     const records = [];
     let skipped = 0;
     let lastDate = null, lastExercise = null;
-    st.body.forEach(row => {
+    let lastSheet = null;
+    let badDates = 0, badDateExample = null;
+    // Rows that look like a set but couldn't be imported, shown on Review
+    // and after importing so they can be fixed or added by hand.
+    const problems = [];
+    const looksLikeSet = row => ['exercise', 'weight', 'reps', 'sets'].some(k => get(row, k) !== '');
+    const problem = (row, sheet, reason) => {
+        if (!looksLikeSet(row)) return;
+        const wr = [get(row, 'weight'), get(row, 'reps')].filter(Boolean).join(' x ');
+        problems.push({ sheet, reason, text: [get(row, 'date'), get(row, 'exercise'), wr].filter(Boolean).join(' - ') });
+    };
+    st.body.forEach((row, rowIdx) => {
+        const sheet = st.rowSheets ? st.rowSheets[rowIdx] : null;
+        // Don't carry a date or exercise over from the previous sheet.
+        if (sheet !== lastSheet) { lastDate = null; lastExercise = null; lastSheet = sheet; }
         const rawDate = get(row, 'date');
         const parsedDate = rawDate ? importParseDate(rawDate, dayFirst) : null;
-        if (rawDate && !parsedDate) { skipped++; return; } // a repeated header or a note row
+        // A repeated header or note row, or a typo like "02/72/26".
+        if (rawDate && !parsedDate) {
+            if (/\d/.test(rawDate)) {
+                badDates++;
+                if (!badDateExample) badDateExample = rawDate;
+                problem(row, sheet, `date "${rawDate}" can't be read`);
+            } else skipped++;
+            return;
+        }
         const date = parsedDate || lastDate;
         const exercise = get(row, 'exercise') || lastExercise;
         if (parsedDate) lastDate = parsedDate;
         if (get(row, 'exercise')) lastExercise = get(row, 'exercise');
-        if (!date || !exercise) { skipped++; return; }
+        if (!date || !exercise) { skipped++; problem(row, sheet, !date ? 'no date' : 'no exercise'); return; }
         const setRaw = get(row, 'setNum');
         // Strong puts "Rest Timer" rows between sets.
         if (setRaw && !/^(\d+|w\w*|d|f)$/i.test(setRaw)) { skipped++; return; }
         const sets = expandImportRow(get(row, 'weight'), get(row, 'reps'), get(row, 'sets'))
             .filter(s => s.reps > 0 || s.weight);
-        if (!sets.length) { skipped++; return; }
+        if (!sets.length) { skipped++; problem(row, sheet, get(row, 'reps') ? 'reps can\'t be read' : 'no reps'); return; }
         const warmup = /^w/i.test(setRaw);
         const setNum = /^\d+$/.test(setRaw) ? parseInt(setRaw, 10) + (/set_index/i.test(st.headers[map.setNum] || '') ? 1 : 0) : null;
         sets.forEach((s, i) => {
             let weight = s.weight;
             if (weight !== null && st.unit === 'kg') weight = Math.round(weight * IMPORT_KG_TO_LB * 10) / 10;
             records.push({
-                date, exercise, weight: weight || null, reps: s.reps,
+                date, exercise, sheet, weight: weight || null, reps: s.reps,
                 setNum: setNum !== null && sets.length === 1 ? setNum : null,
                 warmup, comment: i === 0 ? (get(row, 'notes') || null) : null,
             });
         });
     });
-    return { records, skipped };
+    return { records, skipped, badDates, badDateExample, problems };
 }
 
 // ---- exercise matching ----
@@ -520,6 +562,14 @@ function importPresetByNorm() {
     return importPresetIndex;
 }
 
+// Strong-style equipment suffixes, "Bench Press (Barbell)" or "Triceps
+// Pushdown (Cable - Straight Bar)", are dropped for matching. Anything else
+// in parentheses is kept, so "Dumbbell Press (Incline)" and "Dumbbell Press
+// (Flat)" stay two exercises.
+function withoutEquipment(name) {
+    return String(name).replace(/\s*\((barbell|dumbbell|machine|cable|smith machine|bodyweight|body weight|kettlebell|band|ez bar|assisted|weighted|plate loaded)\b[^)]*\)\s*$/i, '');
+}
+
 // Best guess for one name from the file: 'ex:<id>' (an exercise the user
 // already has), 'lib:<preset name>' (created on import) or 'new'.
 function guessImportExercise(name) {
@@ -532,8 +582,8 @@ function guessImportExercise(name) {
     const aliasKeys = Object.fromEntries(Object.entries(IMPORT_ALIASES).map(([k, v]) => [importNorm(k), v]));
     const preset = presets.get(key) || aliasKeys[key]
         || presets.get(key.replace(/^barbell /, '')) || presets.get(key.replace(/ barbell$/, ''))
-        || presets.get(importNorm(String(name).replace(/\s*\(.*\)\s*$/, '')))
-        || aliasKeys[importNorm(String(name).replace(/\s*\(.*\)\s*$/, ''))];
+        || presets.get(importNorm(withoutEquipment(name)))
+        || aliasKeys[importNorm(withoutEquipment(name))];
     if (preset) {
         const ownPreset = byNorm(importNorm(preset));
         return ownPreset ? `ex:${ownPreset.id}` : `lib:${preset}`;
@@ -541,9 +591,12 @@ function guessImportExercise(name) {
     return 'new';
 }
 
-// Where a library or new exercise lands: the user's category whose preset
-// groups include it ("Bench Press" -> "Push"), else "Imported".
-function importCategoryFor(presetName) {
+// Where a library or new exercise lands: the category named by its sheet
+// (see sheetCategoryName()), else the user's category whose preset groups
+// include it ("Bench Press" -> "Push"), else "Imported".
+function importCategoryFor(presetName, fileName) {
+    const fromSheet = fileName && importState && importState.sheetOf ? sheetCategoryName(importState.sheetOf.get(fileName)) : null;
+    if (fromSheet) return fromSheet;
     if (!presetName) return IMPORT_CATEGORY;
     const groups = Object.keys(PRESET_EXERCISE_GROUPS).filter(g => PRESET_EXERCISE_GROUPS[g].includes(presetName));
     const cardioCat = getCardioCategory();
@@ -563,7 +616,8 @@ function importChoiceFor(name) {
 // reps - counted one-for-one, so importing the same file twice adds nothing
 // but a day with two identical sets keeps both.
 function planSpreadsheetImport() {
-    const { records, skipped } = importRecords();
+    const { records, skipped, badDates, badDateExample, problems } = importRecords();
+    noteSheetOf(records);
     const importId = `imp-${Date.now()}`;
     const exercises = getExercises().map(e => ({ ...e }));
     const categories = [...getCategories()];
@@ -580,7 +634,7 @@ function planSpreadsheetImport() {
         const exName = choice.startsWith('lib:') ? choice.slice(4) : tidyExerciseName(name);
         const key = importNorm(exName);
         if (created.has(key)) return created.get(key);
-        const cat = importCategoryFor(choice.startsWith('lib:') ? exName : null);
+        const cat = importCategoryFor(choice.startsWith('lib:') ? exName : null, name);
         if (!categories.includes(cat)) { categories.push(cat); newCategories.push(cat); }
         const base = `${slugify(cat)}__${slugify(exName)}`;
         const ids = new Set(exercises.map(e => e.id));
@@ -629,7 +683,7 @@ function planSpreadsheetImport() {
     const keptCats = newCategories.filter(c => keptNew.some(e => e.category === c));
     const finalCategories = categories.filter(c => !newCategories.includes(c) || keptCats.includes(c));
     return {
-        importId, added, duplicates, skipped, skippedByChoice, cardioRows,
+        importId, added, duplicates, skipped, skippedByChoice, cardioRows, badDates, badDateExample, problems,
         newExercises: keptNew, newCategories: keptCats,
         exercises: finalExercises, categories: finalCategories,
     };
@@ -641,6 +695,13 @@ function applySpreadsheetImport() {
     if (plan.newCategories.length) saveCategories(plan.categories);
     if (plan.newExercises.length) saveExercises(plan.exercises);
     saveLogs([...getLogs(), ...plan.added]);
+    if (plan.problems.length) {
+        // Stay in the flow (importState kept so the sheet names still show)
+        // and offer keep / undo.
+        renderEverything();
+        renderImportResult(plan);
+        return;
+    }
     importState = null;
     document.getElementById('import-flow').innerHTML = '';
     renderEverything();
@@ -673,10 +734,12 @@ function undoImport(importId) {
     saveLogs(logs);
     if (removedEx.size) {
         const exercises = getExercises().filter(e => !removedEx.has(e.id));
+        // Categories the removed exercises were in that are now empty
+        // ("Imported", or ones named after a sheet) go too.
+        const touched = new Set(getExercises().filter(e => removedEx.has(e.id)).map(e => e.category));
+        const emptied = [...touched].filter(c => !exercises.some(e => e.category === c) && c !== getCardioCategory());
         saveExercises(exercises);
-        if (getCategories().includes(IMPORT_CATEGORY) && !exercises.some(e => e.category === IMPORT_CATEGORY)) {
-            saveCategories(getCategories().filter(c => c !== IMPORT_CATEGORY));
-        }
+        if (emptied.length) saveCategories(getCategories().filter(c => !emptied.includes(c)));
     }
     renderEverything();
     renderImportTool();
@@ -774,10 +837,16 @@ function importExerciseSelectHtml() {
         + (own ? `<optgroup label="Your exercises">${own}</optgroup>` : '') + lib;
 }
 
-function importChoiceNote(choice) {
+// Which sheet each exercise name first appears on.
+function noteSheetOf(records) {
+    importState.sheetOf = new Map();
+    records.forEach(r => { if (!importState.sheetOf.has(r.exercise)) importState.sheetOf.set(r.exercise, r.sheet); });
+}
+
+function importChoiceNote(choice, name) {
     if (choice === 'skip') return 'not imported';
-    if (choice === 'new') return `new, in ${IMPORT_CATEGORY}`;
-    if (choice.startsWith('lib:')) return `new, in ${importCategoryFor(choice.slice(4))}`;
+    if (choice === 'new') return `new, in ${importCategoryFor(null, name)}`;
+    if (choice.startsWith('lib:')) return `new, in ${importCategoryFor(choice.slice(4), name)}`;
     const ex = getExercises().find(e => e.id === choice.slice(3));
     return ex ? `in ${ex.category}` : '';
 }
@@ -785,6 +854,7 @@ function importChoiceNote(choice) {
 function renderImportExercises(el) {
     const st = importState;
     const { records } = importRecords();
+    noteSheetOf(records);
     const counts = new Map();
     records.forEach(r => counts.set(r.exercise, (counts.get(r.exercise) || 0) + 1));
     const names = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
@@ -792,7 +862,7 @@ function renderImportExercises(el) {
     const matched = names.filter(n => st.choices[n].startsWith('ex:')).length;
     const selectHtml = importExerciseSelectHtml();
     const rows = names.map((n, i) => `<div class="import-ex-row">
-            <span class="import-ex-text"><span class="import-ex-name">${escapeHtml(n)}</span><span class="card-sub">${escapeHtml(plural(counts.get(n), 'set'))} - <span class="import-ex-note">${escapeHtml(importChoiceNote(st.choices[n]))}</span></span></span>
+            <span class="import-ex-text"><span class="import-ex-name">${escapeHtml(n)}</span><span class="card-sub">${escapeHtml(plural(counts.get(n), 'set'))} - <span class="import-ex-note">${escapeHtml(importChoiceNote(st.choices[n], n))}</span></span></span>
             <select class="import-ex-select" data-idx="${i}">${selectHtml}</select>
         </div>`).join('');
     el.innerHTML = `${importNavRow('Columns', 'Exercises')}
@@ -804,11 +874,41 @@ function renderImportExercises(el) {
         sel.value = st.choices[name];
         sel.addEventListener('change', () => {
             st.choices[name] = sel.value;
-            sel.closest('.import-ex-row').querySelector('.import-ex-note').textContent = importChoiceNote(sel.value);
+            sel.closest('.import-ex-row').querySelector('.import-ex-note').textContent = importChoiceNote(sel.value, name);
         });
     });
     document.getElementById('import-back').addEventListener('click', () => { st.step = 'columns'; renderImportFlow(); });
     document.getElementById('import-next').addEventListener('click', () => { st.step = 'review'; renderImportFlow(); });
+}
+
+// The rows that won't import, each with its sheet and why, so they can be
+// fixed in the sheet or logged by hand.
+function importProblemsHtml(problems, verb) {
+    if (!problems.length) return '';
+    const shown = problems.slice(0, 12).map(p => `<li><span class="import-problem-row">${escapeHtml(p.text)}</span><span class="card-sub">${p.sheet && importState && importState.sheets.length > 1 ? `${escapeHtml(p.sheet)} - ` : ''}${escapeHtml(p.reason)}</span></li>`).join('');
+    const more = problems.length > 12 ? `<li class="card-sub">+ ${problems.length - 12} more</li>` : '';
+    return `<p class="plan-editor-section">${escapeHtml(plural(problems.length, 'row'))} ${verb}</p><ul class="import-problems">${shown}${more}</ul>`;
+}
+
+// After an import that left rows out: keep what came in (and add the rest
+// by hand), or undo the whole import and try again with a fixed sheet.
+function renderImportResult(plan) {
+    const el = document.getElementById('import-flow');
+    el.innerHTML = `<div class="step-nav-row"><h2>Import done</h2></div>
+        <p class="import-big">${escapeHtml(plural(plan.added.length, 'set'))} imported</p>
+        ${importProblemsHtml(plan.problems, 'didn\'t come in')}
+        <p class="card-sub import-result-hint">Keep what came in and log the rest by hand, or undo this import, fix the sheet and upload it again.</p>
+        <div class="import-actions">
+            <button type="button" class="link-btn" id="import-undo-retry">Undo and try again</button>
+            <button type="button" class="primary-btn" id="import-keep">Keep</button>
+        </div>`;
+    document.getElementById('import-keep').addEventListener('click', closeImportFlow);
+    document.getElementById('import-undo-retry').addEventListener('click', () => {
+        undoImport(plan.importId);
+        closeImportFlow();
+        document.getElementById('data-import-file').click();
+    });
+    el.scrollIntoView({ block: 'start' });
 }
 
 function renderImportReview(el) {
@@ -823,16 +923,18 @@ function renderImportReview(el) {
         const shown = plan.newExercises.slice(0, 8).map(e => escapeHtml(e.name)).join(', ');
         lines.push(`${escapeHtml(plural(plan.newExercises.length, 'new exercise'))}: ${shown}${plan.newExercises.length > 8 ? ', ...' : ''}`);
     }
-    if (plan.newCategories.length) lines.push(`New category: ${plan.newCategories.map(escapeHtml).join(', ')}`);
+    if (plan.newCategories.length) lines.push(`New ${plan.newCategories.length === 1 ? 'category' : 'categories'}: ${plan.newCategories.map(escapeHtml).join(', ')}`);
     if (plan.duplicates) lines.push(`${escapeHtml(plural(plan.duplicates, 'set'))} already logged, skipped`);
     if (plan.skippedByChoice) lines.push(`${escapeHtml(plural(plan.skippedByChoice, 'set'))} from skipped exercises`);
     if (plan.cardioRows) lines.push(`${escapeHtml(plural(plan.cardioRows, 'cardio row'))} skipped (cardio import isn't supported yet)`);
-    if (plan.skipped) lines.push(`${escapeHtml(plural(plan.skipped, 'row'))} skipped (no date, exercise or reps)`);
+    const otherSkipped = plan.skipped + plan.badDates - plan.problems.length;
+    if (otherSkipped > 0) lines.push(`${escapeHtml(plural(otherSkipped, 'blank or header row'))} skipped`);
     el.innerHTML = `${importNavRow('Exercises', 'Review')}
         ${plan.added.length
             ? `<p class="import-big">${escapeHtml(plural(plan.added.length, 'set'))}</p><p class="card-sub import-range">${escapeHtml(range)} - ${escapeHtml(plural(days, 'workout day'))}</p>`
             : '<p class="import-big">Nothing new to add</p>'}
         ${lines.length ? `<ul class="import-summary">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}
+        ${importProblemsHtml(plan.problems, 'won\'t come in')}
         <div class="import-actions">
             <button type="button" class="link-btn" id="import-cancel">Cancel</button>
             ${plan.added.length ? `<button type="button" class="primary-btn" id="import-go">Import ${escapeHtml(plural(plan.added.length, 'set'))}</button>` : ''}

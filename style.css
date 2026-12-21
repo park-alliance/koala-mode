@@ -3744,6 +3744,31 @@ label.data-row {
     line-height: 1.6;
 }
 
+/* Rows a spreadsheet import left out (Review and the "Import done" page). */
+.import-problems {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+}
+
+.import-problems li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 2px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+}
+
+.import-problems .card-sub {
+    font-size: 12px;
+}
+
+.import-result-hint {
+    margin: 14px 0 0;
+}
+
 /* Space between a planned workout's Add / Swap picker and the set-log
    form under it. */
 #session-picker-panel {
