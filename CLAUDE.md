@@ -21,6 +21,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
+- `icon-toolbox.png` - the Tools tab icon: the owner's own toolbox sketch (red fill, black outline, trimmed of spill), the only nav icon that's a PNG
 - `scripts/generate_icon.py` - one-off local helper script
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
@@ -226,7 +227,7 @@ filters and options.
   (`computeExercisePRIds()`) and the trend plot
   (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
   fine for a failed set).
-- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = a plain zigzag trend line, no arrowhead, not bars)
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
   plus ONE "Weights" chip row (`#log-history-common-chips`, sorted light
   to heavy) merging two sources: the weight typed in the log form's
   weight field and the nearest logged weight below and above it
@@ -548,8 +549,19 @@ filters and options.
   tinted bar. `.primary-btn` is solid accent so each screen's main
   action (Log Set, Log, Log Nutrition, Start) is the one strong thing;
   plan rows have one Start button with Edit/Copy as quiet text.
-- Icons are inline monochrome SVGs (`stroke="currentColor"`, no fill), not
-  emoji, kept flat/silhouette style throughout. Shared row-action icons
+- Icons are inline SVGs, not emoji. Most are monochrome line icons
+  (`stroke="currentColor"`, no fill). The owner sketched replacements
+  (Dec 2026) and these follow the sketches in a hand-drawn style: the
+  Workout (red dumbbell), Weight & Nutrition (red flame, navy shadow),
+  Tools (the sketch itself, `icon-toolbox.png`) and Calendar (red with
+  white day squares) tab icons are full-color - black outline, red fill -
+  and stay in color on inactive tabs (the bold label marks the active
+  one). The plot toggle (arrowhead zigzag), `ICON_PENCIL` (a real pencil
+  with a squiggle) and `ICON_GEAR` (blocky hand-drawn teeth; also
+  `SESSION_GEAR_ICON` and the Review gear) are the sketches in
+  `currentColor`. A full catalog with the old stock icons and the mockups
+  is in the project files under previews/icons. A koala-with-garland
+  Christmas header was mocked from a sketch too and not picked. Shared row-action icons
   (`ICON_PENCIL` = rename, `ICON_X` = delete, `ICON_TROPHY` = personal
   record) are defined once near `escapeHtml()` in `app.js` and reused
   everywhere; delete buttons use `.icon-btn.danger-btn` (transparent, soft

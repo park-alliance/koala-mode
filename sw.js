@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v60';
+const CACHE_NAME = 'koala-mode-v61';
 const CORE_FILES = [
     './',
     './index.html',
@@ -9,6 +9,7 @@ const CORE_FILES = [
     './manifest.json',
     './icon-192.png',
     './icon-512.png',
+    './icon-toolbox.png',
 ];
 
 self.addEventListener('install', event => {
