@@ -31,7 +31,8 @@ Review tab hidden.
 - Joseph's own hand-drawn icons for the tab bar, graph toggle, pencil and gear (PR 18)
 - Chips: grey round pills, solid navy when selected (style "4A")
 - Weight chart: tapping a day labels the dot with its weight, no panel
-  (that panel was the only delete for a weigh-in)
+  plus a small x beside it to delete that weigh-in (with Undo)
+- "+ New Plan" now leads the Plan Workout chip row so it doesn't wrap alone
 
 ## Design direction
 - Consistent flow across tabs; plain list rows over big tiles or cards
@@ -49,12 +50,10 @@ Review tab hidden.
 ## To-do / ideas
 - Import (Koala Mode backups, Strong/Hevy CSVs): on hold, earlier code is in
   PR 15's first commit
-- "+ New Plan" chip wraps onto its own line on phones
 - From the competitor comparison: "last time" line plus next-weight
   suggestion on the set log; optional RIR/RPE effort chips
 - Possibly take down the Christmas theme after the holidays
 - Time range chips for plots (e.g. 1M / 3M / 1Y / All), raised Dec 21
-- A way to delete a wrong weigh-in, if needed (the chart tap panel is gone)
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same

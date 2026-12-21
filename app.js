@@ -54,12 +54,12 @@ function syncWrite(key, value) {
 // Takes HTML (not text) so callers can include an inline icon (e.g. the PR
 // toast's trophy) - callers passing dynamic values must escapeHtml() them.
 let toastTimeout = null;
-function showToast(html) {
+function showToast(html, ms = 4000) {
     const toast = document.getElementById('toast');
     toast.innerHTML = html;
     toast.classList.remove('hidden');
     clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(() => toast.classList.add('hidden'), 4000);
+    toastTimeout = setTimeout(() => toast.classList.add('hidden'), ms);
 }
 
 async function ensureSeeded() {
@@ -348,10 +348,43 @@ function wireTrendChart(containerEl, opts = {}) {
             svg.appendChild(t);
         });
     };
+    // opts.onDelete(date) - if given, a small x sits next to the tapped
+    // dot's label and deletes that day's entry (the weight chart, whose
+    // tap has no panel to hold a delete button).
+    let delBtn = null;
+    if (opts.onDelete) {
+        delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'trend-point-delete hidden';
+        delBtn.setAttribute('aria-label', 'Delete this entry');
+        delBtn.innerHTML = ICON_X;
+        delBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            const date = openDate;
+            hide();
+            if (date) opts.onDelete(date);
+        });
+        containerEl.querySelector('.trend-chart-wrap').appendChild(delBtn);
+    }
+    const placeDelete = pt => {
+        if (!delBtn) return;
+        // Right of the weight label (left of it near the right edge),
+        // vertically centered on it.
+        const label = svg.querySelector('.tap-rep-label');
+        const box = label ? label.getBBox() : { x: +pt.getAttribute('cx') - 4, y: +pt.getAttribute('cy') - 4, width: 8, height: 8 };
+        const scale = svg.getBoundingClientRect().width / vb.width;
+        const half = 13; // half the 26px button
+        let left = (box.x + box.width) * scale + 2;
+        if (left + 2 * half > svg.getBoundingClientRect().width) left = box.x * scale - 2 - 2 * half;
+        delBtn.style.left = `${left}px`;
+        delBtn.style.top = `${(box.y + box.height / 2) * scale - half}px`;
+        delBtn.classList.remove('hidden');
+    };
     const hide = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
         clearRepLabels();
+        if (delBtn) delBtn.classList.add('hidden');
         openDate = null;
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
@@ -366,6 +399,7 @@ function wireTrendChart(containerEl, opts = {}) {
             guide.classList.add('visible');
             if (!opts.noPanel) tooltip.classList.add('visible');
             showRepLabels(pt.dataset.date);
+            placeDelete(pt);
         });
     });
     svg.addEventListener('click', hide);
@@ -3528,8 +3562,28 @@ function renderBodyweightChart() {
         return;
     }
     chartEl.innerHTML = buildTrendChartHTML(points);
-    // Tapping a day just labels its dot with the weight - no detail panel.
-    wireTrendChart(chartEl, { noPanel: true });
+    // Tapping a day just labels its dot with the weight - no detail panel -
+    // plus a small x beside the label to delete that weigh-in, with Undo.
+    wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate });
+}
+
+// Deletes the weigh-in the chart shows for a date (the heaviest, if there
+// are several - same pick as computeBodyweightTrendPoints) and offers Undo
+// in the toast, so a mis-tap doesn't lose it.
+function deleteBodyweightOnDate(date) {
+    const before = getBodyweight();
+    let entry = null;
+    before.forEach(e => { if (e.date === date && (!entry || e.weight > entry.weight)) entry = e; });
+    if (!entry) return;
+    saveBodyweight(before.filter(e => e !== entry));
+    renderBodyweightChart();
+    showToast(`Deleted ${entry.weight} lb <button type="button" class="toast-undo-btn">Undo</button>`, 6000);
+    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+        const current = getBodyweight();
+        if (!current.some(e => e.id === entry.id)) saveBodyweight([...current, entry]);
+        document.getElementById('toast').classList.add('hidden');
+        if (isBodyHistoryVisible()) renderBodyweightChart();
+    });
 }
 
 function computeNutritionCalorieTrendPoints() {
