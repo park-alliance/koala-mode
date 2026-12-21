@@ -61,6 +61,12 @@ Review tab hidden.
   previews/last-time)
 - Retire the Christmas theme after the holidays (no date set); a spring
   theme comes next (keep navy, grey round pills and the hand-drawn icons)
+- App Store launch (Dec 21 plan, "Koala Mode App Store launch plan" doc,
+  https://claude.ai/artifact/22Cd1BiGdfQB2q1WJwMBQD): wrap with Capacitor 8
+  (files bundled, not the Pages URL), custom HealthKit plugin (bodyweight
+  read/write, workout + nutrition write), add Delete account and Sign in
+  with Apple, privacy.html + support.html, TestFlight, then submit. Needs
+  Joseph's Mac/Xcode 26 and Apple accounts. Not started
 
 ## Working notes
 - Merge PRs one at a time and retest; several PRs often touch the same
