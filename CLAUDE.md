@@ -386,7 +386,13 @@ filters and options.
   suffixes like "(Barbell)" are dropped for matching, so "Dumbbell Press
   (Incline)" and "(Flat)" stay two exercises), **Review** (set count, date
   range, new exercises, duplicates skipped, and rows with an unreadable
-  date such as "02/72/26", quoted so they can be fixed). Shorthand handled:
+  date such as "02/72/26", quoted so they can be fixed). Rows that look
+  like a set but won't import (bad date, no date / exercise / reps) are
+  listed one by one with their sheet and reason (`importProblemsHtml()`), on
+  Review and again on an "Import done" page after importing
+  (`renderImportResult()`, only when some rows were left out): Keep (log
+  the rest by hand) or "Undo and try again" (undoes the import and reopens
+  the file picker). Clean imports just get a toast with Undo. Shorthand handled:
   "3x5 @ 225", "225x5", "3x5" or "5, 5, 4" in Reps, "BW", Strong "W" sets
   (Warmup) and rest-timer rows, and a date / exercise only on a block's
   first row (carried down). Duplicates = same date, exercise, weight and
