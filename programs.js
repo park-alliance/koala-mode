@@ -59,6 +59,8 @@ const PROGRAM_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function progDate(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
 function progIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function progAddDays(iso, n) { const d = progDate(iso); d.setDate(d.getDate() + n); return progIso(d); }
+// Whole days; rounded because a day is 23 or 25 hours when the clocks change.
+function progDaysBetween(from, to) { return Math.round((progDate(to) - progDate(from)) / 864e5); }
 function progDow(iso) { return (progDate(iso).getDay() + 6) % 7; } // Mon = 0
 function progShort(iso) { return progDate(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
 function progMonthDay(iso) { return progDate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
@@ -613,7 +615,7 @@ function programOverviewHtml(prog) {
                 + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${pct * 100}%"></div></div>${base ? `<div class="prog-muted prog-small">Baseline ${base}</div>` : ''}</div>`;
         });
         if (prog.perWeek) {
-            const elapsed = Math.max(1, Math.min(weeks.length, Math.ceil((progDate(today) - progDate(prog.startDate)) / 864e5 / 7)));
+            const elapsed = Math.max(1, Math.min(weeks.length, Math.ceil(progDaysBetween(prog.startDate, today) / 7)));
             const avg = prog.startDate > today ? 0 : done / elapsed;
             html += `<div class="prog-goal"><div class="prog-goal-top"><span>Workouts a week</span><span><b>${avg.toFixed(1)}</b><span class="prog-muted"> / ${prog.perWeek} avg</span></span></div>`
                 + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${Math.min(1, avg / prog.perWeek) * 100}%"></div></div></div>`;
@@ -668,7 +670,7 @@ function programStats(prog) {
         const to = prog.finishedAt || todayStr(), byWeek = {};
         getLogs().forEach(l => {
             if (l.exerciseId !== id || l.date < prog.startDate || l.date > to || !countsTowardStats(l) || l.weight == null || !(l.reps > 0) || l.reps > 10) return;
-            const wk = Math.floor((progDate(l.date) - progDate(prog.startDate)) / 864e5 / 7);
+            const wk = Math.floor(progDaysBetween(prog.startDate, l.date) / 7);
             byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(estimateOneRepMax(l.weight, l.reps)));
         });
         const pts = Object.keys(byWeek).map(Number).sort((x, y) => x - y).map(wk => ({ wk, value: byWeek[wk] }));

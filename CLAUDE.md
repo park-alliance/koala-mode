@@ -52,7 +52,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
 - `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
-- `sw.js` - service worker (network-first caching for PWA/offline)
+- `sw.js` - service worker (network-first, saved copy when offline or after 5s; also caches the Firebase scripts, so keep their version in step with `index.html`)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
 - `link-preview.png` - the picture shown when the app's link is texted or posted (1200x630, `og:` tags in `index.html`)
@@ -65,9 +65,9 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 
 ## Data safety (full detail in `notes/data.md`)
 
-`syncWrite(key, value)` overwrites the whole Firestore doc, it does not
-merge. Always write the entire array/object for that key, or the rest of that
-user's data is silently lost.
+Always pass `syncWrite(key, value)` the entire array/object for that key.
+Anything left out is deleted from that user's data (some keys overwrite the
+whole doc, the lists in `MERGED_LISTS` send what changed).
 
 **Rules of thumb to avoid corrupting real user data:**
 1. Adding fields to objects inside stored arrays: fine, but read code must

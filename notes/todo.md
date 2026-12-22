@@ -38,3 +38,22 @@ App Store and native iOS plans are in `app-store.md`.
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's
   history; screens in project files, previews/refine/built-progress.png
+- **Workout history size limit (needs Joseph's OK, it changes stored data):**
+  all sets are in one Firestore doc, which fills up at about 8,000 sets, roughly
+  2 years at 80 sets a week. To see how close an account is: Tools > Data >
+  Export and count the Set and Cardio rows. Recommended plan:
+  1. One doc per year, `logs-2026` and so on, next to `logs`. The app reads them
+     all into the same `getLogs()` list, so no screen changes.
+  2. `saveLogs()` sorts each change into its year. `MERGED_LISTS` already works
+     out what was added and removed, so this is mostly in `syncWrite()`.
+  3. Move old sets once per account, online only: write the year docs, read them
+     back, compare the count, and only then empty `logs`. Keep a copy in
+     `logs-backup` until it has run fine for a month.
+  4. Phones still on the old version would show an empty history, so ship the
+     reading part first and the move a week or two later.
+  5. Try it on a second account with made-up data before the owner's.
+- Import of the app's own export drops RPE, Failed and warmup tags, so a failed
+  set can come back as a PR. Needs columns for those in the import
+- Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
+  Year when not selected, red Remove / Delete account text, green chart change
+  (found Dec 22 with a scan; colors left alone)
