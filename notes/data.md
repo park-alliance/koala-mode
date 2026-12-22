@@ -11,6 +11,9 @@ Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
 `nutritionGoals`, `profile`, `programs`, `recipes`.
 
+A new key also has to go in the list in `firestore.rules`, and be published in
+the Firebase console, before the app saves to it: other names are refused.
+
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
 on the Weight & Nutrition tab). `profile` = `{ sex, heightIn }`, captured

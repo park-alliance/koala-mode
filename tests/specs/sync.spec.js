@@ -173,6 +173,21 @@ test('only the owner can read or change their data', async ({ open }) => {
     expect(await attempt(owner.uid)(await open(owner))).toEqual(['allowed', 'allowed', 'allowed']);
 });
 
+test('an account can only save the records the app uses', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const { allowed, others } = await page.evaluate(async () => {
+        const mine = db.collection('users').doc(currentUser.uid);
+        const save = ref => ref.set({ value: 1 }).then(() => 'allowed', err => err.code);
+        return {
+            // Real values: the app is watching these records.
+            allowed: await Promise.all(DATA_KEYS.map(key => userDoc(key).set({ value: cloudData[key] }).then(() => 'allowed', err => `${key}: ${err.code}`))),
+            others: [await save(mine), await save(mine.collection('appData').doc('junk')), await save(mine.collection('junk').doc('logs'))],
+        };
+    });
+    expect(new Set(allowed)).toEqual(new Set(['allowed']));
+    expect(others).toEqual(['permission-denied', 'permission-denied', 'permission-denied']);
+});
+
 test('a save the server turns down is shown, not hidden', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);

@@ -11,6 +11,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | Read | Before working on |
 |---|---|
 | `notes/design.md` | Anything visual: colors, chips, icons, wording |
+| `notes/ui-guide.md` | Adding or changing a screen: a 10-point check for ease of use and not looking vibe coded |
 | `notes/data.md` | Stored data, Firestore keys, save/load code |
 | `notes/references.md` | Designing or researching something new: saved examples on science, apps, app design, art |
 | `notes/todo.md` | Picking what to do next; tabled ideas |

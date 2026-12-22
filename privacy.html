@@ -36,14 +36,15 @@ a { color: var(--accent); }
 <li><strong>Your sign-in:</strong> your email address and an account ID. If you sign in with Google or Apple, Koala Mode gets your email (or Apple's private relay address) and an ID from them, never your password.</li>
 <li><strong>What you log:</strong> exercises and categories, sets (weight, reps, effort, notes), cardio, saved workouts and programs, bodyweight, nutrition entries, recipes and goals.</li>
 <li><strong>Optional profile:</strong> sex and height, if you enter them in setup. They're only used to suggest a starting calorie goal.</li>
+<li><strong>Sign-in records:</strong> Firebase notes the IP address and browser type used to sign in, to stop abuse. It keeps IP addresses for a few weeks.</li>
 </ul>
 <p>A few settings stay on your device only and are never uploaded: the rest timer, the plate loader and which hints you've dismissed.</p>
 
 <h2>Where it's kept</h2>
-<p>Your data is stored in Google Firebase (Firebase Authentication and Cloud Firestore), tied to your account. Security rules let only your signed-in account read or write it. Spreadsheet files you import are read on your device; only the sets you choose to import are saved.</p>
+<p>Your data is stored in Google Firebase (Firebase Authentication and Cloud Firestore), tied to your account. Security rules stop other users from reading or changing it. A copy is also kept in your browser so the app works offline, and it stays there after you sign out. Spreadsheet files you import are read on your device; only the sets you choose to import are saved.</p>
 
 <h2>Who can see it</h2>
-<p>Only you. Koala Mode has no ads, no analytics and no tracking, and doesn't sell, rent or share your data with anyone. Google runs the servers it's stored on, under <a href="https://firebase.google.com/support/privacy" rel="noopener">Firebase's privacy and security terms</a>.</p>
+<p>You, and the person who runs Koala Mode, who can open the database to fix a problem or answer a request from you. Other users can't see it. Koala Mode has no ads, no analytics and no tracking, and doesn't sell, rent or share your data with anyone. Google runs the servers it's stored on, under <a href="https://firebase.google.com/support/privacy" rel="noopener">Firebase's privacy and security terms</a>.</p>
 
 <h2>Apple Health</h2>
 <p>The iPhone app (coming later) can connect to Apple Health if you turn it on. It would read your bodyweight so weigh-ins from a scale show in your charts, and save your workouts, weigh-ins and nutrition to Health. Health data is used only to show you your own data. It is never used for advertising, never sold and never shared. Readings from Health are not uploaded to Koala Mode's servers unless they become one of your own logged weigh-ins. You can turn this off at any time in the Health app.</p>
@@ -51,7 +52,7 @@ a { color: var(--accent); }
 <h2>Exporting and deleting</h2>
 <ul>
 <li><strong>Export:</strong> Tools &gt; Data &gt; Export all data saves everything as a CSV file.</li>
-<li><strong>Delete:</strong> Tools &gt; Data &gt; Delete account removes your account and all of its data right away. It can't be undone.</li>
+<li><strong>Delete:</strong> Tools &gt; Data &gt; Delete account removes your account and its data from the app right away. It can't be undone. Google can take up to 180 days to clear deleted sign-in details from its backups.</li>
 </ul>
 
 <h2>Children</h2>
