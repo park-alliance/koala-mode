@@ -2160,7 +2160,7 @@ function triggerPRBurst() {
     burst.classList.add('active');
 }
 
-// "% of 1RM" chips under the set-log weight field: 100/90/80/70/60% of the
+// "% of 1RM" chips under the set-log weight field: 60/70/80/90/100% of the
 // exercise's recent best estimated 1RM (same source as the Tools 1RM tab,
 // recentBestOneRmSet()), rounded to 5 lb. Tap one to fill the weight field.
 // Hidden for exercises with no weighted sets.
@@ -2170,11 +2170,12 @@ function renderLogPercentRow(exerciseId) {
     const oneRm = best ? estimateOneRepMax(best.weight, best.reps) : null;
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
-    // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
+    // Same percents as the Tools 1RM table (ONERM_PERCENTS), lightest first
+    // so they run the same way as the RPE row (1 to 5).
     // Row label on the left ("% of Max", lined up with "Attributes" below),
-    // then "1 - 300lb", ".9 - 270lb" ... pills.
+    // then ".6 - 180lb", ".7 - 210lb" ... pills.
     row.innerHTML = `<span class="log-row-label">% of Max</span><div class="log-percent-items">` +
-        ONERM_PERCENTS.map(p => {
+        PERCENT_CHIPS.map(p => {
             const w = Math.round(oneRm * p / 100 / 5) * 5;
             return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
@@ -4651,7 +4652,7 @@ function planEditorSetRowsHtml(exerciseId, t) {
     let chipRow = '';
     if (chips) {
         const picked = planEditorPickIdx != null ? t.sets[planEditorPickIdx] : null;
-        chipRow = `<div class="plan-pct-chips">` + ONERM_PERCENTS.map(p => {
+        chipRow = `<div class="plan-pct-chips">` + PERCENT_CHIPS.map(p => {
             const w = roundToPlate(oneRm * p / 100);
             const val = pct ? p : w;
             const sel = picked && picked.weight != null ? picked.weight === val : planEditorLastPct === p;
@@ -6951,6 +6952,8 @@ const ONERM_LIFTS = {
 };
 // Nothing below 60% - lighter than that is warm-up territory, not a working set.
 const ONERM_PERCENTS = [100, 90, 80, 70, 60];
+// The % of Max chips run light to heavy, left to right, like the RPE chips.
+const PERCENT_CHIPS = [...ONERM_PERCENTS].reverse();
 
 let oneRmLift = 'bench';
 // Last-chosen exercise per lift (null = manual entry), so switching lifts

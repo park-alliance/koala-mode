@@ -294,3 +294,17 @@ test('a half-typed name does not become a new exercise when the library has it',
     await expect.poll(async () => (await account.saved('exercises')).slice(4).map(e => [e.name, e.category]))
         .toEqual([['Hip Thrust', 'Legs'], ['Zercher Thing', 'Legs']]);
 });
+
+test('% of Max runs light to heavy, like RPE, and fills the weight it shows', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await openExercise(page, 'Push', 'Bench Press');
+    const chips = page.locator('#log-percent-row .log-percent-chip');
+    const values = name => chips.evaluateAll((els, key) => els.map(el => Number(el.dataset[key])), name);
+    expect(await values('pct')).toEqual([60, 70, 80, 90, 100]);
+    const weights = await values('weight');
+    expect(weights).toEqual([...weights].sort((a, b) => a - b));
+
+    await chips.first().click();
+    await expect(page.locator('#log-weight')).toHaveValue(String(weights[0]));
+    await expect(page.locator('#log-percent-row .selected')).toHaveAttribute('data-pct', '60');
+});
