@@ -637,10 +637,10 @@ const BODYWEIGHT_HISTORY_METRICS = {
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
 // Chart time range: one chip that cycles All -> 1Y -> 3M -> All. One state
-// per chart (exercise plot, bodyweight, nutrition, Progress lift page), in memory only.
+// per chart (exercise plot, bodyweight, nutrition), in memory only.
 const CHART_RANGES = ['all', '1y', '3m'];
 const CHART_RANGE_LABELS = { all: 'All', '1y': '1Y', '3m': '3M' };
-const chartRanges = { exercise: 'all', bodyweight: 'all', nutrition: 'all', lift: 'all' };
+const chartRanges = { exercise: 'all', bodyweight: 'all', nutrition: 'all' };
 let historyMetric = 'e1rm';
 let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
@@ -848,8 +848,8 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick, opts = {})
     }
 }
 
-// ============ PROGRESS > CALENDAR ============
-// (Progress > Lifts is in progress.js.) Three views, switched in the month row:
+// ============ CALENDAR TAB ============
+// Three views, switched by underline sub-tabs like the other tabs:
 // - Month: a Sunday-first grid; every day with anything logged is filled
 //   one navy color - just "worked out or not". (Shading by set count was
 //   tried first and dropped: set counts aren't comparable across workout
@@ -1159,19 +1159,13 @@ function initCalendarTab() {
         const btn = e.target.closest('.cal-ex-name[data-id]');
         if (!btn) return;
         const exercise = getExercises().find(x => String(x.id) === btn.dataset.id);
-        if (exercise) openExerciseSetLog(exercise.id);
+        if (!exercise) return;
+        switchTab('log');
+        showWorkoutPane('log');
+        selectLogCategory(exercise.category);
+        selectLogExercise(exercise.id);
+        document.querySelector('main').scrollTop = 0;
     });
-}
-
-// Jump to an exercise's set log from another tab.
-function openExerciseSetLog(exerciseId) {
-    const exercise = getExercises().find(x => x.id === exerciseId);
-    if (!exercise) return;
-    switchTab('log');
-    showWorkoutPane('log');
-    selectLogCategory(exercise.category);
-    selectLogExercise(exercise.id);
-    document.querySelector('main').scrollTop = 0;
 }
 
 // ============ TABS ============
@@ -1188,7 +1182,7 @@ function switchTab(tab) {
     moveCornerTimer(tab);
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
     if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
-    if (tab === 'progress') renderProgress();
+    if (tab === 'calendar') renderCalendar(); // picks up a new day after midnight
 }
 
 // ============ LOG TAB ============
@@ -1765,7 +1759,7 @@ function renderLogHistory(exerciseId) {
 
     renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions);
     renderHistorySetList(exerciseId, weightFilter);
-    renderHistoryChart(exerciseId, weightFilter);
+    renderHistoryChart(exerciseId, metrics, weightFilter);
 
     const isPlot = historyView === 'plot';
     document.getElementById('log-history-list').classList.toggle('hidden', isPlot);
@@ -2120,8 +2114,8 @@ function buildAllSetsChartHTML(days) {
         </div>${allSetsLegendHtml()}`;
 }
 
-function renderAllSetsChart(chartEl, exerciseId, range, weightFilter) {
-    const days = filterToChartRange(computeExerciseDaySets(exerciseId, weightFilter), range);
+function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
+    const days = filterToChartRange(computeExerciseDaySets(exerciseId, weightFilter), chartRanges.exercise);
     const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (days.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
@@ -2135,21 +2129,14 @@ function renderAllSetsChart(chartEl, exerciseId, range, weightFilter) {
     });
 }
 
-function renderHistoryChart(exerciseId, weightFilter = null) {
+function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
     const chartEl = document.getElementById('log-history-chart');
     if (historyView !== 'plot') { chartEl.innerHTML = ''; return; }
-    renderExerciseChart(chartEl, exerciseId, historyMetric, chartRanges.exercise, weightFilter);
-}
-
-// One exercise's chart for a metric and range: the set log's history plot
-// and a lift's page on the Progress tab, which has its own change line
-// (showChange false).
-function renderExerciseChart(chartEl, exerciseId, metric, range, weightFilter = null, showChange = true) {
-    if (metric === 'sets') {
-        renderAllSetsChart(chartEl, exerciseId, range, weightFilter);
+    if (historyMetric === 'sets') {
+        renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter);
         return;
     }
-    const points = filterToChartRange(computeExerciseTrendPoints(exerciseId, metric, weightFilter), range);
+    const points = filterToChartRange(computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter), chartRanges.exercise);
     const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (points.length === 0) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
@@ -2158,8 +2145,8 @@ function renderExerciseChart(chartEl, exerciseId, metric, range, weightFilter = 
     // Every line chart gets a 3-week trend line (about once-a-week lifts,
     // so a 7-day average would just retrace the dots); Heaviest keeps its
     // rep-band dot colors under it. All sets is a scatter, no trend.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: metric !== 'e1rm' });
-    chartEl.innerHTML = caption + (showChange ? chartChangeHtml(points, metric === 'reps' ? 'reps' : 'lb') : '') + chartHtml;
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: historyMetric !== 'e1rm' });
+    chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         // Summary = the point's own label minus its "Dec 9: " date prefix.
@@ -6337,16 +6324,11 @@ function oneRmCandidateExercises(lift) {
 function recentBestOneRmSet(exerciseId) {
     const sets = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps > 0);
     if (sets.length === 0) return null;
-    return bestOneRmSet(sets, sets.reduce((max, l) => (l.date > max ? l.date : max), ''));
-}
-
-// The best estimated-1RM set in the 30 days up to a date, from sets already
-// filtered to ones that count (Progress > Lifts asks this for each workout).
-function bestOneRmSet(sets, lastDate) {
+    const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
     const cutoff = new Date(lastDate);
     cutoff.setDate(cutoff.getDate() - 30);
     const cutoffStr = cutoff.toISOString().slice(0, 10);
-    const recent = sets.filter(l => l.date >= cutoffStr && l.date <= lastDate);
+    const recent = sets.filter(l => l.date >= cutoffStr);
     // Prefer sets of 10 reps or fewer, where the estimate is trustworthy -
     // a 20-rep set inflates it. Fall back to any set if that's all there is.
     const reliable = recent.filter(l => l.reps <= 10);
@@ -6390,10 +6372,22 @@ function renderOneRmTool(prefill) {
 
     renderOneRmResult();
 
-    // The lift's trend chart lives on the Progress tab.
-    const ex = selectedId && recentBestOneRmSet(selectedId) ? candidates.find(e => e.id === selectedId) : null;
-    document.getElementById('onerm-progress-row').innerHTML = ex
-        ? `<button type="button" class="log-list-row" data-lift-id="${escapeHtml(String(ex.id))}"><span>${escapeHtml(ex.name)} over time</span>${ICON_CHEVRON}</button>` : '';
+    const trendSection = document.getElementById('onerm-trend-section');
+    const points = selectedId ? computeExerciseTrendPoints(selectedId, 'e1rm') : [];
+    trendSection.classList.toggle('hidden', points.length < 2);
+    if (points.length >= 2) {
+        const chartEl = document.getElementById('onerm-trend-chart');
+        const chartHtml = buildTrendChartHTML(points, { trendDays: 21 });
+        chartEl.innerHTML = chartChangeHtml(points) + chartHtml;
+        // Tap a point: that day's sets for the exercise, same panel and mini
+        // plot as the Workout tab's history chart.
+        const byDate = Object.fromEntries(computeExerciseDaySets(selectedId).map(d => [d.date, d]));
+        wireTrendChart(chartEl, {
+            tooltipHtml: (date, label) => byDate[date]
+                ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
+                : escapeHtml(label || ''),
+        });
+    }
 }
 
 function renderOneRmResult() {
@@ -6440,11 +6434,15 @@ function initOneRmTool() {
         // With "Enter manually" there's no exercise to open (the Plates tool
         // this used to load is hidden for now), so the tap does nothing.
         if (!exercise) return;
-        openExerciseSetLog(exercise.id);
+        switchTab('log');
+        showWorkoutPane('log');
+        selectLogCategory(exercise.category);
+        selectLogExercise(exercise.id);
         const input = document.getElementById('log-weight');
         input.value = weight;
         setLogRepsSuggestion(presetRepsForPercent(parseInt(row.dataset.pct, 10)));
         input.dispatchEvent(new Event('input'));
+        document.querySelector('main').scrollTop = 0;
     });
 }
 
@@ -6621,7 +6619,7 @@ function renderEverything() {
     }
     renderQuestionsManager();
     refreshReviewView();
-    if (typeof renderProgress === 'function') renderProgress();
+    renderCalendar();
     if (activeTool === 'data') renderExportTool();
     if (typeof renderProgramViews === 'function') renderProgramViews();
 }

@@ -612,7 +612,7 @@ function programOverviewHtml(prog) {
     return html;
 }
 
-// ---- Progress > Calendar ----
+// ---- Calendar tab ----
 // Projected days of the running program: { days: {iso: plan name}, next: iso }.
 function programCalendarMarks() {
     const prog = activeProgram();
@@ -627,7 +627,7 @@ function programCalendarMarks() {
     return { days, next };
 }
 
-// Program card at the top of Progress > Calendar.
+// Program card at the top of the Calendar tab.
 function programCalendarCardHtml() {
     const prog = activeProgram();
     if (!prog) return '';

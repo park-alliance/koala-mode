@@ -1,7 +1,7 @@
 # App shell: tabs, navigation, dialogs, opening screen, dates, Review
 
 Nav tabs, shown as an iOS-style bottom tab bar: Workout Log,
-Weight & Nutrition, Tools, Progress (plus Review, hidden). The Review tab's nav button is currently hidden
+Weight & Nutrition, Tools, Calendar (plus Review, hidden). The Review tab's nav button is currently hidden
 (`.hidden` on its `.tab-btn` in `index.html`) because it isn't in use - its
 code, data and settings are untouched, so removing that class restores it. The bar is a normal flex child at the
 bottom of a full-height flex column (`#app-shell { display:flex;
@@ -24,8 +24,7 @@ the accent, hairline under the row; left-aligned at their own width with a
 24px gap - they used to split the row into equal halves) for the tab's
 sub-pages: Workout = Log / Plan Workout / Program (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
-(`#body-view-toggle`), Tools = 1RM / Data, Plates and Timer hidden (`#tools-subtabs`),
-Progress = Lifts / Calendar (`#progress-subtabs`). Deeper
+(`#body-view-toggle`), Tools = 1RM / Data, Plates and Timer hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
 the plan editor, an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v88';
+const CACHE_NAME = 'koala-mode-v87';
 const CORE_FILES = [
     './',
     './index.html',
@@ -7,7 +7,6 @@ const CORE_FILES = [
     './app.js',
     './spreadsheet-import.js',
     './programs.js',
-    './progress.js',
     './tour.js',
     './firebase-init.js',
     './manifest.json',
