@@ -57,6 +57,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `icon-192.png` / `icon-512.png` - app icons
 - `icon-toolbox.png` - the Tools tab icon: the owner's own toolbox sketch (red fill, black outline, trimmed of spill), the only nav icon that's a PNG
 - `scripts/generate_icon.py` - one-off local helper script
+- `scripts/store-screenshots/` - retakes the App Store screenshots with made-up data (see notes/app-store.md); not part of the app
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
 - `privacy.html` / `support.html` - standalone public pages (privacy policy and help, linked from Tools > Data > Account and needed for the App Store listing); support goes through GitHub issues until there's a dedicated email
