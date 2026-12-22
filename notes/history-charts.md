@@ -58,12 +58,16 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   e1RM 253" summary at the right was dropped as not needed), then its sets in set order grouped by weight in
   light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
   their own rows with their tag, PR trophy after the rep, notes in small
-  text). Hairlines between days only. Tapping a date opens that day
+  text). Hairlines between days only. Each day has a small grey "Edit" at
+  the right; tapping it or anywhere on the day opens that day
   (`historyOpenDate`, one at a time, reset per exercise) as the old one-
-  set-per-row list with pencils; its right side reads "Done" to close.
+  set-per-row list, each set with a pencil and a red x, plus "Delete all N
+  sets" under them (2+ sets, hidden while a weight filter hides some);
+  "Edit" becomes "Done" to close. Deletes are instant with an Undo toast
+  (`deleteLogEntries()`). "Edit" and the x were added because without them
+  deleting took date > pencil > Delete set and nothing showed it was there.
   Previewed: one wrapped line per day (project files, previews/ui-research).
-- Logged sets can be edited inline from an opened history day (pencil icon, the
-  only icon on a row - there's no separate delete x anymore):
+- Logged sets can be edited inline from an opened history day (pencil icon):
   `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
   as two equal fields, a chip row Warmup / Working / Max / Failed (effort
   is one-at-a-time with tap-again-to-uncheck, Failed on/off), the note,

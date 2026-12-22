@@ -80,3 +80,6 @@ What was built when, and which options were picked. Only needed when asking
   page (Plan Workout + Program), a quieter set log and first-time tips
   (doc "Koala Mode: refinement round and self-audit",
   https://claude.ai/artifact/QA7tgETP9tZVUz3srA3wUC); no decision on those yet
+- Deleting logged sets made easy to find again (Dec 22): "Edit" on every
+  history day, a red x on each set, "Delete all N sets" for the day, all
+  with Undo. Screens in project files, previews/history-delete

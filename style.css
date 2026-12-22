@@ -4605,8 +4605,29 @@ label.data-row {
 .history-wrow .failed-badge {
     margin-left: 2px;
 }
+.history-day:not(.open) {
+    cursor: pointer;
+}
 .history-day.open .history-set:last-child {
     border-bottom: none;
+}
+/* Finger-sized pencil and x, set apart so one isn't tapped for the other. */
+.history-day .history-set-actions {
+    gap: 6px;
+    margin-right: -11px;
+}
+.history-day .history-set-actions .icon-btn {
+    width: 36px;
+    height: 36px;
+}
+.history-day.open .history-set:not(.history-set-editing) {
+    padding: 2px 0;
+}
+.history-day-delete {
+    display: block;
+    padding: 10px 0 4px;
+    color: var(--danger);
+    text-decoration: none;
 }
 
 /* Chart change line ("▲ 19 lb since Oct 12") above the Est. 1RM /
