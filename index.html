@@ -479,31 +479,30 @@
                     <button type="button" class="bg-option" data-lift="deadlift">Deadlift</button>
                     <button type="button" class="bg-option" data-lift="other">Other</button>
                 </div>
-                <div class="log-group tool-card">
-                    <div class="form-row">
-                        <label>From your log
-                            <select id="onerm-exercise"></select>
-                        </label>
-                    </div>
-                    <div class="form-row form-row-2">
-                        <label>Weight (lb)
-                            <input type="number" id="onerm-weight" class="tool-number-input" step="0.5" inputmode="decimal" placeholder="185">
-                        </label>
-                        <label>Reps
-                            <input type="number" id="onerm-reps" class="tool-number-input" step="1" inputmode="numeric" placeholder="5">
-                        </label>
-                    </div>
-                    <p class="card-sub" id="onerm-source"></p>
-                    <div class="onerm-result">
-                        <span class="onerm-result-label">Estimated 1RM</span>
-                        <span class="onerm-result-value" id="onerm-result">-</span>
-                    </div>
+                <div class="onerm-pick">
+                    <span class="onerm-pick-name" id="onerm-exercise-name"></span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    <select id="onerm-exercise" aria-label="Exercise"></select>
                 </div>
-                <table class="onerm-table" id="onerm-table"></table>
-                <div id="onerm-trend-section" class="hidden">
-                    <h3>Estimated 1RM over time</h3>
-                    <div id="onerm-trend-chart"></div>
+                <div class="onerm-answer">
+                    <span class="onerm-result-value" id="onerm-result">-</span>
+                    <div id="onerm-change"></div>
+                    <button type="button" class="onerm-link hidden" id="onerm-back"></button>
                 </div>
+                <div class="onerm-from" id="onerm-from">
+                    <span id="onerm-source"></span>
+                    <button type="button" class="onerm-link" id="onerm-try">Try another set</button>
+                </div>
+                <div class="form-row form-row-2 hidden" id="onerm-inputs">
+                    <label>Weight (lb)
+                        <input type="number" id="onerm-weight" class="tool-number-input" step="0.5" inputmode="decimal" placeholder="-">
+                    </label>
+                    <label>Reps
+                        <input type="number" id="onerm-reps" class="tool-number-input" step="1" inputmode="numeric" placeholder="-">
+                    </label>
+                </div>
+                <div class="onerm-rows" id="onerm-rows"></div>
+                <div id="onerm-trend-chart"></div>
             </div>
 
             <div id="tool-timer" class="hidden">
