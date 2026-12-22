@@ -20,6 +20,10 @@ version; this file is a snapshot of the kept ones.
 - [Liftosaur](https://github.com/astashov/liftosaur) (Open source code): A web app wrapped for iPhone and Android, with programs like 5/3/1 that adjust themselves. **For Koala Mode:** The closest setup to Koala Mode's own App Store plan. Its AGPL license means learn from it, don't copy the code.
 - [Gentler Streak](https://developer.apple.com/news/?id=3m0ht22s) (Apple, Behind the Design): A fitness app that suggests and encourages instead of pushing. Simple charts, and a heart mascot called Yorhart. **For Koala Mode:** How a mascot can carry the tone of a fitness app, including on rest days.
 
+## Food and nutrition
+- [How the food apps compare, and what fits here](https://claude.ai/artifact/YRdgBrgb8c9s35VugjBQF1) (our own report, Dec 2026): What people like and complain about in food logging apps, with sources. **For Koala Mode:** Why Add Food leads with your own foods and one line, not a search box.
+- [USDA FoodData Central](https://fdc.nal.usda.gov/) (US government, free to use): Lab-measured numbers for thousands of plain foods. **For Koala Mode:** Where the numbers in `food-presets.js` come from. Its free lookup also covers packaged foods, for a later online search.
+
 ## App design
 - [Apple's iPhone design guide](https://developer.apple.com/design/human-interface-guidelines/designing-for-ios) (Apple): Fewer controls on screen, actions within thumb reach, support for Dark Mode and larger text. **For Koala Mode:** The standard to check against before the App Store launch.
 - [Apple on charts](https://developer.apple.com/design/human-interface-guidelines/charting-data) (Apple): Keep charts simple, lead with a headline, and let people tap for detail. **For Koala Mode:** Matches the "up 19 lb since Oct 12" line. Use it for any new chart.

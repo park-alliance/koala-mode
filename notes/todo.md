@@ -18,6 +18,13 @@ App Store and native iOS plans are in `app-store.md`.
      phone still on the old version would not show sets in `logs-2`.
   5. Try it past 8,000 made-up sets on a second account, offline and with two
      devices, before it goes near the owner's.
+- Weight & Nutrition, next ideas (Dec 22; pictures in project files,
+  previews/nutrition): your usual meals greyed in on the day, one tap to confirm
+  (B3); a weekly check-in with the average day against the target and the weight
+  trend (B5); looking foods up online and scanning barcodes (B6), which fits
+  better in the App Store version. An entry takes about 130 bytes, so
+  `nutrition` holds about 8,000 foods, 4 or 5 years at 5 a day; the plan above
+  for `logs` works for it too
 - Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,

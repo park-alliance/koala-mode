@@ -42,6 +42,7 @@ test('weigh-ins and food are saved', async ({ open }) => {
     await tab(page, 'body');
     await page.locator('#bw-weight').fill('180.6');
     await page.locator('#log-weight-form button[type=submit]').click();
+    await page.locator('#food-add-btn').click();
     await page.locator('#nutrition-calories').fill('650');
     await page.locator('#nutrition-protein').fill('45');
     await page.locator('#nutrition-meal-picker [data-meal="Lunch"]').click();

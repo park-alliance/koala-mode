@@ -73,11 +73,11 @@ Read before changing anything visual.
   nutrition apps (MyFitnessPal, Cronometer), calories now render as one
   plain bar like every other target, not a special-cased mini dashboard -
   numbers over colors when something needs to convey more than "how full."
-- Few layers: forms, the 1RM tool, the Today strip and the plan list sit
+- Few layers: forms, the 1RM tool, the nutrition day and the plan list sit
   straight on the page (no card around them); sections are split by
   spacing or a hairline, and plan groups are a plain muted label, not a
   tinted bar. `.primary-btn` is solid accent so each screen's main
-  action (Log Set, Log, Log Nutrition, Start) is the one strong thing;
+  action (Log Set, Log, Add Food, Start) is the one strong thing;
   plan rows have one Start button with Edit/Copy as quiet text.
 - Icons are inline SVGs, not emoji. Most are monochrome line icons
   (`stroke="currentColor"`, no fill). The owner sketched replacements
@@ -117,7 +117,7 @@ Read before changing anything visual.
   pill (project files, previews/round-chips).
 - Placeholders never look like real numbers: the set log shows "lb" /
   "reps" (the reps field still shows a grey suggested count when there is
-  one), the nutrition form and the setup wizard's fields show "-". A
+  one), the food boxes and the setup wizard's fields show "-". A
   first-time set log hides the list/plot toggle and says "Your sets show up
   here. After a few, the chart and % of Max fill in."
 - No number input in the app shows the browser's up/down spinner arrows

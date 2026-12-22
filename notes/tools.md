@@ -43,9 +43,10 @@
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - **Data** (Tools sub-page, labeled "Data", was "Export"; `#tool-data`, `renderExportTool()`): one
   "Export all data" row that saves a single CSV of everything
-  (`buildExportCsv()`): workout sets, cardio, bodyweight and nutrition, one
-  row each with a Type column (Set / Cardio / Bodyweight / Nutrition),
-  sorted by date; columns that don't apply to a row are blank (sets have
+  (`buildExportCsv()`): workout sets, cardio, bodyweight, nutrition and recipes,
+  one row each with a Type column (Set / Cardio / Bodyweight / Nutrition /
+  Recipe), sorted by date, recipes last (whole-recipe numbers, ingredients in
+  Note); columns that don't apply to a row are blank (sets have
   "RPE (1-5)", plus "Effort" for the older Warmup / Working / Max tags;
   cardio has "Zones", like "20 min Zone 2, 5 min Zone 4"). On touch
   devices it uses the share sheet (`saveFile()`), since a download link in
