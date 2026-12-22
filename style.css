@@ -5467,7 +5467,9 @@ button.prog-card { cursor: pointer; }
 /* Saved program rows open like Workouts rows: arrow turns down, Delete at the right. */
 [data-prog-open][aria-expanded="true"] .log-list-chev { transform: rotate(90deg); }
 .prog-saved-actions [data-prog-delete] { margin-left: auto; }
-.prog-swap-link { display: block; padding: 8px 0 0; font-size: 14px; }
+.prog-card-exercises { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.prog-card-links { display: flex; flex-wrap: wrap; gap: 0 20px; padding-top: 4px; }
+.prog-card-links .link-btn { margin: 0; padding: 6px 0; font-size: 14px; }
 .prog-swap { margin-top: 8px; }
 .prog-cal-row {
     display: flex;
@@ -5499,6 +5501,9 @@ button.prog-card { cursor: pointer; }
 .prog-week-list { margin-top: 4px; }
 .prog-week-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
 .prog-week-name { flex: 1; }
+button.prog-week-item, button.prog-wk-row { width: 100%; border-width: 0 0 1px; border-style: solid; border-color: var(--border); background: none; font-family: inherit; color: var(--text); text-align: left; cursor: pointer; }
+button.prog-wk-row { border: 0; }
+.prog-wk-open { margin: 4px 0 8px; }
 .prog-chk { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #b9c4ce; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
 .prog-week-item.done .prog-chk { background: var(--accent); border-color: var(--accent); }
 .prog-week-item.done .prog-week-name { color: var(--muted); }
@@ -5506,11 +5511,11 @@ button.prog-card { cursor: pointer; }
 .prog-week-item.next .prog-chk { border: 2px solid var(--accent); }
 .prog-week-item.next .prog-week-name { font-weight: 600; }
 .prog-weeks { margin-top: 4px; }
-.prog-wk-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--radius-compact); font-size: 13px; }
-.prog-wk-row.now { background: var(--accent-tint); }
+.prog-wk-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px; border-radius: var(--radius-compact); font-size: 13px; }
+.prog-wk-row.now, button.prog-wk-row.now { background: var(--accent-tint); }
 .prog-wk-num { width: 18px; color: var(--muted); text-align: right; }
 .prog-wk-type { width: 58px; font-weight: 600; }
-.prog-wk-dots { display: flex; gap: 6px; }
+.prog-wk-dots { flex: 1; display: flex; gap: 6px; }
 .prog-wk-dots i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--c); opacity: 0.55; box-sizing: border-box; }
 .prog-wk-dots i.d { background: var(--c); opacity: 1; }
 .prog-wk-dots i.x { border-style: dashed; }
@@ -5518,8 +5523,26 @@ button.prog-card { cursor: pointer; }
 
 /* Builder: ordered workouts + workouts-a-week stepper. */
 .prog-order-row { gap: 10px; }
+.log-list-row.prog-order-row { height: auto; min-height: 56px; padding-top: 7px; padding-bottom: 7px; }
 .prog-order-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
-.prog-order-name { flex: 1; }
+.prog-order-name { flex: 1; min-width: 0; }
+.prog-order-name .prog-small { display: block; }
+.prog-order-row .prog-order-btns { flex: none; }
+/* A day's name, typed right in the row */
+.prog-day-name { width: 100%; height: 26px; padding: 0; border: 0; border-bottom: 1px dashed #c3ccd4; border-radius: 0; background: none; font: inherit; font-size: 16px; color: var(--text); }
+.prog-day-name:focus { outline: none; border-bottom: 1px solid var(--accent); }
+.prog-changed { color: var(--accent); font-weight: 600; }
+/* One day of one week */
+.prog-day-title { flex: 1; min-width: 0; margin: 0; font-size: 22px; }
+.prog-choice, .prog-day-ex { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; font: inherit; color: var(--text); text-align: left; box-sizing: border-box; }
+.prog-choice { cursor: pointer; }
+.prog-form-card > .prog-choice:last-child { border-bottom: 0; }
+.prog-choice-text { flex: 1; min-width: 0; font-size: 16px; }
+.prog-choice-text .prog-small { display: block; }
+.prog-radio { flex: none; width: 20px; height: 20px; border: 1.5px solid #b9c4ce; border-radius: 50%; box-sizing: border-box; }
+.prog-radio.on { border: 6px solid var(--accent); }
+.prog-day-plans { padding-left: 32px; }
+.prog-tag { margin-left: 7px; padding: 2px 7px; border-radius: 6px; background: var(--accent-tint); color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .prog-order-btns { display: flex; gap: 2px; }
 .prog-order-btns .icon-btn:disabled { opacity: 0.3; }
 .prog-card .prog-swap .bg-option { height: 32px; min-height: 0; padding: 0 14px; font-size: 14px; line-height: 32px; }

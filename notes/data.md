@@ -40,7 +40,13 @@ on. Plans without `targets` behave as before. Copy deep-copies it.
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, weekPlans? }]` - one active at a time.
+`dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, only? } }` (week from 0)
+is a day changed for that week and the ones after it, or just that week with
+`only: true`. A `done` entry gets `exerciseIds` (and `planId?`) only when the
+workout ended up different from what was suggested. `programDay()` works out
+each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
 goals, perWeek - no startDate / baseline / done). `skipped: true` in `done`
 is a day passed over because its workout was deleted (see plans.md). Start on a saved one
