@@ -47,9 +47,8 @@ App Store and native iOS plans are in `app-store.md`.
   - [ ] Turn on Firebase App Check (console setup plus a small code change)
   - [ ] Joseph: in the console, set the minimum password length to 8 and turn on
         email enumeration protection
-  - [ ] Saved workouts, programs, exercises and categories: an edit made offline
-        overwrites the whole list, so it can erase one added on another device
-        (`MERGED_LISTS` in `app.js`; logged sets are safe)
+  - [x] Saved workouts, programs, exercises and categories: an edit made offline
+        no longer erases one added on another device (Dec 22)
   - [ ] Deleting an account while a second device is open: that device can save
         a set back to the server afterwards
 - Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was

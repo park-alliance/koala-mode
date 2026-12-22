@@ -38,6 +38,15 @@ async function call(url, options = {}) {
     return { status: res.status, body };
 }
 
+// A saved list as the app shows it: `order`, when there is one, says how (see notes/data.md).
+function savedValue({ value, order }) {
+    const list = decode(value);
+    if (!order) return list;
+    const keys = decode(order);
+    const at = item => { const i = keys.indexOf(item && item.id !== undefined ? item.id : item); return i < 0 ? keys.length : i; };
+    return list.sort((a, b) => at(a) - at(b));
+}
+
 let made = 0;
 // A new account, with this data saved in it (none = never opened the app).
 async function makeAccount(data = null) {
@@ -51,7 +60,7 @@ async function makeAccount(data = null) {
         const { status, body: doc } = await call(`${DOCS}/users/${account.uid}/appData/${key}`);
         if (status === 404) return undefined;
         if (status !== 200) throw new Error(`reading ${key}: ${status}`);
-        return decode(doc.fields.value);
+        return savedValue(doc.fields);
     };
     account.save = async (key, value) => {
         const { status, body: err } = await call(`${DOCS}/users/${account.uid}/appData/${key}`, {
@@ -61,7 +70,7 @@ async function makeAccount(data = null) {
     };
     account.everything = async () => {
         const { body: list } = await call(`${DOCS}/users/${account.uid}/appData?pageSize=100`);
-        return Object.fromEntries((list.documents || []).map(d => [d.name.split('/').pop(), decode(d.fields.value)]));
+        return Object.fromEntries((list.documents || []).map(d => [d.name.split('/').pop(), savedValue(d.fields)]));
     };
     if (data) await Promise.all(Object.entries({ seeded: true, ...data }).map(([k, v]) => account.save(k, v)));
     return account;
