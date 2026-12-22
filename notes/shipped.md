@@ -107,3 +107,6 @@ What was built when, and which options were picked. Only needed when asking
 - New Weight & Nutrition page (Dec 22): one day at a time, foods with names you
   can edit, one typed or spoken line, about 330 common foods built in, and
   recipes split into portions. Option B1 of 6, previews/nutrition
+- Offline edits to saved workouts, programs, exercises and categories (Dec 22)
+  no longer erase what another device added. Adds `order` to those records, see
+  `data.md`

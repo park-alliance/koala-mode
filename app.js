@@ -52,14 +52,16 @@ function userDoc(key) {
 
 // Lists saved as "these items were added / removed" rather than as the whole
 // list, so two devices (or a phone that was offline) can't wipe out each
-// other's entries. true = the order matters, so anything other than adding to
-// the end or removing still writes the whole list. Everything else is always
-// a whole-doc overwrite.
+// other's entries. true = the order matters. A changed item lands at the end of
+// the saved list, so for these the doc also gets `order`: the ids (or category
+// names) in the order to show them. Everything else is always a whole-doc
+// overwrite.
 const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true, recipes: false };
 
 // The items of each merged list as last loaded, synced or written: what a
 // save is compared with. Kept as text because callers change items in place.
 const syncedItems = {};
+const syncedOrder = {}; // the `order` saved with it, or null
 // Every version of an item this device has saved since it opened, by
 // `key/id`. A sync can briefly show the list as it was a moment ago, so a
 // delete or edit takes out all versions of the item, not just the one shown.
@@ -74,24 +76,57 @@ function itemText(v) {
     return JSON.stringify(v ?? null);
 }
 
-function noteSynced(key) {
-    if (key in MERGED_LISTS) syncedItems[key] = Array.isArray(cloudData[key]) ? cloudData[key].map(itemText) : null;
+const itemKey = item => (item && typeof item === 'object' ? item.id : item);
+
+// The items in their saved order; any not in it (added on another device) go last.
+function inOrder(items, order) {
+    if (!Array.isArray(order)) return items;
+    const place = new Map(order.map((k, i) => [k, i]));
+    const at = item => place.get(itemKey(item)) ?? order.length;
+    return [...items].sort((a, b) => at(a) - at(b));
+}
+
+// Takes in a doc as saved ({ value, order? }, or null when there is none).
+function takeSynced(key, data) {
+    let value = data ? data.value : dataDefault(key);
+    if (key in MERGED_LISTS) {
+        const order = (data && data.order) || null;
+        syncedItems[key] = Array.isArray(value) ? value.map(itemText) : null;
+        syncedOrder[key] = order;
+        if (MERGED_LISTS[key] && Array.isArray(value)) value = inOrder(oneOfEach(key, value), order);
+    }
+    cloudData[key] = value;
+}
+
+// The same item changed on two devices at once is saved as both versions. Show
+// the one that arrived last; the next save clears the other out. Not done for
+// logs and the like, where old sets may share an id and must all stay.
+function oneOfEach(key, items) {
+    const last = new Map(items.map((item, i) => [itemKey(item), i]));
+    const list = items.filter((item, i) => itemKey(item) == null || last.get(itemKey(item)) === i);
+    if (key !== 'programs') return list;
+    // Two devices can each start a program: only the newest stays active.
+    const started = p => Number(String(p.id).split('-')[1]) || 0;
+    const active = list.filter(p => p.status === 'active').sort((a, b) => started(b) - started(a));
+    return list.map(p => (active.indexOf(p) > 0 ? { ...p, status: 'ended' } : p));
 }
 
 // What changed in a merged list since the last sync: { added, removed }
-// (texts), or null when it has to be written whole.
+// (texts) and `order` when that has to be saved too, or null when the list has
+// to be written whole.
 function listChanges(key, before, after) {
     const had = new Set(before), has = new Set(after);
     // Two identical items can't be told apart by arrayUnion / arrayRemove.
     if (had.size !== before.length || has.size !== after.length) return null;
     const added = after.filter(t => !had.has(t));
     const removed = before.filter(t => !has.has(t));
+    let order = null;
     if (MERGED_LISTS[key]) {
-        if (added.length && removed.length) return null;
-        const expected = before.filter(t => has.has(t)).concat(added);
-        if (expected.some((t, i) => t !== after[i])) return null;
+        const saved = before.filter(t => has.has(t)).concat(added).map(t => JSON.parse(t));
+        const shown = inOrder(saved, syncedOrder[key]).map(itemText);
+        if (shown.some((t, i) => t !== after[i])) order = after.map(t => itemKey(JSON.parse(t)));
     }
-    return { added, removed };
+    return { added, removed, order };
 }
 
 function syncWrite(key, value) {
@@ -102,11 +137,13 @@ function syncWrite(key, value) {
         const after = value.map(itemText);
         changes = before ? listChanges(key, before, after) : null;
         syncedItems[key] = after;
+        if (!changes) syncedOrder[key] = null;
+        else if (changes.order) syncedOrder[key] = changes.order;
     }
     let saving;
     if (changes) {
         const { arrayUnion, arrayRemove } = firebase.firestore.FieldValue;
-        if (!changes.added.length && !changes.removed.length) return;
+        if (!changes.added.length && !changes.removed.length && !changes.order) return;
         const added = changes.added.map(t => JSON.parse(t));
         const removed = new Set(changes.removed);
         const now = new Set(syncedItems[key]);
@@ -119,6 +156,7 @@ function syncWrite(key, value) {
         const batch = db.batch();
         if (removed.size) batch.set(ref, { value: arrayRemove(...[...removed].map(t => JSON.parse(t))) }, { merge: true });
         if (added.length) batch.set(ref, { value: arrayUnion(...added) }, { merge: true });
+        if (changes.order) batch.set(ref, { order: changes.order }, { merge: true });
         saving = batch.commit();
     } else {
         saving = ref.set({ value });
@@ -303,20 +341,16 @@ async function ensureSeeded() {
 
 async function initialLoadAndSync() {
     const user = currentUser;
-    const values = await Promise.all(DATA_KEYS.map(loadDoc));
+    const docs = await Promise.all(DATA_KEYS.map(loadDoc));
     if (currentUser !== user) return; // signed out while loading
-    DATA_KEYS.forEach((key, i) => {
-        cloudData[key] = values[i];
-        noteSynced(key);
-    });
+    DATA_KEYS.forEach((key, i) => takeSynced(key, docs[i]));
     renderEverything();
     renderReviewFormFields();
     resumeSessionIfAny();
 
     dataUnsubscribers = DATA_KEYS.map(key =>
         userDoc(key).onSnapshot(snap => {
-            cloudData[key] = snap.exists ? snap.data().value : dataDefault(key);
-            noteSynced(key);
+            takeSynced(key, snap.exists ? snap.data() : null);
             if (!snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
             if (key === 'activeSession') followRemoteSession();
             renderEverything();
@@ -349,11 +383,11 @@ async function loadDoc(key) {
     try {
         snap = await userDoc(key).get();
     } catch (err) {
-        if (err.code === 'unavailable' && currentUser && (missingDocs().includes(key) || LATER_DOCS.includes(key))) return dataDefault(key);
+        if (err.code === 'unavailable' && currentUser && (missingDocs().includes(key) || LATER_DOCS.includes(key))) return null;
         throw err;
     }
     if (currentUser && !snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
-    return snap.exists ? snap.data().value : dataDefault(key);
+    return snap.exists ? snap.data() : null;
 }
 
 function stopSync() {
@@ -361,11 +395,18 @@ function stopSync() {
     dataUnsubscribers = [];
     cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
     Object.keys(syncedItems).forEach(key => delete syncedItems[key]);
+    Object.keys(syncedOrder).forEach(key => delete syncedOrder[key]);
     savedVersions.clear();
     sessionSaves = [];
 }
 
-function getCategories() { return cloudData.categories; }
+// Renamed or removed on one device while another put an exercise in it: the
+// category still shows, so that exercise can be found.
+function getCategories() {
+    const list = cloudData.categories;
+    const lost = new Set(cloudData.exercises.map(e => e.category).filter(c => c && !list.includes(c)));
+    return lost.size ? [...list, ...lost] : list;
+}
 function saveCategories(v) { cloudData.categories = v; syncWrite('categories', v); }
 
 function getExercises() { return cloudData.exercises; }
@@ -4391,7 +4432,7 @@ function isFavoritePlan(plan) {
 }
 
 function toggleFavoritePlan(planId) {
-    // savePlans is a whole-doc overwrite, so write back the full array.
+    // savePlans deletes whatever is left out, so write back the full array.
     const plans = getPlans().map(p => {
         if (p.id !== planId) return p;
         const next = { ...p };
