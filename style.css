@@ -4579,6 +4579,12 @@ label.data-row {
     color: var(--muted);
     font-variant-numeric: tabular-nums;
 }
+/* The closed day's tiny grey pencil. */
+.history-day-sub svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+}
 .history-day.open .history-day-sub {
     color: var(--accent);
     font-size: 14px;

@@ -1833,7 +1833,7 @@ function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length
         html += `<div class="history-day${open ? ' open' : ''}">
             <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
                 <span class="history-day-date">${formatHistoryDate(date)}</span>
-                <span class="history-day-sub">${open ? 'Done' : 'Edit'}</span>
+                <span class="history-day-sub"${open ? '' : ' role="img" aria-label="Edit"'}>${open ? 'Done' : ICON_PENCIL}</span>
             </button>`;
         if (open) {
             // Newest set first, each with its pencil and x.
