@@ -97,3 +97,27 @@ test('starting a second workout asks first, and exiting keeps the sets', async (
     await expect.poll(() => account.saved('activeSession')).toBeNull();
     expect((await account.saved('logs')).filter(l => l.weight === 260)).toHaveLength(1);
 });
+
+test('tapping Next right after a set stays on the next exercise', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await start(page, 'plan-a');
+    await logSet(page, null, null);
+    await settled(page);
+    // In one go, faster than the saves can come back.
+    const seen = await page.evaluate(async () => {
+        const shown = [];
+        const real = populateDetailView;
+        populateDetailView = (...args) => { shown.push(args[0]); real(...args); };
+        document.querySelector('.log-set-btn').click();
+        await new Promise(r => setTimeout(r, 15));
+        document.getElementById('session-next-btn').click();
+        document.getElementById('log-weight').value = '95';
+        await new Promise(r => setTimeout(r, 1500));
+        return shown;
+    });
+    expect(seen).toEqual([PRESS]);
+    await expect(page.locator('#log-weight')).toHaveValue('95');
+    await expect.poll(async () => (await account.saved('activeSession')).currentIndex).toBe(1);
+    expect((await account.saved('activeSession')).logIds).toHaveLength(2);
+});

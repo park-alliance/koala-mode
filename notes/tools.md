@@ -8,7 +8,7 @@
     previews/weight-tools): Bench/Squat/Deadlift/Other chips, the exercise's
     name (a native `<select>` laid see-through over it, so a tap opens the
     phone's picker), its estimate big, how the trend moved, and the set it
-    comes from ("200 × 8, Dec 4"). That set is the best estimated 1RM of the
+    comes from ("200 × 8 on Fri, Dec 4"). That set is the best estimated 1RM of the
     exercise's last 30 days of logging, preferring sets of 10 reps or fewer
     (`recentBestOneRmSet()`, Epley).
     - The chips follow your log until you pick an exercise yourself
@@ -54,7 +54,7 @@
   first and pulled back to this one file (PR 15's first commit).
 - **Account** (Dec 2026, bottom of Tools > Data, `renderAccountSection()`):
   "Signed in as ...", Privacy policy / Help and support rows (open
-  privacy.html / support.html), Sign Out, and a red "Delete account" row
+  privacy.html / support.html), Sign out, and a red "Delete account" row
   that opens an inline panel (counts of what goes, a password box for
   email accounts or a Google / Apple popup to re-confirm, Cancel / Delete
   account). `deleteAccount()` re-authenticates first, then deletes every

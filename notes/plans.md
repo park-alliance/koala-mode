@@ -39,7 +39,7 @@
     the editor lists exercises as rows with their summary; tapping one
     opens a set table (Set | lb | Reps | hint | x), each set its own
     `.plan-set-row`. The set label is a number, or a "W" tag for a warmup -
-    tap it to switch. A "% Max" chip next to the exercise name (only when
+    tap it to switch. A "% of Max" chip next to the exercise name (only when
     the exercise has a recent-best 1RM) shows the set log's % of Max chips
     (".8 - 240") under the sets (`planEditorPctOn`, not stored): tap a set
     (it highlights, `planEditorPickIdx`), tap a chip, and it fills that
@@ -68,7 +68,7 @@
     solid Save at the right. Under it small uppercase "Exercises" / "Add
     exercise" labels (`.plan-editor-section`). Replaced "<- Plans", a
     labeled "Plan name" box and a Save Plan button under the exercises.
-    Set fields are 32px tall with "-" placeholders and "lb / % Max" chips.
+    Set fields are 32px tall with "-" placeholders and "lb / % of Max" chips.
     A missing name or no exercises shows a toast instead of an alert.
     Previewed against a "<- Plans | Save" row with the title under it,
     and that plus one-line set rows.
@@ -140,7 +140,7 @@
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
-- Share image (Dec 2026): an outlined "Share image" button above Done on
+- Share image (Dec 2026): an outlined "Share Image" button above Done on
   the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
   draws a 1080x1920 navy story image on a canvas - koala, "Workout
   complete", plan name, date, big time / sets / PRs, a white PR box (max 4

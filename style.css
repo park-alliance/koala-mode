@@ -262,8 +262,7 @@ body {
     margin-bottom: 16px;
 }
 
-.gear-add-btn {
-    display: block;
+.gear-add-row {
     margin-bottom: 12px;
 }
 
@@ -608,6 +607,13 @@ h3 {
     cursor: pointer;
     background: var(--card-bg);
     color: var(--text);
+}
+
+/* A small main action (Start) is solid navy too. */
+.small-btn.primary-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
 }
 
 .danger-btn {
@@ -1415,8 +1421,7 @@ input, select {
 .session-row-menu {
     display: flex;
     gap: 16px;
-    padding: 6px 12px 10px;
-    margin-top: -6px;
+    padding: 8px 0 10px;
 }
 
 .session-row-menu .link-btn {
@@ -1607,6 +1612,19 @@ input, select {
     gap: 8px;
     align-items: end;
     margin-bottom: 8px;
+}
+
+.segment-row .segment-time,
+.segment-row .segment-zone {
+    height: 42px;
+}
+
+.segment-remove {
+    justify-self: start;
+}
+
+#cardio-add-segment-btn {
+    align-self: flex-start;
 }
 
 @media (max-width: 480px) {
@@ -2066,6 +2084,7 @@ input, select {
 }
 
 .onerm-link {
+    flex-shrink: 0; /* a long date wraps, not the link */
     min-height: 40px;
     padding: 0;
     border: none;
@@ -3225,10 +3244,6 @@ main {
     border-radius: var(--radius-control);
 }
 
-.log-new-row .log-new-cancel {
-    font-style: italic;
-}
-
 /* Add Exercise page (#log-step-add, openAddExercisePage()): an iOS-style
    add-from-a-list screen. "Cancel | Add to Legs | Done" bar, a rounded
    grey search bar with a magnifying glass, round grey group pills, then
@@ -4213,11 +4228,9 @@ label.data-row {
     margin-top: 14px;
 }
 
-.plan-open-actions .primary-btn.small-btn {
+.plan-open-actions .primary-btn.small-btn,
+.prog-card .primary-btn.small-btn {
     padding: 7px 18px;
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
 }
 
 .plan-open-actions .link-btn {
@@ -5526,6 +5539,9 @@ button.prog-card { cursor: pointer; }
 .prog-card-row { display: flex; align-items: center; gap: 12px; }
 .prog-card-row > div { flex: 1; min-width: 0; }
 .prog-card-title { font-size: 18px; font-weight: 700; margin-top: 2px; }
+/* Saved program rows open like Workouts rows: arrow turns down, Delete at the right. */
+[data-prog-open][aria-expanded="true"] .log-list-chev { transform: rotate(90deg); }
+.prog-saved-actions [data-prog-delete] { margin-left: auto; }
 .prog-swap-link { display: block; padding: 8px 0 0; font-size: 14px; }
 .prog-swap { margin-top: 8px; }
 .prog-cal-row {

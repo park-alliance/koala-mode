@@ -124,6 +124,16 @@ Read before changing anything visual.
   (global `input[type="number"]` rule at the end of `style.css`; older
   per-class copies of it are redundant) - typing the exact
   value beats nudging it by 1 with tiny arrows, especially on mobile.
+- Wording and small controls (consistency pass, Dec 22):
+  - Buttons and "+ New" chips are Title Case ("Share Image", "+ New
+    Exercise"); headings, links and list rows are sentence case ("Sign out").
+  - Toasts that tell you to do something end with a period ("Enter your
+    reps."); ones that say what happened don't ("Push Day deleted").
+  - The text on a set or cardio entry is a "Note" (stored as `comment`).
+  - Days read "Thu, Dec 17" (`formatHistoryDate()`), not 12/17/2026.
+  - New things start from the dashed "+ New ..." chip (`.add-chip`); any small
+    Start button is solid navy (`.small-btn.primary-btn`); reorder arrows are
+    `ICON_ARROW_UP` / `ICON_ARROW_DOWN`.
 - No em dashes in any generated text (UI copy, code strings, docs) - use a
   regular hyphen.
 - No build tooling - edit `app.js`/`style.css`/`index.html` directly and

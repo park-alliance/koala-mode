@@ -10,7 +10,7 @@ test('1RM leads with your best recent set, and trying another one changes nothin
     const answer = page.locator('#onerm-result');
     await expect(page.locator('#onerm-exercise-name')).toHaveText('Bench Press');
     await expect(answer).toHaveText('222lb'); // 190 x 5
-    await expect(page.locator('#onerm-source')).toHaveText('190 \u00d7 5, Dec 14');
+    await expect(page.locator('#onerm-source')).toHaveText('190 \u00d7 5 on Mon, Dec 14');
     await expect(page.locator('#onerm-weight')).toBeHidden();
 
     await page.locator('#onerm-try').click();

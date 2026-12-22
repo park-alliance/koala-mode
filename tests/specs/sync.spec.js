@@ -128,23 +128,32 @@ test('opening the app and looking at every page changes nothing', async ({ open 
     expect(await account.everything()).toEqual(before);
 });
 
+const signOut = async page => {
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+    await page.locator('#account-sign-out').click();
+    await expect(page.locator('#auth-screen')).toBeVisible();
+};
+
 test('signing out leaves nothing behind for the next account', async ({ open }) => {
     const [first, second] = await Promise.all([makeAccount(demo()), makeAccount({ ...demo(), logs: [], plans: [] })]);
     const before = await second.everything();
     const page = await open(first);
     await openExercise(page, 'Push', 'Bench Press');
     await logSet(page, 111, 5);
-    await tab(page, 'tools');
-    await page.locator('#tools-subtabs [data-tool="data"]').click();
-    await page.locator('#account-sign-out').click();
-    await expect(page.locator('#auth-screen')).toBeVisible();
+    await signOut(page);
     await signIn(page, second);
     expect(await page.evaluate(() => [getLogs(), getPlans()])).toEqual([[], []]);
     await openExercise(page, 'Push', 'Bench Press');
     await logSet(page, 112, 5);
     await expect.poll(() => weights(second)).toEqual([112]);
-    expect(await weights(first)).toEqual([111]);
     expect({ ...(await second.everything()), logs: [] }).toEqual(before);
+    // Signing out right after a set can beat the save. It waits on the device
+    // and goes out when that account is back, so nothing is lost.
+    await signOut(page);
+    await signIn(page, first);
+    await expect.poll(() => weights(first)).toEqual([111]);
+    expect(await weights(second)).toEqual([112]);
 });
 
 test('only the owner can read or change their data', async ({ open }) => {
