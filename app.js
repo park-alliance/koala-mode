@@ -2506,42 +2506,50 @@ function resetCardioForm() {
     resetCardioSegments();
 }
 
+// Cardio history: same look as the lifting history - a "Thu, Dec 17"
+// date line, then one grey row per session ("25 min · 3.1 mi · Zone 3")
+// with a small x to delete it (Undo in the toast). Zones without a time
+// read just "Zone 2" (was "?m @ Zone 2").
+function cardioEntryText(l) {
+    const parts = [];
+    if (l.totalTime) parts.push(`${l.totalTime} min`);
+    if (l.distance) parts.push(`${l.distance} mi`);
+    if (l.segments && l.segments.length) {
+        parts.push(l.segments.map(sg => {
+            const zone = sg.zone || '';
+            const time = sg.time != null && sg.time !== '' ? `${sg.time} min` : '';
+            return zone && time ? `${time} ${zone}` : (zone || time);
+        }).filter(Boolean).join(', '));
+    }
+    return parts.filter(Boolean).join(' · ') || 'Logged';
+}
+
 function renderCardioHistory(exerciseId) {
     const container = document.getElementById('log-history-list');
     const logs = getLogs().filter(l => l.exerciseId === exerciseId);
     if (logs.length === 0) {
-        container.innerHTML = '<p class="no-data">No history yet. Log your first session above.</p>';
+        container.innerHTML = '<p class="no-data">Your sessions show up here.</p>';
         return;
     }
 
     const byDate = {};
-    logs.forEach(l => {
-        if (!byDate[l.date]) byDate[l.date] = [];
-        byDate[l.date].push(l);
-    });
+    logs.forEach(l => (byDate[l.date] = byDate[l.date] || []).push(l));
 
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
-        html += `<div class="history-date-group"><div class="history-date-label">${formatDate(date)}</div>`;
+        html += `<div class="history-day cardio-day"><div class="history-day-head"><span class="history-day-date">${formatHistoryDate(date)}</span></div>`;
         byDate[date].forEach(l => {
-            const parts = [];
-            if (l.totalTime) parts.push(`${l.totalTime} min`);
-            if (l.distance) parts.push(`${l.distance} mi`);
-            if (l.segments && l.segments.length) {
-                parts.push(l.segments.map(s => `${s.time ?? '?'}m @ ${s.zone || '?'}`).join(', '));
-            }
-            const main = parts.join(' · ') || '(no details)';
             const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
-            html += `<div class="history-set">
-                <span>${escapeHtml(main)}${comment}</span>
-                <button class="icon-btn danger-btn" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
+            html += `<div class="history-wrow cardio-row">
+                <span>${escapeHtml(cardioEntryText(l))}${comment}</span>
+                <button class="icon-btn danger-btn cardio-del" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
             </div>`;
         });
         html += `</div>`;
     });
 
     container.innerHTML = html;
-    container.querySelectorAll('.danger-btn').forEach(btn => {
+    container.querySelectorAll('.cardio-del').forEach(btn => {
         btn.addEventListener('click', () => {
             deleteWithUndo({
                 get: getLogs, save: saveLogs, id: btn.dataset.id, message: 'Entry deleted',
@@ -3183,8 +3191,8 @@ let openSessionRowMenuIdx = null;
 
 const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
 
-// Planned workout (Dec 2026, "take 2"): the exercises are round pills that
-// wrap, so every one shows (done = navy with a check and its minutes,
+// Planned workout (Dec 2026, "take 2"): the exercises are round pills in
+// one row that scrolls sideways (same size whatever their state) (done = navy with a check and its minutes,
 // current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on and checks off the
 // one you leave if it has sets logged. Under them the current exercise
 // gets its own heading: name, gear (Swap / Remove), and its plan + "set 3 of 4" with dots. Replaced a
@@ -3217,6 +3225,14 @@ function renderSessionStrip() {
         });
     });
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
+    // One row that scrolls sideways: keep the current exercise in view.
+    const cur = container.querySelector('.session-ex-pill.current');
+    if (cur) {
+        const left = cur.offsetLeft - container.offsetLeft;
+        if (left < container.scrollLeft || left + cur.offsetWidth > container.scrollLeft + container.clientWidth) {
+            container.scrollLeft = Math.max(0, left - 16);
+        }
+    }
 
     renderSessionExerciseHead();
 
