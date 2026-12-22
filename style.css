@@ -24,6 +24,11 @@
     --danger: #e0554e;
     --danger-tint: #fdf0ef;
     --shadow: 0 1px 3px rgba(20, 30, 40, 0.06);
+    /* Corners. Pills (999px) are only for chips you pick from; anything that
+       does something is a rounded rectangle. */
+    --radius-control: 10px; /* action buttons, text fields */
+    --radius-panel: 14px;   /* cards, pop-ups, panels */
+    --radius-compact: 8px;  /* square chips, icon buttons, small inline fields */
 }
 
 * {
@@ -83,7 +88,7 @@ body {
     background: var(--text);
     color: #fff;
     padding: 10px 16px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 13px;
     text-align: center;
     box-shadow: var(--shadow);
@@ -108,7 +113,7 @@ body {
     max-width: 340px;
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-panel);
     box-shadow: var(--shadow);
     padding: 24px;
     text-align: center;
@@ -210,7 +215,7 @@ body {
     flex-shrink: 0;
     padding: 6px 10px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--card-bg);
     box-shadow: var(--shadow);
 }
@@ -272,7 +277,7 @@ body {
 .gear-btn {
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     width: 36px;
     height: 36px;
     color: var(--muted);
@@ -289,7 +294,7 @@ body {
 .auth-error {
     background: var(--danger-tint);
     color: var(--danger);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     padding: 8px 12px;
     font-size: 13px;
     margin-bottom: 14px;
@@ -303,7 +308,7 @@ body {
     gap: 10px;
     background: var(--accent-tint);
     color: var(--accent-dark);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     padding: 8px 10px 8px 12px;
     font-size: 13px;
     margin-bottom: 14px;
@@ -332,7 +337,7 @@ body {
     margin-left: auto;
     padding: 5px 8px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--card-bg);
     box-shadow: var(--shadow);
 }
@@ -383,7 +388,7 @@ body {
 
 .modal-card {
     background: var(--card-bg);
-    border-radius: 14px;
+    border-radius: var(--radius-panel);
     box-shadow: 0 8px 28px rgba(20, 20, 40, 0.25);
     padding: 20px;
     width: 260px;
@@ -557,7 +562,7 @@ h3 {
     padding: 16px 10px;
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     font-size: 15px;
     cursor: pointer;
     text-align: center;
@@ -583,7 +588,7 @@ h3 {
     color: var(--accent-text);
     border: 1px solid var(--accent);
     padding: 12px 18px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     font-size: 15px;
     font-weight: 600;
     cursor: pointer;
@@ -598,7 +603,7 @@ h3 {
 .small-btn {
     padding: 6px 12px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     font-size: 13px;
     cursor: pointer;
     background: var(--card-bg);
@@ -745,7 +750,7 @@ form {
     font-size: 13px;
     text-align: right;
     border: 1px solid var(--accent);
-    border-radius: 4px;
+    border-radius: var(--radius-compact);
 }
 
 .nutrition-goal-edit-input::-webkit-outer-spin-button,
@@ -1023,7 +1028,7 @@ input::placeholder, textarea::placeholder {
 input, select {
     padding: 10px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     font-size: 15px;
     font-family: inherit;
     width: 100%;
@@ -1136,7 +1141,7 @@ input, select {
     align-items: center;
     justify-content: center;
     padding: 6px;
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     color: var(--muted);
     flex-shrink: 0;
 }
@@ -1228,7 +1233,7 @@ input, select {
 .bg-option {
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     background: var(--card-bg);
     cursor: pointer;
     font-size: 14px;
@@ -1470,7 +1475,7 @@ input, select {
     background: #fff;
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-panel);
     padding: 10px 12px;
     font-size: 13px;
     display: none;
@@ -1615,7 +1620,7 @@ input, select {
     border-collapse: collapse;
     background: var(--card-bg);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-panel);
     box-shadow: var(--shadow);
     overflow: hidden;
     font-size: 13px;
@@ -1870,7 +1875,7 @@ input, select {
 
 .history-edit-chip {
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     border: 1px solid var(--border);
     background: transparent;
     color: var(--muted);
@@ -1921,7 +1926,7 @@ input, select {
 .history-edit-save {
     height: 34px;
     padding: 0 18px;
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     font-size: 14px;
 }
 
@@ -2213,10 +2218,6 @@ input[type="number"]::-webkit-inner-spin-button {
     flex-shrink: 0;
 }
 
-/* Sign-in page buttons are pills, like Google's own sign-in button. */
-.auth-box .primary-btn {
-    border-radius: 999px;
-}
 
 .auth-box .auth-mode-link {
     display: block;
@@ -2734,7 +2735,7 @@ input:focus, select:focus, textarea:focus {
 .log-actions .log-attr-chips .link-btn,
 .log-actions .log-attr-chips .date-picker-btn {
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     justify-content: center;
     padding: 0 7px;
     min-width: 0;
@@ -2750,7 +2751,7 @@ input:focus, select:focus, textarea:focus {
     min-height: 0;
     padding: 0 12px;
     font-size: 14px;
-    border-radius: 6px;
+    border-radius: var(--radius-control);
 }
 
 .log-actions .log-set-btn .koala-in-btn {
@@ -2801,7 +2802,7 @@ input:focus, select:focus, textarea:focus {
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
 .log-effort-chip {
     height: 32px;
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     border: 1px solid var(--border);
     background: transparent;
     color: var(--muted);
@@ -2915,7 +2916,7 @@ input:focus, select:focus, textarea:focus {
     height: 32px;
     padding: 0 6px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     font-size: 13px;
     -webkit-appearance: auto;
     appearance: auto;
@@ -3124,7 +3125,7 @@ main {
 .log-new-row .primary-btn {
     height: 40px;
     padding: 0 16px;
-    border-radius: 6px;
+    border-radius: var(--radius-control);
 }
 
 .log-new-row .log-new-cancel {
@@ -3177,7 +3178,7 @@ main {
     height: 38px;
     margin: 2px 0 12px;
     padding: 0 8px 0 10px;
-    border-radius: 11px;
+    border-radius: var(--radius-control);
     background: var(--chip-grey);
     color: #7d8893;
 }
@@ -3423,7 +3424,7 @@ main {
     margin-top: 16px;
     background: #fff;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-panel);
     padding: 10px 12px;
     font-size: 13px;
     display: none;
@@ -3761,7 +3762,7 @@ label.data-row {
     height: 34px;
     padding: 0 8px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--card-bg);
     color: var(--text);
     font-size: 15px;
@@ -3996,7 +3997,7 @@ label.data-row {
     gap: 8px;
     align-items: center;
     padding: 3px 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
 }
 
 .plan-set-row.picked {
@@ -4069,7 +4070,7 @@ label.data-row {
     height: 36px;
     padding: 0 10px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-compact);
     background: var(--card-bg);
     color: var(--text);
     font: inherit;
@@ -4213,7 +4214,7 @@ label.data-row {
     margin-bottom: 10px;
     padding: 12px;
     border: 1.5px solid var(--accent);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--accent);
     font: inherit;
@@ -4298,7 +4299,7 @@ label.data-row {
     flex-shrink: 0;
     padding: 7px 16px;
     font-size: 15px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
 }
 
 /* Small muted section labels instead of h3 headings. */
@@ -4484,7 +4485,7 @@ label.data-row {
 .account-delete-panel {
     margin-top: 14px;
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
     background: var(--danger-tint);
 }
 
@@ -4522,7 +4523,7 @@ label.data-row {
 
 .account-delete-confirm {
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     padding: 9px 18px;
     background: var(--danger);
     color: #fff;
@@ -4535,7 +4536,7 @@ label.data-row {
     opacity: 0.6;
 }
 
-/* Sign in with Apple: Apple's own black button style, a pill like the others. */
+/* Sign in with Apple: Apple's own black button style, shaped like the others. */
 #apple-signin-btn {
     background: #000;
     color: #fff;
@@ -4806,7 +4807,7 @@ label.data-row {
 .session-next-btn {
     width: 100%;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     font-size: 16px;
     display: flex;
     align-items: center;
@@ -4966,7 +4967,7 @@ label.data-row {
 .prog-dots { justify-content: center; margin: 4px 0 8px; }
 .prog-title { flex: 1; margin: 0; font-size: 22px; }
 .prog-start-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
-.prog-start-row input[type="date"] { font: inherit; font-size: 16px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 7px; background: var(--card-bg); color: var(--text); }
+.prog-start-row input[type="date"] { font: inherit; font-size: 16px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--card-bg); color: var(--text); }
 .prog-strip { display: flex; gap: 3px; margin: 12px 0 3px; }
 .prog-strip button { flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 5px; color: #fff; font: 600 11px/1 inherit; cursor: pointer; padding: 0; }
 .prog-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -4986,7 +4987,7 @@ label.data-row {
 .prog-pills .bg-option.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: normal; }
 .prog-day-pills { padding: 6px 0 10px; }
 .prog-dow { display: inline-block; width: 44px; }
-.prog-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 10px; font-size: 14px; }
+.prog-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 12px 14px; margin-top: 10px; font-size: 14px; }
 .prog-ex { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .prog-ex:last-child { border-bottom: 0; }
 .prog-ex .prog-muted { text-align: right; }
@@ -4994,11 +4995,11 @@ label.data-row {
 .prog-goal-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--border); }
 .prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
 .prog-goal-input { display: inline-flex; align-items: center; gap: 6px; }
-.prog-goal-input input { width: 68px; height: 32px; border: 1px solid var(--border); border-radius: 7px; text-align: center; font: inherit; font-size: 16px; background: var(--card-bg); color: var(--text); }
+.prog-goal-input input { width: 68px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-compact); text-align: center; font: inherit; font-size: 16px; background: var(--card-bg); color: var(--text); }
 .prog-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #b9c4ce; background: none; cursor: pointer; padding: 0; }
 .prog-check.on { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17 19 7'/%3E%3C/svg%3E") center / 14px no-repeat; border-color: var(--accent); }
 .prog-wide { display: block; width: 100%; margin-top: 18px; }
-.prog-banner { background: var(--accent-tint); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.prog-banner { background: var(--accent-tint); border-radius: var(--radius-panel); padding: 12px 14px; margin-bottom: 14px; }
 .prog-banner .prog-pills { margin-top: 8px; }
 .prog-name { margin: 0 0 2px; }
 .prog-next { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
@@ -5079,10 +5080,10 @@ label.data-row {
 @keyframes story-draw { to { stroke-dashoffset: 0; } }
 .story-trophy { width: 120px; height: 120px; border-radius: 50%; background: var(--berry); color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
 .story-last { justify-content: flex-start; text-align: center; }
-.story-img { align-self: center; width: min(62vw, 300px); aspect-ratio: 9 / 16; margin: 14px 0 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+.story-img { align-self: center; width: min(62vw, 300px); aspect-ratio: 9 / 16; margin: 14px 0 18px; border-radius: var(--radius-panel); background: rgba(255, 255, 255, 0.08); overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
 .story-img img { width: 100%; height: 100%; display: block; }
 .story-btns { display: flex; gap: 10px; justify-content: center; z-index: 3 !important; }
-.story-btn { border: 1px solid #fff; background: #fff; color: var(--accent); font: 600 15px/1 inherit; padding: 12px 18px; border-radius: 8px; cursor: pointer; }
+.story-btn { border: 1px solid #fff; background: #fff; color: var(--accent); font: 600 15px/1 inherit; padding: 12px 18px; border-radius: var(--radius-control); cursor: pointer; }
 .story-btn.ghost { background: transparent; color: #fff; }
 .story-card .pop { animation: story-pop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
 .story-card .d1 { animation-delay: 0.12s; }
@@ -5105,7 +5106,7 @@ label.data-row {
 .prog-saved-actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
 .prog-saved-actions .primary-btn { flex: none; padding: 0 22px; }
 .prog-saved-open .prog-start-row input[type="date"] { width: auto; }
-.prog-saved-actions .primary-btn { height: 36px; border-radius: 999px; }
+.prog-saved-actions .primary-btn { height: 36px; border-radius: var(--radius-control); }
 
 /* Koala screen while the app opens: same navy as the sign-in page and icon. */
 #boot-screen {
@@ -5126,7 +5127,7 @@ label.data-row {
 #boot-retry {
     padding: 10px 22px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     background: #fff;
     color: var(--accent);
     font-size: 15px;
@@ -5151,7 +5152,7 @@ label.data-row {
     box-shadow: none;
     text-align: center;
 }
-.ios-dialog-main { background: var(--card-bg); border-radius: 14px; overflow: hidden; }
+.ios-dialog-main { background: var(--card-bg); border-radius: var(--radius-panel); overflow: hidden; }
 .ios-dialog-text { padding: 18px 16px; }
 .ios-dialog-text h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .ios-dialog-text p { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: var(--text); }
@@ -5184,7 +5185,7 @@ label.data-row {
 .ios-sheet .ios-dialog-text p { color: var(--muted); }
 .ios-sheet .ios-dialog-btn { min-height: 56px; }
 .ios-sheet .ios-dialog-action { border-top: 1px solid var(--border); }
-.ios-sheet .ios-dialog-cancel { margin-top: 8px; border-radius: 14px; font-weight: 600; }
+.ios-sheet .ios-dialog-cancel { margin-top: 8px; border-radius: var(--radius-panel); font-weight: 600; }
 
 @keyframes ios-fade { from { opacity: 0; } }
 @keyframes ios-pop { from { transform: scale(1.1); } }
