@@ -1553,6 +1553,8 @@ function selectLogExercise(exerciseId) {
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
     populateDetailView(exerciseId);
+    const ex = getExercises().find(e => e.id === exerciseId);
+    if (ex && ex.category !== getCardioCategory() && typeof tourMaybeSetLog === 'function') tourMaybeSetLog();
 }
 
 function nextSetNumberForToday(exerciseId, date) {
@@ -4389,6 +4391,8 @@ function syncSetupWizardVisibility() {
         setupStep = 'split';
         renderSetupWizard();
     }
+    // Wizard just finished with categories made: first-time tour (tour.js).
+    if (setupWizardShown && !active && getCategories().length && typeof tourAfterSetup === 'function') tourAfterSetup();
     setupWizardShown = active;
 }
 

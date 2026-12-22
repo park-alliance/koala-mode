@@ -50,6 +50,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `app.js`, see notes/tools.md)
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
+- `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
