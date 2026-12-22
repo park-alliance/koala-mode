@@ -5845,6 +5845,9 @@ function showApp(user) {
 
 let authMode = 'signin';
 
+// New accounts only: older ones may have 6 or 7 characters and still sign in.
+const MIN_NEW_PASSWORD = 8;
+
 // Sign in with Apple needs setup outside this code first: an Apple Developer
 // account, a Services ID + key, and the Apple provider turned on in the
 // Firebase console (Authentication > Sign-in method). Flip this to true once
@@ -5866,7 +5869,7 @@ function initAuthUI() {
         const signup = mode === 'signup';
         document.getElementById('auth-submit-btn').textContent = signup ? 'Create Account' : 'Sign In';
         document.getElementById('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
-        document.getElementById('auth-password').placeholder = signup ? 'Password (6+ characters)' : 'Password';
+        document.getElementById('auth-password').placeholder = signup ? 'Password (8+ characters)' : 'Password';
         document.getElementById('auth-forgot-btn').classList.toggle('hidden', signup);
         document.querySelector('#google-signin-btn span').textContent = signup ? 'Sign up with Google' : 'Sign in with Google';
         document.querySelector('#apple-signin-btn span').textContent = signup ? 'Sign up with Apple' : 'Sign in with Apple';
@@ -5887,7 +5890,16 @@ function initAuthUI() {
             if (authMode === 'signin') {
                 await auth.signInWithEmailAndPassword(email, password);
             } else {
-                await auth.createUserWithEmailAndPassword(email, password);
+                if (password.length < MIN_NEW_PASSWORD) {
+                    showAuthMessage(friendlyAuthError({ code: 'auth/weak-password' }));
+                    return;
+                }
+                const { user } = await auth.createUserWithEmailAndPassword(email, password);
+                // Naming the address makes a typo visible while it's easy to fix.
+                // The app works either way, so a failed send isn't shown.
+                user.sendEmailVerification()
+                    .then(() => showToast(escapeHtml(`Check ${email} for a link to confirm your email.`), 8000))
+                    .catch(err => console.warn('Confirmation email not sent:', err.code));
             }
         } catch (err) {
             showAuthMessage(friendlyAuthError(err));
@@ -5967,7 +5979,8 @@ function friendlyAuthError(err) {
             return 'There is already an account with that email. Go back and sign in instead.';
         case 'auth/weak-password':
         case 'auth/missing-password':
-            return 'Passwords need at least 6 characters.';
+        case 'auth/password-does-not-meet-requirements':
+            return `Passwords need at least ${MIN_NEW_PASSWORD} characters.`;
         case 'auth/too-many-requests':
             return 'Too many tries. Wait a few minutes and try again.';
         case 'auth/network-request-failed':

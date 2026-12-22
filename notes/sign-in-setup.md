@@ -18,7 +18,10 @@ The Account section and Delete account are in `tools.md`.
   "Forgot password?" link under the password (sign-in only) sends
   Firebase's reset email to the typed address and answers in a navy note
   (`showAuthMessage(text, true)`), and on sign-up the password placeholder
-  reads "Password (6+ characters)".
+  reads "Password (8+ characters)" (`MIN_NEW_PASSWORD`; accounts made before
+  Dec 22, 2026 may have 6 or 7 and still sign in). Creating an account with an
+  email also sends Firebase's confirmation email and says so in a toast that
+  names the address. Nothing is locked until it's confirmed.
 - **Sign in with Apple** (Dec 2026): a black button under the Google one
   (`#apple-signin-btn`, `OAuthProvider('apple.com')` popup), hidden while
   `APPLE_SIGN_IN_ENABLED` in app.js is false. Turning it on needs the
