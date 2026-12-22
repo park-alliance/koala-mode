@@ -91,3 +91,8 @@ What was built when, and which options were picked. Only needed when asking
   keep their old tag. Just the numbers; an explaining line under them, words inside the
   pills and words at the ends were mocked and not picked, previews/rpe. The
   first-time tour says what RPE stands for
+- Second bug hunt (Dec 22, 2026), tested on a local copy of Firebase: two
+  devices no longer overwrite each other's sets, the app opens offline for
+  new accounts and right after an update, quotes in names and notes, decimals
+  the forms refused, Calendar days logging to today, slow weight / nutrition
+  charts, clock-change date errors

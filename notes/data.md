@@ -24,8 +24,9 @@ separate visible "maintenance/exercise burned" bar was tried and scrapped
 as too confusing, see git history if revisiting this. `calorieTargetSet:
 true` means the target was typed by hand, so the estimate never replaces it.
 
-Log ids are never reused while the app is open (`nextLogId()` keeps a high-water
-mark), since Undo puts a deleted set back by id. Missing docs read as a fresh
+Log ids come from `nextLogId()`: clock-based (ms) since Dec 22, 2026, 1, 2, 3...
+before that. Never reused while the app is open, since Undo puts a deleted set
+back by id, and two devices logging at once don't pick the same one. Missing docs read as a fresh
 copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
 `plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
@@ -72,9 +73,27 @@ sync automatically when that specific category is renamed (see
 of breaking on a hardcoded `'Cardio'` string.
 
 Important behaviors:
-- `syncWrite(key, value)` does a full `.set({ value })` - **whole-doc overwrite,
-  not a merge**. Any write path must include the entire current array/object
-  for that key or it will silently drop the rest of that user's data.
+- `syncWrite(key, value)` always takes the **entire** current array/object for
+  that key. What it writes depends on the key:
+  - `logs`, `bodyweight`, `nutrition`, `categories`, `exercises`, `plans`,
+    `programs` (`MERGED_LISTS`, Dec 22, 2026): it compares the list with the
+    last synced one and sends only the items added or removed (`arrayUnion` /
+    `arrayRemove`; an edit is both). So a phone that was offline no longer wipes
+    out sets logged on another device. Leaving an item out of the array still
+    deletes it. For the last four, where order matters, a rename, edit or
+    reorder still overwrites the whole doc.
+  - Everything else is a whole-doc overwrite, not a merge.
+- Size limit: Firestore holds 1 MiB per doc, so `logs` fills up at about 8,000
+  sets (measured: 8,900 plain sets, fewer with RPE, notes or long exercise
+  ids). After that saves are turned down and the app says so
+  (`saveErrorText()`); an import that wouldn't fit is refused up front
+  (`docIsNearlyFull()`). Plan for lifting it: `todo.md`.
+- Opening offline needs every doc in Firestore's local copy. Docs that don't
+  exist yet (`programs`, `activeSession`) can't be told apart from "not on this
+  device", so the ones the server said are missing are kept in localStorage
+  (`koala-mode-missing-<uid>`) and read as their default.
+- `activeSession` follows other devices (`followRemoteSession()`): a workout
+  finished on one closes on the other.
 - `ensureSeeded()` runs once per user, gated by a `seeded` doc - new
   accounts start empty (the setup wizard fills in exercises). If the
   `seeded` doc is missing but categories/exercises/logs already exist, it
