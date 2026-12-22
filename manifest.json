@@ -2,7 +2,6 @@
   "name": "Koala Mode",
   "short_name": "Koala Mode",
   "description": "Free workout tracker. Log your sets, follow a program and see your lifts climb.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
