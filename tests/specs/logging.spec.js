@@ -144,12 +144,12 @@ test('cardio saves time, distance and zones', async ({ open }) => {
     await openExercise(page, 'Cardio', 'Running');
     await page.locator('#cardio-total-time').fill('32.5');
     await page.locator('#cardio-distance').fill('4.25');
-    await page.locator('#cardio-add-segment-btn').click();
+    await page.locator('#cardio-intervals-toggle').click(); // starts with two rows
     const rows = page.locator('#cardio-segments-list .segment-row');
     await rows.nth(0).locator('.segment-time').fill('20');
-    await rows.nth(0).locator('.segment-zone').selectOption('Zone 2');
+    await rows.nth(0).locator('[data-zone="Zone 2"]').click();
     await rows.nth(1).locator('.segment-time').fill('12.5');
-    await rows.nth(1).locator('.segment-zone').selectOption('Zone 4');
+    await rows.nth(1).locator('[data-zone="Zone 4"]').click();
     await page.locator('#log-cardio-form button[type=submit]').click();
     await expect.poll(async () => (await account.saved('logs')).find(l => l.id > 100)).toEqual({
         id: expect.any(Number), date: TODAY, exerciseId: RUN, totalTime: 32.5, distance: 4.25,
@@ -159,6 +159,27 @@ test('cardio saves time, distance and zones', async ({ open }) => {
     await page.locator('#log-cardio-form button[type=submit]').click(); // now empty
     await expect(page.locator('#toast')).toContainText('Enter a time or distance');
     expect((await account.saved('logs')).length).toBe(8);
+
+    // One zone for the whole run, and a note.
+    await page.locator('#cardio-total-time').fill('25');
+    await page.locator('#cardio-zones [data-zone="Zone 3"]').click();
+    await page.locator('#cardio-zones [data-zone="Zone 2"]').click();
+    await page.locator('#cardio-note-toggle').click();
+    await page.locator('#cardio-comment').fill('easy <one>');
+    await page.locator('#log-cardio-form button[type=submit]').click();
+    await expect(page.locator('#log-history-list')).toContainText('25 min · Zone 2 easy <one>');
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.totalTime === 25 && l.id > 100)).toMatchObject({
+        distance: null, segments: [{ time: null, zone: 'Zone 2' }], comment: 'easy <one>',
+    });
+
+    // Intervals add up to the total when it's left blank.
+    await page.locator('#cardio-intervals-toggle').click();
+    await rows.nth(0).locator('.segment-time').fill('5');
+    await rows.nth(1).locator('.segment-time').fill('7.5');
+    await expect(page.locator('#cardio-total-time')).toHaveAttribute('placeholder', '12.5');
+    await rows.nth(1).locator('.segment-remove').click();
+    await page.locator('#log-cardio-form button[type=submit]').click();
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.totalTime === 5)).toMatchObject({ segments: [{ time: 5, zone: null }] });
 });
 
 test('from a past Calendar day, every exercise saves to that day', async ({ open }) => {

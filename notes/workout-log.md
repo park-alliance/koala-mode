@@ -14,6 +14,11 @@ The charts and set list under the log form are in `history-charts.md`.
   Opened straight from Log it is a plain set log with its own date.
 - Under 360px wide the four Attributes chips take two rows of two, so they
   don't run into each other.
+- Cardio form (Dec 2026, previews/streamline 6): laid out like the set log.
+  Time and distance, zone pills 1-5 (one tap, stored as a segment with no
+  time), then date / + Note / Intervals chips beside Log Cardio. Intervals
+  swaps the pills for rows of minutes + zone; a blank total time takes
+  their sum. Replaced a stack of full-width boxes with a zone dropdown.
 - An empty cardio entry isn't saved ("Enter a time or distance.").
   There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
@@ -53,11 +58,11 @@ The charts and set list under the log form are in `history-charts.md`.
   page. This replaced a second page per category; categories as pills (2B),
   a 2-column tile grid, a grouped card list, stacked row cards and a list
   with last-set detail were previewed and not picked.
-- Exercise pickers in the plan editor and a program day (a running workout's
-  Add / Swap has its own page, see `plans.md`) use the Log rows: a `.log-list` of categories with chevrons, tap one for a
+- The exercise picker under a program day (a running workout and the workout
+  builder have the pick page, see `plans.md`) uses the Log rows: a `.log-list` of categories with chevrons, tap one for a
   "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
   right (`renderExercisePickerButtons()`, open category kept per picker in
-  `pickerOpenCategory`). The plan editor stays in the category after a
+  `pickerOpenCategory`). It stays in the category after a
   pick. A search box on top finds any of your exercises (the open category's
   first, others with their category beside the name), and a dashed
   "+ New Exercise" chip under a category's list opens the Add Exercise page

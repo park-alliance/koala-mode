@@ -1,0 +1,52 @@
+// Small controls that must stay easy to hit. Measures the area that really
+// answers a tap, which is larger than what is drawn.
+const { test, expect, makeAccount, pane, settled } = require('../helpers');
+const { demo } = require('../demo-data');
+
+async function tapArea(page, selector) {
+    await settled(page);
+    return page.locator(selector).first().evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        const hits = (px, py) => {
+            const at = document.elementFromPoint(px, py);
+            return !!at && el.contains(at);
+        };
+        const reach = (dx, dy) => {
+            let n = 0;
+            while (n < 200 && hits(x + dx * (n + 1), y + dy * (n + 1))) n++;
+            return n;
+        };
+        return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
+    });
+}
+
+async function expectEasyToHit(page, selector, minWidth = 40) {
+    const { width, height } = await tapArea(page, selector);
+    expect(height, `${selector} height`).toBeGreaterThanOrEqual(43);
+    expect(width, `${selector} width`).toBeGreaterThanOrEqual(minWidth);
+}
+
+test('the rest timer and the small links in Workouts are easy to hit', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await expectEasyToHit(page, '[data-ct="toggle"]');
+    await expectEasyToHit(page, '[data-ct="time"]');
+
+    await pane(page, 'plan');
+    await expectEasyToHit(page, '[data-fav="plan-a"]', 38);
+    await page.locator('[data-toggle="plan-a"]').click();
+    for (const link of ['edit', 'copy', 'delete']) await expectEasyToHit(page, `[data-${link}="plan-a"]`);
+
+    await page.locator('[data-edit="plan-a"]').click();
+    await expectEasyToHit(page, '#plan-editor-back');
+});
+
+test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await pane(page, 'plan');
+    await expectEasyToHit(page, '[data-start="plan-a"]');
+    await page.locator('[data-start="plan-a"]').click();
+    await expect(page.locator('#log-session-view')).toBeVisible();
+    for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-gear']) await expectEasyToHit(page, control);
+});

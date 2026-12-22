@@ -1569,33 +1569,6 @@ input, select {
     opacity: 1;
 }
 
-.segment-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 8px;
-    align-items: end;
-    margin-bottom: 8px;
-}
-
-.segment-row .segment-time,
-.segment-row .segment-zone {
-    height: 42px;
-}
-
-.segment-remove {
-    justify-self: start;
-}
-
-#cardio-add-segment-btn {
-    align-self: flex-start;
-}
-
-@media (max-width: 480px) {
-    .segment-row {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
 .habit-grid {
     width: 100%;
     border-collapse: collapse;
@@ -2545,6 +2518,36 @@ input:focus, select:focus, textarea:focus {
     flex-shrink: 0;
 }
 
+/* Tap areas (Dec 2026): these look small on purpose, so an invisible ::after
+   makes the part that answers a tap about 44px without moving anything. Each
+   --tap is top / right / bottom / left, kept clear of the control beside it. */
+.plan-fav-btn,
+.plan-open-actions .link-btn,
+.plan-editor-back,
+.log-session-header-row .session-exit-btn,
+.session-finish-link,
+.session-row-gear {
+    position: relative;
+}
+
+.plan-fav-btn::after,
+.plan-open-actions .link-btn::after,
+.plan-editor-back::after,
+.log-session-header-row .session-exit-btn::after,
+.session-finish-link::after,
+.session-row-gear::after {
+    content: "";
+    position: absolute;
+    inset: var(--tap);
+}
+
+.plan-fav-btn { --tap: -14px -2px -14px -16px; }
+.plan-open-actions .link-btn { --tap: -13px -8px; }
+.plan-editor-back { --tap: -6px -4px -6px -16px; }
+.log-session-header-row .session-exit-btn { --tap: -9px -8px -9px -12px; }
+.session-finish-link { --tap: -12px -16px -12px -8px; }
+.session-row-gear { --tap: -10px -16px -10px -4px; }
+
 /* Favorite plan star, inline before the plan name. Filled navy when on. */
 .plan-fav-btn {
     display: inline-flex;
@@ -2867,6 +2870,101 @@ input:focus, select:focus, textarea:focus {
 
 
 
+/* Cardio form: the set log's layout (zone pills, then small chips beside Log
+   Cardio). Intervals are rows of minutes, zone pills and an x. */
+.cardio-actions {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 20px 8px;
+    align-items: center;
+    margin: 20px 0;
+}
+.cardio-zones:not(.hidden) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+}
+#cardio-comment {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+.segment-row {
+    display: grid;
+    grid-template-columns: 48px auto minmax(0, 1fr) 28px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.segment-row .segment-time {
+    height: 34px;
+    margin: 0;
+    padding: 0 4px;
+    text-align: center;
+}
+.segment-row .segment-remove {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: -4px;
+    padding: 0;
+}
+.segment-min {
+    color: var(--muted);
+    font-size: 12px;
+}
+#cardio-add-segment-btn {
+    min-height: 36px;
+    padding: 0 16px 0 0;
+    font-size: 14px;
+}
+.cardio-actions .log-row-label {
+    align-self: start;
+    line-height: 34px; /* level with the first row beside it */
+}
+.cardio-attrs {
+    display: flex;
+    align-items: center;
+}
+.cardio-attrs .date-row {
+    margin: 0;
+}
+.cardio-attrs .link-btn,
+.cardio-attrs .date-picker-btn {
+    height: 32px;
+    border-radius: var(--radius-compact);
+}
+.cardio-attrs .link-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+}
+.cardio-attrs .primary-btn {
+    height: 36px;
+    margin-left: auto;
+    padding: 0 12px;
+    border-radius: var(--radius-control);
+    font-size: 14px;
+    white-space: nowrap;
+}
+@media (max-width: 430px) {
+    .cardio-actions {
+        grid-template-columns: 52px minmax(0, 1fr);
+        column-gap: 6px;
+    }
+}
+@media (max-width: 359px) {
+    .cardio-attrs {
+        flex-wrap: wrap;
+    }
+    .segment-row {
+        grid-template-columns: 40px auto minmax(0, 1fr) 28px;
+        gap: 4px;
+    }
+    .segment-row .cardio-zones {
+        gap: 3px;
+    }
+}
+
 /* RPE row (1-5): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
 .log-rpe-chip {
@@ -3174,6 +3272,10 @@ input:focus, select:focus, textarea:focus {
 main {
     position: relative;
     padding-top: calc(30px + env(safe-area-inset-top, 0px));
+}
+#session-picker-panel .add-ex-nav,
+#plan-editor-pick .add-ex-nav {
+    top: -30px !important; /* the same, with the taller padding */
 }
 
 .xmas-deco {
@@ -4146,8 +4248,20 @@ label.data-row {
 }
 
 /* + Add / Swap in a planned workout: a page of its own over the workout. */
-#log-session-view.picking > :not(#session-picker-panel) {
+#log-session-view.picking > :not(#session-picker-panel),
+#plan-editor.picking > :not(#plan-editor-pick) {
     display: none;
+}
+#session-picker-panel .add-ex-nav,
+#plan-editor-pick .add-ex-nav {
+    grid-template-columns: 84px 1fr 84px; /* room for "Done (12)" */
+    position: sticky; /* Done stays in reach down a long list */
+    top: -16px; /* up into main's own top padding */
+    z-index: 2;
+    background: var(--bg);
+}
+.plan-editor-add {
+    margin-top: 14px;
 }
 
 /* "Finish Workout" under the set form, once every exercise is checked off. */
@@ -5228,6 +5342,47 @@ label.data-row {
     padding: 0;
 }
 
+/* Tap area: a see-through border around the 22px chip, taken back by the same
+   negative margin so nothing moves. A border, not an ::after, because the chip
+   clips its contents to keep the draining bar inside. State colors must set
+   background-color: the background shorthand would fill the border too. --l / --r: extra room on
+   each side. The last chip (play / pause) reaches the edge of the screen. */
+.ct-chip {
+    --l: 2px;
+    --r: 2px;
+    box-sizing: content-box;
+    border: solid transparent;
+    border-width: 11px var(--r) 11px var(--l);
+    margin: -11px calc(-1 * var(--r)) -11px calc(-1 * var(--l));
+    border-radius: calc(11px + var(--l)) calc(11px + var(--r)) calc(11px + var(--r)) calc(11px + var(--l)) / 22px;
+    background-clip: padding-box;
+}
+
+.ct-chip:first-child {
+    --l: 10px;
+}
+
+.ct-chip:last-child {
+    --l: 6px;
+    --r: 16px;
+}
+
+/* Opened: + needs the room beside play more, and - must not cover Programs. */
+.corner-timer.open .ct-chip:last-child {
+    --l: 2px;
+}
+
+.corner-timer.open .ct-chip:first-child {
+    --l: 6px;
+}
+
+/* The row is a hair wider than the smallest screens; don't let it scroll. */
+@media (max-width: 370px) {
+    .ct-chip:last-child {
+        --r: 14px;
+    }
+}
+
 .ct-chip.ct-pm {
     font-size: 14px;
     font-weight: 500;
@@ -5242,12 +5397,12 @@ label.data-row {
 }
 
 .ct-chip.ct-time.run {
-    background: var(--accent);
+    background-color: var(--accent);
     color: #fff;
 }
 
 .ct-chip.ct-time.done {
-    background: var(--berry);
+    background-color: var(--berry);
     color: #fff;
 }
 

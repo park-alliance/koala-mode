@@ -15,19 +15,28 @@ test('building a workout saves it next to the others', async ({ open }) => {
     await pane(page, 'plan');
     await page.locator('#new-plan-btn').click();
     await page.locator('#plan-name-input').fill('Full "Body" Day');
-    const picker = page.locator('#plan-editor-picker');
-    await picker.locator('.log-list-row', { hasText: 'Push' }).click();
-    await picker.locator('.log-list-row', { hasText: 'Bench Press' }).click();
+    const picker = page.locator('#plan-editor-pick');
+    await page.locator('#plan-editor-add').click();
+    await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click();
+    await picker.locator('[data-id]', { hasText: 'Bench Press' }).click();
+    await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click(); // changed my mind
     // Looking at another page and back doesn't lose it.
     await pane(page, 'log');
     await pane(page, 'plan');
+    await expect(picker.locator('.pick-done')).toHaveText('Done (1)');
+    await picker.locator('[data-cat="Legs"]').click();
+    await picker.locator('[data-id]', { hasText: 'Squat' }).click();
+    await picker.locator('.pick-done').click();
     await expect(page.locator('#plan-name-input')).toHaveValue('Full "Body" Day');
-    await picker.locator('.picker-back').click();
-    await picker.locator('.log-list-row', { hasText: 'Legs' }).click();
-    await picker.locator('.log-list-row', { hasText: 'Squat' }).click();
+    // Cancel puts it back as it was.
+    await page.locator('#plan-editor-add').click();
+    await picker.locator('[data-id]', { hasText: 'Squat' }).click();
+    await picker.locator('.pick-cancel').click();
+    await expect(page.locator('#plan-editor-exercise-list')).toContainText('Squat');
     await page.locator('#plan-save-btn').click();
     await expect.poll(() => account.saved('plans')).toEqual([...demo().plans,
         expect.objectContaining({ id: expect.any(String), name: 'Full "Body" Day', exerciseIds: [BENCH, SQUAT] })]);
+    expect((await account.saved('plans'))[2]).not.toHaveProperty('targets');
 });
 
 test('renaming a workout keeps its star and planned sets; deleting can be undone', async ({ open }) => {
@@ -154,22 +163,22 @@ test('adding, swapping and removing during a workout only change that workout', 
     };
     await page.locator('#session-add-btn').click();
     await expect(page.locator('#log-set-form')).toBeHidden();
-    await page.locator('#session-picker-cancel').click();
+    await page.locator('#session-picker-panel .pick-cancel').click();
     await expect(page.locator('#log-set-form')).toBeVisible();
 
     await page.locator('#session-add-btn').click();
-    await page.locator('#session-picker-list [data-id]', { hasText: 'Bench Press' }).click();
+    await page.locator('#session-picker-panel [data-id]', { hasText: 'Bench Press' }).click();
     await expect(page.locator('#toast')).toContainText('Bench Press added');
     await expect(page.locator('#session-ex-head')).toContainText('Squat');
     await expect.poll(ids).toEqual([SQUAT, BENCH]);
     await sheet('Swap Exercise');
     await page.locator('#session-picker-panel .picker-search').fill('over');
-    await page.locator('#session-picker-list [data-id]').click();
+    await page.locator('#session-picker-panel [data-id]').click();
     await expect.poll(ids).toEqual([PRESS, BENCH]);
     // A new exercise made on the way.
     await sheet('Add Exercise');
-    await page.locator('#session-picker-pills [data-cat="Legs"]').click();
-    await page.locator('#session-picker-new').click();
+    await page.locator('#session-picker-panel [data-cat="Legs"]').click();
+    await page.locator('#session-picker-panel .pick-new').click();
     await page.locator('#add-ex-results [data-name]').first().click();
     await page.locator('#add-ex-done').click();
     await expect(page.locator('#log-set-form')).toBeVisible();
@@ -178,4 +187,33 @@ test('adding, swapping and removing during a workout only change that workout', 
     await confirmDialog(page);
     await expect.poll(async () => (await ids())[0]).toBe(BENCH);
     expect(await account.saved('plans')).toEqual(demo().plans);
+});
+
+test('only the numbers you type into a workout are saved', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('[data-toggle="plan-b"]').click();
+    await page.locator('[data-edit="plan-b"]').click();
+    const row = page.locator(`#plan-editor-exercise-list [data-open="${SQUAT}"]`);
+    await expect(row).toContainText('same as last time');
+    // Opening it shows last time in grey; that alone saves nothing.
+    await row.click();
+    const weights = page.locator('.plan-set-input[data-field="weight"]');
+    await expect(weights).toHaveCount(2);
+    await expect(weights.first()).toHaveAttribute('placeholder', '250');
+    await page.locator('#plan-save-btn').click();
+    await settled(page);
+    expect(await account.saved('plans')).toEqual(demo().plans);
+
+    await page.locator('[data-edit="plan-b"]').click();
+    await row.click();
+    await weights.first().fill('255');
+    await page.locator('#plan-save-btn').click();
+    await expect.poll(async () => (await account.saved('plans'))[1].targets)
+        .toEqual({ [SQUAT]: { unit: 'lb', sets: [{ weight: 255, reps: null }, { weight: 255, reps: null }] } });
+    // On the day: the planned weight, and last time's reps.
+    await start(page, 'plan-b');
+    await expect(page.locator('#log-weight')).toHaveValue('255');
+    await expect(page.locator('#log-reps')).toHaveAttribute('placeholder', '5');
 });

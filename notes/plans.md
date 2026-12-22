@@ -56,17 +56,24 @@
     previews/plan-pct) and not picked.
     "+ Set" copies the last set, "Add warmup" inserts one warmup set at
     60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
-    first and was too many). A new exercise starts with 1 blank warmup +
-    3 blank working sets, and typing in a working set fills later working
+    first and was too many). Typing in a working set fills later working
     sets that still match its old value, so straight sets are typed once.
-    Blank weight/reps = decide on the day. Move up/down and Remove live
+    Numbers are optional (Dec 2026, previews/streamline 5): an exercise
+    with none reads "same as last time" and does last time's sets on the
+    day. Opening it shows those sets with last time's numbers in grey
+    (`editorTarget()`, `auto`); nothing is saved for it until one is
+    changed. A blank next to a typed number also fills from last time.
+    Cardio has no sets to plan. (A new exercise used to open a table of 1
+    blank warmup + 3 blank sets each time.) Move up/down and Remove live
     in the opened exercise. Grouped warmup/working blocks and tappable set
     tiles with a bottom panel were previewed and not picked.
   - **Editor header** (`.plan-editor-header`): one row - back arrow, the
     plan name typed straight into a big 22px bold title line (no box, an
     underline; grey "Plan name" placeholder, `.plan-name-title`), and a
-    solid Save at the right. Under it small uppercase "Exercises" / "Add
-    exercise" labels (`.plan-editor-section`). Replaced "<- Plans", a
+    solid Save at the right. Under it the exercises, then "+ Add
+    Exercises", which opens the pick page: tick as many as you like, "Done
+    (5)" stays on screen, Cancel puts it back (`openPlanEditorPick()`). It
+    replaced a picker under the list that moved down with every add. Replaced "<- Plans", a
     labeled "Plan name" box and a Save Plan button under the exercises.
     Set fields are 32px tall with "-" placeholders and "lb / % of Max" chips.
     A missing name or no exercises shows a toast instead of an alert.
@@ -107,7 +114,7 @@
     Workout". Once everything is checked and the form is showing, "Finish
     Workout" sits under the form, above History (`syncSessionFinishRow()`);
     it used to squeeze in above the exercise name and push the boxes down.
-    "+ Add" and Swap open a page of their own (`openSessionPicker()`: Cancel,
+    "+ Add" and Swap open a page of their own (`openPickPage()`: Cancel,
     search, All + category pills, + rows; previews/streamline 3); adding stays
     on the current exercise and says "X added". Any time during a
     planned workout, tapping another exercise's pill moves on, however
