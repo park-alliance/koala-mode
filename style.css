@@ -4988,10 +4988,6 @@ label.data-row {
 .prog-row-main { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 2px; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .prog-row-main:active { background: var(--accent-tint); }
 .prog-row-title { display: block; font-size: 16px; }
-.prog-info { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--chip-grey); color: var(--accent); font: 700 12px/1 inherit; cursor: pointer; }
-.prog-how { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 0; border: 0; background: none; font: inherit; color: var(--muted); font-size: 12.5px; line-height: 1.45; text-align: left; cursor: pointer; }
-.prog-how .prog-info { display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
-.prog-how u { color: var(--accent); text-underline-offset: 2px; }
 .prog-how-list { display: flex; flex-direction: column; margin-top: 8px; }
 .prog-how-step { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .prog-how-step > i { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; }
@@ -5018,6 +5014,15 @@ label.data-row {
 .prog-pills { flex-wrap: wrap; gap: 8px; }
 .prog-pills .bg-option { border: 1px solid var(--chip-grey); border-radius: 999px; background: var(--chip-grey); color: var(--text); }
 .prog-pills .bg-option.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: normal; }
+/* Builder: each section's white card */
+.prog-form-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 4px 14px; }
+.prog-form-card .log-list { margin: 0; border: 0; }
+.prog-form-card .prog-strip { margin-top: 10px; }
+.prog-form-card .prog-goal-list { margin: 0; }
+.prog-form-card .log-list-links { margin: 0; padding: 10px 0; }
+.prog-form-card .log-list-row:last-child,
+.prog-form-card .prog-goal-row:last-child { border-bottom: 0; }
+.prog-form-card > .prog-small:last-child { margin-bottom: 10px; }
 /* Builder: week types with a "More" link; Programs page: + New Program, running card */
 .prog-type-pills { align-items: center; margin: 12px 0 4px; }
 .prog-new-row { margin: 14px 0 4px; }

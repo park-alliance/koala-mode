@@ -198,8 +198,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - Retests (Dec 2026): any test after week 1 adds a last single at the lift's
   goal after the one at the starting max, so the test can beat it. Research
   and the refine / organize plan (shorter builder, who sets each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
-- One-screen builder (Dec 2026, option A of previews/plans-page): name, week
-  strip, workouts in order, key lifts with goals, Save. "Change" opens the
+- One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
+  workouts in order and key lifts with goals, each in a white card
+  (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
   week details; Work / Deload / Test show first, Build / Push / Peak behind
   "More". "Choose lifts" lists every lift ("From your plan" when not a key
   lift); each key lift shows its first and heaviest sets
@@ -207,6 +208,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Programs page (`programHomeHtml()`): a "Running now" card that opens the
   running program's own page, your saved programs, "+ New Program" (the 5
-  starting points, `programNewHtml()`), then finished ones. Plans and
+  starting points and the "How it's laid out" link, `programNewHtml()`), then
+  finished ones. The "A program is a run of weeks..." note was removed. Plans and
   programs stay on two pages: one shared Plans page was mocked and turned
-  down. The Workout tabs now read Log / Plans / Programs.
+  down. So were program cards with their own Start, and climbing bars for
+  the weeks (round2-B / round2-C). The Workout tabs now read Log / Plans / Programs.

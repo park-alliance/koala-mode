@@ -304,7 +304,6 @@ function programHomeHtml() {
             return `<button type="button" class="log-list-row prog-past" data-prog-story="${p.id}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${progMonthDay(p.startDate)} - ${progMonthDay(p.finishedAt || p.startDate)}${st.best && st.best.after > st.best.before ? ` - ${escapeHtml(st.best.name)} +${st.best.after - st.best.before} lb` : ''}</span></span>${ICON_CHEVRON}</button>`;
         }).join('') + `</div>`;
     }
-    html += `<button type="button" class="prog-how" data-prog-why><span class="prog-info" aria-hidden="true">i</span><span>A program is a run of weeks on top of your plans. Each week type sets the weights for your key lifts, so a plan is written once and climbs week to week. <u>How it's laid out</u></span></button>`;
     return html;
 }
 
@@ -326,6 +325,7 @@ function programNewHtml() {
         + (getPlans().length
             ? `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
                 `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`
+                + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-why>How it's laid out</button></div>`
             : `<p class="log-empty-hint">Programs are built from your saved plans. Make a plan or two under Plans first, like Push, Pull and Legs.</p>`);
 }
 
@@ -463,24 +463,25 @@ function programLiftSummary(d, base) {
     return first.scheme === top.scheme ? `${first.scheme}, from ${first.lb} up to ${top.lb}` : `${first.scheme} at ${first.lb}, up to ${top.scheme} at ${top.lb}`;
 }
 
-// One screen: name, weeks (details behind Change), workouts, key lifts, Save.
+// One screen: name, then weeks (details behind Change), workouts and key
+// lifts, each in a white card, and Save.
 function programBuilderHtml() {
     const d = programDraft;
     const weeks = programWeeks(d);
     const link = (attr, text) => `<button type="button" class="link-btn" ${attr}>${text}</button>`;
-    const head = (title, right) => `<div class="prog-sec prog-sec-row"><span>${title}</span>${right || ''}</div>`;
+    const section = (title, right, body) => `<div class="prog-sec prog-sec-row"><span>${title}</span>${right || ''}</div><div class="prog-form-card">${body}</div>`;
     const strip = (tag, attrs) => `<div class="prog-strip">${weeks.map((w, k) => `<${tag} ${attrs(k)} style="background:${PROGRAM_TYPES[w.type].color}">${PROGRAM_TYPES[w.type].name[0]}</${tag}>`).join('')}</div>`;
     let html = `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
         + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
         + `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`;
 
-    html += head(`${weeks.length} week${weeks.length === 1 ? '' : 's'}`, link(`data-prog-weeksopen aria-expanded="${programWeeksOpen}"`, programWeeksOpen ? 'Done' : 'Change'));
+    let weeksHtml;
     if (programWeeksOpen) {
         const phaseOfWeek = d.phases.flatMap((ph, pi) => Array(ph.weeks).fill(pi));
         const sel = d.phases[programSelPhase];
         const simple = ['work', 'off', 'test'], more = ['build', 'push', 'peak'];
         const showMore = programMoreTypes || more.includes(sel.type);
-        html += strip('button', k => `type="button" class="${phaseOfWeek[k] === programSelPhase ? 'sel' : ''}" data-prog-phase="${phaseOfWeek[k]}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[weeks[k].type].name}"`)
+        weeksHtml = strip('button', k => `type="button" class="${phaseOfWeek[k] === programSelPhase ? 'sel' : ''}" data-prog-phase="${phaseOfWeek[k]}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[weeks[k].type].name}"`)
             + `<div class="prog-phase-list">` + d.phases.map((ph, pi) =>
                 `<div class="prog-phase-row${pi === programSelPhase ? ' sel' : ''}"><button type="button" class="prog-phase-main" data-prog-phase="${pi}"><span class="prog-dot" style="background:${PROGRAM_TYPES[ph.type].color}"></span><span class="prog-row-title">${PROGRAM_TYPES[ph.type].name}</span></button>`
                 + `<span class="prog-stepper"><button type="button" data-prog-weeks="${pi},-1" aria-label="Fewer weeks">-</button><b>${ph.weeks} wk</b><button type="button" data-prog-weeks="${pi},1" aria-label="More weeks">+</button></span></div>`).join('') + `</div>`
@@ -489,31 +490,29 @@ function programBuilderHtml() {
             + `<div class="prog-muted prog-small">${PROGRAM_TYPES[sel.type].name}: ${PROGRAM_TYPES[sel.type].desc}</div>`
             + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addphase>+ Add weeks</button></div>`;
     } else {
-        html += strip('span', () => '') + `<div class="prog-muted prog-small">${programPhaseSummary(d.phases)}</div>`;
+        weeksHtml = strip('span', () => '') + `<div class="prog-muted prog-small">${programPhaseSummary(d.phases)}</div>`;
     }
+    html += section(`${weeks.length} week${weeks.length === 1 ? '' : 's'}`, link(`data-prog-weeksopen aria-expanded="${programWeeksOpen}"`, programWeeksOpen ? 'Done' : 'Change'), weeksHtml);
 
     const order = d.pattern.filter(Boolean);
-    html += head('Workouts, in order')
-        + `<div class="log-list">` + order.map((pid, k) => `<div class="log-list-row prog-order-row"><span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(programPlanName(pid))}</span>`
+    html += section('Workouts, in order', '', `<div class="log-list">` + order.map((pid, k) => `<div class="log-list-row prog-order-row"><span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(programPlanName(pid))}</span>`
             + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
         + `</div>`
         + (order.length >= 7 ? '' : programAddOpen
             ? `<div class="button-group prog-pills prog-day-pills">${getPlans().map(p => `<button type="button" class="bg-option" data-prog-addpick="${p.id}">${escapeHtml(p.name)}</button>`).join('')}</div>`
-            : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`);
+            : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`));
 
     // Key lifts: the chosen ones; Choose lifts lists the rest too.
     const cands = programDraftLifts(d), ids = programDraftLiftIds(d, cands);
-    html += head('Key lifts', cands.length ? link(`data-prog-liftsopen aria-expanded="${programLiftsOpen}"`, programLiftsOpen ? 'Done' : 'Choose lifts') : '');
-    if (!cands.length) return html + `<p class="log-empty-hint">No key lifts yet: these workouts have no exercises with logged weights. You can still run the program; weights follow your plans.</p>`;
-    html += `<p class="prog-muted prog-small">The program sets the weight for these. Everything else follows your plan.</p>`
-        + `<div class="prog-goal-list">` + cands.filter(x => programLiftsOpen || ids.includes(x.ex.id)).map(({ ex, base }) => {
+    if (!cands.length) return html + section('Key lifts', '', `<p class="log-empty-hint">No key lifts yet: these workouts have no exercises with logged weights. You can still run the program; weights follow your plans.</p>`);
+    return html + section('Key lifts', link(`data-prog-liftsopen aria-expanded="${programLiftsOpen}"`, programLiftsOpen ? 'Done' : 'Choose lifts'), `<div class="prog-goal-list">` + cands.filter(x => programLiftsOpen || ids.includes(x.ex.id)).map(({ ex, base }) => {
             const on = ids.includes(ex.id);
             const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
             return `<div class="prog-goal-row"><button type="button" class="prog-check${on ? ' on' : ''}" data-prog-lift="${ex.id}" aria-pressed="${on}" aria-label="${escapeHtml(ex.name)} as a key lift"></button>`
                 + `<span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted prog-small">${on ? programLiftSummary(d, base) : 'From your plan'}</span></span>`
                 + (on ? `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>` : '') + `</div>`;
-        }).join('') + `</div>`;
-    return html;
+        }).join('') + `</div>`)
+        + `<p class="prog-muted prog-small">The program sets the weight for key lifts. Everything else follows your plan.</p>`;
 }
 
 function programCreateFromDraft() {
