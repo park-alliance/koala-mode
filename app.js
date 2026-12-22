@@ -889,19 +889,19 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
         if (metric === 'e1rm') {
             value = estimateOneRepMax(best.weight, best.reps);
             if (value == null) return null;
-            label = `${formatDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
+            label = `${formatHistoryDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
             // No rep labels on the Est. 1RM line, not even on tap - it's one
             // estimate per day, not a set.
         } else if (metric === 'heaviest') {
             if (best.weight == null) return null;
             value = best.weight;
-            label = `${formatDate(date)}: ${setText(best)}`;
+            label = `${formatHistoryDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
             repLabel = sublabel;
             band = repBand(best.reps);
         } else {
             value = best.reps;
-            label = `${formatDate(date)}: ${setText(best)}`;
+            label = `${formatHistoryDate(date)}: ${setText(best)}`;
             sublabel = best.weight != null ? `${best.weight}` : null;
         }
         return { date, value, label, sublabel, band, repLabel };
@@ -916,7 +916,7 @@ function computeBodyweightTrendPoints() {
     return Object.keys(byDate).sort().map(date => {
         const e = byDate[date];
         // repLabel: tapping a day writes its weight over the dot (no panel).
-        return { date, value: e.weight, label: `${formatDate(date)}: ${e.weight} lb${e.comment ? ' - ' + e.comment : ''}`, repLabel: String(e.weight) };
+        return { date, value: e.weight, label: `${formatHistoryDate(date)}: ${e.weight} lb${e.comment ? ' - ' + e.comment : ''}`, repLabel: String(e.weight) };
     });
 }
 
@@ -1862,7 +1862,7 @@ function renderExerciseListManagerPanel(category) {
             </span>
         </div>`).join('') || '<p class="no-data">No exercises yet.</p>';
 
-    panel.innerHTML = `<button type="button" class="small-btn gear-add-btn" id="add-exercise-btn">+ Add Exercise</button>${rowsHtml}`;
+    panel.innerHTML = `<div class="button-group prog-pills gear-add-row"><button type="button" class="bg-option add-chip" id="add-exercise-btn">+ New Exercise</button></div>${rowsHtml}`;
 
     document.getElementById('add-exercise-btn').addEventListener('click', async () => {
         const name = await askName('New exercise', '', 'Add');
@@ -2290,7 +2290,7 @@ function computeExerciseDaySets(exerciseId, weightFilter = null) {
 }
 
 function daySetsLabel(day) {
-    return `${formatDate(day.date)}: ` + day.sets.map(l => `${l.weight}x${l.reps}`).join(', ');
+    return `${formatHistoryDate(day.date)}: ` + day.sets.map(l => `${l.weight} \u00d7 ${l.reps}`).join(', ');
 }
 
 // "All sets" plot: same size, padding, calendar-date x spacing and grid as
@@ -2343,7 +2343,7 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
 // summary line (e.g. the day's est. 1RM), then the mini plot.
 // `day` is the unfiltered day; sets outside weightFilter are drawn faded.
 function daySetsPanelHtml(day, summary = '', weightFilter = null) {
-    return `<div class="tooltip-date-label">${escapeHtml(formatDate(day.date))}${summary ? ` <span class="tooltip-summary">${escapeHtml(summary)}</span>` : ''}</div>
+    return `<div class="tooltip-date-label">${escapeHtml(formatHistoryDate(day.date))}${summary ? ` <span class="tooltip-summary">${escapeHtml(summary)}</span>` : ''}</div>
         ${buildDaySetsMiniPlot(day.sets, weightFilter)}`;
 }
 
@@ -2693,7 +2693,7 @@ function setLogFailed(on) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.textContent = 'Failed';
     const comment = document.getElementById('log-comment');
-    comment.placeholder = on ? 'What happened? (optional)' : 'Comment (optional)';
+    comment.placeholder = on ? 'What happened? (optional)' : 'Note (optional)';
     if (on && comment.classList.contains('hidden')) {
         expandLogComment(false);
         logNoteOpenedByFailed = true;
@@ -2875,7 +2875,7 @@ function addCardioSegmentRow(timeVal, zoneVal) {
     row.innerHTML = `
         <label>Time (min)<input type="number" step="0.5" inputmode="decimal" class="segment-time" value="${timeVal || ''}"></label>
         <label>Zone<select class="segment-zone">${zoneOptions}</select></label>
-        <button type="button" class="small-btn danger-btn">Remove</button>
+        <button type="button" class="link-btn danger-text segment-remove">Remove</button>
     `;
     row.querySelector('button').addEventListener('click', () => row.remove());
     list.appendChild(row);
@@ -3481,7 +3481,7 @@ async function shareWorkoutImage() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
         console.error('Share image failed:', err);
-        showToast('Could not make the share image');
+        showToast("Couldn't make the share image.");
     } finally {
         btn.disabled = false;
     }
@@ -4113,7 +4113,7 @@ function wirePlanListActions(container) {
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
             deleteWithUndo({
-                get: getPlans, save: savePlans, id: btn.dataset.delete, message: 'Saved workout deleted',
+                get: getPlans, save: savePlans, id: btn.dataset.delete, message: `${(getPlans().find(p => p.id === btn.dataset.delete) || {}).name || 'Workout'} deleted`,
                 after: renderPlanList,
             });
         });
@@ -4332,7 +4332,7 @@ function addEditorWarmups(exerciseId) {
         base = last ? last.weight : null;
     }
     if (base == null) {
-        showToast('Set a working weight first');
+        showToast('Set a working weight first.');
         return;
     }
     const warm = {
@@ -4437,7 +4437,7 @@ function renderPlanEditorExerciseList() {
         <div class="plan-editor-open">
             <div class="plan-editor-open-head">
                 <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
-                ${exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% Max</button></span>` : ''}
+                ${exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : ''}
             </div>
             ${planEditorSetRowsHtml(id, tt)}
             <div class="plan-editor-open-links">
@@ -4637,11 +4637,11 @@ function initPlanTab() {
     document.getElementById('plan-save-btn').addEventListener('click', () => {
         const name = document.getElementById('plan-name-input').value.trim();
         if (!name) {
-            showToast('Name this workout first');
+            showToast('Name this workout first.');
             document.getElementById('plan-name-input').focus();
             return;
         }
-        if (planEditorExerciseIds.length === 0) { showToast('Add at least one exercise'); return; }
+        if (planEditorExerciseIds.length === 0) { showToast('Add at least one exercise.'); return; }
 
         const plans = getPlans();
         const idx = plans.findIndex(p => p.id === planEditorId);
@@ -4671,7 +4671,7 @@ function renderCategoryManager() {
 
     const container = document.getElementById('category-manager-list');
     const exercises = getExercises();
-    const addCategoryBtnHtml = `<button type="button" class="small-btn gear-add-btn" id="add-category-btn">+ Add Category</button>`;
+    const addCategoryBtnHtml = `<div class="button-group prog-pills gear-add-row"><button type="button" class="bg-option add-chip" id="add-category-btn">+ New Category</button></div>`;
 
     // Category settings is just rename/delete for the category itself now -
     // moving/renaming/deleting individual exercises lives in that category's
@@ -5134,7 +5134,7 @@ function renderBodyweightChart() {
     document.getElementById('bodyweight-range').classList.toggle('hidden', all.length === 0);
     syncChartRangeChip('bodyweight');
     if (all.length === 0) {
-        chartEl.innerHTML = '<p class="no-data">No weight entries yet.</p>';
+        chartEl.innerHTML = '<p class="no-data">No weigh-ins yet.</p>';
         return;
     }
     if (points.length === 0) {
@@ -5197,7 +5197,7 @@ function computeNutritionCalorieTrendPoints() {
     return Object.keys(byDate).sort().map(date => {
         const entries = byDate[date];
         const total = entries.reduce((sum, e) => sum + (e.calories || 0), 0);
-        return { date, value: total, label: `${formatDate(date)}: ${total} cal`, entries };
+        return { date, value: total, label: `${formatHistoryDate(date)}: ${total} cal`, entries };
     });
 }
 
@@ -5225,7 +5225,7 @@ function renderNutritionChart() {
             const rows = point.entries.map(e =>
                 tooltipDeleteRowHtml(`${e.meal || 'Day Total'}${e.calories != null ? `: ${e.calories} cal` : ''}`, e.id)
             ).join('');
-            return `<div class="tooltip-date-label">${escapeHtml(formatDate(date))}</div>${rows}`;
+            return `<div class="tooltip-date-label">${escapeHtml(formatHistoryDate(date))}</div>${rows}`;
         },
         onTooltipClick: (e, tooltipEl) => {
             const btn = e.target.closest('.tooltip-delete-btn');
@@ -6501,7 +6501,7 @@ function renderAccountSection() {
         <div class="log-list">
             ${linkRow('privacy.html', 'Privacy policy')}
             ${linkRow('support.html', 'Help and support')}
-            <button type="button" class="log-list-row" id="account-sign-out">Sign Out</button>
+            <button type="button" class="log-list-row" id="account-sign-out">Sign out</button>
             <button type="button" class="log-list-row account-delete-row" id="account-delete-btn">Delete account</button>
         </div>`;
     if (accountDeleteOpen) html += accountDeletePanelHtml();
@@ -6538,7 +6538,7 @@ function accountDeletePanelHtml() {
         <div class="account-delete-error hidden" id="account-delete-error"></div>
         <div class="account-delete-actions">
             <button type="button" class="link-btn" id="account-delete-cancel">Cancel</button>
-            <button type="button" class="account-delete-confirm" id="account-delete-confirm">Delete account</button>
+            <button type="button" class="account-delete-confirm" id="account-delete-confirm">Delete Account</button>
         </div>
     </div>`;
 }
@@ -6624,7 +6624,7 @@ async function deleteAccount() {
         // Data may be partly gone at this point; reloading resyncs what's left.
         showAccountDeleteError("Something went wrong and the account wasn't fully deleted. Reload and try again.");
         btn.disabled = false;
-        btn.textContent = 'Delete account';
+        btn.textContent = 'Delete Account';
     } finally {
         accountDeleting = false;
     }
@@ -6799,7 +6799,7 @@ function renderOneRmTool(prefill) {
         if (best) {
             document.getElementById('onerm-weight').value = best.weight;
             document.getElementById('onerm-reps').value = best.reps;
-            source.textContent = `Your best recent set: ${best.weight} x ${best.reps} on ${formatDate(best.date)}`;
+            source.textContent = `Your best recent set: ${best.weight} \u00d7 ${best.reps} on ${formatHistoryDate(best.date)}`;
         } else {
             document.getElementById('onerm-weight').value = '';
             document.getElementById('onerm-reps').value = '';

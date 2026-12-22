@@ -44,7 +44,7 @@
   first and pulled back to this one file (PR 15's first commit).
 - **Account** (Dec 2026, bottom of Tools > Data, `renderAccountSection()`):
   "Signed in as ...", Privacy policy / Help and support rows (open
-  privacy.html / support.html), Sign Out, and a red "Delete account" row
+  privacy.html / support.html), Sign out, and a red "Delete account" row
   that opens an inline panel (counts of what goes, a password box for
   email accounts or a Google / Apple popup to re-confirm, Cancel / Delete
   account). `deleteAccount()` re-authenticates first, then deletes every

@@ -31,8 +31,8 @@ const PROGRAM_TYPES = {
     work: { name: 'Work', color: 'var(--accent-mid)', desc: '~70-85% of max, 3 \u00d7 5, +2.5% a week' },
     build: { name: 'Build', color: 'var(--rep-teal)', desc: '~70-77% of max, 4 \u00d7 8, +2.5% a week' },
     push: { name: 'Push', color: 'var(--rep-gold)', desc: '~80-87% of max, 4 \u00d7 4' },
-    peak: { name: 'Peak', color: 'var(--berry)', desc: '~90%, singles and doubles' },
-    off: { name: 'Deload', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
+    peak: { name: 'Peak', color: 'var(--berry)', desc: '~90% of max, singles and doubles' },
+    off: { name: 'Deload', color: '#b9c4ce', desc: '~60% of max, half the sets' },
 };
 const PROGRAM_SCHEMES = {
     // Work weeks climb 2.5% a week; a later Work block (after a deload) picks
@@ -51,7 +51,7 @@ const PROGRAM_TEMPLATES = [
     { id: 'testwork', name: 'Test to test', sub: 'Test, Work 6, Test, Deload', phases: [['test', 1], ['work', 6], ['test', 1], ['off', 1]] },
     { id: 'strength12', name: '12-week strength', sub: 'Test, Build 4, Deload, Push 4, Peak, Test', phases: [['test', 1], ['build', 4], ['off', 1], ['push', 4], ['peak', 1], ['test', 1]] },
     { id: 'block8', name: '8-week strength block', sub: 'Test, Build 3, Deload, Push 2, Test', phases: [['test', 1], ['build', 3], ['off', 1], ['push', 2], ['test', 1]] },
-    { id: 'custom', name: 'Start from scratch', sub: 'Pick your own phases', phases: [['work', 4], ['off', 1]] },
+    { id: 'custom', name: 'Start from scratch', sub: 'Pick your own weeks', phases: [['work', 4], ['off', 1]] },
 ];
 const PROGRAM_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -253,7 +253,6 @@ let programMoreTypes = false; // builder: Build / Push / Peak shown
 let programLiftsOpen = false; // builder: the lifts to set a strength goal for
 let programSelPhase = 0;
 let programAddOpen = false; // builder: the plans to add as a workout
-let programEndArmed = false;
 let programShowLibrary = true; // false: the running program's own page
 
 function renderProgramViews() {
@@ -346,24 +345,21 @@ function programNewHtml() {
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
 let programOpenSavedId = null;
 let programStartDates = {}; // saved program id -> chosen start date (in memory)
-let programArmed = null;    // 'delete:<id>' or 'start:<id>' while waiting for the second tap
 
 function programSavedRowHtml(p) {
     const weeks = programWeeks(p);
     const days = p.pattern.filter(Boolean).length;
     const open = programOpenSavedId === p.id;
-    let html = `<button type="button" class="log-list-row" data-prog-open="${p.id}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${weeks.length} weeks - ${programPerWeek(p)} a week</span></span>${ICON_CHEVRON}</button>`;
+    let html = `<button type="button" class="log-list-row" data-prog-open="${p.id}" aria-expanded="${open}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${weeks.length} weeks - ${programPerWeek(p)} a week</span></span>${ICON_CHEVRON}</button>`;
     if (!open) return html;
     const start = programStartDates[p.id] || todayStr();
-    const active = activeProgram();
-    const startArmed = programArmed === `start:${p.id}`;
     html += `<div class="prog-saved-open">`
         + `<div class="prog-strip">${weeks.map((w, k) => `<span style="background:${PROGRAM_TYPES[w.type].color}" title="Week ${k + 1}, ${PROGRAM_TYPES[w.type].name}">${PROGRAM_TYPES[w.type].name[0]}</span>`).join('')}</div>`
         + `<div class="prog-saved-week">${p.pattern.filter(Boolean).map((pid, k) => `<span><b>${k + 1}</b> ${escapeHtml(programPlanName(pid))}</span>`).join('')}</div>`
         + `<div class="prog-start-row"><label for="prog-saved-start">Starts</label><input type="date" id="prog-saved-start" data-prog-startfor="${p.id}" value="${start}"><span class="prog-muted">ends ~${progShort(progAddDays(start, weeks.length * 7 - 1))}</span></div>`
-        + `<div class="prog-saved-actions"><button type="button" class="primary-btn" data-prog-begin="${p.id}">${startArmed ? `Tap again - ends ${escapeHtml(active ? active.name : 'current')}` : 'Start'}</button>`
+        + `<div class="prog-saved-actions"><button type="button" class="primary-btn" data-prog-begin="${p.id}">Start</button>`
         + `<button type="button" class="link-btn" data-prog-edit="${p.id}">Edit</button>`
-        + `<button type="button" class="link-btn danger-text" data-prog-delete="${p.id}">${programArmed === `delete:${p.id}` ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+        + `<button type="button" class="link-btn danger-text" data-prog-delete="${p.id}">Delete</button></div></div>`;
     return html;
 }
 
@@ -371,6 +367,27 @@ function programSavedRowHtml(p) {
 function programDraftFrom(p) {
     return { editId: p.id, name: p.name, phases: p.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: p.pattern.slice(),
         liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals) };
+}
+
+// Start / End ask in a sheet, like starting a workout over another one. Data is
+// read again after the answer, since a sync can land while the sheet is open.
+async function programConfirmBegin(savedId) {
+    const src = findProgram(savedId), running = activeProgram();
+    if (!src) return;
+    if (running && !await confirmSheet(`Start ${src.name}?`, `${running.name} is still running, and this ends it. Sets you logged stay saved.`, 'Start Program', false)) return;
+    programBegin(savedId);
+    renderProgramPane();
+    renderProgramUpNext();
+}
+
+async function programConfirmEnd() {
+    const running = activeProgram();
+    if (!running || !await confirmSheet(`End ${running.name}?`, 'Sets you logged stay saved.', 'End Program')) return;
+    const prog = activeProgram();
+    if (prog && prog.id === running.id) { prog.status = 'ended'; saveProgram(prog); }
+    programShowLibrary = true;
+    renderProgramPane();
+    renderProgramUpNext();
 }
 
 // Start a saved program: a new active copy with its own id and dates; the saved one stays for next time.
@@ -395,7 +412,7 @@ function programBegin(savedId) {
     savePrograms(list);
     programShowLibrary = false;
     programOpenSavedId = null;
-    showToast(`${escapeHtml(prog.name)} starts ${escapeHtml(progShort(startDate))}.`);
+    showToast(`${escapeHtml(prog.name)} starts ${escapeHtml(progShort(startDate))}`);
 }
 
 // How the templates are laid out, step by step, with the studies behind each step.
@@ -513,7 +530,7 @@ function programBuilderHtml() {
 
     const order = d.pattern.filter(Boolean);
     html += section('Workouts, in order', '', `<div class="log-list">` + order.map((pid, k) => `<div class="log-list-row prog-order-row"><span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(programPlanName(pid))}</span>`
-            + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
+            + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" title="Move up" aria-label="Move up"${k === 0 ? ' disabled' : ''}>${ICON_ARROW_UP}</button><button type="button" class="icon-btn" data-prog-ord="${k},1" title="Move down" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>${ICON_ARROW_DOWN}</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
         + `</div>`
         + (order.length >= 7 ? '' : programAddOpen
             ? pickList(getPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, '']), 'data-prog-addwk',
@@ -573,7 +590,7 @@ function programCreateFromDraft() {
     programShowLibrary = true;
     programOpenSavedId = prog.id;
     renderProgramPane();
-    showToast(`${escapeHtml(prog.name)} saved.`);
+    showToast(`${escapeHtml(prog.name)} saved`);
 }
 
 // ---- running program ----
@@ -622,7 +639,7 @@ function programOverviewHtml(prog) {
         }
     }
     html += `<p class="prog-note">No set days. Do the next workout whenever you train; a week ends once its workouts are done.</p>`
-        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link danger-text" data-prog-end>${programEndArmed ? 'Tap again to end the program' : 'End program'}</button></div>`;
+        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link danger-text" data-prog-end>End program</button></div>`;
     return html;
 }
 
@@ -733,7 +750,7 @@ function programStoryCards(prog, st) {
             }).join('')
             + `</div><div class="story-foot pop d3">Estimated 1 rep max, week 1 to the retest.</div></div>`);
     }
-    cards.push(`<div class="story-card story-last"><div class="story-kicker pop">Your program in one picture</div><div class="story-img pop d1" id="story-img"></div><div class="story-btns pop d2"><button type="button" class="story-btn" id="story-share">Share image</button><button type="button" class="story-btn ghost" id="story-done">Done</button></div></div>`);
+    cards.push(`<div class="story-card story-last"><div class="story-kicker pop">Your program in one picture</div><div class="story-img pop d1" id="story-img"></div><div class="story-btns pop d2"><button type="button" class="story-btn" id="story-share">Share Image</button><button type="button" class="story-btn ghost" id="story-done">Done</button></div></div>`);
     return cards;
 }
 
@@ -913,7 +930,7 @@ async function shareProgramImage(prog) {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
         console.error('Share image failed:', err);
-        showToast('Could not make the share image');
+        showToast("Couldn't make the share image.");
     }
 }
 
@@ -941,9 +958,6 @@ function initPrograms() {
         const el = e.target.closest('[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
-        if (!('progEnd' in d)) programEndArmed = false;
-        const armed = programArmed;
-        if (!d.progBegin && !d.progDelete) programArmed = null;
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
         if (d.progTemplate) programOpenBuilder(programNewDraft(d.progTemplate), d.progTemplate === 'custom');
         else if ('progNew' in d) programView = 'new';
@@ -984,23 +998,17 @@ function initPrograms() {
         else if ('progCreate' in d) { programCreateFromDraft(); return; }
         else if (d.progStart != null) { programSwapOpen = false; programStartSession(Number(d.progStart)); return; }
         else if (d.progSkip != null) { programSwapOpen = false; programSkipSession(Number(d.progSkip)); }
-        else if ('progEnd' in d) {
-            if (!programEndArmed) programEndArmed = true;
-            else { const prog = activeProgram(); if (prog) { prog.status = 'ended'; saveProgram(prog); } programEndArmed = false; programShowLibrary = true; }
-        }
+        else if ('progEnd' in d) { programConfirmEnd(); return; }
         else if (d.progStory) { openProgramStory(d.progStory); return; }
         else if (d.progLibrary != null) { programShowLibrary = d.progLibrary === '1'; programView = 'home'; }
-        else if (d.progOpen) { programOpenSavedId = programOpenSavedId === d.progOpen ? null : d.progOpen; programArmed = null; }
+        else if (d.progOpen) { programOpenSavedId = programOpenSavedId === d.progOpen ? null : d.progOpen; }
         else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) programOpenBuilder(programDraftFrom(p), false); }
         else if (d.progDelete) {
-            if (armed !== `delete:${d.progDelete}`) programArmed = `delete:${d.progDelete}`;
-            else { savePrograms(getPrograms().filter(p => p.id !== d.progDelete)); programArmed = null; programOpenSavedId = null; }
+            const gone = findProgram(d.progDelete);
+            programOpenSavedId = null;
+            if (gone) deleteWithUndo({ get: getPrograms, save: savePrograms, id: gone.id, message: `${gone.name} deleted`, after: renderProgramPane });
         }
-        else if (d.progBegin) {
-            // With a program already running, starting another takes a second tap.
-            if (activeProgram() && armed !== `start:${d.progBegin}`) programArmed = `start:${d.progBegin}`;
-            else { programArmed = null; programBegin(d.progBegin); }
-        }
+        else if (d.progBegin) { programConfirmBegin(d.progBegin); return; }
         renderProgramPane();
         renderProgramUpNext();
     });

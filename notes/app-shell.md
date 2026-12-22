@@ -53,10 +53,11 @@ filters and options.
   OK), `askName()` (centered with a name field, Cancel / Save) and
   `confirmSheet()` (bottom action sheet, red action + Cancel; tapping outside
   cancels). They're async, so re-read stored data after the `await`. Deletes
-  that can be put back (a set, cardio / nutrition entry, plan, empty category,
+  that can be put back (a set, cardio / nutrition entry, plan, saved program, empty category,
   exercise with no sets, review) skip the question and show an Undo toast
   (`deleteWithUndo()` / `showUndoToast()`); an exercise with logged sets
-  still asks. A missing field shakes and gets a toast (`flagField()`).
+  still asks. Ending a program, or starting one over a running one, asks in a
+  `confirmSheet()` (was "Tap again" on the button). A missing field shakes and gets a toast (`flagField()`).
 - Opening screen (Dec 2026, `#boot-screen`, `setBootScreen()`): navy with the
   koala, up until sign-in is known and the data has loaded, so the sign-in
   page and empty lists don't flash. If loading fails it stays up with "Try
