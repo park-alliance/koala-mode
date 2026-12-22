@@ -3,8 +3,8 @@
 The Account section and Delete account are in `tools.md`.
 
 - Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
-  placeholder text (no labels; `aria-label`s), then two pill-shaped
-  (999px radius) buttons stacked - Sign In and an outlined "Sign in with
+  placeholder text (no labels; `aria-label`s), then two buttons
+  (rounded rectangles, `--radius-control`) stacked - Sign In and an outlined "Sign in with
   Google" with the official 4-color Google "G" (inline SVG) - no "or"
   between them, and a lone "Sign up" link at the bottom
   (`#auth-toggle-mode-btn`). That link turns it into the sign-up page:
@@ -19,7 +19,7 @@ The Account section and Delete account are in `tools.md`.
   Firebase's reset email to the typed address and answers in a navy note
   (`showAuthMessage(text, true)`), and on sign-up the password placeholder
   reads "Password (6+ characters)".
-- **Sign in with Apple** (Dec 2026): a black pill under the Google button
+- **Sign in with Apple** (Dec 2026): a black button under the Google one
   (`#apple-signin-btn`, `OAuthProvider('apple.com')` popup), hidden while
   `APPLE_SIGN_IN_ENABLED` in app.js is false. Turning it on needs the
   Apple Developer account, a Services ID + key, and the Apple provider
