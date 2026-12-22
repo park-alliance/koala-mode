@@ -1830,7 +1830,7 @@ input, select {
 }
 
 /* Inline edit form that replaces a set row in history - same pieces as
-   the log form: two equal fields, a chip row (effort + Failed), the note,
+   the log form: two equal fields, a chip row (RPE + Failed), the note,
    then Delete on the left and Cancel / Save on the right. */
 .history-set-editing {
     flex-direction: column;
@@ -1869,8 +1869,25 @@ input, select {
 
 .history-edit-chips {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: auto repeat(5, minmax(0, 1fr)) 64px;
     gap: 5px;
+    align-items: center;
+}
+
+.history-edit-rpe-label,
+.history-edit-old-effort {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.history-edit-chips .rpe-hint,
+.history-edit-old-effort {
+    grid-column: 2 / -1;
+}
+
+.history-edit-old-effort .history-edit-chip {
+    margin-left: 5px;
+    padding: 0 12px;
 }
 
 .history-edit-chip {
@@ -2663,7 +2680,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .log-actions #log-percent-row,
-.log-actions #log-effort-row,
+.log-actions #log-rpe-row,
 .log-actions .log-set-meta-row {
     display: contents;
 }
@@ -2683,23 +2700,23 @@ input:focus, select:focus, textarea:focus {
 
 .log-actions .log-percent-items {
     grid-column: 2 / -1; /* runs on under Log Set - no need to match the rows below */
-    justify-self: start; /* width set in JS: 5 effort-chip widths, syncEffortRowWidth() */
+    justify-self: start; /* width set in JS, syncLogChipWidths() */
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
 }
 
-.log-actions #log-effort-row .log-row-label,
-.log-actions .log-effort-items {
+.log-actions #log-rpe-row .log-row-label,
+.log-actions .log-rpe-items {
     grid-row: 2;
     margin-top: 20px;
 }
 
-.log-actions .log-effort-items {
-    grid-column: 2;
-    justify-self: start; /* width set from the Attributes chips, syncEffortRowWidth() */
+.log-actions .log-rpe-items {
+    grid-column: 2 / -1;
+    justify-self: start; /* same width as the % of Max chips */
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
 }
 
@@ -2720,7 +2737,7 @@ input:focus, select:focus, textarea:focus {
     display: flex;
     align-items: center;
     gap: 5px;
-    justify-self: start; /* content width - the Effort row is sized to match it */
+    justify-self: start; /* content width - the chip rows above are sized from it */
     max-width: 100%;
     min-width: 0;
 }
@@ -2798,9 +2815,9 @@ input:focus, select:focus, textarea:focus {
 
 
 
-/* Effort row (Warmup / Working / Max): row 2 of the set-log actions,
+/* RPE row (1-5): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
-.log-effort-chip {
+.log-rpe-chip {
     height: 32px;
     border-radius: var(--radius-compact);
     border: 1px solid var(--border);
@@ -2814,11 +2831,25 @@ input:focus, select:focus, textarea:focus {
     white-space: nowrap;
 }
 
-.log-effort-chip.selected {
+.log-rpe-chip.selected {
     color: var(--accent);
     border-color: var(--accent);
     background: var(--accent-tint);
     font-weight: 600;
+}
+
+/* What the picked number means, one line under the chips (always there, so
+   picking one doesn't move the form). */
+.rpe-hint {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--muted);
+}
+
+.log-actions #log-rpe-row .log-row-label {
+    align-self: start;
+    line-height: 32px; /* centered on the chips, not chips + hint */
 }
 
 /* History tags, same shape as the Failed tag. */
@@ -2832,23 +2863,28 @@ input:focus, select:focus, textarea:focus {
     vertical-align: 1px;
 }
 
-.effort-badge.effort-max {
+.effort-badge.effort-max,
+.effort-badge.effort-rpe-5 {
     color: var(--accent);
 }
 
-.effort-badge.effort-warmup {
+.effort-badge.effort-warmup,
+.effort-badge.effort-rpe-1 {
     color: var(--accent-mid);
     border-style: dashed;
 }
 
 
-/* No % of Max row (bodyweight exercises): Effort is the first row. */
-.log-actions #log-percent-row.hidden + #log-effort-row .log-row-label,
-.log-actions #log-percent-row.hidden + #log-effort-row .log-effort-items {
+/* No % of Max row (bodyweight exercises): RPE is the first row. */
+.log-actions #log-percent-row.hidden + #log-rpe-row .log-row-label,
+.log-actions #log-percent-row.hidden + #log-rpe-row .log-rpe-items {
     margin-top: 0;
 }
 
-.effort-badge.effort-working {
+.effort-badge.effort-working,
+.effort-badge.effort-rpe-2,
+.effort-badge.effort-rpe-3,
+.effort-badge.effort-rpe-4 {
     color: var(--muted);
 }
 
@@ -4406,13 +4442,13 @@ label.data-row {
     color: var(--muted);
 }
 
-/* Set log: % of Max, Effort, the History list/plot toggle, Filter and Plot
-   are the same grey pills (also the edit-set form's effort chips - its
+/* Set log: % of Max, RPE, the History list/plot toggle, Filter and Plot
+   are the same grey pills (also the edit-set form's RPE chips - its
    Failed chip stays square - the plan editor's lb / % of Max and the
    setup wizard's Female / Male), keeping their own sizes; Attributes (Set N / date / Note / Failed) stay
    square outlined chips. The list/plot toggle sits on the History line. */
 .log-actions .log-percent-chip,
-.log-effort-chip,
+.log-rpe-chip,
 #log-history-toggle .bg-option,
 .history-edit-chip:not(.history-edit-failed-chip),
 .plan-unit-chips .bg-option,
@@ -4427,7 +4463,7 @@ label.data-row {
 }
 
 .log-actions .log-percent-chip.selected,
-.log-effort-chip.selected,
+.log-rpe-chip.selected,
 #log-history-toggle .bg-option.selected,
 .history-edit-chip.selected:not(.history-edit-failed-chip),
 .plan-unit-chips .bg-option.selected,

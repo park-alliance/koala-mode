@@ -92,7 +92,7 @@
     that exercise's logs on the workout date, same count as Set N). The
     log form fills the planned set matching Set N
     (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
-    5), reps as the grey suggestion, Warmup marked for warmup sets. With
+    5), reps as the grey suggestion, RPE 1 marked for warmup sets. With
     planned sets the exercise checks itself off only once all are logged;
     without, any logged set still does. Once the last planned set is
     logged, the set form gives way to "Next up" (`#session-next-up`,

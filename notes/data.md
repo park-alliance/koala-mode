@@ -55,6 +55,10 @@ for key lifts only. A Test-week `done` entry also keeps optional `tests`
 result. Test weeks write `baseline` (week 1) / `final` (last)
 from the best non-warmup e1RM.
 
+Log entries (`logs`) optionally carry `rpe` (1-5, how hard the set felt).
+Sets from before Dec 2026 may have `effort` (`'warmup'` / `'working'` /
+`'max'`) instead; it is left as logged, so read both (`isWarmupSet()`).
+
 `cardioCategory` is a pointer (defaults to `'Cardio'`) to whichever category
 name currently gets the cardio log form instead of weight/reps - it's kept in
 sync automatically when that specific category is renamed (see

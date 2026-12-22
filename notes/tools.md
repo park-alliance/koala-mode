@@ -33,7 +33,8 @@
   "Export all data" row that saves a single CSV of everything
   (`buildExportCsv()`): workout sets, cardio, bodyweight and nutrition, one
   row each with a Type column (Set / Cardio / Bodyweight / Nutrition),
-  sorted by date; columns that don't apply to a row are blank. On touch
+  sorted by date; columns that don't apply to a row are blank (sets have
+  "RPE (1-5)", plus "Effort" for the older Warmup / Working / Max tags). On touch
   devices it uses the share sheet (`saveFile()`), since a download link in
   a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
   backup and an import (backup restore + Strong / Hevy CSVs) were built
