@@ -1,0 +1,71 @@
+# Shipped history (PRs 11-45, Dec 20-21, 2026)
+
+What was built when, and which options were picked. Only needed when asking
+"when or why did we do that". Programs is in `plans.md`.
+
+- Timer: progress ring, +/-15s, presets, beep when done (always on; no
+  auto-start after sets, by choice)
+- Sign-in page: grey placeholders in boxes, pill buttons, Google "G" icon,
+  single "Sign up" link at the bottom; sign-up page offers "Sign up with Google"
+- Charts: rep colors 1 red / 2-4 gold / 5-10 navy / 11+ teal; tapping a day
+  shows "x3" rep labels on All sets and Heaviest (not on Est. 1RM)
+- Workout summary on Finish (time, sets, PRs); unplanned workouts get a
+  "Today's workout" summary with Save as plan
+- ~200 preset exercises; "New" under a category opens an iOS-style Add
+  Exercise page (search bar, group pills, + per row, Create for your own).
+  Picked option A of 3 mockups on Dec 21 (previews/add-exercise)
+- Plan Workout: list-view exercise picker, expanding plan rows, per-set
+  targets (set-by-set table, W tag for warmups, lb or % of Max), single
+  "Add warmup" set at ~60% x 8; editor header = back arrow / big plan name / Save
+- Plan editor % Max chip (Dec 21): shows the set log's % of Max chips under
+  the sets; tap a set, tap a chip, it fills weight + estimated reps and moves
+  on. Replaced the lb / % of Max switch. New exercises start 1 warmup + 3
+  working. Presets ("60 / 70 / 100") were mocked and dropped for this
+- Export: one combined CSV with a Type column
+- Joseph's own hand-drawn icons for the tab bar, graph toggle, pencil and gear (PR 18)
+- Chips: grey round pills, solid navy when selected (style "4A")
+- Weight chart: tapping a day labels the dot with its weight, no panel
+  plus a small x beside it to delete that weigh-in (with Undo)
+- Plan Workout chip row: Favorites first, "+ New Plan" at the end (Dec 21;
+  it briefly led the row)
+- Share image on the workout summary (Dec 21): navy 9:16 story image
+  (koala, stats, PR box, exercise rows) via the iPhone share sheet (Save
+  Image / Messages / Instagram). Picked option B of 3 (previews/share-image).
+  Christmas touches follow the seasonal header. Native app would add direct
+  Instagram-story posting
+- Chart time range: one chip that cycles All / 1Y / 3M, on the History line
+  (plot view) and next to the Weight / Nutrition headings; set-log Filter and
+  Plot labels dropped, Plot chips moved under the chart
+
+- First-time experience (Dec 21): setup wizard rebuilt as 3 steps (pick a
+  split from list rows incl. Start empty / category rows with counts, tap one
+  to check exercises on or off ("option A") / optional About you incl.
+  bodyweight); one Legs category in templates, no Jiu-Jitsu; plain-English
+  sign-in errors, Forgot password?, "6+ characters" on sign-up; Plan Workout
+  filters hidden until 2+ plans; placeholders that looked like real numbers
+  replaced; "Weight & Nutrition" tab label no longer wraps. Mockups in
+  project files, previews/first-run
+
+- UI research round (Dec 21, project files previews/ui-research and the
+  "Koala Mode UI improvements" doc): built the picks - history as one row
+  per weight per day (tap a day to edit), "▲ X lb since date" over the
+  exercise charts with round-number axes, trend lines on Weight (7-day,
+  with a trend-weight headline) and Est. 1RM (21-day), per-exercise
+  times on check-off in a planned workout (grey text, no flash), macro bars with a
+  goal tick and "left / over", and the squashed Effort chips fix.
+  Dark mode: decided to wait until closer to the App Store launch.
+  Workout home "Last 7 days / Up next": mocked, no decision yet
+- Workout logging UX (Dec 21, research doc "Koala Mode: logging UX research",
+  https://claude.ai/artifact/NQ3uqUzDWsmpcc7PcmCeYq, mockups in
+  previews/ux-research): built the Log Set "pop" and planned-workout "Next up".
+  Liked, not built yet: exercise chips across the top of a planned workout
+  instead of the big list (previews/ux-research/6-session-chips.png). Ticking
+  the current exercise's checkbox moves on early (a "Done" chip was
+  dropped), so a workout can be finished without every planned set
+- Corner rest timer (Dec 21): tiny "2:00" + play chips at the right of every
+  tab's sub-tab row; tap the time for -/+15s, navy countdown while running,
+  berry flash + beeps at 0:00, long-press for the picker. Tap-to-start only
+  (no auto-start after Log Set). Tools > Timer hidden. Mockup in project
+  files, previews/timer-corner. Opened, it lies over the end of the tab row
+  when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
+  Screen / Dynamic Island timer in the native app

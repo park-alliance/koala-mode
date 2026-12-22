@@ -1,0 +1,101 @@
+# Exercise history and charts
+
+The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
+
+- Exercise history (`renderLogHistory()` and helpers): list/plot toggle on the History heading's line (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
+  plus a time-range chip (`#log-history-range`, plot view only) at the
+  end of the same line: one grey pill that cycles All (default) -> 1Y -> 3M
+  -> All, navy while a range is on (`chartRanges`, `cycleChartRange()`,
+  `filterToChartRange()`; in memory only, kept across exercises). The
+  Weight and Nutrition charts each get the same chip at the right of their
+  heading (`.chart-head`, `#bodyweight-range` / `#nutrition-range`). A row
+  of 1M / 3M / 1Y / All pills (as its own "Range" row, under the chart or
+  on the History line) and a labeled "Weight (lb)" / "Plot" layout with a
+  segmented control were previewed first (project files,
+  previews/time-range).
+  Under it ONE "Weights" chip row (`#log-history-common-chips`, sorted light
+  to heavy) merging two sources: the weight typed in the log form's
+  weight field and the nearest logged weight below and above it
+  (`historyWeightOptions()`, preferring weights with 2+ sets, falling back
+  to any logged weight), plus up to 3 of the exercise's most-logged
+  weights by set count (`historyCommonWeightOptions()`), de-duplicated,
+  each with its set count. These used to be two rows ("Similar weights" /
+  "Most logged"). Neither chip row has a label anymore (they were
+  "Filter" and "Plot"); the metric chips (Plot) sit UNDER the chart.
+  Plots have no caption above them - the selected Plot chip says what's
+  charted.
+  Chips are multi-select (`historyWeightSel` is an array): tap several to
+  filter both the set list and the plot to any of those weights, tap again
+  to remove one. Chips update live as
+  the weight field changes; the selection resets per exercise. In plot view, metric chips pick
+  what's charted per day from that day's non-failed sets
+  (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
+  Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
+  "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
+  selected, since it'd be a flat line; caption "Heaviest set from
+  workout"; its dots use the same rep-band colors and legend as All sets,
+  on a lighter line), and All sets
+  (`buildAllSetsChartHTML()`: a dot per non-failed set, y = weight, dot
+  color = rep band (`repBand()`: 1 berry, 2-4 gold `--rep-gold`, 5-10
+  navy, 11+ teal `--rep-teal`, with a legend under the chart; it was
+  three shades of navy, which read as one color; size-by-reps,
+  size+color, tick-mark, a 3-band (1-3 / 4-7 / 8+) and a shape-per-band
+  version were previewed and dropped); tap a day for its full set list; every other day gets a
+  faint shaded column so each day's dots read as one group - a
+  per-day lightest-to-heaviest range bar was previewed and dropped).
+  Point labels: Est. 1RM has none; Heaviest gets a tiny rep count
+  ("x3", 8px) above each point while there are 20 or fewer points,
+  skipping any that would overlap the previous label. Est.
+  1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
+  set can't inflate the line and hide a real heavy single. Bodyweight
+  exercises (no weight) only get Most reps. Most reps / Volume plots and a
+  weight `<select>` dropdown were tried and dropped as not useful; a "last
+  3 sessions" box above the log form and a single "Only <weight>"
+  checkbox were dropped in favor of the chips.
+- History list = one row per weight (Dec 2026, `renderHistorySetList()` /
+  `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
+  `formatHistoryDate()`, year added when not this year; a "4 sets ·
+  e1RM 253" summary at the right was dropped as not needed), then its sets in set order grouped by weight in
+  light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
+  their own rows with their tag, PR trophy after the rep, notes in small
+  text). Hairlines between days only. Tapping a date opens that day
+  (`historyOpenDate`, one at a time, reset per exercise) as the old one-
+  set-per-row list with pencils; its right side reads "Done" to close.
+  Previewed: one wrapped line per day (project files, previews/ui-research).
+- Logged sets can be edited inline from an opened history day (pencil icon, the
+  only icon on a row - there's no separate delete x anymore):
+  `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
+  as two equal fields, a chip row Warmup / Working / Max / Failed (effort
+  is one-at-a-time with tap-again-to-uncheck, Failed on/off), the note,
+  then "Delete set" (red text, left) and Cancel / Save (right).
+- Tapping a chart point opens its detail as a panel UNDER the chart
+  (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
+  dashed guide line at that day (`wireTrendChart()`); tap again or tap the
+  chart background to close. The tap also writes rep counts ("x3") over
+  that day's marks in the chart itself (`.tap-rep-label`, removed on
+  close): every All sets dot (sets at the same weight share one label,
+  "x3, 3, 3"), and the Heaviest point (the set behind it) when it isn't
+  already labeled - any mark with `data-rep-date` / `data-rep-label` gets
+  one. Not on Est. 1RM (one estimate per day, not a set; tried and
+  dropped). On exercise charts the panel is the date
+  (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
+  sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
+  colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
+  every weight; sets outside the current weight filter are faded. All sets
+  day columns are one fixed width centered on each day.
+- `buildTrendChartHTML()` spaces points by real calendar date, not by
+  index, for every chart (exercise, bodyweight, nutrition). The y axis is
+  on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
+  253) and the x axis shows month names at month starts over 50+ days,
+  otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
+  dots with a navy trailing-average line over them (`addTrendValues()`),
+  on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
+  keep their rep-band colors - Most reps; on those two the dots stay
+  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
+  days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
+  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
+  Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
+  (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
+  headline there was previewed and dropped. The Weight chart keeps a
+  headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
+  Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
