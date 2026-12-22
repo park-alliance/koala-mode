@@ -45,7 +45,7 @@ test('the rest timer and the small links in Workouts are easy to hit', async ({ 
 test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await pane(page, 'plan');
-    await page.locator('[data-toggle="plan-a"]').click();
+    await expectEasyToHit(page, '[data-start="plan-a"]');
     await page.locator('[data-start="plan-a"]').click();
     await expect(page.locator('#log-session-view')).toBeVisible();
     for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-gear']) await expectEasyToHit(page, control);

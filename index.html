@@ -160,10 +160,10 @@
                     <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Workout name" aria-label="Workout name" autocomplete="off">
                     <button type="button" class="primary-btn plan-editor-save" id="plan-save-btn">Save</button>
                 </div>
-                <div class="plan-editor-section">Exercises</div>
                 <div id="plan-editor-exercise-list"></div>
-                <div class="plan-editor-section">Add exercise</div>
-                <div id="plan-editor-picker"></div>
+                <div class="button-group prog-pills plan-editor-add"><button type="button" class="bg-option add-chip" id="plan-editor-add">+ Add Exercises</button></div>
+                <!-- + Add Exercises: a page of its own (openPickPage()) -->
+                <div id="plan-editor-pick" class="hidden"></div>
             </div>
 
             <div id="log-session-view" class="hidden">
@@ -174,15 +174,11 @@
                     <span id="log-session-started" class="session-started hidden"></span>
                     <button type="button" class="link-btn session-finish-link" id="session-finish-link">Finish</button>
                 </div>
-                <!-- Exercises as round pills that wrap (+ Add at the end) -->
+                <!-- Exercises as round pills in one row (+ Add at the end) -->
                 <div id="log-session-strip" class="session-strip"></div>
-                <div id="session-finish-row" class="hidden">
-                    <button type="button" class="primary-btn" id="session-finish-btn">Finish Workout</button>
-                </div>
-                <div id="session-picker-panel" class="hidden">
-                    <div id="session-picker-list"></div>
-                </div>
-                <!-- The current exercise: checkbox, name, gear; plan + set count under it -->
+                <!-- + Add / Swap: a page of its own (openSessionPicker()) -->
+                <div id="session-picker-panel" class="hidden"></div>
+                <!-- The current exercise: name, gear; plan + set count under it -->
                 <div id="session-ex-head" class="session-ex-head"></div>
             </div>
 
@@ -204,14 +200,13 @@
                 <div id="log-category-list"></div>
             </div>
 
+            <!-- "Edit" under an open category (openExerciseManager()) -->
             <div id="log-step-exercise" class="hidden">
                 <div class="step-nav-row">
-                    <button class="back-btn" id="log-back-to-category">&larr; Categories</button>
+                    <button class="back-btn" id="log-back-to-category">&larr; Done</button>
                     <h2 id="log-exercise-category-title"></h2>
-                    <button type="button" class="back-btn step-nav-done hidden" id="exercise-list-gear-btn">Done</button>
                 </div>
-                <div id="exercise-list-manager-panel" class="hidden"></div>
-                <div id="log-exercise-list"></div>
+                <div id="exercise-list-manager-panel"></div>
             </div>
 
             <!-- Add Exercise page (openAddExercisePage() in app.js): opened by
@@ -306,30 +301,40 @@
                 </div>
 
                 <form id="log-cardio-form" class="hidden" novalidate>
-                    <div class="date-row" id="cardio-date-row">
-                        <button type="button" class="icon-btn date-picker-btn" id="cardio-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
-                        <input type="date" id="cardio-date" class="visually-hidden-date" required>
-                    </div>
-                    <div class="form-row form-row-3">
-                        <label>Total time (min)
-                            <input type="number" id="cardio-total-time" step="0.5" inputmode="decimal" placeholder="20">
+                    <div class="form-row form-row-2">
+                        <label>Time (min)
+                            <input type="number" id="cardio-total-time" step="0.5" min="0" inputmode="decimal" placeholder="min">
                         </label>
-                        <label>Distance (mi) - optional
-                            <input type="number" id="cardio-distance" step="0.01" inputmode="decimal" placeholder="3.1">
+                        <label>Distance (mi)
+                            <input type="number" id="cardio-distance" step="0.01" min="0" inputmode="decimal" placeholder="mi">
                         </label>
                     </div>
-                    <div class="form-row" id="cardio-segments-row">
-                        <label>Zone(s): one row for steady state, add more for intervals</label>
-                        <div id="cardio-segments-list"></div>
-                        <button type="button" class="small-btn" id="cardio-add-segment-btn">+ Add Segment</button>
+                    <div class="cardio-actions">
+                        <span class="log-row-label" id="cardio-zone-label">Zone</span>
+                        <div>
+                            <div id="cardio-zones" class="cardio-zones" role="group" aria-labelledby="cardio-zone-label"></div>
+                            <div id="cardio-intervals" class="hidden">
+                                <div id="cardio-segments-list"></div>
+                                <button type="button" class="link-btn" id="cardio-add-segment-btn">+ Add</button>
+                            </div>
+                        </div>
+                        <input type="text" id="cardio-comment" placeholder="Note (optional)" class="hidden" aria-label="Note">
+                        <span class="log-row-label">Attributes</span>
+                        <div class="log-set-meta-row cardio-attrs">
+                            <div class="date-row" id="cardio-date-row">
+                                <button type="button" class="icon-btn date-picker-btn" id="cardio-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
+                                <input type="date" id="cardio-date" class="visually-hidden-date" required>
+                            </div>
+                            <button type="button" class="link-btn" id="cardio-note-toggle">+ Note</button>
+                            <button type="button" class="link-btn" id="cardio-intervals-toggle" aria-pressed="false">Intervals</button>
+                            <button type="submit" class="primary-btn">Log Cardio</button>
+                        </div>
                     </div>
-                    <div class="form-row">
-                        <label>Note
-                            <input type="text" id="cardio-comment" placeholder="optional">
-                        </label>
-                    </div>
-                    <button type="submit" class="primary-btn">Log Cardio</button>
                 </form>
+
+                <div id="session-finish-row" class="hidden">
+                    <button type="button" class="primary-btn session-next-btn" id="session-finish-btn">Finish Workout</button>
+                </div>
 
                 <div class="history-divider history-head">
                     <h3>History</h3>

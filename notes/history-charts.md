@@ -63,7 +63,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   (`historyOpenDate`, one at a time, reset per exercise) as the old one-
   set-per-row list, each set with a pencil and a red x, plus "Delete all N
   sets" under them (2+ sets, hidden while a weight filter hides some);
-  the pencil becomes "Done" to close. Deletes are instant with an Undo toast
+  the pencil becomes "Done" to close. The day being logged is always open this way, with
+  no Done or Delete all (`liveHistoryDate()`, Dec 2026). Deletes are instant with an Undo toast
   (`deleteLogEntries()`). The pencil and the x were added because without them
   deleting took date > pencil > Delete set and nothing showed it was there.
   Previewed: one wrapped line per day (project files, previews/ui-research).

@@ -12,15 +12,13 @@
   same row, Favorites first (`.plan-toolbar`; the chips are round grey
   pills, see `design.md`; New Plan led the row for a while and was moved back to
   the end at Joseph's request). The
-  filter chips only show once there are 2+ plans (`syncPlanFilterVisibility()`,
+  filter chips only show once there are 7+ plans (`PLAN_FILTER_MIN`, was 2; `syncPlanFilterVisibility()`,
   which also clears any filter left on); with none, the list says to build
-  one or use "Save as plan" under Today's workout. And Start (solid) / Edit / Copy / Delete per
-  plan. A star before each plan name toggles an optional `favorite: true`
+  one or use "Save as plan" under Today's workout. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
   category chips). The plan editor spreads the existing plan on save so
-  `favorite` survives an edit. Start / Edit / Copy / Delete per
-  plan. One flat list, no group headers: each plan's category label (e.g.
+  `favorite` survives an edit. One flat list, no group headers: each plan's category label (e.g.
   "Push + Legs" for a plan mixing those) sits in small muted text right
   after its name, and the list is sorted by that label then name - see
   `planCategoryLabel()` in `app.js`. Nothing is stored
@@ -30,9 +28,11 @@
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
   - **Expanding rows** (`planCardHtml()`, `planListOpenId`): the list is
-    plain rows (star, name, category label, chevron). Tapping one opens it
+    plain rows (star, name, category label, chevron, and a bold "Start" at the
+    right, `.plan-start-link`; it was a button inside the opened row until
+    Dec 2026, previews/streamline 4). Tapping the name opens it
     in place - each exercise with its planned sets ("2w + 3 x 5 @ 225",
-    `planTargetSummary()`), then Start / Edit / Copy / Delete. One open at
+    `planTargetSummary()`), then Edit / Copy / Delete. One open at
     a time. Previewed against a tap-through plan page and an "Up next"
     suggestion on top.
   - **Planned sets** (optional `targets` on a plan, see `data.md`):
@@ -56,17 +56,24 @@
     previews/plan-pct) and not picked.
     "+ Set" copies the last set, "Add warmup" inserts one warmup set at
     60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
-    first and was too many). A new exercise starts with 1 blank warmup +
-    3 blank working sets, and typing in a working set fills later working
+    first and was too many). Typing in a working set fills later working
     sets that still match its old value, so straight sets are typed once.
-    Blank weight/reps = decide on the day. Move up/down and Remove live
+    Numbers are optional (Dec 2026, previews/streamline 5): an exercise
+    with none reads "same as last time" and does last time's sets on the
+    day. Opening it shows those sets with last time's numbers in grey
+    (`editorTarget()`, `auto`); nothing is saved for it until one is
+    changed. A blank next to a typed number also fills from last time.
+    Cardio has no sets to plan. (A new exercise used to open a table of 1
+    blank warmup + 3 blank sets each time.) Move up/down and Remove live
     in the opened exercise. Grouped warmup/working blocks and tappable set
     tiles with a bottom panel were previewed and not picked.
   - **Editor header** (`.plan-editor-header`): one row - back arrow, the
     plan name typed straight into a big 22px bold title line (no box, an
     underline; grey "Plan name" placeholder, `.plan-name-title`), and a
-    solid Save at the right. Under it small uppercase "Exercises" / "Add
-    exercise" labels (`.plan-editor-section`). Replaced "<- Plans", a
+    solid Save at the right. Under it the exercises, then "+ Add
+    Exercises", which opens the pick page: tick as many as you like, "Done
+    (5)" stays on screen, Cancel puts it back (`openPlanEditorPick()`). It
+    replaced a picker under the list that moved down with every add. Replaced "<- Plans", a
     labeled "Plan name" box and a Save Plan button under the exercises.
     Set fields are 32px tall with "-" placeholders and "lb / % of Max" chips.
     A missing name or no exercises shows a toast instead of an alert.
@@ -87,20 +94,29 @@
     (`checkOffCurrentIfLogged()`; one with none stays unchecked), and Finish
     does the same for the current one. Then the current exercise's own
     heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
-    gear (Swap / Remove), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
+    gear (a bottom sheet: Swap / Add / Remove Exercise, `chooseSheet()`), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
     per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
     that exercise's logs on the workout date, same count as Set N). The
     log form fills the planned set matching Set N
-    (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
+    (`fillLogFormForSet()`): weight (% resolved to lb, rounded to
     5), reps as the grey suggestion, RPE 1 marked for warmup sets. With
-    planned sets the exercise checks itself off only once all are logged;
-    without, any logged set still does. Once the last planned set is
+    planned sets the exercise checks itself off only once all are logged.
+    With none planned it aims for last time's sets the same way (dots, 0/4,
+    "set 1 of 4", `fromLast` in `sessionTargetFor()`, Dec 2026); only an
+    exercise never done before is checked off by any one set. In a program,
+    deload days are skipped when looking up last time, and a deload week
+    halves those sets. Once the last planned set is
     logged, the set form gives way to "Next up" (`#session-next-up`,
     `renderSessionNextUp()`): "<Exercise> done", a big "Next: <name> ->"
     button (first unchecked exercise after this one, wrapping) that also
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
-    Workout". Only for exercises with planned sets. Any time during a
+    Workout". Once everything is checked and the form is showing, "Finish
+    Workout" sits under the form, above History (`syncSessionFinishRow()`);
+    it used to squeeze in above the exercise name and push the boxes down.
+    "+ Add" and Swap open a page of their own (`openPickPage()`: Cancel,
+    search, All + category pills, + rows; previews/streamline 3); adding stays
+    on the current exercise and says "X added". Any time during a
     planned workout, tapping another exercise's pill moves on, however
     many sets were logged (or planned); the checkbox by the name was
     built first and dropped for this. A "Done with X - next: Y" link under the form and then a
@@ -217,7 +233,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   Deload just halves the sets. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
-- Programs page (`programHomeHtml()`): a "Running now" card that opens the
+- Programs page (`programHomeHtml()`): with no program yet, one line on what a
+  program is and the 5 starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
   running program's own page, your saved programs, "+ New Program" (the 5
   starting points and the "How it's laid out" link, `programNewHtml()`), then
   finished ones. The "A program is a run of weeks..." note was removed. Plans and

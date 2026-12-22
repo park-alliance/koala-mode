@@ -1,6 +1,6 @@
 // Logging, editing and deleting sets.
-const { test, expect, makeAccount, openExercise, logSet, tab, undo, confirmDialog, ready, TODAY } = require('../helpers');
-const { demo, BENCH, SQUAT, RUN } = require('../demo-data');
+const { test, expect, makeAccount, openCategory, openExercise, logSet, tab, undo, confirmDialog, ready, TODAY } = require('../helpers');
+const { demo, set, BENCH, PRESS, SQUAT, RUN } = require('../demo-data');
 
 const DAY = '2026-12-14';
 const openDay = (page, date) => page.locator(`#log-history-list .history-day-head[data-date="${date}"]`).click();
@@ -36,7 +36,7 @@ test('a set is saved with everything typed, and nothing else changes', async ({ 
     await page.reload();
     await ready(page);
     await openExercise(page, 'Push', 'Bench Press');
-    await openDay(page, TODAY);
+    // Today's sets are open already, ready to fix.
     await expect(page.locator('.history-day.open')).toContainText('187.25 lb × 6 reps');
     await expect(page.locator('.history-day.open')).toContainText('felt "easy" & <quick>');
 });
@@ -144,12 +144,12 @@ test('cardio saves time, distance and zones', async ({ open }) => {
     await openExercise(page, 'Cardio', 'Running');
     await page.locator('#cardio-total-time').fill('32.5');
     await page.locator('#cardio-distance').fill('4.25');
-    await page.locator('#cardio-add-segment-btn').click();
+    await page.locator('#cardio-intervals-toggle').click(); // starts with two rows
     const rows = page.locator('#cardio-segments-list .segment-row');
     await rows.nth(0).locator('.segment-time').fill('20');
-    await rows.nth(0).locator('.segment-zone').selectOption('Zone 2');
+    await rows.nth(0).locator('[data-zone="Zone 2"]').click();
     await rows.nth(1).locator('.segment-time').fill('12.5');
-    await rows.nth(1).locator('.segment-zone').selectOption('Zone 4');
+    await rows.nth(1).locator('[data-zone="Zone 4"]').click();
     await page.locator('#log-cardio-form button[type=submit]').click();
     await expect.poll(async () => (await account.saved('logs')).find(l => l.id > 100)).toEqual({
         id: expect.any(Number), date: TODAY, exerciseId: RUN, totalTime: 32.5, distance: 4.25,
@@ -159,6 +159,27 @@ test('cardio saves time, distance and zones', async ({ open }) => {
     await page.locator('#log-cardio-form button[type=submit]').click(); // now empty
     await expect(page.locator('#toast')).toContainText('Enter a time or distance');
     expect((await account.saved('logs')).length).toBe(8);
+
+    // One zone for the whole run, and a note.
+    await page.locator('#cardio-total-time').fill('25');
+    await page.locator('#cardio-zones [data-zone="Zone 3"]').click();
+    await page.locator('#cardio-zones [data-zone="Zone 2"]').click();
+    await page.locator('#cardio-note-toggle').click();
+    await page.locator('#cardio-comment').fill('easy <one>');
+    await page.locator('#log-cardio-form button[type=submit]').click();
+    await expect(page.locator('#log-history-list')).toContainText('25 min · Zone 2 easy <one>');
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.totalTime === 25 && l.id > 100)).toMatchObject({
+        distance: null, segments: [{ time: null, zone: 'Zone 2' }], comment: 'easy <one>',
+    });
+
+    // Intervals add up to the total when it's left blank.
+    await page.locator('#cardio-intervals-toggle').click();
+    await rows.nth(0).locator('.segment-time').fill('5');
+    await rows.nth(1).locator('.segment-time').fill('7.5');
+    await expect(page.locator('#cardio-total-time')).toHaveAttribute('placeholder', '12.5');
+    await rows.nth(1).locator('.segment-remove').click();
+    await page.locator('#log-cardio-form button[type=submit]').click();
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.totalTime === 5)).toMatchObject({ segments: [{ time: 5, zone: null }] });
 });
 
 test('from a past Calendar day, every exercise saves to that day', async ({ open }) => {
@@ -168,12 +189,12 @@ test('from a past Calendar day, every exercise saves to that day', async ({ open
     await page.locator('#tab-calendar [data-date="2026-12-13"]').click();
     await page.locator('.cal-log-link').click();
     for (const [category, name] of [['Push', 'Bench Press'], ['Legs', 'Squat']]) {
-        await page.locator('#log-category-list .log-list-row', { hasText: category }).click();
-        await page.locator('#log-exercise-list .log-list-row', { hasText: name }).click();
+        await openCategory(page, category);
+        await page.locator('#log-category-list [data-id]', { hasText: name }).click();
         await expect(page.locator('#log-date')).toHaveValue('2026-12-13');
         await logSet(page, 100, 5);
         await page.locator('#log-back-to-exercise').click();
-        await page.locator('#log-back-to-category').click();
+        await expect(page.locator('#log-category-list [data-id]', { hasText: name })).toContainText('1 set');
     }
     await expect.poll(async () => (await account.saved('logs')).filter(l => l.id > 100).map(l => [l.exerciseId, l.date]).sort())
         .toEqual([[SQUAT, '2026-12-13'], [BENCH, '2026-12-13']]);
@@ -203,4 +224,73 @@ test('renaming, moving and deleting an exercise treat its history right', async 
     await confirmDialog(page);
     await expect.poll(async () => (await account.saved('logs')).map(l => l.id)).toEqual([3, 4, 5]);
     await expect.poll(async () => (await account.saved('plans')).map(p => p.exerciseIds)).toEqual([['push__overhead-press'], [SQUAT]]);
+});
+
+test('each set fills in from last time, until you change the weight', async ({ open }) => {
+    const data = demo();
+    data.logs.push(
+        set(8, '2026-12-08', PRESS, 1, 95, 8),
+        set(9, '2026-12-15', PRESS, 1, 65, 10, { rpe: 1 }),
+        set(10, '2026-12-15', PRESS, 2, 100, 8),
+        set(11, '2026-12-15', PRESS, 3, 105, 6, { rpe: 4 }),
+        set(12, '2026-12-15', PRESS, 4, 110, 2, { failed: true }),
+    );
+    const account = await makeAccount(data);
+    const page = await open(account);
+    const weight = page.locator('#log-weight');
+    const reps = page.locator('#log-reps');
+    await openExercise(page, 'Push', 'Overhead Press');
+    // One tap a set repeats the day, warmup included. Only the warmup's RPE comes back.
+    await expect(weight).toHaveValue('65');
+    await expect(reps).toHaveAttribute('placeholder', '10');
+    await logSet(page, null, null);
+    await expect(weight).toHaveValue('100');
+    await expect(reps).toHaveAttribute('placeholder', '8');
+    await logSet(page, null, null);
+    await expect(weight).toHaveValue('105');
+    await logSet(page, null, null);
+    // The set that failed: its weight, but not its reps.
+    await expect(weight).toHaveValue('110');
+    await expect(reps).toHaveAttribute('placeholder', 'reps');
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id > 100).sort((a, b) => a.set - b.set)
+        .map(l => [l.set, l.weight, l.reps, l.rpe, l.failed])).toEqual([[1, 65, 10, 1, undefined], [2, 100, 8, undefined, undefined], [3, 105, 6, undefined, undefined]]);
+
+    // Heavier than last time (190 x 5): the new numbers stay.
+    await openExercise(page, 'Push', 'Bench Press');
+    await expect(weight).toHaveValue('190');
+    await expect(reps).toHaveAttribute('placeholder', '5');
+    await logSet(page, 200, 4);
+    await expect(page.locator('#log-set-label')).toHaveText('Set 2');
+    await expect(weight).toHaveValue('200');
+    await expect(reps).toHaveValue('4');
+});
+
+test('the search on the Log page finds any exercise and survives a save coming back', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const search = page.locator('#log-category-list .picker-search');
+    await search.fill('squ');
+    await page.evaluate(() => renderEverything());
+    await expect(search).toHaveValue('squ');
+    await expect(page.locator('#log-category-list [data-id]')).toHaveCount(1);
+    await page.locator('#log-category-list [data-id]').click();
+    await expect(page.locator('#log-detail-exercise-name')).toHaveText('Squat');
+});
+
+test('a half-typed name does not become a new exercise when the library has it', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openCategory(page, 'Legs');
+    await page.locator('#log-add-exercise-btn').click();
+    const search = page.locator('#add-ex-search');
+    await search.fill('hip thr');
+    await expect(page.locator('#add-ex-results button').first()).toHaveAttribute('data-name', 'Hip Thrust');
+    await search.press('Enter');
+    await page.locator('#add-ex-results [data-name="Hip Thrust"]').click();
+    await search.fill('zercher thing');
+    await search.press('Enter'); // nothing like it: Return makes it
+    await page.locator('#add-ex-done').click();
+    await expect(page.locator('#log-category-list [data-id]', { hasText: 'Hip Thrust' })).toBeVisible();
+    await expect.poll(async () => (await account.saved('exercises')).slice(4).map(e => [e.name, e.category]))
+        .toEqual([['Hip Thrust', 'Legs'], ['Zercher Thing', 'Legs']]);
 });

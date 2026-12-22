@@ -1391,16 +1391,6 @@ input, select {
     align-items: center;
 }
 
-.session-row-menu {
-    display: flex;
-    gap: 16px;
-    padding: 8px 0 10px;
-}
-
-.session-row-menu .link-btn {
-    font-size: 13px;
-}
-
 .danger-text {
     color: var(--danger) !important;
 }
@@ -1577,33 +1567,6 @@ input, select {
 
 .tooltip-delete-btn:active {
     opacity: 1;
-}
-
-.segment-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 8px;
-    align-items: end;
-    margin-bottom: 8px;
-}
-
-.segment-row .segment-time,
-.segment-row .segment-zone {
-    height: 42px;
-}
-
-.segment-remove {
-    justify-self: start;
-}
-
-#cardio-add-segment-btn {
-    align-self: flex-start;
-}
-
-@media (max-width: 480px) {
-    .segment-row {
-        grid-template-columns: 1fr 1fr;
-    }
 }
 
 .habit-grid {
@@ -2498,11 +2461,6 @@ input:focus, select:focus, textarea:focus {
     flex-shrink: 0;
 }
 
-.step-nav-row .step-nav-done {
-    margin-left: auto;
-    font-weight: 600;
-}
-
 /* Thick rule between an exercise's log form (and the cardio form) and its
    history, so the two areas read as separate. */
 .history-divider {
@@ -2917,6 +2875,101 @@ input:focus, select:focus, textarea:focus {
 
 
 
+/* Cardio form: the set log's layout (zone pills, then small chips beside Log
+   Cardio). Intervals are rows of minutes, zone pills and an x. */
+.cardio-actions {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 20px 8px;
+    align-items: center;
+    margin: 20px 0;
+}
+.cardio-zones:not(.hidden) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+}
+#cardio-comment {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+.segment-row {
+    display: grid;
+    grid-template-columns: 48px auto minmax(0, 1fr) 28px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.segment-row .segment-time {
+    height: 34px;
+    margin: 0;
+    padding: 0 4px;
+    text-align: center;
+}
+.segment-row .segment-remove {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: -4px;
+    padding: 0;
+}
+.segment-min {
+    color: var(--muted);
+    font-size: 12px;
+}
+#cardio-add-segment-btn {
+    min-height: 36px;
+    padding: 0 16px 0 0;
+    font-size: 14px;
+}
+.cardio-actions .log-row-label {
+    align-self: start;
+    line-height: 34px; /* level with the first row beside it */
+}
+.cardio-attrs {
+    display: flex;
+    align-items: center;
+}
+.cardio-attrs .date-row {
+    margin: 0;
+}
+.cardio-attrs .link-btn,
+.cardio-attrs .date-picker-btn {
+    height: 32px;
+    border-radius: var(--radius-compact);
+}
+.cardio-attrs .link-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+}
+.cardio-attrs .primary-btn {
+    height: 36px;
+    margin-left: auto;
+    padding: 0 12px;
+    border-radius: var(--radius-control);
+    font-size: 14px;
+    white-space: nowrap;
+}
+@media (max-width: 430px) {
+    .cardio-actions {
+        grid-template-columns: 52px minmax(0, 1fr);
+        column-gap: 6px;
+    }
+}
+@media (max-width: 359px) {
+    .cardio-attrs {
+        flex-wrap: wrap;
+    }
+    .segment-row {
+        grid-template-columns: 40px auto minmax(0, 1fr) 28px;
+        gap: 4px;
+    }
+    .segment-row .cardio-zones {
+        gap: 3px;
+    }
+}
+
 /* RPE row (1-5): row 2 of the set-log actions,
    same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
 .log-rpe-chip {
@@ -3081,6 +3134,45 @@ input:focus, select:focus, textarea:focus {
     background: var(--accent-tint);
 }
 
+/* Log page: a category opens in place to its exercises, set in a little. */
+.log-list-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.log-list-count {
+    flex-shrink: 0;
+    margin: 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+}
+.log-cat-row .log-list-chev {
+    transition: transform 0.15s;
+}
+.log-cat-row[aria-expanded="true"] {
+    font-weight: 700;
+}
+.log-cat-row[aria-expanded="true"] .log-list-chev {
+    transform: rotate(90deg);
+}
+.log-cat-open .log-list-row {
+    padding-left: 18px;
+}
+.log-cat-open .log-list-links {
+    padding-left: 18px;
+}
+/* A finger-sized area around the small words. */
+#log-category-list .log-list-links {
+    gap: 0;
+    margin: 2px 0 6px;
+}
+#log-category-list .log-list-link {
+    min-height: 44px;
+    padding: 0 18px 0 2px;
+}
+
 .log-list-chev {
     color: var(--muted);
     opacity: 0.7;
@@ -3102,6 +3194,9 @@ input:focus, select:focus, textarea:focus {
     font-size: 14px;
     text-decoration: none;
     font-style: italic;
+}
+.log-list-link:active {
+    opacity: 0.5;
 }
 
 /* Exercise picker (plan editor, planned workout Add / Swap) reuses the
@@ -3182,6 +3277,10 @@ input:focus, select:focus, textarea:focus {
 main {
     position: relative;
     padding-top: calc(30px + env(safe-area-inset-top, 0px));
+}
+#session-picker-panel .add-ex-nav,
+#plan-editor-pick .add-ex-nav {
+    top: -30px !important; /* the same, with the taller padding */
 }
 
 .xmas-deco {
@@ -4153,10 +4252,26 @@ label.data-row {
     margin: 14px 0 0;
 }
 
-/* Space between a planned workout's Add / Swap picker and the set-log
-   form under it. */
-#session-picker-panel {
-    margin-bottom: 24px;
+/* + Add / Swap in a planned workout: a page of its own over the workout. */
+#log-session-view.picking > :not(#session-picker-panel),
+#plan-editor.picking > :not(#plan-editor-pick) {
+    display: none;
+}
+#session-picker-panel .add-ex-nav,
+#plan-editor-pick .add-ex-nav {
+    grid-template-columns: 84px 1fr 84px; /* room for "Done (12)" */
+    position: sticky; /* Done stays in reach down a long list */
+    top: -16px; /* up into main's own top padding */
+    z-index: 2;
+    background: var(--bg);
+}
+.plan-editor-add {
+    margin-top: 14px;
+}
+
+/* "Finish Workout" under the set form, once every exercise is checked off. */
+#session-finish-row {
+    margin: 20px 0;
 }
 
 /* ===== Plan list: expanding rows (tap a plan to open it in place) ===== */
@@ -4179,8 +4294,7 @@ label.data-row {
     flex: 1;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
     min-height: 44px;
     padding: 0 2px 0 0;
     border: 0;
@@ -4206,11 +4320,28 @@ label.data-row {
 
 .plan-item-chev {
     display: flex;
+    flex-shrink: 0;
     transition: transform 0.15s;
 }
 
 .plan-item-chev.open {
     transform: rotate(90deg);
+}
+
+.plan-start-link {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 2px 0 20px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.plan-start-link:active {
+    opacity: 0.5;
 }
 
 .plan-open-body {
@@ -4236,7 +4367,6 @@ label.data-row {
     margin-top: 14px;
 }
 
-.plan-open-actions .primary-btn.small-btn,
 .prog-card .primary-btn.small-btn {
     padding: 7px 18px;
 }
@@ -5332,6 +5462,7 @@ label.data-row {
 .prog-row-main { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 2px; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .prog-row-main:active { background: var(--accent-tint); }
 .prog-row-title { display: block; font-size: 16px; }
+.prog-first { margin: 0 0 8px; }
 .prog-how-list { display: flex; flex-direction: column; margin-top: 8px; }
 .prog-how-step { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .prog-how-step > i { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; }

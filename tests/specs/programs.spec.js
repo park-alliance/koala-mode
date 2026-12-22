@@ -1,6 +1,6 @@
 // Multi-week programs: building, running, finishing.
 const { test, expect, makeAccount, pane, logSet, confirmDialog, tab, ready, settled, TODAY } = require('../helpers');
-const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
+const { demo, set, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 // A running two-week program (Work, then Test) of Push Day and Leg Day.
 const running = (more = {}) => ({
@@ -24,8 +24,7 @@ async function finishWorkout(page) {
 test('building a program saves it, and starting it keeps the saved one', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
-    await pane(page, 'program');
-    await page.locator('[data-prog-new]').click();
+    await pane(page, 'program'); // none yet: the starting points show right away
     await page.locator('[data-prog-template="simple10"]').click();
     await page.locator('#prog-name').fill('My "ten" weeks');
     await page.locator('[data-prog-create]').click();
@@ -222,8 +221,7 @@ test('a change for just one week is passed over by the next', async ({ open }) =
 test('day names and planned weeks follow a day when it is moved, and start with the program', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
-    await pane(page, 'program');
-    await page.locator('[data-prog-new]').click();
+    await pane(page, 'program'); // none yet: the starting points show right away
     await page.locator('[data-prog-template="simple10"]').click();
     await page.locator('[data-prog-dayname="0"]').fill('Push');
     await page.locator('[data-prog-planwk="3"]').click();
@@ -243,4 +241,24 @@ test('day names and planned weeks follow a day when it is moved, and start with 
     await page.locator(`[data-prog-begin="${saved.id}"]`).click();
     await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
     expect((await account.saved('programs'))[1]).toMatchObject({ status: 'active', dayNames: saved.dayNames, weekPlans: saved.weekPlans });
+});
+
+test('exercises with nothing planned follow last time, but not a deload', async ({ open }) => {
+    const data = demo();
+    data.logs.push(...[1, 2, 3, 4].map(n => set(10 + n, '2026-12-08', PRESS, n, 100, 8)), set(20, '2026-12-13', PRESS, 1, 60, 8));
+    const prog = running({ phases: [{ type: 'work', weeks: 1 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 1 }], pattern: ['plan-a', null, null, null, null, null, null], perWeek: 1,
+        done: [{ n: 0, date: '2026-12-08', sets: 4, prs: 0 }] });
+    const account = await makeAccount({ ...data, programs: [prog] });
+    const page = await open(account);
+    const target = done => page.evaluate(([n, id]) => {
+        activeSession = { planId: 'plan-a', planName: 'x', exerciseIds: [id], completed: [false], currentIndex: 0, date: todayStr(), program: { id: 'prog-run', n } };
+        const t = sessionTargetFor(id);
+        activeSession = null;
+        return t.sets.map(s => s.weight);
+    }, [done, PRESS]);
+    // Without the deload marked done, Dec 13 is simply the last time.
+    expect(await target(2)).toEqual([60]);
+    await page.evaluate(() => { const p = findProgram('prog-run'); p.done.push({ n: 1, date: '2026-12-13', sets: 1, prs: 0 }); });
+    expect(await target(2)).toEqual([100, 100, 100, 100]);
+    expect(await target(1)).toEqual([100, 100]); // a deload is half of them
 });

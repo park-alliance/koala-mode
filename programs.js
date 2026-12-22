@@ -291,6 +291,14 @@ function programSessionTarget(ctx, exerciseId, planTarget) {
     return programDayTarget(prog, s, exerciseId, planTarget);
 }
 
+// The days this program's deload workouts were done.
+function programDeloadDates(ctx) {
+    const prog = findProgram(ctx.id);
+    if (!prog) return [];
+    const sessions = programSessions(prog);
+    return (prog.done || []).filter(d => !d.skipped && sessions[d.n] && sessions[d.n].type === 'off').map(d => d.date);
+}
+
 function programDayTarget(prog, s, exerciseId, planTarget) {
     const isLift = (prog.liftIds || []).includes(exerciseId);
     const goal = s.type === 'test' && s.wk > 0 ? Number((prog.goals || {})[exerciseId]) || null : null;
@@ -449,6 +457,10 @@ function renderProgramPane() {
 // The Programs page: the running one, saved ones, + New Program, finished ones.
 function programHomeHtml() {
     const active = activeProgram();
+    // None yet: the starting points right away.
+    if (!active && !getPrograms().some(p => p.status === 'saved' || p.status === 'finished')) {
+        return `<p class="prog-muted prog-first">A program plans your workouts for the next few weeks.</p>` + programTemplatesHtml();
+    }
     let html = active ? programRunningCardHtml(active) : '';
     const saved = getPrograms().filter(p => p.status === 'saved').sort((a, b) => a.name.localeCompare(b.name));
     if (saved.length) html += `<div class="prog-sec">Your programs</div><div class="log-list">` + saved.map(programSavedRowHtml).join('') + `</div>`;
@@ -478,7 +490,11 @@ function programRunningCardHtml(prog) {
 // + New Program: pick a starting point.
 function programNewHtml() {
     return `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-home>&larr; Programs</button><h2>New program</h2></div>`
-        + `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
+        + programTemplatesHtml();
+}
+
+function programTemplatesHtml() {
+    return `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
             `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`
         + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-why>How it's laid out</button></div>`;
 }
