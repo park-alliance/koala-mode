@@ -34,15 +34,16 @@ App Store and native iOS plans are in `app-store.md`.
         the repo is tighter than what was there before, and the live ones have
         not been looked at
   - [ ] Joseph: check the Firebase plan. If it's Blaze, set a budget alert
-  - [ ] Joseph: pick a private email or form for feedback, then add it to
-        `support.html` and `privacy.html` (both only offer public GitHub issues)
+  - [ ] Joseph: make a free email address just for the app (not a personal one:
+        the pages are public), then add it to `support.html` and `privacy.html`,
+        which only offer public GitHub issues for now
   - [ ] Joseph: try Sign in with Google from the Home Screen icon on an iPhone,
         and see if the reset and confirmation emails land in spam
   - [ ] Tell testers it's a test with no backups, and to export now and then
   Before posting the link publicly:
-  - [ ] Joseph: decide about the old workout history. The original spreadsheet
-        is still in this public repo's first commit. The cleanest fix is a new
-        repo without the old history
+  - [x] Old workout history: Joseph chose to leave it (Dec 22). The original
+        spreadsheet stays in this public repo's first commit. If that changes,
+        the cleanest fix is a new repo without the old history
   - [ ] Turn on Firebase App Check (console setup plus a small code change)
   - [ ] Joseph: in the console, set the minimum password length to 8 and turn on
         email enumeration protection
