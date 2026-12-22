@@ -1,0 +1,171 @@
+// Saving to the account: two devices, no signal, and who can see what.
+const { test, expect, makeAccount, signIn, ready, settled, openExercise, logSet, tab, pane } = require('../helpers');
+const { demo, BENCH, SQUAT } = require('../demo-data');
+
+const weights = async account => (await account.saved('logs')).filter(l => l.id > 100).map(l => l.weight).sort((a, b) => a - b);
+const seen = page => page.evaluate(() => getLogs().filter(l => l.id > 100).map(l => l.weight).sort((a, b) => a - b));
+
+test('sets logged on two devices both stay, even if one was offline', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const [phone, tablet] = await Promise.all([open(account), open(account)]);
+    await Promise.all([openExercise(phone, 'Push', 'Bench Press'), openExercise(tablet, 'Legs', 'Squat')]);
+
+    await phone.context().setOffline(true);
+    await logSet(phone, 201, 5);
+    await logSet(phone, 202, 5);
+    await phone.locator('#log-history-list .history-day-head[data-date="2026-12-07"]').click();
+    await phone.locator('.history-delete-btn[data-id="1"]').click();
+
+    await logSet(tablet, 301, 5);
+    await expect.poll(() => weights(account)).toEqual([301]);
+
+    await phone.context().setOffline(false);
+    await expect.poll(() => weights(account), { timeout: 20000 }).toEqual([201, 202, 301]);
+    const logs = await account.saved('logs');
+    expect(logs.filter(l => l.id < 100).sort((a, b) => a.id - b.id)).toEqual(demo().logs.filter(l => l.id !== 1));
+    expect(new Set(logs.map(l => l.id)).size).toBe(logs.length);
+    // And both screens catch up.
+    await expect.poll(() => seen(phone)).toEqual([201, 202, 301]);
+    await expect.poll(() => seen(tablet)).toEqual([201, 202, 301]);
+});
+
+test('weigh-ins, food, exercises and workouts added on two devices both stay', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const [a, b] = await Promise.all([open(account), open(account)]);
+    await a.context().setOffline(true);
+    const add = (page, n) => page.evaluate(n => {
+        saveBodyweight([...getBodyweight(), { id: 1000 + n, date: '2026-12-16', weight: 180 + n, comment: null }]);
+        saveNutrition([...getNutrition(), { id: 1000 + n, date: '2026-12-16', meal: null, calories: n, protein: null, fat: null, carbs: null }]);
+        saveCategories([...getCategories(), `Category ${n}`]);
+        saveExercises([...getExercises(), { id: `x-${n}`, name: `Exercise ${n}`, category: 'Push' }]);
+        savePlans([...getPlans(), { id: `plan-${n}`, name: `Plan ${n}`, exerciseIds: [`x-${n}`] }]);
+    }, n);
+    await add(a, 1);
+    await add(b, 2);
+    await expect.poll(async () => (await account.saved('plans')).length).toBe(3);
+    await a.context().setOffline(false);
+    const start = demo();
+    for (const key of ['bodyweight', 'nutrition', 'categories', 'exercises', 'plans']) {
+        await expect.poll(async () => (await account.saved(key)).length, { message: key, timeout: 20000 }).toBe(start[key].length + 2);
+        expect((await account.saved(key)).slice(0, start[key].length), key).toEqual(start[key]);
+    }
+});
+
+test('a workout finished on one device ends on the other', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const [phone, tablet] = await Promise.all([open(account), open(account)]);
+    await pane(phone, 'plan');
+    await phone.locator('[data-toggle="plan-b"]').click();
+    await phone.locator('[data-start="plan-b"]').click();
+    await settled(phone);
+    await logSet(phone, 255, 5);
+    await expect.poll(() => tablet.evaluate(() => activeSession && activeSession.logIds.length)).toBe(1);
+    await pane(tablet, 'plan');
+    await expect(tablet.locator('#log-session-title')).toHaveText('Leg Day');
+
+    await settled(phone);
+    await phone.locator('#session-finish-link').click();
+    await expect(phone.locator('#log-session-summary')).toBeVisible();
+    await expect(tablet.locator('#log-session-view')).toBeHidden();
+    await expect(tablet.locator('#toast')).toContainText('ended on another device');
+    expect(await account.saved('activeSession')).toBeNull();
+    expect((await account.saved('logs')).filter(l => l.weight === 255)).toHaveLength(1);
+});
+
+test('the app opens with no signal, and sets logged then are sent later', async ({ open }) => {
+    // No programs or activeSession saved yet, like most accounts.
+    const account = await makeAccount(demo());
+    const page = await open(account, { serviceWorkers: 'allow' });
+    await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+        while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50));
+    });
+    await page.context().setOffline(true);
+    await page.reload();
+    await ready(page);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 205, 3);
+    await page.waitForTimeout(500); // the phone writes it to its own storage
+    await page.reload(); // closed and opened again, still no signal
+    await ready(page);
+    expect(await seen(page)).toEqual([205]);
+    expect(await weights(account)).toEqual([]);
+
+    await page.context().setOffline(false);
+    await expect.poll(() => weights(account), { timeout: 20000 }).toEqual([205]);
+    expect((await account.saved('logs')).filter(l => l.id < 100)).toEqual(demo().logs);
+});
+
+test('opening the app and looking at every page changes nothing', async ({ open }) => {
+    // Records as older versions of the app saved them, with fields missing.
+    const data = demo();
+    data.logs.push(
+        { id: 8, date: '2026-06-01', exerciseId: BENCH, weight: 150, reps: 8 },
+        { id: 9, date: '2026-06-01', exerciseId: 'gone__exercise', set: 1, weight: 50, reps: 10, comment: null, effort: 'max' },
+        { id: 10, date: '2026-06-02', exerciseId: 'cardio__running', totalTime: 20 },
+    );
+    data.plans.push({ id: 'plan-old', name: 'Old', exerciseIds: ['gone__exercise', SQUAT] });
+    data.programs = [{ id: 'prog-old', name: 'Old program', startDate: '2026-12-01', status: 'active', phases: [{ type: 'work', weeks: 2 }], pattern: ['plan-a', null, 'plan-b', null, null, null, null], done: [{ n: 0, date: '2026-12-02' }], pins: { 1: '2026-12-04' }, missAck: 1 }];
+    delete data.profile;
+    delete data.reviews;
+    const account = await makeAccount(data);
+    const before = await account.everything();
+    const page = await open(account);
+    for (const p of ['plan', 'program', 'log']) await pane(page, p);
+    await page.locator('#workout-subtabs [data-pane="plan"]').click();
+    await page.locator('[data-toggle="plan-old"]').click();
+    await openExercise(page, 'Push', 'Bench Press');
+    await page.locator('#log-history-toggle [data-view="plot"]').click();
+    await tab(page, 'body');
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+    await tab(page, 'calendar');
+    for (const view of ['quarter', 'year', 'month']) await page.locator(`[data-cal-view="${view}"]`).click();
+    await page.reload();
+    await ready(page);
+    await page.evaluate(() => db.waitForPendingWrites());
+    expect(await account.everything()).toEqual(before);
+});
+
+test('signing out leaves nothing behind for the next account', async ({ open }) => {
+    const [first, second] = await Promise.all([makeAccount(demo()), makeAccount({ ...demo(), logs: [], plans: [] })]);
+    const before = await second.everything();
+    const page = await open(first);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 111, 5);
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+    await page.locator('#account-sign-out').click();
+    await expect(page.locator('#auth-screen')).toBeVisible();
+    await signIn(page, second);
+    expect(await page.evaluate(() => [getLogs(), getPlans()])).toEqual([[], []]);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 112, 5);
+    await expect.poll(() => weights(second)).toEqual([112]);
+    expect(await weights(first)).toEqual([111]);
+    expect({ ...(await second.everything()), logs: [] }).toEqual(before);
+});
+
+test('only the owner can read or change their data', async ({ open }) => {
+    const [owner, stranger] = await Promise.all([makeAccount(demo()), makeAccount(demo())]);
+    const attempt = uid => page => page.evaluate(async uid => {
+        const doc = db.collection('users').doc(uid).collection('appData').doc('logs');
+        const result = p => p.then(() => 'allowed', err => err.code);
+        return [await result(doc.get()), await result(doc.set({ value: [] })), await result(doc.delete())];
+    }, uid);
+    const denied = ['permission-denied', 'permission-denied', 'permission-denied'];
+    expect(await attempt(owner.uid)(await open(stranger))).toEqual(denied);
+    expect(await attempt(owner.uid)(await open(null))).toEqual(denied);
+    expect(await owner.saved('logs')).toEqual(demo().logs);
+    // The same calls work on your own data, so the refusals above mean something.
+    expect(await attempt(owner.uid)(await open(owner))).toEqual(['allowed', 'allowed', 'allowed']);
+});
+
+test('a save the server turns down is shown, not hidden', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await page.evaluate(() => saveProfile({ note: 'x'.repeat(1100000) })); // over Firestore's limit for one record
+    await expect(page.locator('#toast')).toContainText('Not saved');
+    expect(await account.saved('profile')).toEqual(demo().profile);
+});

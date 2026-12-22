@@ -1,0 +1,44 @@
+# Automatic checks
+
+They open the real app in a phone-size browser, use it like a person would, and
+read back what was saved. They run on every pull request and on `master`
+(`.github/workflows/checks.yml`). The app never loads anything in this folder.
+
+Only made-up data: each check makes its own account on a local copy of Firebase
+(project `demo-koala-mode`). Any other address the app tries to reach is
+blocked and fails the check.
+
+| File in `specs/` | Covers |
+|---|---|
+| `logging` | Log, edit, delete and undo sets, cardio, records, past days, renaming / deleting exercises |
+| `workouts` | Saved workouts, doing one, finishing, closing the app halfway |
+| `programs` | Building, starting, moving on, finishing, skipping, week weights |
+| `sync` | Two devices, no signal, sign-out, the security rules, old records |
+| `account` | Sign-up and setup, weight and food, deleting an account |
+| `data` | CSV export, CSV / Excel import, duplicates, undo |
+| `files` | What `index.html` and `sw.js` load exists and matches |
+
+## Running them
+
+Needs Node 22 and Java 21.
+
+    cd tests
+    npm ci
+    npx playwright install chromium
+    npm test
+
+Quicker while writing one: `npm run emulators` in one window, then
+`npx playwright test logging` in another.
+
+## Writing one
+
+- Start from `demo()` in `demo-data.js` and compare the whole saved list, not
+  only the new entry, so a change that touches old history is caught.
+- `account.saved('logs')` reads the server, not the screen. Use `expect.poll`,
+  since saves arrive a moment later.
+- In the app it is always Wednesday, Dec 16, 2026, 5:30 pm.
+- `test.fail(...)` marks a known problem: it counts as passing while the
+  problem is there, and fails once it is fixed, so the line gets removed.
+- If a check fails because the app was meant to change, update the check in the
+  same pull request.
+- Not covered: how things look, real iPhones, Safari.
