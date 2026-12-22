@@ -26,6 +26,5 @@ App Store and native iOS plans are in `app-store.md`.
 - Still open from the Dec 21 UI rounds (details in `shipped.md`): Workout home
   "Last 7 days / Up next" (mocked, no decision), dark mode (waits until closer
   to the App Store launch), rest per exercise in plans
-- From the "vibe-coded" check (PR 47), not done: settle on 2-3 button shapes
-  and corner sizes (mock up first), and add a preview image + description for
-  shared links
+- From the "vibe-coded" check (PR 47), not done: a preview image +
+  description for shared links
