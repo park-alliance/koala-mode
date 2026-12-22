@@ -2587,6 +2587,36 @@ input:focus, select:focus, textarea:focus {
     flex-shrink: 0;
 }
 
+/* Tap areas (Dec 2026): these look small on purpose, so an invisible ::after
+   makes the part that answers a tap about 44px without moving anything. Each
+   --tap is top / right / bottom / left, kept clear of the control beside it. */
+.plan-fav-btn,
+.plan-open-actions .link-btn,
+.plan-editor-back,
+.log-session-header-row .session-exit-btn,
+.session-finish-link,
+.session-row-gear {
+    position: relative;
+}
+
+.plan-fav-btn::after,
+.plan-open-actions .link-btn::after,
+.plan-editor-back::after,
+.log-session-header-row .session-exit-btn::after,
+.session-finish-link::after,
+.session-row-gear::after {
+    content: "";
+    position: absolute;
+    inset: var(--tap);
+}
+
+.plan-fav-btn { --tap: -14px -2px -14px -16px; }
+.plan-open-actions .link-btn { --tap: -13px -8px; }
+.plan-editor-back { --tap: -6px -4px -6px -16px; }
+.log-session-header-row .session-exit-btn { --tap: -9px -8px -9px -12px; }
+.session-finish-link { --tap: -12px -16px -12px -8px; }
+.session-row-gear { --tap: -10px -16px -10px -4px; }
+
 /* Favorite plan star, inline before the plan name. Filled navy when on. */
 .plan-fav-btn {
     display: inline-flex;
@@ -5211,6 +5241,47 @@ label.data-row {
     padding: 0;
 }
 
+/* Tap area: a see-through border around the 22px chip, taken back by the same
+   negative margin so nothing moves. A border, not an ::after, because the chip
+   clips its contents to keep the draining bar inside. State colors must set
+   background-color: the background shorthand would fill the border too. --l / --r: extra room on
+   each side. The last chip (play / pause) reaches the edge of the screen. */
+.ct-chip {
+    --l: 2px;
+    --r: 2px;
+    box-sizing: content-box;
+    border: solid transparent;
+    border-width: 11px var(--r) 11px var(--l);
+    margin: -11px calc(-1 * var(--r)) -11px calc(-1 * var(--l));
+    border-radius: calc(11px + var(--l)) calc(11px + var(--r)) calc(11px + var(--r)) calc(11px + var(--l)) / 22px;
+    background-clip: padding-box;
+}
+
+.ct-chip:first-child {
+    --l: 10px;
+}
+
+.ct-chip:last-child {
+    --l: 6px;
+    --r: 16px;
+}
+
+/* Opened: + needs the room beside play more, and - must not cover Programs. */
+.corner-timer.open .ct-chip:last-child {
+    --l: 2px;
+}
+
+.corner-timer.open .ct-chip:first-child {
+    --l: 6px;
+}
+
+/* The row is a hair wider than the smallest screens; don't let it scroll. */
+@media (max-width: 370px) {
+    .ct-chip:last-child {
+        --r: 14px;
+    }
+}
+
 .ct-chip.ct-pm {
     font-size: 14px;
     font-weight: 500;
@@ -5225,12 +5296,12 @@ label.data-row {
 }
 
 .ct-chip.ct-time.run {
-    background: var(--accent);
+    background-color: var(--accent);
     color: #fff;
 }
 
 .ct-chip.ct-time.done {
-    background: var(--berry);
+    background-color: var(--berry);
     color: #fff;
 }
 

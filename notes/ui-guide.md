@@ -8,7 +8,8 @@ https://claude.ai/artifact/1B3ZL6QHpucyRHDYiYKvaL
 1. Obvious what the screen is for, with one navy button for it (two at most).
 2. The main thing works with one thumb, mid-set, without reading.
 3. Everything you tap is 44 x 44 px, never under 28 x 28. Use invisible
-   padding when it should look smaller.
+   padding when it should look smaller (`--tap` in `style.css`; the `taps`
+   check measures it).
 4. Looks right with nothing logged, one entry, and years of entries. An empty
    screen says what will show up there and how to start.
 5. Says something useful with no signal or when a save fails.

@@ -17,6 +17,7 @@ blocked and fails the check.
 | `account` | Sign-up and setup, weight and food, deleting an account |
 | `tools` | 1RM: the answer from your log, trying other numbers, opening the set log |
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
+| `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall |
 | `files` | What `index.html` and `sw.js` load exists and matches |
 
 ## Running them
