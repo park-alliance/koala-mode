@@ -76,3 +76,9 @@ filters and options.
 - Date fields no longer show a "Date" label anywhere (the date picker
   itself makes that obvious) - just the bare `<input type="date">`, usually
   paired with that form's submit button via `.log-submit-row`.
+- Shared link preview (Dec 22): `link-preview.png` plus the `og:` tags in
+  `index.html` `<head>`. Plain koala without the Santa cap so it lasts past the
+  holidays; option A of 3 built as the default (winter koala and koala + app
+  screen were the others). Mockups and `make.js`, which draws them, are in project files,
+  previews/link-preview. To change it, save the new picture under a new file name
+  and update the tag, since chat apps keep the old picture for a while.

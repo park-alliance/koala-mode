@@ -28,8 +28,6 @@ App Store and native iOS plans are in `app-store.md`.
 - Still open from the Dec 21 UI rounds (details in `shipped.md`): Workout home
   "Last 7 days / Up next" (mocked, no decision), dark mode (waits until closer
   to the App Store launch), rest per exercise in plans
-- From the "vibe-coded" check (PR 47), not done: a preview image +
-  description for shared links
 - Progress tab (tabled Dec 22): built, then taken out because Joseph doesn't
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's

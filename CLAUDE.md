@@ -55,6 +55,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `sw.js` - service worker (network-first caching for PWA/offline)
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
+- `link-preview.png` - the picture shown when the app's link is texted or posted (1200x630, `og:` tags in `index.html`)
 - `icon-toolbox.png` - the Tools tab icon: the owner's own toolbox sketch (red fill, black outline, trimmed of spill), the only nav icon that's a PNG
 - `scripts/generate_icon.py` - one-off local helper script
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
