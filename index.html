@@ -542,13 +542,16 @@
         </section>
         <!-- CALENDAR TAB: month grid, each workout day filled in; tap a day for what was done (renderCalendar()). -->
         <section id="tab-calendar" class="tab-panel">
-            <div class="view-toggle subtabs" id="cal-view-tabs">
-                <button type="button" class="bg-option selected" data-cal-view="month">Month</button>
-                <button type="button" class="bg-option" data-cal-view="quarter">3 Months</button>
-                <button type="button" class="bg-option" data-cal-view="year">Year</button>
-            </div>
+            <!-- Top row only holds the corner rest timer; Month / 3 Mo / Year sit in the month row (Dec 2026). -->
+            <div class="view-toggle subtabs cal-timer-row"></div>
+            <div id="cal-program"></div>
             <div class="cal-month-row">
                 <h2 id="cal-month-label"></h2>
+                <div class="cal-range-toggle" id="cal-view-tabs" role="group" aria-label="Calendar range">
+                    <button type="button" class="bg-option selected" data-cal-view="month">Month</button>
+                    <button type="button" class="bg-option" data-cal-view="quarter">3 Mo</button>
+                    <button type="button" class="bg-option" data-cal-view="year">Year</button>
+                </div>
                 <button type="button" class="icon-btn cal-nav-btn" id="cal-prev" title="Previous" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                 <button type="button" class="icon-btn cal-nav-btn" id="cal-next" title="Next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
             </div>
@@ -581,7 +584,7 @@
 
     <nav id="tab-nav">
         <button class="tab-btn active" data-tab="log">
-            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="#1f2328" stroke-width="1.7" fill="#d8323c"><path d="M7.9 10.6 L15.7 10.4 L15.8 13.4 L8 13.5Z"/><path d="M5.4 3.3 C7.5 2.9 8.3 4.1 8.1 7.2 L8.3 17.3 C8.3 20.4 7 21.2 5.5 20.8 C4 20.3 3.8 17 3.9 12.1 C4 7.3 3.9 3.7 5.4 3.3Z"/><path d="M15.9 3.1 C18.7 2.8 20.5 4 20.4 8 C20.3 13 20 17.9 18.7 20.3 C17.8 21.6 16.2 21 15.9 19.4 L15.6 12 C15.5 7 15.3 3.5 15.9 3.1Z"/></g><path d="M17.6 5.2 C18.3 6.6 18.4 8.4 18.2 9.6" stroke="#fff" stroke-width="1.1" opacity=".8"/></svg></span>
+            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="#1f2328" stroke-width="1.6"><path d="M1 12.1 L23 11.9" stroke-width="2.1"/><g fill="#d8323c"><path d="M5.2 5.2 C6.7 5 7.4 5.7 7.4 7.3 L7.5 16.8 C7.5 18.3 6.7 18.9 5.4 18.8 C4.1 18.7 3.9 17.4 3.9 12 C3.9 6.9 4.1 5.3 5.2 5.2Z"/><path d="M18.8 5.2 C17.3 5 16.6 5.7 16.6 7.3 L16.5 16.8 C16.5 18.3 17.3 18.9 18.6 18.8 C19.9 18.7 20.1 17.4 20.1 12 C20.1 6.9 19.9 5.3 18.8 5.2Z"/></g><path d="M8.7 10 L8.7 14 M15.3 10 L15.3 14" stroke-width="2"/></g><path d="M5.2 7.2 C5.6 8.6 5.6 10.2 5.4 11.2" stroke="#fff" stroke-width="1" opacity=".8"/></svg></span>
             <span class="tab-btn-label">Workout</span>
         </button>
         <button class="tab-btn" data-tab="body">

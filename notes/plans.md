@@ -124,7 +124,7 @@
   over 5 hours (session left open) is hidden. Nothing is stored for the
   summary itself. Exit still ends a session with no summary.
   Workouts logged straight from the Log tab (no plan) get the same summary
-  from a "Today's workout" row under the category list
+  from a "Today" row under the category list (was "Today's workout" until Dec 2026)
   (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
   not in the active session, `directWorkoutLogs()`), titled by its
   categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
@@ -176,3 +176,19 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   "Test to test" (Test, Work 6, Test, Deload). The Build / Push / Peak
   templates stay below them. The "Off" week type now reads "Deload" (stored
   type is still `'off'`).
+- No fixed days (Dec 2026, option A of previews/refine/6-flexible-program-days;
+  a "flexible week" option B was turned down): a program is an ordered list
+  of workouts plus "N workouts a week". Up next is available any day; a
+  program week ends once its workouts are done, so nothing is ever missed.
+  Builder step 2 "Your workouts" (reorder / remove / + Add a workout, and a
+  workouts-a-week stepper). Running view: Up next card (Start, "Do X
+  instead" for another open workout of the same week), "This week" list,
+  "Weeks" rows of dots, goals. Dropped: the weekday schedule grid, Change
+  workout days, moving one workout, the missed-day banner. Storage is
+  unchanged: the order lives packed at the front of `pattern`; old
+  programs with weekday slots (and `days` / `pins`) still read, those two
+  fields are just ignored now. Dates are only projected
+  (`programSchedule()` spaces open workouts 7 / perWeek days apart from
+  today) for "ends ~" and the Calendar.
+- Up next card on Workout > Log (`#program-up-next`, `programUpNextCardHtml()`)
+  sits at the top of the Log page while a program runs.
