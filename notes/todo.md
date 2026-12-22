@@ -14,6 +14,8 @@ App Store and native iOS plans are in `app-store.md`.
   previews/last-time)
 - Retire the Christmas theme after the holidays (no date set); a spring
   theme comes next (keep navy, grey round pills and the hand-drawn icons)
+- Koala art: waiting on Joseph's hand-drawn versions of the reference set (see
+  `design.md`), then decide which screens get them
 - Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
   muscles turn red based on what was trained. Joseph likes the idea, but the
   drawing needs more work to look right and it might clutter the app. Mocked:
