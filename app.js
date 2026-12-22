@@ -1565,7 +1565,7 @@ let addExFrom = [];     // ids of the views to show again on close
 // single finishes on the first add, onDone gets the added ids.
 function openAddExercisePage(category, picker = null) {
     addExPicker = picker;
-    addExFrom = ['log-step-exercise', 'log-session-view', 'log-step-detail', 'plan-editor']
+    addExFrom = ['log-step-exercise', 'log-session-view', 'log-step-detail', 'plan-editor', 'program-pane']
         .filter(id => !document.getElementById(id).classList.contains('hidden'));
     addExCategory = category;
     addExAdded = new Map();
@@ -3010,9 +3010,10 @@ function renderLogPlanPickerList() {
 
 // program (optional) = { id, n } from programs.js: which program day this
 // workout is, so finishing it marks that day done and its planned sets
-// follow the program's week type.
-async function startSessionFromPlan(planId, program) {
-    const plan = getPlans().find(p => p.id === planId);
+// follow the program's week type. day (with it) = { name, exerciseIds }: that
+// day's own name and exercises, which can differ from the saved workout's.
+async function startSessionFromPlan(planId, program, day) {
+    const plan = day || getPlans().find(p => p.id === planId);
     if (!plan || plan.exerciseIds.length === 0) {
         showAlert('No exercises yet', 'Edit this workout and add an exercise before starting it.');
         return;
@@ -3023,7 +3024,7 @@ async function startSessionFromPlan(planId, program) {
         if (!ok || activeSession !== running) return;
     }
     logForDate = null;
-    activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
+    activeSession = { planId, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
     saveActiveSession(activeSession);
     enterSessionMode();
@@ -3868,7 +3869,9 @@ async function removeCurrentFromSession() {
         return;
     }
     const name = (getExercises().find(e => e.id === session.exerciseIds[index]) || {}).name || 'this exercise';
-    const ok = await confirmSheet(`Remove ${name}?`, "It's only removed from today's workout. Your saved workout stays the same.", 'Remove Exercise');
+    const note = session.program && typeof programRemoveNote === 'function' ? programRemoveNote(session, session.exerciseIds[index])
+        : "It's only removed from today's workout. Your saved workout stays the same.";
+    const ok = await confirmSheet(`Remove ${name}?`, note, 'Remove Exercise');
     if (!ok || activeSession !== session || session.currentIndex !== index) return;
     activeSession.exerciseIds.splice(activeSession.currentIndex, 1);
     activeSession.completed.splice(activeSession.currentIndex, 1);

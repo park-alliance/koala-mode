@@ -225,6 +225,21 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   down. So were program cards with their own Start, and climbing bars for
   the weeks (round2-B / round2-C). The Workout tabs now read Log / Workouts / Programs.
 
+- Days that differ week to week (Dec 22, previews/program-vary, A by default
+  with C as the option): a program's days are types of day (Push, Pull, Legs)
+  that start from a saved workout and can be named in the builder. Each comes
+  up as it was last time (`programDay()`), including exercises swapped, added
+  or removed during the workout. "Change exercises" on Up next opens the day
+  (`programDayEditorHtml()`): start from last time, an earlier week or a saved
+  workout, add / remove, then "Week 4 and after" (default on the day) or
+  "Just week 4" (default when planning ahead). The same screen plans any
+  week ahead: tap a week in the builder's strip or "Plan week by week", or a
+  row under Weeks on the running program. Saved workouts are never changed by
+  it. Lifts with a strength goal stay in their day every week, so the Test
+  week has them. The builder list now reads "Each week, in this order" /
+  "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
+  Not picked: B, several workouts per day taking turns.
+
 ## Edge cases (Dec 22 bug hunt)
 
 - A workout being built or edited stays open under its own page when you look
