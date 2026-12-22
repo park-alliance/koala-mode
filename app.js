@@ -3153,9 +3153,9 @@ const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill
 
 // Planned workout (Dec 2026, "take 2"): the exercises are round pills that
 // wrap, so every one shows (done = navy with a check and its minutes,
-// current = navy ring, others "2/4" sets), with "+ Add" at the end. Under them the current exercise
-// gets its own heading: checkbox (tick = done with it, move on), name,
-// gear (Swap / Remove), and its plan + "set 3 of 4" with dots. Replaced a
+// current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on and checks off the
+// one you leave if it has sets logged. Under them the current exercise
+// gets its own heading: name, gear (Swap / Remove), and its plan + "set 3 of 4" with dots. Replaced a
 // hairline list with a checkbox and gear per row.
 function renderSessionStrip() {
     const container = document.getElementById('log-session-strip');
@@ -3173,10 +3173,15 @@ function renderSessionStrip() {
         return `<button type="button" class="${cls}" data-idx="${idx}">${isDone ? SESSION_PILL_CHECK : ''}<span>${escapeHtml(name)}</span>${mins ? `<small class="session-ex-time">${mins.ex} min</small>` : (count ? `<small>${count}</small>` : '')}</button>`;
     }).join('') + '<button type="button" class="session-ex-pill session-add-pill" id="session-add-btn">+ Add</button>';
 
+    // Tapping another exercise = moving on: the one you leave is checked
+    // off if it has any sets logged (no checkbox to tick).
     container.querySelectorAll('.session-ex-pill[data-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.idx, 10);
             openSessionRowMenuIdx = null;
-            jumpToSessionIndex(parseInt(btn.dataset.idx, 10));
+            if (idx === activeSession.currentIndex) return;
+            checkOffCurrentIfLogged();
+            jumpToSessionIndex(idx);
         });
     });
     document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
@@ -3188,6 +3193,11 @@ function renderSessionStrip() {
 
     const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
     document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
+}
+
+function checkOffCurrentIfLogged() {
+    const idx = activeSession.currentIndex;
+    if (!activeSession.completed[idx] && sessionSetsDone(activeSession.exerciseIds[idx]) > 0) setSessionDone(idx, true);
 }
 
 function renderSessionExerciseHead() {
@@ -3210,7 +3220,6 @@ function renderSessionExerciseHead() {
     const menuOpen = openSessionRowMenuIdx === idx;
     head.innerHTML = `
         <div class="session-ex-head-row">
-            <input type="checkbox" class="session-complete-cb" id="session-current-cb" aria-label="Done with this exercise" ${isDone ? 'checked' : ''}>
             <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
             <button type="button" class="session-row-gear" id="session-current-gear" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
@@ -3221,16 +3230,6 @@ function renderSessionExerciseHead() {
             <button type="button" class="link-btn danger-text" id="session-current-remove">Remove</button>
         </div>` : ''}`;
 
-    document.getElementById('session-current-cb').addEventListener('change', e => {
-        // Ticking the exercise you're on = done with it: move to the next one.
-        if (e.target.checked) {
-            moveOnFromSessionExercise(nextUndoneSessionIndex());
-            return;
-        }
-        setSessionDone(idx, false);
-        saveActiveSession(activeSession);
-        renderSessionStrip();
-    });
     document.getElementById('session-current-gear').addEventListener('click', () => {
         openSessionRowMenuIdx = openSessionRowMenuIdx === idx ? null : idx;
         renderSessionExerciseHead();
@@ -3423,6 +3422,8 @@ function initSessionControls() {
     // Finish any time; asks first when some exercises aren't checked off.
     document.getElementById('session-finish-link').addEventListener('click', async () => {
         if (!activeSession) return;
+        checkOffCurrentIfLogged();
+        saveActiveSession(activeSession);
         const left = activeSession.completed.filter(c => !c).length;
         if (left > 0) {
             const session = activeSession;

@@ -1347,7 +1347,7 @@ input, select {
     color: var(--muted);
 }
 
-/* The current exercise's heading under the pills: checkbox, name, gear,
+/* The current exercise's heading under the pills: name, gear,
    then its plan and "set 3 of 4" with dots. In a planned workout it
    replaces the set log's own nav row (.in-session). */
 .session-ex-head-row {
@@ -1374,7 +1374,7 @@ input, select {
     gap: 4px 8px;
     font-size: 13.5px;
     color: var(--muted);
-    margin: 3px 0 0 36px;
+    margin: 3px 0 0;
 }
 .session-ex-head {
     margin-bottom: 14px;

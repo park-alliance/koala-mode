@@ -75,8 +75,11 @@
     checked off). Under it the exercises are round grey pills that wrap
     (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
     done = solid navy with a check and its minutes, others "2/4" sets;
-    "+ Add" is the last pill. Then the current exercise's own heading
-    (`renderSessionExerciseHead()`, `#session-ex-head`): checkbox, name,
+    "+ Add" is the last pill. Tapping another pill moves on and checks off
+    the one you leave if it has any sets logged that day
+    (`checkOffCurrentIfLogged()`; one with none stays unchecked), and Finish
+    does the same for the current one. Then the current exercise's own
+    heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
     gear (Swap / Remove), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
     per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
     that exercise's logs on the workout date, same count as Set N). The
@@ -91,9 +94,9 @@
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
     Workout". Only for exercises with planned sets. Any time during a
-    planned workout, ticking the current exercise's checkbox does the same
-    move-on (`moveOnFromSessionExercise()`), however many sets were logged
-    (or planned). A "Done with X - next: Y" link under the form and then a
+    planned workout, tapping another exercise's pill moves on, however
+    many sets were logged (or planned); the checkbox by the name was
+    built first and dropped for this. A "Done with X - next: Y" link under the form and then a
     "Done" chip by the exercise name came first and were dropped for just
     the checkbox. The set log's own nav row is hidden in a session
     (`.in-session` on `#log-step-detail`). Replaced: a hairline list with a
