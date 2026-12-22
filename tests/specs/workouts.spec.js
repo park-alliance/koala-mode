@@ -4,7 +4,6 @@ const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 async function start(page, id) {
     await pane(page, 'plan');
-    await page.locator(`[data-toggle="${id}"]`).click();
     await page.locator(`[data-start="${id}"]`).click();
     await expect(page.locator('#log-session-view')).toBeVisible();
     await settled(page);
@@ -120,4 +119,63 @@ test('tapping Next right after a set stays on the next exercise', async ({ open 
     await expect(page.locator('#log-weight')).toHaveValue('95');
     await expect.poll(async () => (await account.saved('activeSession')).currentIndex).toBe(1);
     expect((await account.saved('activeSession')).logIds).toHaveLength(2);
+});
+
+test('a workout with no planned sets aims for last time, and is done after the last one', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await start(page, 'plan-b'); // Squat, last time 250 x 5 twice
+    await expect(page.locator('#session-ex-head')).toContainText('set 1 of 2');
+    const top = () => page.locator('#log-weight').evaluate(el => el.getBoundingClientRect().top);
+    const before = await top();
+    await logSet(page, null, null);
+    await settled(page);
+    expect(await top()).toBe(before); // nothing pushes the boxes down
+    await expect(page.locator('#session-finish-row')).toBeHidden();
+    await expect.poll(async () => (await account.saved('activeSession')).completed).toEqual([false]);
+    await logSet(page, null, null);
+    await expect(page.locator('#session-next-btn')).toHaveText('Finish Workout');
+    await expect.poll(async () => (await account.saved('activeSession')).completed).toEqual([true]);
+    await page.locator('#session-next-another').click();
+    await expect(page.locator('#session-finish-row')).toBeVisible();
+    await page.locator('#session-finish-btn').click();
+    await expect(page.locator('#log-session-summary')).toBeVisible();
+    expect((await account.saved('logs')).filter(l => l.id > 100).map(l => [l.weight, l.reps])).toEqual([[250, 5], [250, 5]]);
+});
+
+test('adding, swapping and removing during a workout only change that workout', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await start(page, 'plan-b');
+    const ids = async () => (await account.saved('activeSession')).exerciseIds;
+    const sheet = async label => {
+        await page.locator('#session-current-gear').click();
+        await page.locator('.ios-dialog-action', { hasText: label }).click();
+    };
+    await page.locator('#session-add-btn').click();
+    await expect(page.locator('#log-set-form')).toBeHidden();
+    await page.locator('#session-picker-cancel').click();
+    await expect(page.locator('#log-set-form')).toBeVisible();
+
+    await page.locator('#session-add-btn').click();
+    await page.locator('#session-picker-list [data-id]', { hasText: 'Bench Press' }).click();
+    await expect(page.locator('#toast')).toContainText('Bench Press added');
+    await expect(page.locator('#session-ex-head')).toContainText('Squat');
+    await expect.poll(ids).toEqual([SQUAT, BENCH]);
+    await sheet('Swap Exercise');
+    await page.locator('#session-picker-panel .picker-search').fill('over');
+    await page.locator('#session-picker-list [data-id]').click();
+    await expect.poll(ids).toEqual([PRESS, BENCH]);
+    // A new exercise made on the way.
+    await sheet('Add Exercise');
+    await page.locator('#session-picker-pills [data-cat="Legs"]').click();
+    await page.locator('#session-picker-new').click();
+    await page.locator('#add-ex-results [data-name]').first().click();
+    await page.locator('#add-ex-done').click();
+    await expect(page.locator('#log-set-form')).toBeVisible();
+    await expect.poll(async () => (await ids()).length).toBe(3);
+    await sheet('Remove Exercise');
+    await confirmDialog(page);
+    await expect.poll(async () => (await ids())[0]).toBe(BENCH);
+    expect(await account.saved('plans')).toEqual(demo().plans);
 });

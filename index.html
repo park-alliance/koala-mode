@@ -174,15 +174,11 @@
                     <span id="log-session-started" class="session-started hidden"></span>
                     <button type="button" class="link-btn session-finish-link" id="session-finish-link">Finish</button>
                 </div>
-                <!-- Exercises as round pills that wrap (+ Add at the end) -->
+                <!-- Exercises as round pills in one row (+ Add at the end) -->
                 <div id="log-session-strip" class="session-strip"></div>
-                <div id="session-finish-row" class="hidden">
-                    <button type="button" class="primary-btn" id="session-finish-btn">Finish Workout</button>
-                </div>
-                <div id="session-picker-panel" class="hidden">
-                    <div id="session-picker-list"></div>
-                </div>
-                <!-- The current exercise: checkbox, name, gear; plan + set count under it -->
+                <!-- + Add / Swap: a page of its own (openSessionPicker()) -->
+                <div id="session-picker-panel" class="hidden"></div>
+                <!-- The current exercise: name, gear; plan + set count under it -->
                 <div id="session-ex-head" class="session-ex-head"></div>
             </div>
 
@@ -204,14 +200,13 @@
                 <div id="log-category-list"></div>
             </div>
 
+            <!-- "Edit" under an open category (openExerciseManager()) -->
             <div id="log-step-exercise" class="hidden">
                 <div class="step-nav-row">
-                    <button class="back-btn" id="log-back-to-category">&larr; Categories</button>
+                    <button class="back-btn" id="log-back-to-category">&larr; Done</button>
                     <h2 id="log-exercise-category-title"></h2>
-                    <button type="button" class="back-btn step-nav-done hidden" id="exercise-list-gear-btn">Done</button>
                 </div>
-                <div id="exercise-list-manager-panel" class="hidden"></div>
-                <div id="log-exercise-list"></div>
+                <div id="exercise-list-manager-panel"></div>
             </div>
 
             <!-- Add Exercise page (openAddExercisePage() in app.js): opened by
@@ -330,6 +325,10 @@
                     </div>
                     <button type="submit" class="primary-btn">Log Cardio</button>
                 </form>
+
+                <div id="session-finish-row" class="hidden">
+                    <button type="button" class="primary-btn session-next-btn" id="session-finish-btn">Finish Workout</button>
+                </div>
 
                 <div class="history-divider history-head">
                     <h3>History</h3>

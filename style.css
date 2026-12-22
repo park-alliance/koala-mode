@@ -1418,16 +1418,6 @@ input, select {
     align-items: center;
 }
 
-.session-row-menu {
-    display: flex;
-    gap: 16px;
-    padding: 8px 0 10px;
-}
-
-.session-row-menu .link-btn {
-    font-size: 13px;
-}
-
 .danger-text {
     color: var(--danger) !important;
 }
@@ -2525,11 +2515,6 @@ input:focus, select:focus, textarea:focus {
     flex-shrink: 0;
 }
 
-.step-nav-row .step-nav-done {
-    margin-left: auto;
-    font-weight: 600;
-}
-
 /* Thick rule between an exercise's log form (and the cardio form) and its
    history, so the two areas read as separate. */
 .history-divider {
@@ -3073,6 +3058,45 @@ input:focus, select:focus, textarea:focus {
     background: var(--accent-tint);
 }
 
+/* Log page: a category opens in place to its exercises, set in a little. */
+.log-list-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.log-list-count {
+    flex-shrink: 0;
+    margin: 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+}
+.log-cat-row .log-list-chev {
+    transition: transform 0.15s;
+}
+.log-cat-row[aria-expanded="true"] {
+    font-weight: 700;
+}
+.log-cat-row[aria-expanded="true"] .log-list-chev {
+    transform: rotate(90deg);
+}
+.log-cat-open .log-list-row {
+    padding-left: 18px;
+}
+.log-cat-open .log-list-links {
+    padding-left: 18px;
+}
+/* A finger-sized area around the small words. */
+#log-category-list .log-list-links {
+    gap: 0;
+    margin: 2px 0 6px;
+}
+#log-category-list .log-list-link {
+    min-height: 44px;
+    padding: 0 18px 0 2px;
+}
+
 .log-list-chev {
     color: var(--muted);
     opacity: 0.7;
@@ -3094,6 +3118,9 @@ input:focus, select:focus, textarea:focus {
     font-size: 14px;
     text-decoration: none;
     font-style: italic;
+}
+.log-list-link:active {
+    opacity: 0.5;
 }
 
 /* Exercise picker (plan editor, planned workout Add / Swap) reuses the
@@ -4145,10 +4172,14 @@ label.data-row {
     margin: 14px 0 0;
 }
 
-/* Space between a planned workout's Add / Swap picker and the set-log
-   form under it. */
-#session-picker-panel {
-    margin-bottom: 24px;
+/* + Add / Swap in a planned workout: a page of its own over the workout. */
+#log-session-view.picking > :not(#session-picker-panel) {
+    display: none;
+}
+
+/* "Finish Workout" under the set form, once every exercise is checked off. */
+#session-finish-row {
+    margin-top: 20px;
 }
 
 /* ===== Plan list: expanding rows (tap a plan to open it in place) ===== */
@@ -4171,8 +4202,7 @@ label.data-row {
     flex: 1;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
     min-height: 44px;
     padding: 0 2px 0 0;
     border: 0;
@@ -4198,11 +4228,28 @@ label.data-row {
 
 .plan-item-chev {
     display: flex;
+    flex-shrink: 0;
     transition: transform 0.15s;
 }
 
 .plan-item-chev.open {
     transform: rotate(90deg);
+}
+
+.plan-start-link {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 2px 0 20px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.plan-start-link:active {
+    opacity: 0.5;
 }
 
 .plan-open-body {
@@ -4228,7 +4275,6 @@ label.data-row {
     margin-top: 14px;
 }
 
-.plan-open-actions .primary-btn.small-btn,
 .prog-card .primary-btn.small-btn {
     padding: 7px 18px;
 }
@@ -5285,6 +5331,7 @@ label.data-row {
 .prog-row-main { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 2px; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .prog-row-main:active { background: var(--accent-tint); }
 .prog-row-title { display: block; font-size: 16px; }
+.prog-first { margin: 0 0 8px; }
 .prog-how-list { display: flex; flex-direction: column; margin-top: 8px; }
 .prog-how-step { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .prog-how-step > i { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; }

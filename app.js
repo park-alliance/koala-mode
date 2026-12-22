@@ -198,16 +198,19 @@ function deleteWithUndo({ get, save, id, ids = [id], message, after }) {
 // a centered alert (a message, or a name field) and an action sheet that
 // slides up from the bottom to confirm something that can't be undone.
 // Promise-based; opened synchronously so iOS shows the keyboard for a
-// name field. Resolves null on Cancel.
+// name field. Resolves null on Cancel. A sheet can offer several choices
+// instead of one action: [{ value, label, danger }], resolves the value.
 let closeOpenDialog = null;
-function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null }) {
+function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null, choices = null }) {
     if (closeOpenDialog) closeOpenDialog(null);
     return new Promise(resolve => {
         const returnFocus = document.activeElement;
         const el = document.createElement('div');
         el.className = `ios-dialog ${sheet ? 'ios-sheet' : 'ios-alert'}${input !== null ? ' has-input' : ''}`;
         const cancelBtn = cancel ? `<button type="button" class="ios-dialog-btn ios-dialog-cancel">${escapeHtml(cancel)}</button>` : '';
-        const actionBtn = `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
+        const actionBtn = choices
+            ? choices.map(c => `<button type="button" class="ios-dialog-btn ios-dialog-action${c.danger ? ' danger' : ''}" data-choice="${escapeHtml(c.value)}">${escapeHtml(c.label)}</button>`).join('')
+            : `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
         el.innerHTML = `<form class="ios-dialog-box" role="${sheet ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="ios-dialog-title" novalidate>
             <div class="ios-dialog-main">
                 <div class="ios-dialog-text"><h3 id="ios-dialog-title">${escapeHtml(title)}</h3>${message ? `<p>${escapeHtml(message)}</p>` : ''}${input !== null ? `<input type="text" maxlength="60" autocomplete="off" aria-labelledby="ios-dialog-title" value="${escapeHtml(input)}">` : ''}</div>
@@ -237,6 +240,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
             close(field ? field.value.trim() : true);
         });
         if (cancel) el.querySelector('.ios-dialog-cancel').addEventListener('click', () => close(null));
+        el.querySelectorAll('[data-choice]').forEach(btn => btn.addEventListener('click', () => close(btn.dataset.choice)));
         // Tapping outside closes a sheet but not an alert, as on iOS.
         if (sheet) el.addEventListener('click', e => { if (e.target === el) close(null); });
         document.addEventListener('keydown', onKey, true);
@@ -248,6 +252,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
 }
 const showAlert = (title, message) => openDialog({ title, message, action: 'OK', cancel: null });
 const askName = (title, value = '', action = 'Save') => openDialog({ title, input: value, action });
+const chooseSheet = (title, choices) => openDialog({ sheet: true, title, choices });
 const confirmSheet = (title, message, action, danger = true) => openDialog({ sheet: true, title, message, action, danger });
 
 // A form field that still needs a value: shake it, focus it, say why.
@@ -1389,6 +1394,7 @@ function startLogForDate(date) {
     switchTab('log');
     showWorkoutPane('log');
     logForDate = date < todayStr() ? date : null; // after the two above, which clear it
+    renderLogCategoryStep(); // the set counts are that day's
     document.querySelector('main').scrollTop = 0;
 }
 
@@ -1460,7 +1466,7 @@ function initCalendarTab() {
         if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
-        selectLogCategory(exercise.category);
+        logOpenCategory = exercise.category;
         selectLogExercise(exercise.id, calSelectedDate);
         document.querySelector('main').scrollTop = 0;
     });
@@ -1493,7 +1499,7 @@ function switchTab(tab) {
 
 // ============ LOG TAB ============
 
-let logCurrentCategory = null;
+let logOpenCategory = null; // the category open in place on the Log page, or null
 let logCurrentExerciseId = null;
 
 function addCategoryFromPrompt(name) {
@@ -1543,8 +1549,8 @@ function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', in
 // exercise-presets.js) under uppercase group headers, each row with a
 // navy + circle. Tapping + adds the exercise right away and turns the
 // circle into a check (tap the check to take it back). Typing searches the
-// whole library (the category's own groups first) and puts a
-// 'Create "..."' row on top for anything not in it. Done keeps what was
+// whole library (the category's own groups first) with a 'Create "..."'
+// row under the matches for anything not in it. Done keeps what was
 // added; Cancel takes back everything added on this visit (only exercises
 // with no logged sets). Replaced a name field with preset rows under it.
 // Previewed against a search bar on the category page itself and a
@@ -1565,7 +1571,7 @@ let addExFrom = [];     // ids of the views to show again on close
 // single finishes on the first add, onDone gets the added ids.
 function openAddExercisePage(category, picker = null) {
     addExPicker = picker;
-    addExFrom = ['log-step-exercise', 'log-session-view', 'log-step-detail', 'plan-editor', 'program-pane']
+    addExFrom = ['log-step-category', 'log-session-view', 'log-step-detail', 'plan-editor', 'program-pane']
         .filter(id => !document.getElementById(id).classList.contains('hidden'));
     addExCategory = category;
     addExAdded = new Map();
@@ -1664,6 +1670,7 @@ function renderAddExerciseResults() {
 
     let html = '';
     if (q) {
+        let note = '', create = '';
         const words = q.split(/\s+/);
         const shown = new Set();
         const sections = allGroups.map(g => {
@@ -1679,13 +1686,15 @@ function renderAddExerciseResults() {
         const lower = name.toLowerCase();
         const inLibrary = allPresetExerciseNames().some(n => n.toLowerCase() === lower);
         if (have.has(lower)) {
-            html += `<div class="add-ex-note">${escapeHtml(name)} is already in ${escapeHtml(category)}.</div>`;
+            note = `<div class="add-ex-note">${escapeHtml(name)} is already in ${escapeHtml(category)}.</div>`;
         } else if (addExAdded.has(lower) && !inLibrary) {
-            html += `<div class="add-ex-create is-added">${ICON_ADDED_CIRCLE}<span>Added "<b>${escapeHtml(name)}</b>"</span></div>`;
+            create = `<div class="add-ex-create is-added">${ICON_ADDED_CIRCLE}<span>Added "<b>${escapeHtml(name)}</b>"</span></div>`;
         } else if (!inLibrary) {
-            html += `<button type="button" class="add-ex-create" data-create="${escapeHtml(name)}">${ICON_ADD_CIRCLE}<span>Create "<b>${escapeHtml(name)}</b>"</span></button>`;
+            create = `<button type="button" class="add-ex-create" data-create="${escapeHtml(name)}">${ICON_ADD_CIRCLE}<span>Create "<b>${escapeHtml(name)}</b>"</span></button>`;
         }
-        html += sections || `<div class="add-ex-note">No matches in the exercise library.${inLibrary || have.has(lower) ? '' : '<br>Tap Create to add it as your own.'}</div>`;
+        // Library matches first, so a half-typed name doesn't get created by mistake.
+        html = note + (sections ? sections + create
+            : create + `<div class="add-ex-note">No matches in the exercise library.${inLibrary || have.has(lower) ? '' : '<br>Tap Create to add it as your own.'}</div>`);
     } else {
         const groups = addExGroup === null ? own : addExGroup === 'All' ? allGroups : [addExGroup];
         const shown = new Set();
@@ -1706,9 +1715,9 @@ function initAddExercisePage() {
     input.addEventListener('input', renderAddExerciseResults);
     document.getElementById('add-ex-form').addEventListener('submit', e => {
         e.preventDefault();
-        // Return on the keyboard = Create, when that row is there.
+        // Return on the keyboard = Create, when the library has nothing like it.
         const create = document.querySelector('#add-ex-results .add-ex-create[data-create]');
-        if (create) create.click();
+        if (create && !document.querySelector('#add-ex-results .add-ex-row')) create.click();
         else input.blur();
     });
     document.getElementById('add-ex-clear').addEventListener('click', () => {
@@ -1749,41 +1758,109 @@ function syncLogCategoryGridVisibility() {
     document.getElementById('log-category-list').classList.toggle('hidden', panelOpen);
 }
 
+// The Log page (Dec 2026): a search box over every exercise, then the
+// categories as plain rows that open in place, one at a time, to their
+// exercises. An exercise done today shows its set count. "New" / "Edit"
+// under the rows are for whatever is open: that category's exercises, or
+// the categories when none is. Replaced a second page per category.
+// Redraws only what is under the search box, so a save coming back from the
+// server doesn't take away what is being typed.
 function renderLogCategoryStep() {
     const container = document.getElementById('log-category-list');
     const categories = getCategories();
-    // One-column plain list (hairlines, chevron), then italic "New" /
-    // "Edit" text links under it (no icons). Replaced a 2-column tile grid.
     if (categories.length === 0) {
         // "Start empty" from the setup wizard (or every category deleted).
         container.innerHTML = `<p class="log-empty-hint">Make a category for each kind of workout, like Push or Legs, then add exercises to it.</p>`
             + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="log-add-category-btn">New category</button></div>`;
-        document.getElementById('log-add-category-btn').addEventListener('click', e =>
-            showInlineNewField(e.currentTarget.parentElement, 'Category name', name => addCategoryFromPrompt(name)));
         return;
     }
-    container.innerHTML = `<div class="log-list">` + categories.map(cat =>
-        `<button class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
-    ).join('') + `</div><div class="log-list-links">`
-        + `<button type="button" class="link-btn log-list-link" id="log-add-category-btn">New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-categories-btn">Edit</button></div>`
-        + todaysWorkoutRowHtml();
-    const todayRow = document.getElementById('log-today-workout');
-    if (todayRow) todayRow.addEventListener('click', openDirectWorkoutSummary);
-
-    container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
-        btn.addEventListener('click', () => selectLogCategory(btn.dataset.cat));
-    });
-    document.getElementById('log-add-category-btn').addEventListener('click', e =>
-        showInlineNewField(e.currentTarget.parentElement, 'Category name', name => addCategoryFromPrompt(name)));
-    // Opens the category manager panel (rename/delete); the panel's own
-    // "Done" link (#exercise-manager-gear-btn) closes it again.
-    document.getElementById('log-edit-categories-btn').addEventListener('click', () => {
-        document.getElementById('exercise-manager-panel').classList.remove('hidden');
-        syncLogCategoryGridVisibility();
-    });
-
+    if (logOpenCategory && !categories.includes(logOpenCategory)) logOpenCategory = null;
+    if (!document.getElementById('log-list-body')) {
+        container.innerHTML = EXERCISE_SEARCH_HTML() + '<div id="log-list-body"></div>';
+        wireExerciseSearch(container, renderLogListBody);
+    }
+    renderLogListBody();
     syncLogCategoryGridVisibility();
+}
+
+function renderLogListBody() {
+    const body = document.getElementById('log-list-body');
+    if (!body) return;
+    const categories = getCategories();
+    const exercises = [...getExercises()].sort(byExerciseName);
+    const query = document.querySelector('#log-category-list .picker-search').value;
+    const setsDone = new Map();
+    directWorkoutLogs(logForDate || todayStr()).forEach(l => setsDone.set(l.exerciseId, (setsDone.get(l.exerciseId) || 0) + 1));
+    const exRow = (ex, showCat) => {
+        const n = setsDone.get(ex.id);
+        const count = !n ? '' : `<span class="log-list-count">${ex.category === getCardioCategory() ? 'Done' : `${n} set${n === 1 ? '' : 's'}`}</span>`;
+        return `<button type="button" class="log-list-row" data-id="${ex.id}"><span class="log-list-name">${escapeHtml(ex.name)}${showCat ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${count}${ICON_CHEVRON}</button>`;
+    };
+    const links = (add, edit) => `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="${add}">New</button>`
+        + `<button type="button" class="link-btn log-list-link" id="${edit}">Edit</button></div>`;
+
+    const hits = searchExercises(query, exercises, logOpenCategory);
+    let html;
+    if (hits) {
+        html = `<div class="log-list">${hits.map(ex => exRow(ex, true)).join('')}</div>`;
+        if (!hits.length) html += `<p class="no-data">${logOpenCategory ? 'No matches.' : 'No matches. Open a category to add it as a new exercise.'}</p>`;
+        if (logOpenCategory) html += `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New in ${escapeHtml(logOpenCategory)}</button></div>`;
+    } else {
+        html = `<div class="log-list">` + categories.map(cat => {
+            const open = cat === logOpenCategory;
+            const row = `<button type="button" class="log-list-row log-cat-row" data-cat="${escapeHtml(cat)}" aria-expanded="${open}"><span class="log-list-name">${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`;
+            if (!open) return row;
+            return row + `<div class="log-cat-open">${exercises.filter(ex => ex.category === cat).map(ex => exRow(ex)).join('')}${links('log-add-exercise-btn', 'log-edit-exercises-btn')}</div>`;
+        }).join('') + `</div>` + (logOpenCategory ? '' : links('log-add-category-btn', 'log-edit-categories-btn'));
+    }
+    body.innerHTML = html + todaysWorkoutRowHtml();
+}
+
+let logListScroll = 0; // where the Log page was when an exercise was opened from it
+
+function initLogList() {
+    const main = document.querySelector('main');
+    document.getElementById('log-category-list').addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.cat) {
+            // The one that was open closes, so keep the tapped row under the finger.
+            const cat = btn.dataset.cat;
+            const top = btn.getBoundingClientRect().top;
+            logOpenCategory = logOpenCategory === cat ? null : cat;
+            renderLogListBody();
+            const row = [...document.querySelectorAll('#log-list-body [data-cat]')].find(b => b.dataset.cat === cat);
+            main.scrollTop += row.getBoundingClientRect().top - top;
+            row.focus({ preventScroll: true });
+        } else if (btn.dataset.id) {
+            logListScroll = main.scrollTop;
+            selectLogExercise(btn.dataset.id);
+            main.scrollTop = 0;
+        } else if (btn.id === 'log-today-workout') {
+            openDirectWorkoutSummary();
+        } else if (btn.id === 'log-add-category-btn') {
+            showInlineNewField(btn.parentElement, 'Category name', name => addCategoryFromPrompt(name));
+        } else if (btn.id === 'log-edit-categories-btn') {
+            // Rename / delete categories; the panel's own "Done" link closes it.
+            document.getElementById('exercise-manager-panel').classList.remove('hidden');
+            syncLogCategoryGridVisibility();
+        } else if (btn.id === 'log-add-exercise-btn') {
+            openAddExercisePage(logOpenCategory, { query: document.querySelector('#log-category-list .picker-search').value });
+        } else if (btn.id === 'log-edit-exercises-btn') {
+            openExerciseManager(logOpenCategory);
+        }
+    });
+    document.getElementById('log-back-to-exercise').addEventListener('click', () => {
+        document.getElementById('log-step-detail').classList.add('hidden');
+        document.getElementById('log-step-category').classList.remove('hidden');
+        renderLogCategoryStep();
+        main.scrollTop = logListScroll;
+    });
+    document.getElementById('log-back-to-category').addEventListener('click', () => {
+        document.getElementById('log-step-exercise').classList.add('hidden');
+        document.getElementById('log-step-category').classList.remove('hidden');
+        main.scrollTop = logListScroll;
+    });
 }
 
 // Shown under the category list once anything has been logged today
@@ -1796,56 +1873,19 @@ function todaysWorkoutRowHtml() {
         + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
 }
 
-function selectLogCategory(category) {
-    logCurrentCategory = category;
+// "Edit" under an open category: rename, move or delete its exercises.
+let managedCategory = null;
+function openExerciseManager(category) {
+    managedCategory = category;
+    logListScroll = document.querySelector('main').scrollTop;
     document.getElementById('log-step-category').classList.add('hidden');
     document.getElementById('log-step-exercise').classList.remove('hidden');
-    document.getElementById('log-step-detail').classList.add('hidden');
-    document.getElementById('exercise-list-manager-panel').classList.add('hidden');
-    renderLogExerciseStepContent(category);
-}
-
-function syncLogExerciseGridVisibility() {
-    const panelOpen = !document.getElementById('exercise-list-manager-panel').classList.contains('hidden');
-    document.getElementById('log-exercise-list').classList.toggle('hidden', panelOpen);
-    document.getElementById('exercise-list-gear-btn').classList.toggle('hidden', !panelOpen);
-}
-
-function renderLogExerciseStepContent(category) {
-    document.getElementById('log-exercise-category-title').textContent = category;
-
-    const container = document.getElementById('log-exercise-list');
-    const all = [...getExercises()].sort(byExerciseName);
-    // The search box covers every category; others show theirs by the name.
-    const rowsHtml = query => {
-        const hits = searchExercises(query, all, category);
-        return (hits || all.filter(e => e.category === category)).map(ex =>
-            `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}${ex.category !== category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${ICON_CHEVRON}</button>`
-        ).join('') || (hits ? '<p class="no-data">No matches.</p>' : '');
-    };
-    container.innerHTML = EXERCISE_SEARCH_HTML() + `<div class="log-list">${rowsHtml('')}</div><div class="log-list-links">`
-        + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New</button>`
-        + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">Edit</button></div>`;
-
-    const listEl = container.querySelector('.log-list');
-    const search = wireExerciseSearch(container, q => { listEl.innerHTML = rowsHtml(q); });
-    listEl.addEventListener('click', e => {
-        const row = e.target.closest('.log-list-row');
-        if (row) selectLogExercise(row.dataset.id);
-    });
-    // Opens this category's exercise manager (rename/move/delete); the
-    // "Done" link in the row above (#exercise-list-gear-btn) closes it.
-    document.getElementById('log-edit-exercises-btn').addEventListener('click', () => {
-        document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
-        syncLogExerciseGridVisibility();
-    });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', () => openAddExercisePage(category, { query: search.value }));
-
     renderExerciseListManagerPanel(category);
-    syncLogExerciseGridVisibility();
+    document.querySelector('main').scrollTop = 0;
 }
 
 function renderExerciseListManagerPanel(category) {
+    document.getElementById('log-exercise-category-title').textContent = category;
     const panel = document.getElementById('exercise-list-manager-panel');
     const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
     const otherCategories = getCategories().filter(c => c !== category);
@@ -1917,9 +1957,11 @@ function populateDetailView(exerciseId, date = null) {
         setLogFailed(false);
         setLogRpe(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
-        applyPlannedSetToLogForm(exerciseId);
+        fillLogFormForSet(exerciseId);
         renderLogHistory(exerciseId);
     }
+
+    syncSessionFinishRow();
 
     // No list/plot toggle until there's a set to show (renderHistoryControls
     // hides it too, but this runs after it).
@@ -1936,7 +1978,7 @@ function populateDetailView(exerciseId, date = null) {
 
 // date (optional): the day to log to, when opened from a past day in the Calendar.
 function selectLogExercise(exerciseId, date = null) {
-    document.getElementById('log-step-exercise').classList.add('hidden');
+    document.getElementById('log-step-category').classList.add('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
@@ -2204,6 +2246,10 @@ function historySetRowHtml(l, prIds) {
     </div>`;
 }
 
+// The day being logged (today, or a workout's own day past midnight) always
+// shows its sets one per row, ready to fix.
+const liveHistoryDate = () => (detailInSession() ? activeSession.date : todayStr());
+
 function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length ? historyWeightSel : null) {
     const container = document.getElementById('log-history-list');
     const all = getLogs().filter(l => l.exerciseId === exerciseId);
@@ -2222,18 +2268,20 @@ function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
         const sets = byDate[date].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
-        const open = date === historyOpenDate;
-        html += `<div class="history-day${open ? ' open' : ''}">
-            <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
+        const live = date === liveHistoryDate();
+        const open = live || date === historyOpenDate;
+        html += `<div class="history-day${open ? ' open' : ''}">` + (live
+            ? `<div class="history-day-head"><span class="history-day-date">${formatHistoryDate(date)}</span></div>`
+            : `<button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
                 <span class="history-day-date">${formatHistoryDate(date)}</span>
                 <span class="history-day-sub"${open ? '' : ' role="img" aria-label="Edit"'}>${open ? 'Done' : ICON_PENCIL}</span>
-            </button>`;
+            </button>`);
         if (open) {
             // Newest set first, each with its pencil and x.
             sets.slice().reverse().forEach(l => { html += historySetRowHtml(l, prIds); });
             // The whole day at once - not while a weight filter hides some of it.
             const dayTotal = all.filter(l => l.date === date).length;
-            if (dayTotal > 1 && dayTotal === sets.length) {
+            if (!live && dayTotal > 1 && dayTotal === sets.length) {
                 html += `<button type="button" class="link-btn history-day-delete" data-date="${date}">Delete all ${dayTotal} sets</button>`;
             }
         } else {
@@ -2583,7 +2631,7 @@ function initLogHistoryControls() {
             return;
         }
         // The date line opens and closes a day; a closed day's sets open it too.
-        const day = e.target.closest('.history-day-head') || e.target.closest('.history-day:not(.open)')?.querySelector('.history-day-head');
+        const day = e.target.closest('.history-day-head[data-date]') || e.target.closest('.history-day:not(.open)')?.querySelector('.history-day-head');
         if (day) {
             historyOpenDate = historyOpenDate === day.dataset.date ? null : day.dataset.date;
             editingLogId = null;
@@ -2789,15 +2837,7 @@ function initLogTab() {
     initLogCommentToggle();
     initLogFailedToggle();
     initAddExercisePage();
-
-    document.getElementById('log-back-to-category').addEventListener('click', () => {
-        document.getElementById('log-step-exercise').classList.add('hidden');
-        document.getElementById('log-step-category').classList.remove('hidden');
-    });
-    document.getElementById('log-back-to-exercise').addEventListener('click', () => {
-        document.getElementById('log-step-detail').classList.add('hidden');
-        document.getElementById('log-step-exercise').classList.remove('hidden');
-    });
+    initLogList();
 
     document.getElementById('log-set-form').addEventListener('submit', e => {
         e.preventDefault();
@@ -2837,20 +2877,20 @@ function initLogTab() {
         }
 
         const nextSet = (setVal ? parseInt(setVal, 10) : nextSetNumberForToday(logCurrentExerciseId, date)) + 1;
-        // Weight (and reps) carry over instead of clearing - most sets of an
-        // exercise use the same weight, so re-typing it each set is friction.
+        // The next set fills in from the plan or last time; otherwise weight
+        // and reps carry over, so nothing is re-typed.
         collapseLogComment();
         setLogFailed(false);
         setLogRpe(null);
         updateLogSetNumberUI(nextSet);
-        applyPlannedSetToLogForm(logCurrentExerciseId);
+        fillLogFormForSet(logCurrentExerciseId);
 
         renderLogHistory(logCurrentExerciseId);
 
         noteSessionLog(newEntry);
         if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
-            // With planned sets, the exercise checks itself off once all of
-            // them are logged; without, any logged set does (as before).
+            // The exercise checks itself off once all its sets (planned, or
+            // last time's) are logged; with neither, any logged set does.
             const target = sessionTargetFor(logCurrentExerciseId);
             const allPlannedDone = target && sessionSetsDone(logCurrentExerciseId) >= target.sets.length;
             if (!target || allPlannedDone) setSessionDone(activeSession.currentIndex, true);
@@ -3042,7 +3082,6 @@ function moveUntouchedSessionToToday() {
 
 function enterSessionMode() {
     moveUntouchedSessionToToday();
-    openSessionRowMenuIdx = null;
     setWorkoutSubtab(activeSession.program ? 'program' : 'plan');
     document.getElementById('program-pane').classList.add('hidden');
     document.getElementById('log-plan-picker').classList.add('hidden');
@@ -3051,11 +3090,10 @@ function enterSessionMode() {
     document.getElementById('log-step-exercise').classList.add('hidden');
     document.getElementById('log-step-add').classList.add('hidden');
     document.getElementById('log-back-to-exercise').classList.add('hidden');
-    document.getElementById('session-picker-panel').classList.add('hidden');
     document.getElementById('log-session-summary').classList.add('hidden');
 
     document.getElementById('log-session-view').classList.remove('hidden');
-    document.getElementById('log-step-detail').classList.remove('hidden');
+    closeSessionPicker();
 
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
@@ -3553,6 +3591,9 @@ function showWorkoutPane(pane) {
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');
+        const search = document.querySelector('#log-category-list .picker-search');
+        if (search) search.value = '';
+        renderLogCategoryStep();
     } else if (editorOpen) {
         document.getElementById('plan-editor').classList.remove('hidden');
         renderPlanEditorExerciseList();
@@ -3612,15 +3653,13 @@ function renderSessionStartedLine() {
     else if (oldDay) el.textContent = friendlyDateLabel(activeSession.date);
 }
 
-let openSessionRowMenuIdx = null;
-
 const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
 
 // Planned workout (Dec 2026, "take 2"): the exercises are round pills in
 // one row that scrolls sideways (same size whatever their state) (done = navy with a check and its minutes,
 // current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on and checks off the
 // one you leave if it has sets logged. Under them the current exercise
-// gets its own heading: name, gear (Swap / Remove), and its plan + "set 3 of 4" with dots. Replaced a
+// gets its own heading: name, gear (Swap / Add / Remove), and its plan + "set 3 of 4" with dots. Replaced a
 // hairline list with a checkbox and gear per row.
 function renderSessionStrip() {
     const container = document.getElementById('log-session-strip');
@@ -3643,7 +3682,6 @@ function renderSessionStrip() {
     container.querySelectorAll('.session-ex-pill[data-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.dataset.idx, 10);
-            openSessionRowMenuIdx = null;
             if (idx === activeSession.currentIndex) return;
             checkOffCurrentIfLogged();
             jumpToSessionIndex(idx);
@@ -3664,8 +3702,15 @@ function renderSessionStrip() {
     document.getElementById('log-session-title').textContent = activeSession.planName;
     renderSessionStartedLine();
 
-    const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
-    document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
+    syncSessionFinishRow();
+}
+
+// "Finish Workout" under the set form once every exercise is checked off, so
+// it never moves the boxes above it. "Next up" has its own.
+function syncSessionFinishRow() {
+    const show = detailInSession() && activeSession.completed.every(c => c)
+        && document.getElementById('session-next-up').classList.contains('hidden');
+    document.getElementById('session-finish-row').classList.toggle('hidden', !show);
 }
 
 function checkOffCurrentIfLogged() {
@@ -3690,75 +3735,108 @@ function renderSessionExerciseHead() {
     } else if (done) {
         sub = `${done} set${done === 1 ? '' : 's'} logged`;
     }
-    const menuOpen = openSessionRowMenuIdx === idx;
     head.innerHTML = `
         <div class="session-ex-head-row">
             <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
             <button type="button" class="session-row-gear" id="session-current-gear" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
-        ${sub ? `<div class="session-ex-sub">${sub}</div>` : ''}
-        ${menuOpen ? `
-        <div class="session-row-menu">
-            <button type="button" class="link-btn" id="session-current-swap">Swap</button>
-            <button type="button" class="link-btn danger-text" id="session-current-remove">Remove</button>
-        </div>` : ''}`;
+        ${sub ? `<div class="session-ex-sub">${sub}</div>` : ''}`;
 
-    document.getElementById('session-current-gear').addEventListener('click', () => {
-        openSessionRowMenuIdx = openSessionRowMenuIdx === idx ? null : idx;
-        renderSessionExerciseHead();
+    document.getElementById('session-current-gear').addEventListener('click', async () => {
+        const session = activeSession;
+        const pick = await chooseSheet(ex ? ex.name : 'Removed exercise', [
+            { value: 'swap', label: 'Swap Exercise' },
+            { value: 'add', label: 'Add Exercise' },
+            { value: 'remove', label: 'Remove Exercise', danger: true },
+        ]);
+        if (!pick || activeSession !== session || !detailInSession()) return;
+        if (pick === 'remove') removeCurrentFromSession();
+        else openSessionPicker(pick);
     });
-    if (menuOpen) {
-        document.getElementById('session-current-swap').addEventListener('click', () => {
-            openSessionRowMenuIdx = null;
-            renderSessionExerciseHead();
-            openSessionPicker('swap');
-        });
-        document.getElementById('session-current-remove').addEventListener('click', () => {
-            openSessionRowMenuIdx = null;
-            renderSessionExerciseHead();
-            removeCurrentFromSession();
-        });
-    }
+}
+
+// The sets of an exercise's last day before this date, as { weight, reps,
+// warmup? }: what each set is filled in from (Dec 2026). A failed set only
+// gives its weight. skip (optional): dates that don't count.
+function lastTimeSets(exerciseId, date, skip = []) {
+    const logs = getLogs().filter(l => l.exerciseId === exerciseId && l.date < date && l.reps != null && !skip.includes(l.date));
+    const day = logs.reduce((max, l) => (l.date > max ? l.date : max), '');
+    return logs.filter(l => l.date === day).sort((a, b) => (a.set || 0) - (b.set || 0)).map(l => {
+        const set = { weight: l.weight ?? null, reps: l.failed ? null : l.reps };
+        if (isWarmupSet(l)) set.warmup = true;
+        return set;
+    });
 }
 
 // Planned sets during a workout. Targets are read live from the plan (not
-// copied into the session), so an exercise swapped or added mid-workout
-// simply has none. Sets done = that exercise's sets logged on the
-// workout's date, which is also what the Set N counter counts.
+// copied into the session). An exercise with none planned (or swapped or
+// added mid-workout) aims for the sets you did last time (fromLast), and one
+// never done before has no target. Sets done = that exercise's sets logged on
+// the workout's date, which is also what the Set N counter counts.
 function sessionTargetFor(exerciseId) {
-    if (!activeSession || !activeSession.planId) return null;
-    const target = planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId);
+    if (!activeSession) return null;
+    const planned = activeSession.planId ? planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId) : null;
     // A program day: the week type (Build / Push / Off / Test...) reshapes it.
-    if (activeSession.program && typeof programSessionTarget === 'function') return programSessionTarget(activeSession.program, exerciseId, target);
-    return target;
+    const inProgram = activeSession.program && typeof programSessionTarget === 'function';
+    const target = inProgram ? programSessionTarget(activeSession.program, exerciseId, planned) : planned;
+    if (target) return target;
+    // A deload is lighter on purpose, so it isn't what to repeat next.
+    const sets = lastTimeSets(exerciseId, activeSession.date, inProgram ? programDeloadDates(activeSession.program) : []);
+    if (!sets.length) return null;
+    const last = { unit: 'lb', sets, fromLast: true };
+    return inProgram ? programSessionTarget(activeSession.program, exerciseId, last) : last;
 }
 
 function sessionSetsDone(exerciseId) {
     return getLogs().filter(l => l.exerciseId === exerciseId && l.date === activeSession.date).length;
 }
 
-// Fills the log form from the planned set matching the current Set N:
-// weight (lb, or % of Max resolved to lb), reps as the grey suggestion,
-// and RPE 1 marked for a warmup set. Past the last planned set, or for
-// a blank planned value, the form keeps its usual carry-over behavior.
-function applyPlannedSetToLogForm(exerciseId) {
-    if (!detailInSession()) return;
-    const target = sessionTargetFor(exerciseId);
-    if (!target) return;
+// Fills the log form for the current Set N: from the planned set in a
+// workout, otherwise from the same set last time (a plan's blanks too, warmup
+// to warmup). Weight goes in as a value, reps as the grey suggestion, and RPE
+// 1 is marked for a warmup. Go heavier or lighter than last time and the form
+// keeps your numbers instead; past the last set it carries over as always.
+function fillLogFormForSet(exerciseId) {
+    const inSession = detailInSession();
+    const date = inSession ? activeSession.date : document.getElementById('log-date').value;
     const n = parseInt(document.getElementById('log-set-number').value, 10) || 1;
-    const set = target.sets[n - 1];
-    if (!set) return;
-    const w = resolvePlannedWeight(target, set, exerciseId);
-    if (w != null) document.getElementById('log-weight').value = w;
-    if (set.reps != null) setLogRepsSuggestion(set.reps);
-    setLogRpe(set.warmup ? RPE_WARMUP : null);
+    const target = inSession ? sessionTargetFor(exerciseId) : null;
+    const plan = target && !target.fromLast ? target : null;
+    const planned = plan ? plan.sets[n - 1] : null;
+    if (plan && !planned) return;
+
+    const last = target && target.fromLast ? target.sets : lastTimeSets(exerciseId, date);
+    // Last time's set for Set k. In a plan: the 2nd working set to the 2nd working set.
+    const lastFor = k => {
+        if (!plan) return last[k - 1];
+        const set = plan.sets[k - 1];
+        if (!set) return undefined;
+        const nth = plan.sets.slice(0, k).filter(x => !x.warmup === !set.warmup).length;
+        return last.filter(x => !x.warmup === !set.warmup)[nth - 1];
+    };
+    let from = lastFor(n);
+    const before = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && (l.set || 0) < n)
+        .sort((a, b) => (a.set || 0) - (b.set || 0)).pop();
+    const beforeLast = lastFor(n - 1);
+    if (from && before && beforeLast) {
+        // Coming off a warmup, only a weight past the working one counts as your own.
+        const ownWeight = beforeLast.warmup && !from.warmup ? before.weight > from.weight : (before.weight ?? null) !== beforeLast.weight;
+        if (ownWeight) from = undefined;
+    }
+
+    const weight = document.getElementById('log-weight');
+    const plannedWeight = planned ? resolvePlannedWeight(plan, planned, exerciseId) : null;
+    if (plannedWeight != null) weight.value = plannedWeight;
+    else if (from) weight.value = from.weight ?? '';
+    if (planned && planned.reps != null) setLogRepsSuggestion(planned.reps);
+    else if (from && (plannedWeight == null || plannedWeight === from.weight)) setLogRepsSuggestion(from.reps);
+    setLogRpe((planned || from || {}).warmup ? RPE_WARMUP : null);
 }
 
 function jumpToSessionIndex(idx) {
     if (idx < 0 || idx >= activeSession.exerciseIds.length) return;
     activeSession.currentIndex = idx;
     saveActiveSession(activeSession);
-    document.getElementById('session-picker-panel').classList.add('hidden'); // Swap was for the one just left
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[idx]);
 }
@@ -3767,7 +3845,8 @@ function jumpToSessionIndex(idx) {
 // set form gives way to "<Exercise> done" and a big "Next: <name>" button
 // (first unchecked exercise after this one, wrapping around), or "Finish
 // Workout" when everything is checked. "Log another set" brings the form
-// back for a bonus set. Only for exercises with planned sets.
+// back for a bonus set. Not for an exercise done for the first time with
+// nothing planned.
 function nextUndoneSessionIndex() {
     const n = activeSession.exerciseIds.length;
     for (let k = 1; k < n; k++) {
@@ -3791,7 +3870,7 @@ function renderSessionNextUp() {
         btn.innerHTML = `Next: ${escapeHtml(exById[nextId]?.name || '(removed)')} ${ICON_ARROW_RIGHT}`;
         btn.dataset.idx = nextIdx;
         const nextTarget = sessionTargetFor(nextId);
-        planLine.textContent = nextTarget ? `${planTargetSummary(nextTarget)} planned` : '';
+        planLine.textContent = nextTarget ? `${planTargetSummary(nextTarget)}${nextTarget.fromLast ? ' last time' : ' planned'}` : '';
     } else {
         btn.textContent = 'Finish Workout';
         btn.dataset.idx = '-1';
@@ -3799,11 +3878,13 @@ function renderSessionNextUp() {
     }
     document.getElementById('log-set-form').classList.add('hidden');
     document.getElementById('session-next-up').classList.remove('hidden');
+    syncSessionFinishRow();
 }
 
 function hideSessionNextUp() {
     document.getElementById('session-next-up').classList.add('hidden');
     document.getElementById('log-set-form').classList.remove('hidden');
+    syncSessionFinishRow();
 }
 
 // Moving on from the current exercise (Next up, or ticking its checkbox):
@@ -3834,29 +3915,95 @@ function initSessionNextUp() {
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }
 
+// + Add / Swap during a workout: a page of its own over the workout, laid out
+// like the Add Exercise page (Cancel, search, category pills, + rows). It
+// used to open between the pills and the set form.
+let sessionPickerCategory = null; // null = All
+
 function openSessionPicker(mode) {
+    const exercises = getExercises();
+    const current = exercises.find(e => e.id === activeSession.exerciseIds[activeSession.currentIndex]);
     sessionPickerMode = mode;
-    document.getElementById('session-picker-panel').classList.remove('hidden');
-    resetExercisePicker('session-picker-list');
-    renderExercisePickerButtons('session-picker-list', activeSession.exerciseIds, onSessionPickerPick, {
-        single: mode === 'swap',
-        onClose: () => document.getElementById('session-picker-panel').classList.add('hidden'),
+    sessionPickerCategory = null;
+    const panel = document.getElementById('session-picker-panel');
+    panel.innerHTML = `<div class="add-ex-nav"><button type="button" class="add-ex-navbtn" id="session-picker-cancel">Cancel</button>`
+        + `<h2>${mode === 'swap' ? `Swap ${escapeHtml(current ? current.name : 'exercise')}` : 'Add exercise'}</h2></div>`
+        + EXERCISE_SEARCH_HTML()
+        + `<div class="add-ex-pills" id="session-picker-pills"></div><div id="session-picker-list"></div>`;
+    wireExerciseSearch(panel, renderSessionPicker);
+    initMouseDragScroll(document.getElementById('session-picker-pills'));
+    renderSessionPicker();
+    panel.classList.remove('hidden');
+    document.getElementById('log-session-view').classList.add('picking');
+    document.getElementById('log-step-detail').classList.add('hidden');
+    document.querySelector('main').scrollTop = 0;
+}
+
+function closeSessionPicker() {
+    document.getElementById('session-picker-panel').classList.add('hidden');
+    document.getElementById('log-session-view').classList.remove('picking');
+    document.getElementById('log-step-detail').classList.remove('hidden');
+}
+
+function renderSessionPicker() {
+    const query = document.querySelector('#session-picker-panel .picker-search').value;
+    const categories = getCategories();
+    if (!categories.includes(sessionPickerCategory)) sessionPickerCategory = null;
+    const exercises = getExercises().filter(e => !activeSession.exerciseIds.includes(e.id)).sort(byExerciseName);
+    const hits = searchExercises(query, exercises, sessionPickerCategory);
+    const shown = hits || exercises.filter(e => !sessionPickerCategory || e.category === sessionPickerCategory);
+
+    const pills = document.getElementById('session-picker-pills');
+    pills.classList.toggle('hidden', !!hits);
+    pills.innerHTML = [null, ...categories].map(cat =>
+        `<button type="button" class="bg-option add-ex-pill${cat === sessionPickerCategory ? ' selected' : ''}" data-cat="${escapeHtml(cat ?? '')}">${escapeHtml(cat ?? 'All')}</button>`).join('');
+    const none = !hits ? 'Nothing left to add here.' : sessionPickerCategory ? 'No matches.' : 'No matches. Clear the search and pick a category to add a new exercise.';
+    document.getElementById('session-picker-list').innerHTML = (shown.map(ex =>
+        `<button type="button" class="add-ex-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}${ex.category !== sessionPickerCategory ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${ICON_ADD_CIRCLE}</button>`).join('')
+            || `<p class="no-data">${none}</p>`)
+        + (sessionPickerCategory ? `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip" id="session-picker-new">+ New Exercise</button></div>` : '');
+}
+
+function initSessionPicker() {
+    document.getElementById('session-picker-panel').addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn || !activeSession) return;
+        if (btn.id === 'session-picker-cancel') closeSessionPicker();
+        else if (btn.dataset.id) onSessionPickerPick(btn.dataset.id);
+        else if (btn.id === 'session-picker-new') {
+            openAddExercisePage(sessionPickerCategory, {
+                query: document.querySelector('#session-picker-panel .picker-search').value,
+                single: sessionPickerMode === 'swap',
+                onDone: ids => ids.forEach(id => onSessionPickerPick(id)),
+            });
+        } else if (btn.dataset.cat != null) {
+            sessionPickerCategory = btn.dataset.cat || null;
+            renderSessionPicker();
+        }
     });
 }
 
 function onSessionPickerPick(exerciseId) {
-    if (sessionPickerMode === 'swap') {
-        activeSession.exerciseIds[activeSession.currentIndex] = exerciseId;
-        setSessionDone(activeSession.currentIndex, false);
-    } else if (sessionPickerMode === 'add') {
+    const added = sessionPickerMode === 'add';
+    if (added) {
         activeSession.exerciseIds.push(exerciseId);
         activeSession.completed.push(false);
         if (activeSession.completedAt) activeSession.completedAt.push(null);
+    } else {
+        activeSession.exerciseIds[activeSession.currentIndex] = exerciseId;
+        setSessionDone(activeSession.currentIndex, false);
     }
     saveActiveSession(activeSession);
-    document.getElementById('session-picker-panel').classList.add('hidden');
+    closeSessionPicker();
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
+    if (added) {
+        // It goes to the end of the row: show it there.
+        const ex = getExercises().find(e => e.id === exerciseId);
+        const strip = document.getElementById('log-session-strip');
+        strip.scrollLeft = strip.scrollWidth;
+        showToast(`${escapeHtml(ex ? ex.name : 'Exercise')} added`, 2000);
+    }
 }
 
 async function removeCurrentFromSession() {
@@ -3939,6 +4086,7 @@ function initSessionControls() {
         finishSession();
     });
     initSessionNextUp();
+    initSessionPicker();
 }
 
 // A saved session, with what older ones lack filled in; null when there's none to show.
@@ -4055,7 +4203,7 @@ function planTotalSets(plan) {
 
 // Plan list: one flat list of plain rows (star, name, category label). Tap a
 // row to open it in place - its exercises with their planned sets, then
-// Start / Edit / Copy / Delete. Only one open at a time.
+// Edit / Copy / Delete. Only one open at a time. Start is on every row.
 let planListOpenId = null;
 
 function planCardHtml(p, exercises, categoryLabel = '') {
@@ -4072,7 +4220,6 @@ function planCardHtml(p, exercises, categoryLabel = '') {
         <div class="plan-open-body">
             <div class="plan-open-grid">${rows}</div>
             <div class="plan-open-actions">
-                <button type="button" class="small-btn primary-btn" data-start="${p.id}">Start</button>
                 <button type="button" class="link-btn" data-edit="${p.id}">Edit</button>
                 <button type="button" class="link-btn" data-copy="${p.id}">Copy</button>
                 <button type="button" class="link-btn danger-text plan-delete-link" data-delete="${p.id}">Delete</button>
@@ -4087,6 +4234,7 @@ function planCardHtml(p, exercises, categoryLabel = '') {
                 <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}${categoryLabel ? `<span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</span>
                 <span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span>
             </button>
+            <button type="button" class="plan-start-link" data-start="${p.id}" aria-label="Start ${escapeHtml(p.name)}">Start</button>
         </div>${body}
     </div>`;
 }
@@ -4201,10 +4349,11 @@ function renderPlanFilterChips() {
     });
 }
 
-// Filters only show once there are 2+ plans - with 0 or 1 there's nothing
-// to narrow down. Clears any filter left on so it can't hide a plan unseen.
+// Filters only show once the list is long enough to need them. Clears any
+// filter left on so it can't hide a plan unseen.
+const PLAN_FILTER_MIN = 7;
 function syncPlanFilterVisibility() {
-    const show = getPlans().length >= 2;
+    const show = getPlans().length >= PLAN_FILTER_MIN;
     document.getElementById('plan-filter-chips').classList.toggle('hidden', !show);
     if (!show && (planFilterFavorites || planFilterCategories.size)) {
         planFilterFavorites = false;
@@ -4832,7 +4981,7 @@ function deleteCategory(cat) {
 
 function refreshCategoryDependents() {
     renderLogCategoryStep();
-    if (logCurrentCategory) renderLogExerciseStepContent(logCurrentCategory);
+    if (managedCategory) renderExerciseListManagerPanel(managedCategory);
     renderPlanFilterChips();
     renderPlanList();
 }
@@ -4841,10 +4990,6 @@ function initExerciseManagerPanels() {
     document.getElementById('exercise-manager-gear-btn').addEventListener('click', () => {
         document.getElementById('exercise-manager-panel').classList.toggle('hidden');
         syncLogCategoryGridVisibility();
-    });
-    document.getElementById('exercise-list-gear-btn').addEventListener('click', () => {
-        document.getElementById('exercise-list-manager-panel').classList.toggle('hidden');
-        syncLogExerciseGridVisibility();
     });
 
     initSetupWizard();
@@ -6898,7 +7043,7 @@ function initOneRmTool() {
         if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
-        selectLogCategory(exercise.category);
+        logOpenCategory = exercise.category;
         selectLogExercise(exercise.id);
         const input = document.getElementById('log-weight');
         input.value = parseFloat(row.dataset.load);

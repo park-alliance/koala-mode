@@ -151,12 +151,19 @@ const test = base.extend({
 const tab = (page, name) => page.locator(`.tab-btn[data-tab="${name}"]`).click();
 const pane = (page, name) => page.locator(`#workout-subtabs [data-pane="${name}"]`).click();
 
+// Opens a category in place on the Log page, unless it's open already.
+async function openCategory(page, category) {
+    const row = page.locator(`#log-category-list [data-cat="${category}"]`);
+    if (await row.getAttribute('aria-expanded') !== 'true') await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
+
 // Workout > Log > category > exercise
 async function openExercise(page, category, name) {
     await tab(page, 'log');
     await pane(page, 'log');
-    await page.locator('#log-category-list .log-list-row', { hasText: category }).click();
-    await page.locator('#log-exercise-list .log-list-row', { hasText: name }).click();
+    await openCategory(page, category);
+    await page.locator('#log-category-list [data-id]', { hasText: name }).click();
     await expect(page.locator('#log-detail-exercise-name')).toHaveText(name);
 }
 
@@ -171,5 +178,5 @@ const undo = page => page.locator('#toast .toast-undo-btn').click();
 
 module.exports = {
     test, expect, makeAccount, signIn, ready, settled, call, AUTH, TODAY, PASSWORD,
-    tab, pane, openExercise, logSet, confirmDialog, undo,
+    tab, pane, openCategory, openExercise, logSet, confirmDialog, undo,
 };
