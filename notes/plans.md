@@ -72,8 +72,10 @@
     one header line - back arrow (exit, asks first), plan name, minutes so
     far ("8 min", worked out on each re-render, not a ticking clock) and a
     "Finish" link that works any time (asks first when exercises aren't
-    checked off). Under it the exercises are round grey pills that wrap
-    (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
+    checked off). Under it the exercises are round grey pills in one row
+    that scrolls sideways, the current one kept in view (wrapping to
+    several rows came first; the current pill used to go bold, which
+    made pills resize) (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
     done = solid navy with a check and its minutes, others "2/4" sets;
     "+ Add" is the last pill. Tapping another pill moves on and checks off
     the one you leave if it has any sets logged that day
@@ -124,7 +126,7 @@
   over 5 hours (session left open) is hidden. Nothing is stored for the
   summary itself. Exit still ends a session with no summary.
   Workouts logged straight from the Log tab (no plan) get the same summary
-  from a "Today's workout" row under the category list
+  from a "Today" row under the category list (was "Today's workout" until Dec 2026)
   (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
   not in the active session, `directWorkoutLogs()`), titled by its
   categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
@@ -169,3 +171,26 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
   an attendance dot grid and a "N missed. Life happens." line. Calendar
   shading of program days: not wanted
+- Simple program defaults (Dec 2026): a "Work" week type (4 x 5 at 75 /
+  77.5 / 80 / 82.5 / 85% of max, +2.5% a week; a later Work phase after a
+  deload starts one step higher, see `programWeeks()`), and two simple
+  templates listed first: "10-week simple" (Work 5, Deload, Work 3, Test) and
+  "Test to test" (Test, Work 6, Test, Deload). The Build / Push / Peak
+  templates stay below them. The "Off" week type now reads "Deload" (stored
+  type is still `'off'`).
+- No fixed days (Dec 2026, option A of previews/refine/6-flexible-program-days;
+  a "flexible week" option B was turned down): a program is an ordered list
+  of workouts plus "N workouts a week". Up next is available any day; a
+  program week ends once its workouts are done, so nothing is ever missed.
+  Builder step 2 "Your workouts" (reorder / remove / + Add a workout, and a
+  workouts-a-week stepper). Running view: Up next card (Start, "Do X
+  instead" for another open workout of the same week), "This week" list,
+  "Weeks" rows of dots, goals. Dropped: the weekday schedule grid, Change
+  workout days, moving one workout, the missed-day banner. Storage is
+  unchanged: the order lives packed at the front of `pattern`; old
+  programs with weekday slots (and `days` / `pins`) still read, those two
+  fields are just ignored now. Dates are only projected
+  (`programSchedule()` spaces open workouts 7 / perWeek days apart from
+  today) for "ends ~" and the Calendar.
+- Up next card on Workout > Log (`#program-up-next`, `programUpNextCardHtml()`)
+  sits at the top of the Log page while a program runs.
