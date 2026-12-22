@@ -103,3 +103,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   headline there was previewed and dropped. The Weight chart keeps a
   headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
   Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
+- Cardio history (Dec 2026, `renderCardioHistory()` / `cardioEntryText()`):
+  same look as the lifting history - a "Thu, Dec 17" date line, then one grey
+  row per session ("25 min · 3.1 mi · Zone 3", intervals "1 min Zone 3, 1 min
+  Zone 4") with a small x to delete it (Undo in the toast). It used to show
+  "08/04/2026" dates and "?m @ Zone 2" for a zone with no time.
