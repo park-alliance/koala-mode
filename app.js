@@ -4552,14 +4552,20 @@ let planEditorOpenId = null;
 // onDone (optional): called with the saved plan, or null on Back, instead of
 // going to the Workouts list. The program builder uses it.
 let planEditorOnDone = null;
+let planEditorOwn = null;    // a program's day being edited, not a saved workout (see openPlanEditor)
 let planEditorActive = false; // opened and not yet saved or backed out of
 
-function openPlanEditor(planId, onDone = null) {
+// own (optional): edit this list instead of a saved workout: { name, exerciseIds,
+// targets?, openId?, fixedName?, notes? }. Save saves nothing and hands
+// { name, exerciseIds, targets? } to onDone. notes: { exerciseId: text } for
+// exercises whose sets are set elsewhere, shown in place of the sets.
+function openPlanEditor(planId, onDone = null, own = null) {
     planEditorOnDone = onDone;
+    planEditorOwn = own;
     planEditorActive = true;
     const plans = getPlans();
-    const plan = planId ? plans.find(p => p.id === planId) : null;
-    planEditorId = plan ? plan.id : null;
+    const plan = own || (planId ? plans.find(p => p.id === planId) : null);
+    planEditorId = plan && !own ? plan.id : null;
     planEditorExerciseIds = plan ? [...plan.exerciseIds] : [];
     planEditorTargets = plan && plan.targets ? JSON.parse(JSON.stringify(plan.targets)) : {};
     // Plans saved in % of Max (the old lb / % switch) open in lb when
@@ -4567,12 +4573,14 @@ function openPlanEditor(planId, onDone = null) {
     Object.keys(planEditorTargets).forEach(id => {
         if (planEditorTargets[id].unit === 'pct' && exerciseOneRm(id)) setEditorTargetUnit(id, 'lb');
     });
-    planEditorOpenId = null;
-    planEditorPickIdx = null;
+    planEditorOpenId = (own && own.openId) || null;
+    resetPlanEditorPick();
 
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.remove('hidden');
     document.getElementById('plan-name-input').value = plan ? plan.name : '';
+    document.getElementById('plan-name-input').readOnly = !!(own && own.fixedName);
+    document.getElementById('plan-save-btn').textContent = own ? 'Done' : 'Save';
 
     closePickPage('plan-editor-pick');
     renderPlanEditorExerciseList();
@@ -4718,11 +4726,12 @@ function renderPlanEditorExerciseList() {
     container.innerHTML = `<div class="plan-editor-list">${planEditorExerciseIds.map((id, idx) => {
         const ex = exercises.find(e => e.id === id);
         const name = ex ? ex.name : '(deleted exercise)';
-        const isCardio = !!ex && ex.category === getCardioCategory(); // no sets to plan
+        const note = planEditorOwn && planEditorOwn.notes ? planEditorOwn.notes[id] : null;
+        const isCardio = !!note || (!!ex && ex.category === getCardioCategory()); // no sets to plan
         const t = planEditorTargets[id] && planEditorTargets[id].sets.length && !planEditorTargets[id].auto ? planEditorTargets[id] : null;
         const open = planEditorOpenId === id;
         if (!open) {
-            const sum = isCardio ? '' : t ? planTargetSummary(t) : lastTimeSets(id, '9999').length ? 'same as last time' : '';
+            const sum = note || (isCardio ? '' : t ? planTargetSummary(t) : lastTimeSets(id, '9999').length ? 'same as last time' : '');
             return `
             <button type="button" class="log-list-row plan-editor-row" data-open="${id}">
                 <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
@@ -4960,6 +4969,13 @@ function initPlanTab() {
             return;
         }
         if (planEditorExerciseIds.length === 0) { showToast('Add at least one exercise.'); return; }
+
+        if (planEditorOwn) {
+            const res = { name, exerciseIds: [...planEditorExerciseIds] }, sets = cleanedPlanTargets();
+            if (Object.keys(sets).length) res.targets = sets;
+            closePlanEditor(res);
+            return;
+        }
 
         const plans = getPlans();
         const idx = plans.findIndex(p => p.id === planEditorId);

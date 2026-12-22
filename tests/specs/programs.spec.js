@@ -223,13 +223,16 @@ test('day names and planned weeks follow a day when it is moved, and start with 
     const page = await open(account);
     await pane(page, 'program'); // none yet: the starting points show right away
     await page.locator('[data-prog-template="simple10"]').click();
-    await page.locator('[data-prog-dayname="0"]').fill('Push');
+    await page.locator('[data-prog-editday="0"]').click();
+    await page.locator('#plan-name-input').fill('Push');
+    await page.locator('#plan-save-btn').click();
     await page.locator('[data-prog-planwk="3"]').click();
     await page.locator('[data-prog-day="3,0,draft"]').click();
     await page.locator('[data-prog-dayplans]').click();
     await page.locator('[data-prog-dayplan="plan-b"]').click();
     await page.locator('[data-prog-daysave]').click();
     await page.locator('[data-prog-planwk=""]').click();
+    await page.locator('[data-prog-reorder]').click();
     await page.locator('[data-prog-ord="0,1"]').click();
     await page.locator('[data-prog-create]').click();
     await expect.poll(async () => (await account.saved('programs'))?.length).toBe(1);
@@ -261,4 +264,51 @@ test('exercises with nothing planned follow last time, but not a deload', async 
     await page.evaluate(() => { const p = findProgram('prog-run'); p.done.push({ n: 1, date: '2026-12-13', sets: 1, prs: 0 }); });
     expect(await target(2)).toEqual([100, 100, 100, 100]);
     expect(await target(1)).toEqual([100, 100]); // a deload is half of them
+});
+
+test('a workout planned inside a program keeps its sets, and the saved workout stays as it was', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const before = await account.saved('plans');
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="simple10"]').click();
+    // Every week: Push Day is bench at 200 only.
+    await page.locator('[data-prog-editday="0"]').click();
+    await page.locator(`#plan-editor [data-open="${PRESS}"]`).click();
+    await page.locator('#plan-editor [data-remove]').click();
+    await page.locator(`#plan-editor [data-open="${BENCH}"]`).click();
+    const lb = page.locator('#plan-editor .plan-set-row .plan-set-input').nth(2); // the working set, after the warmup's two boxes
+    await lb.fill('200');
+    await lb.blur();
+    await page.locator('#plan-save-btn').click();
+    // Just week 2: one more set.
+    await page.locator('[data-prog-planwk="1"]').click();
+    await page.locator('[data-prog-day="1,0,draft"]').click();
+    await page.locator(`[data-prog-daysets="${BENCH}"]`).click();
+    await page.locator('#plan-editor [data-add-set]').click();
+    await page.locator('#plan-save-btn').click();
+    await page.locator('[data-prog-daysave]').click();
+    await expect(page.locator('[data-prog-day="1,0,draft"]')).toContainText('Changed');
+    // Leaving asks first, since it isn't saved yet.
+    await page.locator('#program-pane [data-prog-home]').click();
+    await expect(page.locator('.ios-dialog-action')).toBeVisible();
+    await page.locator('.ios-dialog-cancel').click();
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await account.saved('programs'))?.length).toBe(1);
+    const [saved] = await account.saved('programs');
+    const warm = { weight: 135, reps: 5, warmup: true }, work = { weight: 200, reps: 5 };
+    expect(saved.dayPlans[0]).toEqual({ exerciseIds: [BENCH], targets: { [BENCH]: { unit: 'lb', sets: [warm, work] } } });
+    expect(saved.dayPlans[1]).toBe(null);
+    expect(saved.weekPlans).toEqual({ '1-0': { exerciseIds: [BENCH], targets: { [BENCH]: { unit: 'lb', sets: [warm, work, work] } }, only: true } });
+    expect(await account.saved('plans')).toEqual(before);
+
+    // Running it uses those sets.
+    await page.locator(`[data-prog-begin="${saved.id}"]`).click();
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    await pane(page, 'log');
+    await page.locator('#program-up-next [data-prog-start="0"]').click();
+    await settled(page);
+    await expect(page.locator('#log-weight')).toHaveValue('135');
+    expect(await page.evaluate(() => activeSession.exerciseIds)).toEqual([BENCH]);
+    expect(await page.evaluate(id => [0, 2].map(n => programSessionTarget({ id: activeProgram().id, n }, id, null).sets.length), BENCH)).toEqual([2, 3]);
 });
