@@ -53,6 +53,77 @@ test('weigh-ins, food, exercises and workouts added on two devices both stay', a
     }
 });
 
+const program = (id, more = {}) => ({ id, name: id, status: 'saved', phases: [{ type: 'work', weeks: 2 }], pattern: ['plan-a', null, null, null, null, null, null], ...more });
+
+test('changes made offline keep what another device added or changed', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [program('prog-1'), program('prog-2')] });
+    const [phone, tablet] = await Promise.all([open(account), open(account)]);
+    await phone.context().setOffline(true);
+    // Rename and star a workout, and rename a category, an exercise and a program.
+    await pane(phone, 'plan');
+    await phone.evaluate(() => {
+        savePlans(getPlans().map(p => (p.id === 'plan-a' ? { ...p, name: 'Chest Day' } : p)));
+        toggleFavoritePlan('plan-a');
+        saveCategories(getCategories().map(c => (c === 'Push' ? 'Press' : c)));
+        saveExercises(getExercises().map(e => (e.category === 'Push' ? { ...e, category: 'Press' } : e)));
+        savePrograms(getPrograms().map(p => (p.id === 'prog-1' ? { ...p, name: 'Renamed' } : p)));
+    });
+    await tablet.evaluate(() => {
+        savePlans([...getPlans().map(p => (p.id === 'plan-b' ? { ...p, name: 'Squat Day' } : p)), { id: 'plan-c', name: 'New', exerciseIds: ['push__dips'] }]);
+        saveCategories([...getCategories(), 'Pull']);
+        saveExercises([...getExercises(), { id: 'push__dips', name: 'Dips', category: 'Push' }]);
+        savePrograms([...getPrograms(), { ...getPrograms()[1], id: 'prog-3', name: 'Third' }]);
+    });
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(3);
+    await phone.context().setOffline(false);
+
+    const [a, b] = demo().plans;
+    delete a.favorite;
+    const [bench, press, squat, run] = demo().exercises;
+    const expected = {
+        plans: [{ ...a, name: 'Chest Day' }, { ...b, name: 'Squat Day' }, { id: 'plan-c', name: 'New', exerciseIds: ['push__dips'] }],
+        // "Push" is still there for the exercise the tablet put in it.
+        categories: ['Press', 'Legs', 'Cardio', 'Pull', 'Push'],
+        exercises: [{ ...bench, category: 'Press' }, { ...press, category: 'Press' }, squat, run, { id: 'push__dips', name: 'Dips', category: 'Push' }],
+        programs: [program('prog-1', { name: 'Renamed' }), program('prog-2'), program('prog-3', { name: 'Third' })],
+    };
+    const lists = page => page.evaluate(() => ({ plans: getPlans(), categories: getCategories(), exercises: getExercises(), programs: getPrograms() }));
+    await expect.poll(() => lists(tablet), { timeout: 20000 }).toEqual(expected);
+    await expect.poll(() => lists(phone)).toEqual(expected);
+    for (const key of ['plans', 'exercises', 'programs']) expect((await account.saved(key)).length, key).toBe(expected[key].length);
+    // Same again after closing and opening the app.
+    await phone.reload();
+    await ready(phone);
+    expect(await lists(phone)).toEqual(expected);
+});
+
+test('the same workout changed on two devices stays one workout', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [program('prog-1')] });
+    const [phone, tablet] = await Promise.all([open(account), open(account)]);
+    const rename = (page, name) => page.evaluate(name => savePlans(getPlans().map(p => (p.id === 'plan-a' ? { ...p, name } : p))), name);
+    const start = (page, id) => page.evaluate(id => savePrograms([...getPrograms(), { ...getPrograms()[0], id, status: 'active' }]), id);
+    const names = page => page.evaluate(() => getPlans().map(p => p.name));
+    const active = page => page.evaluate(() => getPrograms().filter(p => p.status === 'active').map(p => p.id));
+    await phone.context().setOffline(true);
+    await rename(phone, 'From phone');
+    await start(phone, 'prog-2000');
+    await rename(tablet, 'From tablet');
+    await start(tablet, 'prog-3000');
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    await phone.context().setOffline(false);
+    // The last one to arrive is shown, and only one program is running.
+    for (const page of [phone, tablet]) {
+        await expect.poll(() => names(page), { timeout: 20000 }).toEqual(['From phone', 'Leg Day']);
+        await expect.poll(() => active(page), { timeout: 20000 }).toEqual(['prog-3000']);
+    }
+    await rename(tablet, 'Final');
+    await expect.poll(async () => (await account.saved('plans')).map(p => p.name).sort()).toEqual(['Final', 'Leg Day']);
+    await expect.poll(() => names(phone)).toEqual(['Final', 'Leg Day']);
+    // Deleting it takes out every version.
+    await phone.evaluate(() => savePlans(getPlans().filter(p => p.id !== 'plan-a')));
+    await expect.poll(async () => (await account.saved('plans')).map(p => p.name)).toEqual(['Leg Day']);
+});
+
 test('a workout finished on one device ends on the other', async ({ open }) => {
     const account = await makeAccount(demo());
     const [phone, tablet] = await Promise.all([open(account), open(account)]);

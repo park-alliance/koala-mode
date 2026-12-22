@@ -39,6 +39,26 @@ test('building a workout saves it next to the others', async ({ open }) => {
     expect((await account.saved('plans'))[2]).not.toHaveProperty('targets');
 });
 
+test('the category chips filter the workouts, even with only a few saved', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await pane(page, 'plan');
+    await expect(page.locator('#new-plan-btn')).toHaveText('+ New');
+    const chip = cat => page.locator(`#plan-filter-chips [data-cat="${cat}"]`);
+    const push = page.locator('[data-start="plan-a"]');
+    const legs = page.locator('[data-start="plan-b"]');
+    await chip('Legs').click();
+    await expect(legs).toBeVisible();
+    await expect(push).toHaveCount(0);
+    // A second chip adds to the list; tapping one again turns it off.
+    await chip('Push').click();
+    await expect(push).toBeVisible();
+    await expect(legs).toBeVisible();
+    await chip('Legs').click();
+    await expect(legs).toHaveCount(0);
+    await chip('Push').click();
+    await expect(legs).toBeVisible();
+});
+
 test('renaming a workout keeps its star and planned sets; deleting can be undone', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);

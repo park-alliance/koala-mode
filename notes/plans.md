@@ -8,11 +8,12 @@
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip at the end of the
+  selected category) with "+ New" as a ghost chip at the end of the
   same row, Favorites first (`.plan-toolbar`; the chips are round grey
   pills, see `design.md`; New Plan led the row for a while and was moved back to
   the end at Joseph's request). The
-  filter chips only show once there are 7+ plans (`PLAN_FILTER_MIN`, was 2; `syncPlanFilterVisibility()`,
+  filter chips show once there are 2+ plans (`PLAN_FILTER_MIN`; it was 7 for a while and
+  Joseph asked for them back, Dec 22; `syncPlanFilterVisibility()`,
   which also clears any filter left on); with none, the list says to build
   one or use "Save as plan" under Today's workout. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
@@ -223,7 +224,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workouts in order and optional strength goals, each in a white card
   (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
   week details. "+ Add a workout" lists the saved ones, and under the list
-  the same dashed "+ New Workout" chip as on the Workouts page opens the normal editor (`programBuildWorkout()`)
+  a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
   and comes back to the program with the new one added; it's saved under
   Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
   "More". "+ Set a strength goal"
@@ -256,6 +257,16 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   week has them. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
   Not picked: B, several workouts per day taking turns.
+
+- Planning a program's workouts (Dec 22): tapping a day in the builder opens it
+  in the normal workout editor (`programEditDay()`, `openPlanEditor()` with
+  `own`): name, exercises, sets, reps, weight. It's kept in the program
+  (`dayPlans`), so the saved workout stays as it was. Pills on the card pick
+  "Every week" or one week; a week's day has "Edit sets" per exercise. The
+  arrows and remove are behind "Reorder or remove". Back asks when there are
+  unsaved changes. Replaced names typed in the row (a tap only renamed the
+  day, which read as broken), arrows always showing, a "Plan week by week"
+  link and tapping the W / D / T strip.
 
 ## Edge cases (Dec 22 bug hunt)
 

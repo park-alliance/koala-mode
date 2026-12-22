@@ -6,7 +6,7 @@ rules for not corrupting real user data are in `CLAUDE.md`.
 Auth: Firebase Auth, email/password or Google sign-in popup (`app.js` ~line 1890-1910).
 
 Per-user data lives at `users/{uid}/appData/{key}`, one Firestore doc per key.
-Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
+Each doc is just `{ value: <data> }` (four lists also have `order`, see below). Keys (`DATA_KEYS` in `app.js`):
 `categories`, `exercises`, `logs`, `bodyweight`, `nutrition`, `reviews`,
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
 `nutritionGoals`, `profile`, `programs`, `recipes`.
@@ -54,11 +54,13 @@ on. Plans without `targets` behave as before. Copy deep-copies it.
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, weekPlans? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans? }]` - one active at a time.
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, only? } }` (week from 0)
+`dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
+program, used in place of its saved workout every week.
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only? } }` (week from 0)
 is a day changed for that week and the ones after it, or just that week with
-`only: true`. A `done` entry gets `exerciseIds` (and `planId?`) only when the
+`only: true`. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`) only when the
 workout ended up different from what was suggested. `programDay()` works out
 each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
@@ -100,8 +102,19 @@ Important behaviors:
     last synced one and sends only the items added or removed (`arrayUnion` /
     `arrayRemove`; an edit is both). So a phone that was offline no longer wipes
     out sets logged on another device. Leaving an item out of the array still
-    deletes it. For `categories`, `exercises`, `plans` and `programs`, where order matters, a rename, edit or
-    reorder still overwrites the whole doc.
+    deletes it.
+  - An edited item lands at the end of the saved list, so `categories`,
+    `exercises`, `plans` and `programs`, where order matters, also save `order`
+    in the same doc (`{ value, order? }`): the ids, or category names, in the
+    order to show them. Only there once needed; anything not in it goes last.
+    `value` alone is still the whole list, so an older version of the app reads
+    it fine, just in another order.
+  - The same item changed on two devices at once is saved as both versions
+    (same id). In those four lists the app shows the one that arrived last and
+    clears the other on the next save (`oneOfEach()`); the two edits aren't
+    combined. If two devices each started a program, only the newest is active.
+  - `getCategories()` also lists a category that's gone but still has exercises
+    (renamed on one device while another added to it).
   - Everything else is a whole-doc overwrite, not a merge.
 - Size limit: Firestore holds 1 MiB per doc, so `logs` fills up at about 8,000
   sets (measured: 8,900 plain sets, fewer with RPE, notes or long exercise
