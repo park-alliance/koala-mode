@@ -199,11 +199,13 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   goal after the one at the starting max, so the test can beat it. Research
   and the refine / organize plan (shorter builder, who sets each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
 - One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
-  workouts in order and key lifts with goals, each in a white card
+  workouts in order and optional strength goals, each in a white card
   (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
   week details; Work / Deload / Test show first, Build / Push / Peak behind
-  "More". "Choose lifts" lists every lift ("From your plan" when not a key
-  lift); each key lift shows its first and heaviest sets
+  "More". "+ Set a strength goal"
+  picks a lift (none by default, `liftIds` empty). Only lifts with a goal follow
+  the week types and get tested; with none, weights follow the plans and a
+  Deload just halves the sets. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Programs page (`programHomeHtml()`): a "Running now" card that opens the

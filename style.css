@@ -5023,6 +5023,8 @@ label.data-row {
 .prog-form-card .log-list-row:last-child,
 .prog-form-card .prog-goal-row:last-child { border-bottom: 0; }
 .prog-form-card > .prog-small:last-child { margin-bottom: 10px; }
+.prog-goal-hint { margin: 10px 0; }
+.prog-optional { font-weight: 400; text-transform: none; letter-spacing: 0; }
 /* Builder: week types with a "More" link; Programs page: + New Program, running card */
 .prog-type-pills { align-items: center; margin: 12px 0 4px; }
 .prog-new-row { margin: 14px 0 4px; }
@@ -5037,8 +5039,6 @@ button.prog-card { cursor: pointer; }
 .prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
 .prog-goal-input { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
 .prog-goal-input input { width: 68px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-compact); text-align: center; font: inherit; font-size: 16px; background: var(--card-bg); color: var(--text); }
-.prog-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #b9c4ce; background: none; cursor: pointer; padding: 0; }
-.prog-check.on { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17 19 7'/%3E%3C/svg%3E") center / 14px no-repeat; border-color: var(--accent); }
 .prog-name { margin: 0 0 2px; }
 .prog-goal { padding: 10px 0; border-bottom: 1px solid var(--border); }
 .prog-goal-top { display: flex; justify-content: space-between; font-size: 14px; }

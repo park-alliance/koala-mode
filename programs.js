@@ -236,7 +236,7 @@ let programView = 'home'; // 'home' | 'new' | 'why' | 'builder'
 let programDraft = null;
 let programWeeksOpen = false; // builder: the week details under the strip
 let programMoreTypes = false; // builder: Build / Push / Peak shown
-let programLiftsOpen = false; // builder: every lift listed, not just the chosen ones
+let programLiftsOpen = false; // builder: the lifts to set a strength goal for
 let programSelPhase = 0;
 let programAddOpen = false; // builder: the plans to add as a workout
 let programEndArmed = false;
@@ -253,7 +253,9 @@ function renderProgramViews() {
 let programSwapOpen = false;
 function programUpNextCardHtml(prog, next, sched, withProgName) {
     const sc = PROGRAM_SCHEMES[next.type];
-    const pct = sc ? ` - ${sc.pcts[Math.min(next.i, sc.pcts.length - 1)]}% of max` : '';
+    const plan = getPlans().find(p => p.id === next.planId);
+    const hasGoal = !!plan && plan.exerciseIds.some(id => (prog.liftIds || []).includes(id));
+    const pct = sc && hasGoal ? ` - ${sc.pcts[Math.min(next.i, sc.pcts.length - 1)]}% of max` : '';
     const others = sched.filter(o => !o.status && o.wk === next.wk && o.n !== next.n && o.planId !== next.planId);
     const seen = new Set();
     const swaps = others.filter(o => (seen.has(o.planId) ? false : seen.add(o.planId)));
@@ -396,7 +398,7 @@ function programWhyHtml() {
         schoenfeld: ['Schoenfeld 2016', 'https://pubmed.ncbi.nlm.nih.gov/27102172/'],
     };
     const steps = [
-        ['test', 'Baseline test', 'Week 1', 'Find your starting max on each key lift.', ['grgic']],
+        ['test', 'Baseline test', 'Week 1', 'Find your starting max on each lift with a goal.', ['grgic']],
         ['work', 'Work', '3-6 weeks', 'The simple way: steady sets of 5, a little heavier each week.', ['acsm', 'williams']],
         ['build', 'Or Build', '3-4 weeks', 'Moderate weight, more reps, a little heavier each week.', ['acsm', 'williams']],
         ['off', 'Deload', '1 week', 'Lighter weight and fewer sets.', ['bell']],
@@ -419,7 +421,7 @@ function programNewDraft(templateId) {
     const pattern = [null, null, null, null, null, null, null];
     // Up to 3 of your plans, in order, as a starting rotation.
     plans.slice(0, 3).forEach((p, k) => { pattern[k] = p.id; });
-    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: null, goals: {} };
+    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {} };
 }
 
 function programDraftLifts(draft) {
@@ -440,10 +442,9 @@ function programOpenBuilder(draft, weeksOpen) {
     programView = 'builder';
 }
 
-// The draft's key lifts that its workouts still contain. Until you change the
-// list yourself (liftIds null) it's the 4 heaviest.
+// The lifts with a strength goal that the draft's workouts still contain.
+// Optional, none by default: only these follow the week types.
 function programDraftLiftIds(d, cands) {
-    if (!d.liftIds) return cands.slice(0, 4).map(x => x.ex.id);
     return cands.filter(x => d.liftIds.includes(x.ex.id)).map(x => x.ex.id);
 }
 
@@ -502,17 +503,21 @@ function programBuilderHtml() {
             ? `<div class="button-group prog-pills prog-day-pills">${getPlans().map(p => `<button type="button" class="bg-option" data-prog-addpick="${p.id}">${escapeHtml(p.name)}</button>`).join('')}</div>`
             : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`));
 
-    // Key lifts: the chosen ones; Choose lifts lists the rest too.
+    // Strength goals (optional): a row per lift with one, and + to add.
     const cands = programDraftLifts(d), ids = programDraftLiftIds(d, cands);
-    if (!cands.length) return html + section('Key lifts', '', `<p class="log-empty-hint">No key lifts yet: these workouts have no exercises with logged weights. You can still run the program; weights follow your plans.</p>`);
-    return html + section('Key lifts', link(`data-prog-liftsopen aria-expanded="${programLiftsOpen}"`, programLiftsOpen ? 'Done' : 'Choose lifts'), `<div class="prog-goal-list">` + cands.filter(x => programLiftsOpen || ids.includes(x.ex.id)).map(({ ex, base }) => {
-            const on = ids.includes(ex.id);
-            const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
-            return `<div class="prog-goal-row"><button type="button" class="prog-check${on ? ' on' : ''}" data-prog-lift="${ex.id}" aria-pressed="${on}" aria-label="${escapeHtml(ex.name)} as a key lift"></button>`
-                + `<span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted prog-small">${on ? programLiftSummary(d, base) : 'From your plan'}</span></span>`
-                + (on ? `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>` : '') + `</div>`;
-        }).join('') + `</div>`)
-        + `<p class="prog-muted prog-small">The program sets the weight for key lifts. Everything else follows your plan.</p>`;
+    const rest = cands.filter(x => !ids.includes(x.ex.id));
+    const title = 'Strength goals <span class="prog-optional">(optional)</span>';
+    if (!cands.length) return html + section(title, '', `<p class="prog-muted prog-goal-hint">Log a few sets of these exercises first, then you can set a goal here.</p>`);
+    return html + section(title, '', (ids.length ? `<div class="prog-goal-list">` + cands.filter(x => ids.includes(x.ex.id)).map(({ ex, base }) => {
+        const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
+        return `<div class="prog-goal-row"><span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></span>`
+            + `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>`
+            + `<button type="button" class="icon-btn danger-btn" data-prog-lift="${ex.id}" aria-label="Remove ${escapeHtml(ex.name)} goal">${ICON_X}</button></div>`;
+    }).join('') + `</div>` : '')
+        + (programLiftsOpen && rest.length
+            ? `<div class="button-group prog-pills prog-day-pills">${rest.map(({ ex }) => `<button type="button" class="bg-option" data-prog-lift="${ex.id}">${escapeHtml(ex.name)}</button>`).join('')}</div>`
+            : rest.length ? `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-liftsopen>${ids.length ? '+ Set another goal' : '+ Set a strength goal'}</button></div>` : ''))
+        + `<p class="prog-muted prog-small">${ids.length ? 'The program sets the weight for these lifts. Everything else follows your plans.' : 'Pick a lift and its weight climbs each week toward your goal. Without one, weights follow your plans.'}</p>`;
 }
 
 function programCreateFromDraft() {
@@ -915,7 +920,7 @@ function initPrograms() {
         else if ('progNew' in d) programView = 'new';
         else if ('progWeeksopen' in d) programWeeksOpen = !programWeeksOpen;
         else if ('progMoretypes' in d) programMoreTypes = true;
-        else if ('progLiftsopen' in d) programLiftsOpen = !programLiftsOpen;
+        else if ('progLiftsopen' in d) programLiftsOpen = true;
         else if ('progWhy' in d) programView = 'why';
         else if ('progHome' in d) { programView = 'home'; programDraft = null; }
         else if (d.progWeeks) {
@@ -946,6 +951,7 @@ function initPrograms() {
         else if (d.progLift) {
             const ids = programDraftLiftIds(programDraft, programDraftLifts(programDraft));
             programDraft.liftIds = ids.includes(d.progLift) ? ids.filter(x => x !== d.progLift) : ids.concat(d.progLift);
+            programLiftsOpen = false;
         }
         else if ('progCreate' in d) { programCreateFromDraft(); return; }
         else if (d.progStart != null) { programSwapOpen = false; programStartSession(Number(d.progStart)); return; }
