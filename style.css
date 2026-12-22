@@ -3435,13 +3435,17 @@ main {
 
 .add-ex-clear {
     display: inline-flex;
-    padding: 4px;
+    align-items: center;
+    align-self: stretch; /* small x, but the whole end of the bar taps */
+    margin: 0 -8px;
+    padding: 0 12px;
     border: 0;
     background: none;
     cursor: pointer;
 }
 
-.add-ex-clear.hidden {
+.add-ex-clear.hidden,
+.add-ex-search input:placeholder-shown + .add-ex-clear {
     display: none;
 }
 
