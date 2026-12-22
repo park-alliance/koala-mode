@@ -1,0 +1,51 @@
+# Sign-in screen and first-run setup
+
+The Account section and Delete account are in `tools.md`.
+
+- Sign-in screen: koala + "Koala Mode", Email / Password boxes with grey
+  placeholder text (no labels; `aria-label`s), then two pill-shaped
+  (999px radius) buttons stacked - Sign In and an outlined "Sign in with
+  Google" with the official 4-color Google "G" (inline SVG) - no "or"
+  between them, and a lone "Sign up" link at the bottom
+  (`#auth-toggle-mode-btn`). That link turns it into the sign-up page:
+  "Create Account", the same Google button relabeled "Sign up with Google"
+  (one popup call; Google creates the account on first use) and a "Back
+  to sign in" link. Tried and dropped: "Need an account? Sign up" above
+  "or", and a "New to Koala Mode?" section with side-by-side "Sign up with
+  email" / "Sign up with Google" buttons.
+  Errors are plain English (`friendlyAuthError()` maps Firebase's
+  `auth/...` codes; a Google popup the user closed shows nothing), a
+  "Forgot password?" link under the password (sign-in only) sends
+  Firebase's reset email to the typed address and answers in a navy note
+  (`showAuthMessage(text, true)`), and on sign-up the password placeholder
+  reads "Password (6+ characters)".
+- **Sign in with Apple** (Dec 2026): a black pill under the Google button
+  (`#apple-signin-btn`, `OAuthProvider('apple.com')` popup), hidden while
+  `APPLE_SIGN_IN_ENABLED` in app.js is false. Turning it on needs the
+  Apple Developer account, a Services ID + key, and the Apple provider
+  enabled in the Firebase console. Required next to Google sign-in by App
+  Review 4.8. In the native app it'll need a native sign-in plugin like
+  Google does.
+- First-run setup wizard (Dec 2026, `#setup-wizard`, `renderSetupWizard()`):
+  shown on its own while a user has zero categories - `.setup-mode` on
+  `#tab-log` hides the sub-tabs, Edit panel and Sign Out around it. Three
+  steps with dots: (1) "Welcome to Koala Mode", list rows Push / Pull / Legs,
+  Muscle groups, Start empty (each with a muted line listing its
+  categories); (2) "Back | Your exercises | Next" with one row per category
+  and its count; tap one for its exercises as check-circle rows A to Z
+  (all on to start) plus a "More exercises" row that lists the rest of the
+  preset library for it, unchecked; (3) optional "About you" - sex, height,
+  bodyweight - then Done. Sex/height save to `profile` as they change; the
+  bodyweight becomes today's weigh-in on Done, so the calorie goal seeds
+  from it. Nothing else is written until Done; state is in memory
+  (`setupLists` / `setupChecked`), and a re-render only resets it when the
+  wizard first appears (`syncSetupWizardVisibility()`). Templates: one Legs
+  category (Legs (Anterior) / (Posterior) were dropped), Deadlift only
+  under Legs, no Jiu-Jitsu in Cardio. Start empty (`setupSkipped`, per page
+  load) leaves the category list showing a one-line hint and a "New
+  category" link. Replaced: the wizard living inside the category Edit
+  panel (with its "<- Done" and Sign Out), sex/height asked first, white
+  template boxes, and one long page of ~60 checkboxes with two "Accept
+  Exercise List" buttons. A single long list with circles (option B) was
+  mocked and not picked (project files, previews/first-run). A spreadsheet
+  import could be a fourth row on step 1 later.

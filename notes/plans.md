@@ -1,0 +1,155 @@
+# Plan Workout, workout summary, share image, Programs
+
+- Plans: saved/planned workouts, managed from the Plan Workout
+  sub-page - a row of toggleable category filter chips that live-filter
+  the list (OR match: a plan shows if any of its exercises are in a
+  selected category) with "+ New Plan" as a ghost chip at the end of the
+  same row, Favorites first (`.plan-toolbar`; the chips are round grey
+  pills, see `design.md`; New Plan led the row for a while and was moved back to
+  the end at Joseph's request). The
+  filter chips only show once there are 2+ plans (`syncPlanFilterVisibility()`,
+  which also clears any filter left on); with none, the list says to build
+  one or use "Save as plan" under Today's workout. And Start (solid) / Edit / Copy / Delete per
+  plan. A star before each plan name toggles an optional `favorite: true`
+  on the plan (only stored when on; `isFavoritePlan()`), favorites sort
+  first, and a "Favorites" chip leads the filter row (ANDed with the
+  category chips). The plan editor spreads the existing plan on save so
+  `favorite` survives an edit. Start / Edit / Copy / Delete per
+  plan. One flat list, no group headers: each plan's category label (e.g.
+  "Push + Legs" for a plan mixing those) sits in small muted text right
+  after its name, and the list is sorted by that label then name - see
+  `planCategoryLabel()` in `app.js`. Nothing is stored
+  for this; it's computed live so it can't go stale. Picking "New"/"Edit"
+  opens the full plan editor as its own screen. Opening the plan picker
+  closes any open Log step (category grid, exercise list, or set
+  log form) - the two are never shown at once; backing out of the picker
+  returns to the Log category grid.
+  - **Expanding rows** (`planCardHtml()`, `planListOpenId`): the list is
+    plain rows (star, name, category label, chevron). Tapping one opens it
+    in place - each exercise with its planned sets ("2w + 3 x 5 @ 225",
+    `planTargetSummary()`), then Start / Edit / Copy / Delete. One open at
+    a time. Previewed against a tap-through plan page and an "Up next"
+    suggestion on top.
+  - **Planned sets** (optional `targets` on a plan, see `data.md`):
+    the editor lists exercises as rows with their summary; tapping one
+    opens a set table (Set | lb | Reps | hint | x), each set its own
+    `.plan-set-row`. The set label is a number, or a "W" tag for a warmup -
+    tap it to switch. A "% Max" chip next to the exercise name (only when
+    the exercise has a recent-best 1RM) shows the set log's % of Max chips
+    (".8 - 240") under the sets (`planEditorPctOn`, not stored): tap a set
+    (it highlights, `planEditorPickIdx`), tap a chip, and it fills that
+    set's weight (rounded to 5 lb) and estimated reps
+    (`presetRepsForPercent()`; a warmup gets 8) and moves to the next set,
+    so ".6, .8, .8, .8" plans 1 warmup + 3 working sets. While on, a grey
+    "80%" hint shows what each weight works out to. Sets are still stored
+    in lb - the chips only help pick a weight. An lb / % of Max unit switch
+    came first and was dropped; old plans saved in % open in lb when
+    there's a 1RM to convert through (`setEditorTargetUnit()`), otherwise
+    stay in % (the `'pct'` unit is still read everywhere). Preset chips
+    ("60 / 70 / 100" filling a whole exercise), a typed % box, one chip row
+    per set and a mini set-log form were mocked (project files,
+    previews/plan-pct) and not picked.
+    "+ Set" copies the last set, "Add warmup" inserts one warmup set at
+    60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
+    first and was too many). A new exercise starts with 1 blank warmup +
+    3 blank working sets, and typing in a working set fills later working
+    sets that still match its old value, so straight sets are typed once.
+    Blank weight/reps = decide on the day. Move up/down and Remove live
+    in the opened exercise. Grouped warmup/working blocks and tappable set
+    tiles with a bottom panel were previewed and not picked.
+  - **Editor header** (`.plan-editor-header`): one row - back arrow, the
+    plan name typed straight into a big 22px bold title line (no box, an
+    underline; grey "Plan name" placeholder, `.plan-name-title`), and a
+    solid Save at the right. Under it small uppercase "Exercises" / "Add
+    exercise" labels (`.plan-editor-section`). Replaced "<- Plans", a
+    labeled "Plan name" box and a Save Plan button under the exercises.
+    Set fields are 32px tall with "-" placeholders and "lb / % Max" chips.
+    A missing name or no exercises shows a toast instead of an alert.
+    Previewed against a "<- Plans | Save" row with the title under it,
+    and that plus one-line set rows.
+  - **During the workout**: each exercise row shows its plan summary and
+    one dot per planned set (small = warmup, filled = logged; sets done =
+    that exercise's logs on the workout date, same count as Set N). The
+    log form fills the planned set matching Set N
+    (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
+    5), reps as the grey suggestion, Warmup marked for warmup sets. With
+    planned sets the exercise checks itself off only once all are logged;
+    without, any logged set still does. Once the last planned set is
+    logged, the set form gives way to "Next up" (`#session-next-up`,
+    `renderSessionNextUp()`): "<Exercise> done", a big "Next: <name> ->"
+    button (first unchecked exercise after this one, wrapping) that also
+    checks the finished one off, and a "Log another set" link that brings
+    the form back. When everything is checked the button is "Finish
+    Workout". Only for exercises with planned sets. Any time during a
+    planned workout, ticking the current exercise's checkbox does the same
+    move-on (`moveOnFromSessionExercise()`), however many sets were logged
+    (or planned). A "Done with X - next: Y" link under the form and then a
+    "Done" chip by the exercise name came first and were dropped for just
+    the checkbox. Targets are read live
+    from the plan, not copied into `activeSession`.
+- Workout summary: tapping Finish Workout on a planned workout shows a
+  summary in place of the session (`finishSession()` /
+  `renderWorkoutSummary()`, `#log-session-summary`): plan name and date,
+  then time, sets and PR count (an "lb lifted" volume stat was tried and dropped),
+  a trophy row per exercise that hit a PR, and each exercise's sets in the
+  calendar day panel's format (`calExerciseLinesHtml()`, shared). "Done"
+  goes back to the plan list. `activeSession` now carries optional
+  `startedAt` (ms) and `logIds` (sets logged during it, via
+  `noteSessionLog()`), and `completedAt` (ms per exercise, parallel to
+  `completed`, null when not done; set by `setSessionDone()`). The
+  session shows "Started 5:42 PM · 29 min" under the plan name
+  (`renderSessionStartedLine()`, minutes up to the latest check-off, not
+  a live clock) and each checked-off exercise its own minutes - from the
+  previous check-off or the start (`sessionExerciseMinutes()`) - at the
+  right of its row as plain grey "11 min" straight away (a navy pill
+  "✓ 11 min · 29 total" flashing first was dropped; a sticky always-on
+  header clock was previewed and not wanted); a session started before those existed falls back to
+  that day's sets of the plan's exercises and shows no time. A duration
+  over 5 hours (session left open) is hidden. Nothing is stored for the
+  summary itself. Exit still ends a session with no summary.
+  Workouts logged straight from the Log tab (no plan) get the same summary
+  from a "Today's workout" row under the category list
+  (`todaysWorkoutRowHtml()` / `openDirectWorkoutSummary()`; today's sets
+  not in the active session, `directWorkoutLogs()`), titled by its
+  categories ("Push + Legs"), no time, plus a "Save as plan" link (inline
+  name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
+  the exercises in the order they were done. Once a plan with exactly
+  those exercises in that order exists, the link is replaced by "Saved as
+  plan ..." (checked live, nothing stored). There's no finished state, so
+  the row stays all day and always shows the latest sets.
+- Share image (Dec 2026): an outlined "Share image" button above Done on
+  the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
+  draws a 1080x1920 navy story image on a canvas - koala, "Workout
+  complete", plan name, date, big time / sets / PRs, a white PR box (max 4
+  rows, then "+ N more") and one row per exercise ("5 sets - top 205 lb",
+  cardio "30 min - 2 mi"; long workouts get a smaller koala and tighter
+  rows, then "+ N more exercises") - and shares only the file through the
+  share sheet (a title/text can hide iOS "Save Image"); download where
+  sharing files isn't supported. Lights, snow and the Santa cap are drawn
+  only while `.xmas-deco` is in the page, so the seasonal header controls
+  them. Option B of 3 mockups (project files, previews/share-image);
+  a white card and a set-dots card weren't picked. Nothing is stored.
+
+## Programs
+
+The stored shape and scheduling rules are in `data.md`; the code is `programs.js`.
+
+- Programs, first pass (Dec 21): Workout > Program sub-tab.
+  Build and save a program ahead, then Start it from "Your programs" (saved
+  ones can be edited, deleted or run again).
+  Multi-week programs built on top of existing plans: phases of week types
+  (Test / Build / Push / Peak / Off), a repeating week of plans, key lifts
+  with goals. Weights for key lifts follow the week type as % of max; other
+  exercises keep the plan's sets (halved in Off weeks). Workouts run in
+  order, so a missed day slides the rest (Do it today / Skip); single days
+  can be moved and workout days changed. Test weeks set baseline and final
+  maxes. Finishing opens a Wrapped-style story of 3 cards: done +
+  workouts / sets / PRs; your new maxes (a weekly best e1RM plot per key
+  lift, +lb, biggest jump tag); the share image (biggest jump, stats and
+  the same new-max plots). Plan doc
+  https://claude.ai/artifact/Y8kLZTi3794KRWBdNmzKxs, prototype
+  https://claude.ai/artifact/NPozfuYTCXhsqhAyERSsKd. Dropped: a "+X%
+  stronger" headline (swapped for New maxes), a plot of every exercise on
+  the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
+  an attendance dot grid and a "N missed. Life happens." line. Calendar
+  shading of program days: not wanted

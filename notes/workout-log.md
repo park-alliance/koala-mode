@@ -1,0 +1,117 @@
+# Workout > Log: pickers, exercise management, logging sets
+
+The charts and set list under the log form are in `history-charts.md`.
+
+- Exercises are always listed A to Z (`byExerciseName()`, applied at
+  render time - the stored array order is unchanged). Categories keep
+  their own order.
+- Workout tab opens on Log, or on Plan Workout if a planned
+  workout is in progress (`resumeSessionIfAny()`). An active session
+  survives switching to Log and back; only Exit/Finish ends it.
+  There are no gear buttons at the top of the Workout pages anymore.
+- Session-based workout logging: start a session, log sets (weight/reps),
+  finish/save. Weight field pre-fills from the exercise's most recent logged
+  set - "most recent" is by workout date then set number
+  (`mostRecentLoggedWeight()`), not by log id, since a backdated entry gets a
+  higher id than same-day entries logged earlier. The field also carries
+  over (not cleared) after logging a set, since most sets of an exercise use
+  the same weight. The set number auto-advances and shows as plain text
+  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
+  (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
+  replaced by this.
+- Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
+  `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
+  exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
+  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the Effort chips, the row just carrying on for two more chips to the right (under the Log Set column; `syncEffortRowWidth()` sets the width, shrinking the chips only as far as needed when five don't fit - on a ~390px phone they come out a few px narrower than the effort chips). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. The % of Max and Effort chips are grey round pills (see Style); the Attributes chips are small rounded rectangles (6px radius). Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
+  for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
+  1RM plot itself was tried first and moved here.)
+- The Log tab's category and exercise pickers are a one-column plain list
+  (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
+  between, a chevron at the right, no card), followed by small italic "New" and
+  "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
+  grid; a grouped card list, stacked row cards, a list with last-set detail
+  and left-aligned tile text were previewed and not picked.
+- Exercise pickers elsewhere (plan editor's "Add exercise", a planned
+  workout's "+ Add exercise" / Swap) use the same flow and rows as the Log
+  tab: a `.log-list` of categories with chevrons, tap one for a
+  "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
+  right (`renderExercisePickerButtons()`, open category kept per picker in
+  `pickerOpenCategory`). The plan editor stays in the category after a
+  pick and drops back to the categories once it's empty. This replaced
+  collapsible category labels over a 2-column grid of big tile buttons.
+  The plan's own exercises in the editor are the same hairline rows with
+  small up / down / x icons, and a planned workout's exercise list is
+  plain hairline rows too (current one = accent bar + bold), no cards.
+- Add Exercise page (Dec 2026): "New" under a category's exercise list
+  opens its own iOS-style page (`#log-step-add`, `openAddExercisePage()`):
+  a "Cancel | Add to Legs | Done" bar, a rounded grey search bar with a
+  magnifying glass, round grey pills (the category's name = its own
+  preset groups, All, then every muscle group), and the preset library
+  (`exercise-presets.js`) under uppercase group headers as hairline rows
+  with a navy + circle at the right. The category's groups come from
+  `presetGroupsForCategory()` ("Push" -> Chest / Shoulders / Triceps,
+  "Legs (Posterior)" -> Hamstrings & Glutes / Calves, the cardio category
+  -> Cardio; an unmatched name opens on All). Tapping + adds the exercise
+  right away and turns the circle into a solid check; tapping the check
+  takes it back. Typing hides the pills and searches the whole library
+  (own groups first, grouped by muscle, the typed word bold), with a
+  'Create "..."' row on top for anything not in the library (all-lowercase
+  input is title-cased, `tidyExerciseName()`; Return = Create). Done keeps
+  the adds; Cancel removes everything added on that visit that has no
+  logged sets. Exercises already in the category are left out. This
+  replaced a name field with Add / Cancel and preset rows under it, which
+  wasn't obviously a search; a search bar on the category page itself and
+  a tick-several-then-Add pop-up sheet were mocked and not picked
+  (project files, previews/add-exercise). The setup wizard lists the same
+  extras, unchecked, behind a "More exercises" row on each category's page
+  (`setupExtraPresets()`).
+- Exercise/category management lives on the Log tab: the "New" link
+  under the category list (exercises: see Add Exercise page above) swaps the links for an inline name field with Add / Cancel
+  (`showInlineNewField()`; a `prompt()` pop-up was used before and is
+  blocked in the preview iframe). The
+  "Edit" link (`#log-edit-categories-btn`) under the categories opens a flat
+  category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
+  or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)
+  under a category's own exercise list (e.g. under
+  "Legs") opens the panel where individual exercises get renamed, deleted,
+  or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
+  appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
+  per exercise) - `renderExerciseListManagerPanel()` in `app.js`. 
+- Set effort: an "Effort" row (`#log-effort-row`, row 2 of the set-log
+  actions, between "% of Max" and "Attributes") with Warmup / Working /
+  Max chips, laid out as 3 equal rectangles spanning exactly the
+  Attributes chips' width (Set N left edge to Failed right edge; a
+  ResizeObserver on `.log-attr-chips` sets it, since that row's width
+  changes with the date label). Spreading the Attributes chips out to the
+  Log Set column instead was tried and reverted. Optional: nothing is
+  selected by default and tapping the selected chip again unchecks it.
+  Stored as an optional `effort` on the log entry (`'warmup'`, `'working'`
+  or `'max'`; absent = not marked, which is every old set - see
+  `setEffort()`). Per set like Failed: cleared after each logged set, so a
+  forgotten Warmup can't silently drop working sets from PRs. Warmups are
+  plotted like any set but excluded from PRs and the recent-best 1RM
+  (`countsTowardStats()`). History shows Warmup / Working / Max tags and
+  the inline edit has an effort select. Tried and dropped: a single chip
+  cycling Mod -> Max -> Warmup in the Attributes row, "Moderate" as the
+  middle label, Working as an always-selected default, and effort styling
+  on plot dots (paler warmups, outlined max, with a legend line).
+- Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
+  `failed: true` on that log entry (field only present when true, so old
+  sets read as not failed). Turning it on opens the note field. Failed sets
+  show a "Failed" tag in history but are excluded from PRs
+  (`computeExercisePRIds()`) and the trend plot
+  (`computeExerciseTrendPoints()`). Reps are required to log a set (0 is
+  fine for a failed set).
+- Personal records: `computeExercisePRIds()` flags a logged set as a PR if
+  it beats the heaviest weight ever logged for that exercise, or matches a
+  previously-used weight with more reps than ever logged at that exact
+  weight - evaluated in (date, set) order against only earlier sets, so
+  history reflects what was actually a PR at the time. Shows as a trophy
+  badge (`ICON_TROPHY`) next to that set in history, plus a one-time toast
+  and a radiating-lines CSS burst around the Log Set button
+  (`triggerPRBurst()`, `#pr-burst`) at the moment it's logged.
+- Log Set "pop" (`popLogSetButton()`): on each logged set the button
+  bounces and reads "Logged" with a check for ~0.9s (width pinned, no
+  motion under reduced motion), so you can tell it saved with the keypad
+  covering History. A confirm line + Undo under the form was mocked and
+  not picked (project files, previews/ux-research).
