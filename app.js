@@ -75,20 +75,21 @@ function showUndoToast(message, onUndo) {
     });
 }
 
-// Removes the item with this id from a stored list and offers Undo, which
-// puts it back in its old place in the list as it is by then (so anything
-// logged in between is kept).
-function deleteWithUndo({ get, save, id, message, after }) {
-    const list = get();
-    const index = list.findIndex(x => String(x.id) === String(id));
-    if (index < 0) return;
-    const item = list[index];
-    save(list.filter((_, i) => i !== index));
+// Removes the item with this id (or several, with ids) from a stored list
+// and offers Undo, which puts them back in their old places in the list as
+// it is by then (so anything logged in between is kept).
+function deleteWithUndo({ get, save, id, ids = [id], message, after }) {
+    const gone = new Set(ids.map(String));
+    const removed = get().map((item, index) => ({ item, index })).filter(r => gone.has(String(r.item.id)));
+    if (!removed.length) return;
+    save(get().filter(x => !gone.has(String(x.id))));
     after();
     showUndoToast(message, () => {
         const current = [...get()];
-        if (current.some(x => String(x.id) === String(id))) return;
-        current.splice(Math.min(index, current.length), 0, item);
+        const have = new Set(current.map(x => String(x.id)));
+        const missing = removed.filter(r => !have.has(String(r.item.id)));
+        if (!missing.length) return;
+        missing.forEach(r => current.splice(Math.min(r.index, current.length), 0, r.item));
         save(current);
         after();
     });
@@ -1804,12 +1805,13 @@ function historySetRowHtml(l, prIds) {
     return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
         <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
-            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit or delete" aria-label="Edit or delete">${ICON_PENCIL}</button>
+            <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit set ${l.set || ''}">${ICON_PENCIL}</button>
+            <button class="icon-btn danger-btn history-delete-btn" data-id="${l.id}" title="Delete" aria-label="Delete set ${l.set || ''}">${ICON_X}</button>
         </span>
     </div>`;
 }
 
-function renderHistorySetList(exerciseId, weightFilter = null) {
+function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length ? historyWeightSel : null) {
     const container = document.getElementById('log-history-list');
     const all = getLogs().filter(l => l.exerciseId === exerciseId);
     if (all.length === 0) {
@@ -1831,11 +1833,16 @@ function renderHistorySetList(exerciseId, weightFilter = null) {
         html += `<div class="history-day${open ? ' open' : ''}">
             <button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
                 <span class="history-day-date">${formatHistoryDate(date)}</span>
-                ${open ? '<span class="history-day-sub">Done</span>' : ''}
+                <span class="history-day-sub"${open ? '' : ' role="img" aria-label="Edit"'}>${open ? 'Done' : ICON_PENCIL}</span>
             </button>`;
         if (open) {
-            // Newest set first, as before, each with its pencil.
+            // Newest set first, each with its pencil and x.
             sets.slice().reverse().forEach(l => { html += historySetRowHtml(l, prIds); });
+            // The whole day at once - not while a weight filter hides some of it.
+            const dayTotal = all.filter(l => l.date === date).length;
+            if (dayTotal > 1 && dayTotal === sets.length) {
+                html += `<button type="button" class="link-btn history-day-delete" data-date="${date}">Delete all ${dayTotal} sets</button>`;
+            }
         } else {
             html += historyWeightRowsHtml(sets, prIds);
         }
@@ -1856,7 +1863,7 @@ function formatHistoryDate(iso) {
 // A day's sets as one row per weight, in set order: back-to-back sets at
 // the same weight (and same warmup / failed state) share a row -
 // "205 × 5, 5". Warmups and failed sets get their tag, PRs a trophy after
-// the rep count, notes follow in small text. Tap the day to edit sets.
+// the rep count, notes follow in small text. Tap the day to edit or delete sets.
 function historyWeightRowsHtml(sets, prIds) {
     const rows = [];
     sets.forEach(l => {
@@ -2158,8 +2165,14 @@ function initLogHistoryControls() {
         // Cardio history wires its own delete buttons.
         const exercise = getExercises().find(x => x.id === logCurrentExerciseId);
         if (exercise && exercise.category === getCardioCategory()) return;
-        const del = e.target.closest('.history-edit-delete');
-        if (del) { deleteLogEntry(parseInt(del.dataset.id, 10)); return; }
+        const del = e.target.closest('.history-edit-delete, .history-delete-btn');
+        if (del) { deleteLogEntries([parseInt(del.dataset.id, 10)], 'Set deleted'); return; }
+        const delDay = e.target.closest('.history-day-delete');
+        if (delDay) {
+            const ids = getLogs().filter(l => l.exerciseId === logCurrentExerciseId && l.date === delDay.dataset.date).map(l => l.id);
+            deleteLogEntries(ids, `${ids.length} sets deleted`);
+            return;
+        }
         const chip = e.target.closest('.history-edit-chip');
         if (chip) {
             // Effort chips: one at a time, tap again to uncheck. Failed: on/off.
@@ -2170,11 +2183,12 @@ function initLogHistoryControls() {
             } else chip.classList.toggle('selected');
             return;
         }
-        const day = e.target.closest('.history-day-head');
+        // The date line opens and closes a day; a closed day's sets open it too.
+        const day = e.target.closest('.history-day-head') || e.target.closest('.history-day:not(.open)')?.querySelector('.history-day-head');
         if (day) {
             historyOpenDate = historyOpenDate === day.dataset.date ? null : day.dataset.date;
             editingLogId = null;
-            renderHistorySetList(logCurrentExerciseId, historyWeightSel.length ? historyWeightSel : null);
+            renderHistorySetList(logCurrentExerciseId);
             return;
         }
         const edit = e.target.closest('.history-edit-btn');
@@ -2200,11 +2214,21 @@ function refreshOpenExerciseHistory() {
     else renderLogHistory(exercise.id);
 }
 
-function deleteLogEntry(id) {
+function deleteLogEntries(ids, message) {
     editingLogId = null;
+    const nextSet = () => nextSetNumberForToday(logCurrentExerciseId, document.getElementById('log-date').value);
+    let before = nextSet();
     deleteWithUndo({
-        get: getLogs, save: saveLogs, id, message: 'Set deleted',
-        after: refreshOpenExerciseHistory,
+        get: getLogs, save: saveLogs, ids, message,
+        after: () => {
+            refreshOpenExerciseHistory();
+            // Keep "Set N" in step, unless it was changed by hand.
+            const now = nextSet();
+            if (parseInt(document.getElementById('log-set-number').value, 10) === before) updateLogSetNumberUI(now);
+            before = now;
+            // A planned workout counts logged sets on its pills and heading.
+            if (activeSession) renderSessionStrip();
+        },
     });
 }
 
