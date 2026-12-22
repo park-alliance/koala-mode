@@ -17,6 +17,10 @@ Read before changing anything visual.
   winter/Christmas theme with the original light header (keep it)
 - Prefers mockups to compare before building; keep things simple and
   uncluttered; dislikes "or" dividers and extra labels
+- Set log keeps its row labels (% of Max, RPE, Attributes) and the small Log
+  Set at the end of the Attributes row. A version with no labels and a big
+  full-width Log Set was built and turned down (Dec 22, commit 8b46687 in PR
+  60's history)
 - Koala art direction (Dec 22): crayon texture, no outlines, light flat
   backgrounds, a different koala for each moment (finish, PR, rest day,
   opening, empty lists...). Joseph is keeping the reference set and will
