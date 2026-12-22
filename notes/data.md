@@ -47,7 +47,8 @@ Sessions are numbered `n` in order (weeks x the pattern's non-null slots,
 in slot order). Since Dec 2026 there are no fixed days: new programs keep
 the workout order packed at the front of `pattern`, and `days` / `pins` /
 `missAck` on old records are ignored (left in place, never read). Projected
-dates come from `done` + `perWeek` + today, never stored. `activeSession.program = { id, n }` (optional) ties a
+dates come from `done` + `perWeek` + today, never stored (`perWeek` = the
+number of workouts since the one-screen builder; older ones may differ). `activeSession.program = { id, n }` (optional) ties a
 workout to its program; `programSessionTarget()` swaps in week-type weights
 for key lifts only. A Test-week `done` entry also keeps optional `tests`
 (`{ [exerciseId]: lb }`), so a lift tested twice in a week keeps the better

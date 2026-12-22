@@ -12,8 +12,8 @@ the task needs:
 
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly
-on an iPhone as a home-screen app. Tabs: Workout (Log / Plan Workout /
-Program),
+on an iPhone as a home-screen app. Tabs: Workout (Log / Plans /
+Programs),
 Weight & Nutrition, Tools (1RM, Data; Plates and Timer hidden), Calendar.
 The rest timer lives as tiny chips in the corner of every tab's sub-tab row.
 Review tab hidden.

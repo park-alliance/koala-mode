@@ -232,15 +232,15 @@ function programSessionFinished(session) {
 }
 
 // ---- views ----
-let programView = 'home'; // 'home' | 'why' | 'builder' | 'days'
+let programView = 'home'; // 'home' | 'new' | 'why' | 'builder'
 let programDraft = null;
-let programBuilderStep = 1;
+let programWeeksOpen = false; // builder: the week details under the strip
+let programMoreTypes = false; // builder: Build / Push / Peak shown
+let programLiftsOpen = false; // builder: every lift listed, not just the chosen ones
 let programSelPhase = 0;
-let programOpenDay = -1;
-let programPreviewType = 'work';
-let programSelDate = null;
+let programAddOpen = false; // builder: the plans to add as a workout
 let programEndArmed = false;
-let programShowLibrary = false; // true: show the program list even while one is running
+let programShowLibrary = true; // false: the running program's own page
 
 function renderProgramViews() {
     renderProgramUpNext();
@@ -282,6 +282,7 @@ function renderProgramPane() {
     const pane = document.getElementById('program-pane');
     if (programView === 'builder' && programDraft) pane.innerHTML = programBuilderHtml();
     else if (programView === 'why') pane.innerHTML = programWhyHtml();
+    else if (programView === 'new') pane.innerHTML = programNewHtml();
     else {
         programView = 'home';
         const prog = activeProgram();
@@ -289,20 +290,13 @@ function renderProgramPane() {
     }
 }
 
+// The Programs page: the running one, saved ones, + New Program, finished ones.
 function programHomeHtml() {
-    const plans = getPlans();
     const active = activeProgram();
-    let html = active ? `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-library="0">&larr; ${escapeHtml(active.name)}</button></div>` : '';
+    let html = active ? programRunningCardHtml(active) : '';
     const saved = getPrograms().filter(p => p.status === 'saved').sort((a, b) => a.name.localeCompare(b.name));
     if (saved.length) html += `<div class="prog-sec">Your programs</div><div class="log-list">` + saved.map(programSavedRowHtml).join('') + `</div>`;
-    html += `<div class="prog-sec">Build a program</div>`;
-    if (!plans.length) {
-        html += `<p class="log-empty-hint">Programs are built from your saved plans. Make a plan or two under Plan Workout first, like Push, Pull and Legs.</p>`;
-    } else {
-        html += `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
-            `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button>`
-            + `</div>`).join('') + `</div>`;
-    }
+    html += `<div class="button-group prog-pills prog-new-row"><button type="button" class="bg-option add-chip" data-prog-new>+ New Program</button></div>`;
     const past = getPrograms().filter(p => p.status === 'finished').sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || ''));
     if (past.length) {
         html += `<div class="prog-sec">Finished</div><div class="log-list">` + past.map(p => {
@@ -312,6 +306,27 @@ function programHomeHtml() {
     }
     html += `<button type="button" class="prog-how" data-prog-why><span class="prog-info" aria-hidden="true">i</span><span>A program is a run of weeks on top of your plans. Each week type sets the weights for your key lifts, so a plan is written once and climbs week to week. <u>How it's laid out</u></span></button>`;
     return html;
+}
+
+// Running program card: tap for its own page. Start lives on Log's Up next card.
+function programRunningCardHtml(prog) {
+    const sched = programSchedule(prog), weeks = programWeeks(prog), next = programNext(sched);
+    const wk = next ? next.wk : weeks.length - 1;
+    const done = sched.filter(s => s.status === 'done').length;
+    const line = prog.startDate > todayStr() ? `Starts ${escapeHtml(progShort(prog.startDate))}`
+        : `Week ${wk + 1} of ${weeks.length} - ${done} of ${sched.length} workouts done`;
+    return `<button type="button" class="prog-card" data-prog-library="0"><div class="prog-card-row"><div><div class="prog-card-kicker">Running now</div>`
+        + `<div class="prog-card-title">${escapeHtml(prog.name)}</div><div class="prog-muted prog-small">${line}</div></div>${ICON_CHEVRON}</div>`
+        + `<div class="prog-mini-strip" aria-hidden="true">${weeks.map((w, k) => `<i class="${k > wk ? 'later' : ''}" style="background:${PROGRAM_TYPES[w.type].color}"></i>`).join('')}</div></button>`;
+}
+
+// + New Program: pick a starting point.
+function programNewHtml() {
+    return `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-home>&larr; Programs</button><h2>New program</h2></div>`
+        + (getPlans().length
+            ? `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
+                `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`
+            : `<p class="log-empty-hint">Programs are built from your saved plans. Make a plan or two under Plans first, like Push, Pull and Legs.</p>`);
 }
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
@@ -341,7 +356,7 @@ function programSavedRowHtml(p) {
 // Draft from a saved program, for Edit.
 function programDraftFrom(p) {
     return { editId: p.id, name: p.name, phases: p.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: p.pattern.slice(),
-        liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals), perWeek: p.perWeek ?? null };
+        liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals) };
 }
 
 // Start a saved program: a new active copy with its own id and dates; the saved one stays for next time.
@@ -404,7 +419,7 @@ function programNewDraft(templateId) {
     const pattern = [null, null, null, null, null, null, null];
     // Up to 3 of your plans, in order, as a starting rotation.
     plans.slice(0, 3).forEach((p, k) => { pattern[k] = p.id; });
-    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: null, goals: {}, perWeek: null };
+    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: null, goals: {} };
 }
 
 function programDraftLifts(draft) {
@@ -417,92 +432,106 @@ function programDraftLifts(draft) {
         .sort((a, b) => b.base - a.base);
 }
 
+function programOpenBuilder(draft, weeksOpen) {
+    programDraft = draft;
+    programSelPhase = 0;
+    programWeeksOpen = weeksOpen;
+    programMoreTypes = programLiftsOpen = programAddOpen = false;
+    programView = 'builder';
+}
+
+// The draft's key lifts that its workouts still contain. Until you change the
+// list yourself (liftIds null) it's the 4 heaviest.
+function programDraftLiftIds(d, cands) {
+    if (!d.liftIds) return cands.slice(0, 4).map(x => x.ex.id);
+    return cands.filter(x => d.liftIds.includes(x.ex.id)).map(x => x.ex.id);
+}
+
+// "Work 5, Deload, Work 3, Test"
+function programPhaseSummary(phases) {
+    return phases.map(ph => PROGRAM_TYPES[ph.type].name + (ph.weeks > 1 ? ` ${ph.weeks}` : '')).join(', ');
+}
+
+// A key lift's sets from the first training week to the heaviest one.
+function programLiftSummary(d, base) {
+    const sets = programWeeks(d).filter(w => PROGRAM_SCHEMES[w.type] && w.type !== 'off')
+        .map(w => programWeekTarget(w.type, w.i, true, base, null).sets.filter(x => !x.warmup))
+        .map(x => ({ scheme: `${x.length} \u00d7 ${x[0].reps}`, lb: x[0].weight }));
+    if (!sets.length) return `Max now ~${Math.round(base)}`;
+    const first = sets[0], top = sets.reduce((m, x) => (x.lb > m.lb ? x : m), first);
+    if (top.lb === first.lb) return `${first.scheme} at ${first.lb}`;
+    return first.scheme === top.scheme ? `${first.scheme}, from ${first.lb} up to ${top.lb}` : `${first.scheme} at ${first.lb}, up to ${top.scheme} at ${top.lb}`;
+}
+
+// One screen: name, weeks (details behind Change), workouts, key lifts, Save.
 function programBuilderHtml() {
     const d = programDraft;
-    const dots = `<div class="setup-dots prog-dots">${[1, 2, 3].map(k => `<i class="${k === programBuilderStep ? 'on' : ''}"></i>`).join('')}</div>`;
-    if (programBuilderStep === 1) {
-        const weeks = programWeeks(d);
-        let phaseOfWeek = [];
-        d.phases.forEach((ph, pi) => { for (let k = 0; k < ph.weeks; k++) phaseOfWeek.push(pi); });
+    const weeks = programWeeks(d);
+    const link = (attr, text) => `<button type="button" class="link-btn" ${attr}>${text}</button>`;
+    const head = (title, right) => `<div class="prog-sec prog-sec-row"><span>${title}</span>${right || ''}</div>`;
+    const strip = (tag, attrs) => `<div class="prog-strip">${weeks.map((w, k) => `<${tag} ${attrs(k)} style="background:${PROGRAM_TYPES[w.type].color}">${PROGRAM_TYPES[w.type].name[0]}</${tag}>`).join('')}</div>`;
+    let html = `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
+        + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
+        + `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`;
+
+    html += head(`${weeks.length} week${weeks.length === 1 ? '' : 's'}`, link(`data-prog-weeksopen aria-expanded="${programWeeksOpen}"`, programWeeksOpen ? 'Done' : 'Change'));
+    if (programWeeksOpen) {
+        const phaseOfWeek = d.phases.flatMap((ph, pi) => Array(ph.weeks).fill(pi));
         const sel = d.phases[programSelPhase];
-        return `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
-            + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
-            + `<button type="button" class="primary-btn plan-editor-save" data-prog-step="2">Next</button></div>${dots}`
-            + `<div class="prog-sec">Phases</div>`
-            + `<div class="prog-muted prog-label">${weeks.length} weeks. You pick a start date when you start it.</div>`
-            + `<div class="prog-strip">${weeks.map((w, k) => `<button type="button" class="${phaseOfWeek[k] === programSelPhase ? 'sel' : ''}" style="background:${PROGRAM_TYPES[w.type].color}" data-prog-phase="${phaseOfWeek[k]}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[w.type].name}">${PROGRAM_TYPES[w.type].name[0]}</button>`).join('')}</div>`
-            + `<div class="prog-strip-nums">${weeks.map((w, k) => `<span>${k + 1}</span>`).join('')}</div>`
+        const simple = ['work', 'off', 'test'], more = ['build', 'push', 'peak'];
+        const showMore = programMoreTypes || more.includes(sel.type);
+        html += strip('button', k => `type="button" class="${phaseOfWeek[k] === programSelPhase ? 'sel' : ''}" data-prog-phase="${phaseOfWeek[k]}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[weeks[k].type].name}"`)
             + `<div class="prog-phase-list">` + d.phases.map((ph, pi) =>
-                `<div class="prog-phase-row${pi === programSelPhase ? ' sel' : ''}"><button type="button" class="prog-phase-main" data-prog-phase="${pi}"><span class="prog-dot" style="background:${PROGRAM_TYPES[ph.type].color}"></span><span><span class="prog-row-title">${PROGRAM_TYPES[ph.type].name}</span><span class="prog-muted">${PROGRAM_TYPES[ph.type].desc}</span></span></button>`
+                `<div class="prog-phase-row${pi === programSelPhase ? ' sel' : ''}"><button type="button" class="prog-phase-main" data-prog-phase="${pi}"><span class="prog-dot" style="background:${PROGRAM_TYPES[ph.type].color}"></span><span class="prog-row-title">${PROGRAM_TYPES[ph.type].name}</span></button>`
                 + `<span class="prog-stepper"><button type="button" data-prog-weeks="${pi},-1" aria-label="Fewer weeks">-</button><b>${ph.weeks} wk</b><button type="button" data-prog-weeks="${pi},1" aria-label="More weeks">+</button></span></div>`).join('') + `</div>`
-            + (sel ? `<div class="prog-muted prog-label">Week type for the highlighted phase</div><div class="button-group prog-pills">${Object.keys(PROGRAM_TYPES).map(t => `<button type="button" class="bg-option${sel.type === t ? ' selected' : ''}" data-prog-type="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')}</div>` : '')
-            + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addphase>Add phase</button></div>`;
+            + `<div class="button-group prog-pills prog-type-pills">` + simple.concat(showMore ? more : []).map(t => `<button type="button" class="bg-option${sel.type === t ? ' selected' : ''}" data-prog-type="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')
+            + (showMore ? '' : link('data-prog-moretypes', 'More')) + `</div>`
+            + `<div class="prog-muted prog-small">${PROGRAM_TYPES[sel.type].name}: ${PROGRAM_TYPES[sel.type].desc}</div>`
+            + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addphase>+ Add weeks</button></div>`;
+    } else {
+        html += strip('span', () => '') + `<div class="prog-muted prog-small">${programPhaseSummary(d.phases)}</div>`;
     }
-    if (programBuilderStep === 2) {
-        const plans = getPlans();
-        const firstPlan = d.pattern.find(Boolean);
-        let preview = '';
-        if (firstPlan) {
-            const plan = plans.find(p => p.id === firstPlan);
-            const lifts = new Set(programDraftLifts(d).slice(0, 4).map(x => x.ex.id));
-            const rows = plan ? plan.exerciseIds.map(id => {
-                const ex = getExercises().find(e => e.id === id);
-                const t = programWeekTarget(programPreviewType, 0, lifts.has(id), lifts.has(id) ? exerciseOneRm(id) : null, planTargetFor(plan, id));
-                return `<div class="prog-ex"><span>${escapeHtml(ex ? ex.name : 'Deleted exercise')}</span><span class="prog-muted">${escapeHtml(planTargetSummary(t) || 'as planned')}</span></div>`;
-            }).join('') : '';
-            preview = `<div class="prog-sec">${escapeHtml(plan ? plan.name : '')} by week type</div>`
-                + `<div class="button-group prog-pills">${['work', 'build', 'push', 'peak', 'off', 'test'].map(t => `<button type="button" class="bg-option${programPreviewType === t ? ' selected' : ''}" data-prog-preview="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')}</div>`
-                + `<div class="prog-panel">${rows}</div>`;
-        }
-        const order = d.pattern.filter(Boolean);
-        const per = d.perWeek ?? Math.min(order.length || 1, 7);
-        return `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-step="1" aria-label="Back">&larr;</button><h2 class="prog-title">Your workouts</h2>`
-            + `<button type="button" class="primary-btn plan-editor-save" data-prog-step="3">Next</button></div>${dots}`
-            + `<p class="prog-muted">Do them in this order, on whatever days suit you.</p>`
-            + `<div class="log-list">` + order.map((pid, k) => `<div class="log-list-row prog-order-row"><span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(programPlanName(pid))}</span>`
-                + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
-            + `</div>`
-            + (order.length < 7 ? (programOpenDay === 99
-                ? `<div class="button-group prog-pills prog-day-pills">${plans.map(p => `<button type="button" class="bg-option" data-prog-addpick="${p.id}">${escapeHtml(p.name)}</button>`).join('')}</div>`
-                : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`) : '')
-            + `<div class="prog-sec">How often</div>`
-            + `<div class="prog-per-row"><span class="prog-stepper"><button type="button" data-prog-per="-1" aria-label="Fewer">-</button><b>${per}</b><button type="button" data-prog-per="1" aria-label="More">+</button></span><span>workouts a week</span></div>`
-            + `<p class="prog-muted prog-small">A program week ends once its ${order.length || per} workout${(order.length || per) === 1 ? '' : 's'} are done, so a busy week just runs a few days longer. No fixed days to miss.</p>`
-            + preview
-            + `<p class="prog-note">Key lifts follow the week type as % of your max; other exercises keep the plan's own sets (halved in a Deload week).</p>`;
-    }
-    // step 3: lifts + goals
-    const cands = programDraftLifts(d);
-    if (d.liftIds == null) d.liftIds = cands.slice(0, 4).map(x => x.ex.id);
-    return `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-step="2" aria-label="Back">&larr;</button><h2 class="prog-title">Key lifts and goals</h2></div>${dots}`
-        + (cands.length ? `<p class="prog-muted">Key lifts are tested in week 1 and the last week, and their weights follow the week type.</p>`
-            + `<div class="prog-goal-list">` + cands.map(({ ex, base }) => {
-                const on = d.liftIds.includes(ex.id);
-                const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
-                return `<div class="prog-goal-row"><button type="button" class="prog-check${on ? ' on' : ''}" data-prog-lift="${ex.id}" aria-pressed="${on}" aria-label="${escapeHtml(ex.name)} as a key lift"></button>`
-                    + `<span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted">Max now ~${Math.round(base)}</span></span>`
-                    + (on ? `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>` : '') + `</div>`;
-            }).join('') + `</div>`
-            : `<p class="log-empty-hint">No key lifts yet: the plans you picked have no exercises with logged weights. You can still run the program; weights follow your plans.</p>`)
-        + `<button type="button" class="primary-btn prog-wide" data-prog-create>Save program</button>`;
+
+    const order = d.pattern.filter(Boolean);
+    html += head('Workouts, in order')
+        + `<div class="log-list">` + order.map((pid, k) => `<div class="log-list-row prog-order-row"><span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(programPlanName(pid))}</span>`
+            + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
+        + `</div>`
+        + (order.length >= 7 ? '' : programAddOpen
+            ? `<div class="button-group prog-pills prog-day-pills">${getPlans().map(p => `<button type="button" class="bg-option" data-prog-addpick="${p.id}">${escapeHtml(p.name)}</button>`).join('')}</div>`
+            : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`);
+
+    // Key lifts: the chosen ones; Choose lifts lists the rest too.
+    const cands = programDraftLifts(d), ids = programDraftLiftIds(d, cands);
+    html += head('Key lifts', cands.length ? link(`data-prog-liftsopen aria-expanded="${programLiftsOpen}"`, programLiftsOpen ? 'Done' : 'Choose lifts') : '');
+    if (!cands.length) return html + `<p class="log-empty-hint">No key lifts yet: these workouts have no exercises with logged weights. You can still run the program; weights follow your plans.</p>`;
+    html += `<p class="prog-muted prog-small">The program sets the weight for these. Everything else follows your plan.</p>`
+        + `<div class="prog-goal-list">` + cands.filter(x => programLiftsOpen || ids.includes(x.ex.id)).map(({ ex, base }) => {
+            const on = ids.includes(ex.id);
+            const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
+            return `<div class="prog-goal-row"><button type="button" class="prog-check${on ? ' on' : ''}" data-prog-lift="${ex.id}" aria-pressed="${on}" aria-label="${escapeHtml(ex.name)} as a key lift"></button>`
+                + `<span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted prog-small">${on ? programLiftSummary(d, base) : 'From your plan'}</span></span>`
+                + (on ? `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>` : '') + `</div>`;
+        }).join('') + `</div>`;
+    return html;
 }
 
 function programCreateFromDraft() {
     const d = programDraft;
-    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programBuilderStep = 2; renderProgramPane(); return; }
+    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = true; renderProgramPane(); return; }
     const goals = {};
-    const liftIds = (d.liftIds || []).filter(id => exerciseOneRm(id));
+    const liftIds = programDraftLiftIds(d, programDraftLifts(d));
     liftIds.forEach(id => { goals[id] = Number(d.goals[id]) || roundToPlate(exerciseOneRm(id) * 1.08); });
     const prev = d.editId ? findProgram(d.editId) : null;
     const prog = Object.assign({}, prev || {}, {
         id: prev ? prev.id : `prog-${Date.now()}`, name: (d.name || '').trim() || 'My program', status: 'saved',
         phases: d.phases.filter(p => p.weeks > 0), pattern: d.pattern.slice(), liftIds, goals,
     });
-    const per = Number(d.perWeek ?? d.pattern.filter(Boolean).length);
-    if (per > 0) prog.perWeek = per; else delete prog.perWeek;
+    prog.perWeek = d.pattern.filter(Boolean).length; // one round of the workouts = a week
     saveProgram(prog);
     programDraft = null;
     programView = 'home';
+    programShowLibrary = true;
     programOpenSavedId = prog.id;
     renderProgramPane();
     showToast(`${escapeHtml(prog.name)} saved.`);
@@ -517,7 +546,7 @@ function programOverviewHtml(prog) {
     const end = programEndDate(sched);
     const today = todayStr();
     const wkNow = next ? next.wk : weeks.length - 1;
-    let html = `<h2 class="prog-name">${escapeHtml(prog.name)}</h2>`
+    let html = `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-library="1">&larr; Programs</button></div><h2 class="prog-name">${escapeHtml(prog.name)}</h2>`
         + `<div class="prog-muted">${prog.startDate > today ? `Starts ${escapeHtml(progShort(prog.startDate))}` : `Week ${wkNow + 1} of ${weeks.length} - <span style="color:${PROGRAM_TYPES[weeks[wkNow].type].color};font-weight:600">${PROGRAM_TYPES[weeks[wkNow].type].name}</span>`} - ${done} of ${sched.length} done${next ? ` - ends ~${escapeHtml(progShort(end))}` : ''}</div>`;
     if (next) html += programUpNextCardHtml(prog, next, sched, false);
     // This week: the program week's workouts, in order.
@@ -554,7 +583,7 @@ function programOverviewHtml(prog) {
         }
     }
     html += `<p class="prog-note">No set days. Do the next workout whenever you train; a week ends once its workouts are done.</p>`
-        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-library="1">Your programs</button><button type="button" class="link-btn log-list-link danger-text" data-prog-end>${programEndArmed ? 'Tap again to end the program' : 'End program'}</button></div>`;
+        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link danger-text" data-prog-end>${programEndArmed ? 'Tap again to end the program' : 'End program'}</button></div>`;
     return html;
 }
 
@@ -876,16 +905,20 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-step],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-per],[data-prog-swap],[data-prog-preview],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (!('progEnd' in d)) programEndArmed = false;
         const armed = programArmed;
         if (!d.progBegin && !d.progDelete) programArmed = null;
-        if (d.progTemplate) { programDraft = programNewDraft(d.progTemplate); programBuilderStep = 1; programSelPhase = 0; programOpenDay = -1; programView = 'builder'; }
+        if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
+        if (d.progTemplate) programOpenBuilder(programNewDraft(d.progTemplate), d.progTemplate === 'custom');
+        else if ('progNew' in d) programView = 'new';
+        else if ('progWeeksopen' in d) programWeeksOpen = !programWeeksOpen;
+        else if ('progMoretypes' in d) programMoreTypes = true;
+        else if ('progLiftsopen' in d) programLiftsOpen = !programLiftsOpen;
         else if ('progWhy' in d) programView = 'why';
         else if ('progHome' in d) { programView = 'home'; programDraft = null; }
-        else if (d.progStep) { programSyncDraftInputs(); programBuilderStep = Number(d.progStep); }
         else if (d.progWeeks) {
             const [pi, delta] = d.progWeeks.split(',').map(Number);
             const ph = programDraft.phases[pi];
@@ -903,35 +936,28 @@ function initPrograms() {
             if (how === 'x') order.splice(i, 1);
             else { const j = i + Number(how); if (j >= 0 && j < order.length) [order[i], order[j]] = [order[j], order[i]]; }
             programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
-            programDraft.liftIds = null;
         }
-        else if ('progAddwk' in d) programOpenDay = 99;
+        else if ('progAddwk' in d) programAddOpen = true;
         else if (d.progAddpick) {
             const order = programDraft.pattern.filter(Boolean).concat(d.progAddpick).slice(0, 7);
             programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
-            programOpenDay = -1; programDraft.liftIds = null;
-        }
-        else if (d.progPer) {
-            const n = programDraft.perWeek ?? Math.min(programDraft.pattern.filter(Boolean).length || 1, 7);
-            programDraft.perWeek = Math.max(1, Math.min(7, n + Number(d.progPer)));
+            programAddOpen = false;
         }
         else if ('progSwap' in d) programSwapOpen = !programSwapOpen;
-        else if (d.progPreview) programPreviewType = d.progPreview;
         else if (d.progLift) {
-            programSyncDraftInputs();
-            const ids = programDraft.liftIds || [];
+            const ids = programDraftLiftIds(programDraft, programDraftLifts(programDraft));
             programDraft.liftIds = ids.includes(d.progLift) ? ids.filter(x => x !== d.progLift) : ids.concat(d.progLift);
         }
-        else if ('progCreate' in d) { programSyncDraftInputs(); programCreateFromDraft(); return; }
+        else if ('progCreate' in d) { programCreateFromDraft(); return; }
         else if (d.progStart != null) { programSwapOpen = false; programStartSession(Number(d.progStart)); return; }
         else if ('progEnd' in d) {
             if (!programEndArmed) programEndArmed = true;
-            else { const prog = activeProgram(); if (prog) { prog.status = 'ended'; saveProgram(prog); } programEndArmed = false; programSelDate = null; }
+            else { const prog = activeProgram(); if (prog) { prog.status = 'ended'; saveProgram(prog); } programEndArmed = false; programShowLibrary = true; }
         }
         else if (d.progStory) { openProgramStory(d.progStory); return; }
         else if (d.progLibrary != null) { programShowLibrary = d.progLibrary === '1'; programView = 'home'; }
         else if (d.progOpen) { programOpenSavedId = programOpenSavedId === d.progOpen ? null : d.progOpen; programArmed = null; }
-        else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) { programDraft = programDraftFrom(p); programBuilderStep = 1; programSelPhase = 0; programOpenDay = -1; programView = 'builder'; } }
+        else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) programOpenBuilder(programDraftFrom(p), false); }
         else if (d.progDelete) {
             if (armed !== `delete:${d.progDelete}`) programArmed = `delete:${d.progDelete}`;
             else { savePrograms(getPrograms().filter(p => p.id !== d.progDelete)); programArmed = null; programOpenSavedId = null; }
@@ -962,8 +988,6 @@ function programSyncDraftInputs() {
     const name = document.getElementById('prog-name');
     if (name) programDraft.name = name.value;
     document.querySelectorAll('[data-prog-goal]').forEach(inp => { if (inp.value) programDraft.goals[inp.dataset.progGoal] = Number(inp.value); });
-    const per = document.getElementById('prog-perweek');
-    if (per && per.value) programDraft.perWeek = Number(per.value);
 }
 
 initPrograms();
