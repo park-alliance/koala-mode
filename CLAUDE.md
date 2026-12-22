@@ -20,6 +20,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/plans.md` | Plan Workout, planned sessions, summary, share image, Programs |
 | `notes/tools.md` | 1RM, Plates, export, import, account, rest timer |
 | `notes/nutrition-calendar.md` | Weight & Nutrition, Calendar |
+| `notes/progress.md` | Progress tab: Lifts list and a lift's page |
 | `notes/sign-in-setup.md` | Sign-in, Sign in with Apple, first-run setup |
 | `notes/app-store.md` | App Store launch, native iOS features |
 | `notes/shipped.md` | Only to look up when or why something shipped |
@@ -50,6 +51,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `app.js`, see notes/tools.md)
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
+- `progress.js` - Progress tab: Lifts list and each lift's page (see notes/progress.md); the Calendar half is still in `app.js`
 - `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first caching for PWA/offline)

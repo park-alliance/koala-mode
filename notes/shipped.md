@@ -92,3 +92,6 @@ What was built when, and which options were picked. Only needed when asking
 - Set log with one obvious button (Dec 22): no row labels, full-width Log Set.
   Option A of previews/refine/4-set-log-buttons; screens in
   previews/refine/built-set-log.png
+- Progress tab (Dec 22) replaced Calendar: Lifts (every lift's est. 1RM, trend
+  and 12-week change) and Calendar. Option A of previews/refine/1-tabs-progress;
+  screens in previews/refine/built-progress.png

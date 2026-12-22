@@ -1,6 +1,6 @@
 # Exercise history and charts
 
-The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
+The chart code here is shared by the exercise, Weight, Nutrition and Progress > Lifts charts.
 
 - Exercise history (`renderLogHistory()` and helpers): list/plot toggle on the History heading's line (plot icon = the owner's sketch: a zigzag trend line ending in a solid arrowhead, not bars)
   plus a time-range chip (`#log-history-range`, plot view only) at the
@@ -95,10 +95,9 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   dots with a navy trailing-average line over them (`addTrendValues()`),
   on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
   keep their rep-band colors - Most reps; on those two the dots stay
-  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
+  full-strength and the trend line is light grey behind them, `quietTrend`) use 21
   days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
-  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
-  Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
+  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts get a "▲ 19 lb since Oct 12" line above them
   (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
   headline there was previewed and dropped. The Weight chart keeps a
   headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since

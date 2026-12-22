@@ -484,10 +484,8 @@
                     </div>
                 </div>
                 <table class="onerm-table" id="onerm-table"></table>
-                <div id="onerm-trend-section" class="hidden">
-                    <h3>Estimated 1RM over time</h3>
-                    <div id="onerm-trend-chart"></div>
-                </div>
+                <!-- "Bench Press over time": opens that lift on the Progress tab. -->
+                <div id="onerm-progress-row"></div>
             </div>
 
             <div id="tool-timer" class="hidden">
@@ -538,27 +536,51 @@
                 </div>
             </div>
         </section>
-        <!-- CALENDAR TAB: month grid, each workout day filled in; tap a day for what was done (renderCalendar()). -->
-        <section id="tab-calendar" class="tab-panel">
-            <!-- Top row only holds the corner rest timer; Month / 3 Mo / Year sit in the month row (Dec 2026). -->
-            <div class="view-toggle subtabs cal-timer-row"></div>
-            <div id="cal-program"></div>
-            <div class="cal-month-row">
-                <h2 id="cal-month-label"></h2>
-                <div class="cal-range-toggle" id="cal-view-tabs" role="group" aria-label="Calendar range">
-                    <button type="button" class="bg-option selected" data-cal-view="month">Month</button>
-                    <button type="button" class="bg-option" data-cal-view="quarter">3 Mo</button>
-                    <button type="button" class="bg-option" data-cal-view="year">Year</button>
+        <!-- PROGRESS TAB (progress.js): Lifts (every lift's est. 1RM and its page) and Calendar (renderCalendar() in app.js). -->
+        <section id="tab-progress" class="tab-panel">
+            <div class="view-toggle subtabs" id="progress-subtabs">
+                <button type="button" class="bg-option selected" data-progress="lifts">Lifts</button>
+                <button type="button" class="bg-option" data-progress="calendar">Calendar</button>
+            </div>
+            <div id="progress-lifts">
+                <div id="lift-list"></div>
+                <div id="lift-page" class="hidden">
+                    <div class="step-nav-row">
+                        <button type="button" class="back-btn" id="lift-back">&larr; Lifts</button>
+                        <h2 id="lift-name"></h2>
+                    </div>
+                    <div class="lift-headline" id="lift-headline"></div>
+                    <div id="lift-chart"></div>
+                    <div class="lift-chart-chips">
+                        <div class="view-toggle metric-chips" id="lift-metrics"></div>
+                        <button type="button" class="bg-option chart-range-chip" id="lift-range" aria-label="Time range">All</button>
+                    </div>
+                    <div class="history-divider history-head lift-history-head">
+                        <h3>History</h3>
+                        <button type="button" class="link-btn" id="lift-open-log">Log or edit sets</button>
+                    </div>
+                    <div id="lift-history"></div>
                 </div>
-                <button type="button" class="icon-btn cal-nav-btn" id="cal-prev" title="Previous" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                <button type="button" class="icon-btn cal-nav-btn" id="cal-next" title="Next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
             </div>
-            <div id="cal-swipe">
-                <div class="cal-grid" id="cal-grid"></div>
-                <div class="cal-multi hidden" id="cal-multi"></div>
+            <div id="progress-calendar" class="hidden">
+                <div id="cal-program"></div>
+                <div class="cal-month-row">
+                    <h2 id="cal-month-label"></h2>
+                    <div class="cal-range-toggle" id="cal-view-tabs" role="group" aria-label="Calendar range">
+                        <button type="button" class="bg-option selected" data-cal-view="month">Month</button>
+                        <button type="button" class="bg-option" data-cal-view="quarter">3 Mo</button>
+                        <button type="button" class="bg-option" data-cal-view="year">Year</button>
+                    </div>
+                    <button type="button" class="icon-btn cal-nav-btn" id="cal-prev" title="Previous" aria-label="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                    <button type="button" class="icon-btn cal-nav-btn" id="cal-next" title="Next" aria-label="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                </div>
+                <div id="cal-swipe">
+                    <div class="cal-grid" id="cal-grid"></div>
+                    <div class="cal-multi hidden" id="cal-multi"></div>
+                </div>
+                <div class="cal-day-panel" id="cal-day-panel"></div>
+                <div class="cal-summary" id="cal-summary"></div>
             </div>
-            <div class="cal-day-panel" id="cal-day-panel"></div>
-            <div class="cal-summary" id="cal-summary"></div>
         </section>
     </main>
 
@@ -593,9 +615,9 @@
             <span class="tab-btn-icon"><img class="tab-icon-img" src="icon-toolbox.png" width="28" height="18" alt=""></span>
             <span class="tab-btn-label">Tools</span>
         </button>
-        <button class="tab-btn" data-tab="calendar">
-            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.3 5.8 L19.5 5.5 L19.8 20.3 L4.6 20.7 Z" fill="#d8323c" stroke="#1f2328" stroke-width="1.9"/><rect x="6.1" y="12.3" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="9.6" y="12.3" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="13.1" y="12.3" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="16.4" y="12.3" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="6.1" y="15.4" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="9.6" y="15.4" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="13.1" y="15.4" width="2.3" height="1.9" rx=".3" fill="#fff"/><rect x="16.4" y="15.4" width="2.3" height="1.9" rx=".3" fill="#fff"/><g stroke="#1f2328" stroke-width="1.8"><path d="M4.4 10.2 L19.7 10"/><path d="M8.6 7.9 C7.8 5.3 8.2 3 9.4 3.1 C10.5 3.2 10.4 5 9.8 6.3"/><path d="M14.6 7.8 C13.8 5.2 14.3 2.9 15.5 3 C16.6 3.1 16.5 4.9 15.9 6.2"/></g></svg></span>
-            <span class="tab-btn-label">Calendar</span>
+        <button class="tab-btn" data-tab="progress">
+            <span class="tab-btn-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 3.6 C3.2 9.2 3.5 14.8 3.4 20.5 C9 20.3 15 20.6 20.8 20.3" stroke="#1f2328" stroke-width="2"/><path d="M6.8 16.4 L10.9 11.2 L13.8 13.8 L17.3 9.1" stroke="#1f2328" stroke-width="4.2"/><path d="M6.8 16.4 L10.9 11.2 L13.8 13.8 L17.3 9.1" stroke="#d8323c" stroke-width="1.7"/><path d="M14.4 7.7 L21 3.4 L20.3 11.2 Z" fill="#d8323c" stroke="#1f2328" stroke-width="1.7"/></svg></span>
+            <span class="tab-btn-label">Progress</span>
         </button>
         <!-- Review tab hidden from the nav for now (not in use). Its code,
              data and settings are untouched - remove .hidden to bring it back. -->
@@ -618,6 +640,7 @@
     <script src="app.js"></script>
     <script src="spreadsheet-import.js"></script>
     <script src="programs.js"></script>
+    <script src="progress.js"></script>
     <script src="tour.js"></script>
 </body>
 </html>

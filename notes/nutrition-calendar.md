@@ -1,4 +1,4 @@
-# Weight & Nutrition and Calendar tabs
+# Weight & Nutrition tab and the Calendar
 
 The charts themselves are described in `history-charts.md`.
 
@@ -36,11 +36,11 @@ The charts themselves are described in `history-charts.md`.
     too. Weight/Nutrition boxes and their submit buttons intentionally
     share one plain color scheme now (no tinted background, no
     button-color distinction between the two forms).
-- Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
-  a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
-  `calView`) between the range label and the arrows (moved out of the top
-  sub-tab row Dec 2026; that row now only holds the corner timer), a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
-  (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
+- Calendar (Progress > Calendar since Dec 2026, was its own tab;
+  `#progress-calendar`, `renderCalendar()`): a small grey segmented Month /
+  3 Mo / Year toggle (`#cal-view-tabs`, `calView`) between the range label and
+  the arrows, a range label ("December", "Oct - Dec", "2026") with prev/next
+  chevrons (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
   - **Month**: Sunday-first grid. Every day with anything logged is filled
     solid navy (`.cal-worked`) - just worked out or not. Shading by set
     count in 4 levels with a legend was tried first and dropped, since set

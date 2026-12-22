@@ -69,8 +69,8 @@ Read before changing anything visual.
   (Dec 2026) and these follow the sketches in a hand-drawn style: the
   Workout (red barbell: straight bar, big plates and collars, option C of
   previews/refine/7-barbell-icon, Dec 2026, so it no longer reads as an H), Weight & Nutrition (red flame, navy shadow),
-  Tools (the sketch itself, `icon-toolbox.png`) and Calendar (red with
-  white day squares) tab icons are full-color - black outline, red fill -
+  Tools (the sketch itself, `icon-toolbox.png`) and Progress (red
+  zigzag arrow on black axes, replaced the red calendar) tab icons are full-color - black outline, red fill -
   and stay in color on inactive tabs (the bold label marks the active one - drawn with
   `-webkit-text-stroke`, not font-weight, and every label is
   `white-space: nowrap` at `min(11px, 2.65vw)`, so "Weight & Nutrition"

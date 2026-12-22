@@ -27,7 +27,7 @@ const TOUR_STEPS = {
     1: {
         target: () => document.getElementById('tab-nav'),
         title: 'Your 4 tabs',
-        body: `<div class="tour-tabs"><b>Workout</b><span>log sets, workouts, programs</span><b>Weight &amp; Nutrition</b><span>weigh-ins and food</span><b>Tools</b><span>1RM calculator, your data</span><b>Calendar</b><span>what you did and when</span></div>`,
+        body: `<div class="tour-tabs"><b>Workout</b><span>log sets, workouts, programs</span><b>Weight &amp; Nutrition</b><span>weigh-ins and food</span><b>Tools</b><span>1RM calculator, your data</span><b>Progress</b><span>your lifts over time, calendar</span></div>`,
         btn: 'Next',
     },
     2: {

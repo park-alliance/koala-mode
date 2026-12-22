@@ -3245,15 +3245,6 @@ main {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-/* Holds only the corner timer, so no tab underline. */
-.view-toggle.subtabs.cal-timer-row {
-    display: flex;
-    justify-content: flex-end;
-    border-bottom: 0;
-    min-height: 36px;
-    margin-bottom: 4px;
-}
-
 .cal-nav-btn {
     color: var(--accent);
     width: 36px;
@@ -4234,6 +4225,7 @@ label.data-row {
 .plan-toolbar .bg-option,
 #nutrition-meal-picker .bg-option,
 #onerm-lift-chips .bg-option,
+.lift-cats .bg-option,
 .rest-timer-presets .bg-option,
 .import-pills .bg-option {
     display: inline-flex;
@@ -4256,6 +4248,7 @@ label.data-row {
 .plan-toolbar .bg-option.selected,
 #nutrition-meal-picker .bg-option.selected,
 #onerm-lift-chips .bg-option.selected,
+.lift-cats .bg-option.selected,
 .rest-timer-presets .bg-option.selected,
 .import-pills .bg-option.selected {
     background: var(--accent);
@@ -4282,6 +4275,7 @@ label.data-row {
 #setup-profile-sex-picker .bg-option,
 #log-history-common-chips .weight-chip,
 #log-history-metrics .bg-option,
+#lift-metrics .bg-option,
 .chart-range-chip {
     border: 1px solid var(--chip-grey);
     border-radius: 999px;
@@ -4297,6 +4291,7 @@ label.data-row {
 #setup-profile-sex-picker .bg-option.selected,
 #log-history-common-chips .weight-chip.selected,
 #log-history-metrics .bg-option.selected,
+#lift-metrics .bg-option.selected,
 .chart-range-chip.selected {
     border-color: var(--accent);
     background: var(--accent);
@@ -5145,3 +5140,141 @@ button.prog-card { cursor: pointer; }
 .prog-order-btns .icon-btn:disabled { opacity: 0.3; }
 .prog-card .prog-swap .bg-option { height: 32px; min-height: 0; padding: 0 14px; font-size: 14px; line-height: 32px; }
 .prog-swap { align-items: center; }
+
+/* Progress > Lifts (progress.js): one hairline row per lift - name and last
+   date, a 12-week trend line, est. 1RM now with its change. */
+.lift-cats {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.lift-section {
+    margin: 18px 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.lift-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lift-row:active {
+    background: var(--accent-tint);
+}
+
+.lift-row-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.lift-row-name {
+    display: block;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.lift-row-date {
+    display: block;
+    margin-top: 1px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.lift-spark {
+    flex: none;
+}
+
+.lift-spark polyline {
+    fill: none;
+    stroke: var(--accent-mid);
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.lift-spark circle {
+    fill: var(--accent);
+}
+
+.lift-row-nums {
+    flex: none;
+    min-width: 56px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.lift-row-now {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.lift-change {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.lift-change.up {
+    color: var(--rep-up, #2f8f5b);
+}
+
+.lift-headline-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.lift-headline-change {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.lift-headline-change .lift-change {
+    font-size: 14px;
+}
+
+.lift-chart-chips {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 0 20px;
+}
+
+.lift-chart-chips .metric-chips {
+    margin: 0;
+}
+
+.lift-history-head {
+    justify-content: space-between;
+}
+
+.lift-day .history-day-head {
+    cursor: default;
+}
+
+.lift-show-all {
+    padding: 14px 0;
+}
+
+#onerm-progress-row {
+    margin-top: 12px;
+}
