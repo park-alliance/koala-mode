@@ -49,7 +49,9 @@ the workout order packed at the front of `pattern`, and `days` / `pins` /
 `missAck` on old records are ignored (left in place, never read). Projected
 dates come from `done` + `perWeek` + today, never stored. `activeSession.program = { id, n }` (optional) ties a
 workout to its program; `programSessionTarget()` swaps in week-type weights
-for key lifts only. Test weeks write `baseline` (week 1) / `final` (last)
+for key lifts only. A Test-week `done` entry also keeps optional `tests`
+(`{ [exerciseId]: lb }`), so a lift tested twice in a week keeps the better
+result. Test weeks write `baseline` (week 1) / `final` (last)
 from the best non-warmup e1RM.
 
 `cardioCategory` is a pointer (defaults to `'Cardio'`) to whichever category

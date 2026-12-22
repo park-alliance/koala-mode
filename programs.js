@@ -18,7 +18,8 @@
 //   goals: { [exerciseId]: lb }, perWeek?: number,
 //   baseline: { [exerciseId]: lb est. 1RM } - set at start, replaced by the week 1 test,
 //   final?: { [exerciseId]: lb } - from the last test,
-//   done: [{ n, date, skipped?, sets?, prs? }] - n = workout number in order,
+//   done: [{ n, date, skipped?, sets?, prs?, tests?: { [exerciseId]: lb } }] - n = workout
+//     number in order; tests = est. 1RMs from a Test-week workout,
 //   pins?: { [n]: 'YYYY-MM-DD' } - a single workout moved to a day,
 //   missAck?: n, finishedAt?: 'YYYY-MM-DD'
 // }]
@@ -27,16 +28,17 @@
 
 const PROGRAM_TYPES = {
     test: { name: 'Test', color: 'var(--accent)', desc: 'Baseline or retest your maxes' },
-    work: { name: 'Work', color: 'var(--accent-mid)', desc: '~75-85% of max, 4 \u00d7 5, +2.5% a week' },
+    work: { name: 'Work', color: 'var(--accent-mid)', desc: '~70-85% of max, 3 \u00d7 5, +2.5% a week' },
     build: { name: 'Build', color: 'var(--rep-teal)', desc: '~70-77% of max, 4 \u00d7 8, +2.5% a week' },
     push: { name: 'Push', color: 'var(--rep-gold)', desc: '~80-87% of max, 4 \u00d7 4' },
     peak: { name: 'Peak', color: 'var(--berry)', desc: '~90%, singles and doubles' },
     off: { name: 'Deload', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
 };
 const PROGRAM_SCHEMES = {
-    // Work weeks climb 2.5% a week; each later Work block (after a deload)
-    // starts one step above where the last one started (see programWeeks).
-    work: { sets: 4, reps: 5, pcts: [75, 77.5, 80, 82.5, 85] },
+    // Work weeks climb 2.5% a week; a later Work block (after a deload) picks
+    // up at the last one's top weight, so the heaviest week comes last (see
+    // programWeeks).
+    work: { sets: 3, reps: 5, pcts: [70, 72.5, 75, 77.5, 80, 82.5, 85] },
     build: { sets: 4, reps: 8, pcts: [70, 72.5, 75, 77.5] },
     push: { sets: 4, reps: 4, pcts: [80, 82.5, 85, 87.5] },
     peak: { sets: 3, reps: 2, pcts: [90] },
@@ -74,13 +76,13 @@ function saveProgram(prog) {
 
 function programWeeks(prog) {
     const out = [];
-    // i = week within its phase. For Work, each earlier Work phase adds one
-    // step, so a second block after a deload starts a little heavier.
-    let workBlocks = 0;
+    // i = week within its phase. A later Work phase starts at the step the
+    // last one ended on (5 weeks to 80%, deload, then 80 / 82.5 / 85%).
+    let workStep = 0;
     prog.phases.forEach(ph => {
-        const add = ph.type === 'work' ? workBlocks : 0;
+        const add = ph.type === 'work' ? workStep : 0;
         for (let i = 0; i < ph.weeks; i++) out.push({ type: ph.type, i: i + add });
-        if (ph.type === 'work') workBlocks++;
+        if (ph.type === 'work' && ph.weeks > 0) workStep += ph.weeks - 1;
     });
     return out;
 }
@@ -140,13 +142,16 @@ function programBase(prog, exerciseId) {
 
 // ---- planned sets by week type ----
 // Key lifts get the week type's sets as % of their baseline max; a Test week
-// gets a warmup ladder to a heavy single. Other exercises keep the plan's
+// gets a warmup ladder to a heavy single at that max, and a retest (goal
+// given) one more single at the goal, so it can beat the old max. Other exercises keep the plan's
 // own planned sets; an Off week halves them.
-function programWeekTarget(type, i, isLift, base, planTarget) {
+function programWeekTarget(type, i, isLift, base, planTarget, goal) {
     if (isLift && base) {
         if (type === 'test') {
-            return { unit: 'lb', sets: [[45, 5, true], [60, 3, true], [75, 2, true], [85, 1, true], [93, 1], [100, 1]]
-                .map(([p, r, w]) => Object.assign({ weight: roundToPlate(base * p / 100), reps: r }, w ? { warmup: true } : {})) };
+            const sets = [[45, 5, true], [60, 3, true], [75, 2, true], [85, 1, true], [93, 1], [100, 1]]
+                .map(([p, r, w]) => Object.assign({ weight: roundToPlate(base * p / 100), reps: r }, w ? { warmup: true } : {}));
+            if (goal && roundToPlate(goal) > sets[sets.length - 1].weight) sets.push({ weight: roundToPlate(goal), reps: 1 });
+            return { unit: 'lb', sets };
         }
         const sc = PROGRAM_SCHEMES[type];
         if (sc) {
@@ -171,7 +176,8 @@ function programSessionTarget(ctx, exerciseId, planTarget) {
     const s = programSessions(prog)[ctx.n];
     if (!s) return planTarget;
     const isLift = (prog.liftIds || []).includes(exerciseId);
-    return programWeekTarget(s.type, s.i, isLift, isLift ? programBase(prog, exerciseId) : null, planTarget);
+    const goal = s.type === 'test' && s.wk > 0 ? Number((prog.goals || {})[exerciseId]) || null : null;
+    return programWeekTarget(s.type, s.i, isLift, isLift ? programBase(prog, exerciseId) : null, planTarget, goal);
 }
 
 function programStartSession(n) {
@@ -190,19 +196,26 @@ function programSessionFinished(session) {
     const prog = findProgram(session.program.id);
     if (!prog) return;
     const n = session.program.n;
-    const s = programSessions(prog)[n];
+    const sessions = programSessions(prog);
+    const s = sessions[n];
     const summary = computeWorkoutSummary(session);
     prog.done = (prog.done || []).filter(d => d.n !== n);
-    prog.done.push({ n, date: session.date || todayStr(), sets: summary.setCount, prs: summary.prs.length });
+    const record = { n, date: session.date || todayStr(), sets: summary.setCount, prs: summary.prs.length };
+    prog.done.push(record);
     if (prog.pins) delete prog.pins[n];
-    // Test day: read each key lift's best estimated max from this workout.
+    // Test day: read each key lift's best estimated max from this workout. A
+    // lift tested in two workouts of the same test week keeps the better one.
     if (s && s.type === 'test') {
         const logs = sessionLogs(session).filter(l => countsTowardStats(l) && l.weight != null && l.reps > 0);
         const firstTest = s.wk === 0;
+        const sameWeek = prog.done.filter(d => d !== record && d.tests && sessions[d.n] && sessions[d.n].wk === s.wk);
+        record.tests = {};
         (prog.liftIds || []).forEach(id => {
             const sets = logs.filter(l => l.exerciseId === id);
             if (!sets.length) return;
-            const best = Math.round(Math.max(...sets.map(l => estimateOneRepMax(l.weight, l.reps))));
+            const today = Math.round(Math.max(...sets.map(l => estimateOneRepMax(l.weight, l.reps))));
+            record.tests[id] = today;
+            const best = Math.max(today, ...sameWeek.map(d => d.tests[id] || 0));
             if (firstTest) { prog.baseline = prog.baseline || {}; prog.baseline[id] = best; }
             else { prog.final = prog.final || {}; prog.final[id] = best; }
         });

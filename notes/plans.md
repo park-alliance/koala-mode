@@ -171,9 +171,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
   an attendance dot grid and a "N missed. Life happens." line. Calendar
   shading of program days: not wanted
-- Simple program defaults (Dec 2026): a "Work" week type (4 x 5 at 75 /
-  77.5 / 80 / 82.5 / 85% of max, +2.5% a week; a later Work phase after a
-  deload starts one step higher, see `programWeeks()`), and two simple
+- Simple program defaults (Dec 2026): a "Work" week type (3 x 5 from
+  70% of max, +2.5% a week up to 85%; a later Work phase after a deload picks
+  up at the last one's top weight, see `programWeeks()`, so the heaviest week
+  comes right before the test. It was 4 x 5 at 75-85% and peaked in week 5), and two simple
   templates listed first: "10-week simple" (Work 5, Deload, Work 3, Test) and
   "Test to test" (Test, Work 6, Test, Deload). The Build / Push / Peak
   templates stay below them. The "Off" week type now reads "Deload" (stored
@@ -194,3 +195,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   today) for "ends ~" and the Calendar.
 - Up next card on Workout > Log (`#program-up-next`, `programUpNextCardHtml()`)
   sits at the top of the Log page while a program runs.
+- Retests (Dec 2026): any test after week 1 adds a last single at the lift's
+  goal after the one at the starting max, so the test can beat it. Research
+  and the refine / organize plan (one Plans page, shorter builder, who sets
+  each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
