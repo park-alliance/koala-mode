@@ -220,10 +220,9 @@ body {
     box-shadow: var(--shadow);
 }
 
-/* Standard visually-hidden pattern: bw-date stays a real, focusable date
-   input (submission still just reads its .value) but is never shown -
-   #bw-date-btn calls .showPicker() on it instead, so tapping the calendar
-   icon opens the native date picker directly with no visible input/text. */
+/* Standard visually-hidden pattern: a date input stays real and focusable
+   but is never shown - it lies over its button (.date-overlay-input), so
+   tapping that opens the native date picker. */
 .visually-hidden-date {
     position: absolute;
     width: 1px;
@@ -655,22 +654,6 @@ form {
     }
 }
 
-.form-row-4 {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    align-items: end;
-}
-
-.form-row-4 label {
-    font-size: 11px;
-}
-
-.form-row-4 input {
-    padding: 8px 6px;
-    font-size: 14px;
-}
-
 .log-group input[type="number"]::-webkit-outer-spin-button,
 .log-group input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -679,12 +662,6 @@ form {
 
 .log-group input[type="number"] {
     -moz-appearance: textfield;
-}
-
-.nutrition-today {
-    padding-bottom: 16px;
-    margin-bottom: 16px;
-    border-bottom: 1px solid var(--border);
 }
 
 /* Calories is the number that matters most, so it gets the full width
@@ -723,10 +700,6 @@ form {
 .nutrition-goal-row[data-key="calorieTarget"] .nutrition-goal-track {
     height: 12px;
     border-radius: 6px;
-}
-
-.nutrition-today h3 {
-    margin: 0 0 12px;
 }
 
 .nutrition-goal-row {
@@ -4669,13 +4642,12 @@ label.data-row {
     height: 32px;
 }
 
-/* Round pills: the Plan Workout filters, the meal picker, the 1RM lift
+/* Round pills: the Plan Workout filters, the 1RM lift
    chips and the timer presets. Grey fill with no outline, solid navy when
    selected, all one 34px height. The set log's chips stay square. Tinted,
    soft-blue, outlined, checkmark, raised and hairline versions were
    previewed (project files, previews/round-chips). */
 .plan-toolbar .bg-option,
-#nutrition-meal-picker .bg-option,
 #onerm-lift-chips .bg-option,
 .rest-timer-presets .bg-option,
 .import-pills .bg-option {
@@ -4697,7 +4669,6 @@ label.data-row {
 }
 
 .plan-toolbar .bg-option.selected,
-#nutrition-meal-picker .bg-option.selected,
 #onerm-lift-chips .bg-option.selected,
 .rest-timer-presets .bg-option.selected,
 .import-pills .bg-option.selected {
@@ -5693,3 +5664,82 @@ button.prog-wk-row { border: 0; }
 .prog-order-btns .icon-btn:disabled { opacity: 0.3; }
 .prog-card .prog-swap .bg-option { height: 32px; min-height: 0; padding: 0 14px; font-size: 14px; line-height: 32px; }
 .prog-swap { align-items: center; }
+
+/* Weight & Nutrition day page, Add Food and recipes (nutrition.js, Dec 2026).
+   Mocked up in project files, previews/nutrition (B1). */
+.food-day-nav { display: flex; align-items: center; justify-content: space-between; margin: -4px 0 10px; }
+.food-day-nav h2 { margin: 0; padding: 8px 14px; font-size: 18px; }
+.food-day-nav .cal-nav-btn { border: 0; background: none; }
+.food-day-nav .cal-nav-btn:disabled { opacity: 0.25; cursor: default; }
+#food-day { min-height: 60vh; touch-action: pan-y; }
+#food-day .bodyweight-log-card { min-height: 54px; padding-bottom: 12px; }
+.bodyweight-value { display: inline-flex; align-items: baseline; gap: 4px; min-height: 40px; align-items: center; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.bodyweight-value.hidden { display: none; }
+.bodyweight-value b { font-weight: 600; }
+.bodyweight-value small { color: var(--muted); font-size: 13px; }
+.bodyweight-value svg { margin-left: 4px; color: var(--muted); }
+
+.food-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; text-align: left; }
+button.food-row { cursor: pointer; }
+button.food-row:active { background: var(--accent-tint); }
+.food-day-list { margin-top: 16px; }
+.food-day-list:not(:empty) { border-top: 1px solid var(--border); }
+.food-row-main { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.food-row-main, .food-row-add { cursor: pointer; }
+.food-row-name, .food-row-sub { display: block; overflow-wrap: anywhere; }
+.food-row-name { font-size: 16px; line-height: 1.3; }
+.food-row-sub { margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.food-row-cal { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.food-row-cal small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.food-row-amount { flex-shrink: 0; max-width: 45%; text-align: right; }
+.food-row-amount b { color: var(--accent); font-size: 16px; font-weight: 600; }
+.food-row-add { display: inline-flex; padding: 7px 0 7px 7px; margin: -7px 0; border: 0; background: none; }
+.food-row-pencil { flex-shrink: 0; border: 0; background: none; color: var(--muted); }
+.food-day-add { display: flex; justify-content: flex-end; margin-top: 16px; }
+.food-day-add .primary-btn, .food-actions .primary-btn { width: auto; }
+
+.food-page-date { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.2; }
+#tab-body input.food-line { display: block; width: 100%; height: 44px; margin: 12px 0; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-control); background: var(--chip-grey); color: var(--text); font: inherit; font-size: 16px; }
+#tab-body input.food-line::placeholder { color: #75808b; opacity: 1; }
+#tab-body input.food-line.field-shake { border-color: var(--berry); }
+#recipe-page input.food-line, #ingredient-page input.food-line { margin-top: 4px; }
+.food-label, #log-nutrition-form .food-boxes label { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.food-label { margin-bottom: 6px; }
+#food-portions { margin-bottom: 14px; }
+#food-portion-pills { flex-wrap: wrap; margin-right: 0; padding-right: 0; }
+#food-portion-pills .add-ex-pill { padding: 0 15px; }
+#food-portions-other { width: 72px; height: 34px; padding: 0 10px; font-size: 16px; }
+.food-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#log-nutrition-form .food-boxes label { display: block; min-width: 0; margin: 0; white-space: nowrap; }
+.food-boxes input { display: block; width: 100%; height: 42px; margin-top: 4px; padding: 0 10px; font-size: 16px; }
+.food-boxes input, #food-portions-other, #recipe-portions { -moz-appearance: textfield; appearance: textfield; }
+.food-boxes input::-webkit-outer-spin-button, .food-boxes input::-webkit-inner-spin-button,
+#food-portions-other::-webkit-outer-spin-button, #food-portions-other::-webkit-inner-spin-button,
+#recipe-portions::-webkit-outer-spin-button, #recipe-portions::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.food-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 14px; }
+.food-left { color: var(--muted); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.food-left.hidden { display: none; }
+.food-left b { color: var(--text); font-weight: 600; }
+.food-actions #food-submit { margin-left: auto; }
+.food-submit-off { opacity: 0.4; }
+#food-delete, #recipe-delete, #ingredient-remove { padding: 10px 0; color: var(--berry); font-size: 16px; text-decoration: none; }
+#recipe-delete, #ingredient-remove { margin-top: 14px; }
+.food-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.food-list-head.hidden { display: none; }
+.food-list-head .add-ex-section { margin: 0; }
+#recipe-new, #recipe-add-ingredient { height: 34px; padding: 0 14px; border: 1px dashed #c3ccd4; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; }
+#recipe-add-ingredient { margin-top: 12px; }
+
+.recipe-portions { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: 18px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 16px; }
+.recipe-stepper { display: inline-flex; align-items: center; border-radius: var(--radius-control); background: var(--chip-grey); }
+.recipe-stepper button { width: 44px; height: 36px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; }
+.recipe-stepper button:disabled { opacity: 0.3; }
+.recipe-stepper input, .recipe-stepper input:focus { width: 36px; height: 36px; padding: 0; border: 0; box-shadow: none; background: none; text-align: center; font-size: 17px; font-weight: 600; }
+.recipe-one { border-bottom: 0; }
+.recipe-one.hidden { display: none; }
+
+@media (max-width: 370px) {
+    .food-boxes { gap: 6px; }
+    #log-nutrition-form .food-boxes label { font-size: 12px; }
+    .food-boxes input { padding: 0 8px; }
+}

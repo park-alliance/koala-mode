@@ -4,7 +4,7 @@
 // listeners, and save*() updates the cache immediately (optimistic) then
 // writes through to Firestore in the background.
 
-const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile', 'programs'];
+const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile', 'programs', 'recipes'];
 const DEFAULT_REVIEW_QUESTIONS = [
     { id: 'activity', label: 'Activity level', options: ['Not Active', 'Light', 'Moderate', 'High'] },
     { id: 'workout', label: 'Workout', options: ['Rest', 'Bad', 'Average', 'Good'] },
@@ -35,6 +35,7 @@ const DATA_DEFAULTS = {
     nutritionGoals: DEFAULT_NUTRITION_GOALS,
     profile: DEFAULT_PROFILE,
     programs: [],
+    recipes: [],
 };
 
 // A fresh copy each time: callers push into these arrays, which must never
@@ -54,7 +55,7 @@ function userDoc(key) {
 // other's entries. true = the order matters, so anything other than adding to
 // the end or removing still writes the whole list. Everything else is always
 // a whole-doc overwrite.
-const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true };
+const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true, recipes: false };
 
 // The items of each merged list as last loaded, synced or written: what a
 // save is compared with. Kept as text because callers change items in place.
@@ -334,12 +335,16 @@ function noteMissingDoc(key, missing) {
         localStorage.setItem(missingDocsKey(), JSON.stringify(missing ? [...list, key] : list.filter(k => k !== key)));
     } catch (e) { /* storage unavailable: opening offline may not work, nothing is lost */ }
 }
+// Added to the app later: a phone that updated and was then opened with no
+// signal has never asked the server for it. Reads as its default; safe since
+// it's a merged list, so saving only adds to whatever the server has.
+const LATER_DOCS = ['recipes'];
 async function loadDoc(key) {
     let snap;
     try {
         snap = await userDoc(key).get();
     } catch (err) {
-        if (err.code === 'unavailable' && currentUser && missingDocs().includes(key)) return dataDefault(key);
+        if (err.code === 'unavailable' && currentUser && (missingDocs().includes(key) || LATER_DOCS.includes(key))) return dataDefault(key);
         throw err;
     }
     if (currentUser && !snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
@@ -375,6 +380,9 @@ function saveBodyweight(v) { cloudData.bodyweight = v; syncWrite('bodyweight', v
 
 function getNutrition() { return cloudData.nutrition; }
 function saveNutrition(v) { cloudData.nutrition = v; syncWrite('nutrition', v); }
+
+function getRecipes() { return cloudData.recipes || []; }
+function saveRecipes(v) { cloudData.recipes = v; syncWrite('recipes', v); }
 
 function getNutritionGoals() { return cloudData.nutritionGoals; }
 function saveNutritionGoals(v) { cloudData.nutritionGoals = v; syncWrite('nutritionGoals', v); }
@@ -1489,6 +1497,7 @@ function switchTab(tab) {
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
     if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool();
     if (tab === 'calendar') renderCalendar(); // picks up a new day after midnight
+    if (tab === 'body' && tab !== from) openFoodTab();
 }
 
 // ============ LOG TAB ============
@@ -5085,8 +5094,8 @@ function initSetupWizard() {
 
 // ============ WEIGHT & NUTRITION TAB ============
 // Log/History are a sub-tab pair within this tab (#body-view-toggle), not
-// separate top-level tabs - Log is forms + today's goal progress, History is
-// chart-only (no list view) with tap-a-point-to-manage instead, since with
+// separate top-level tabs - Log is one day at a time (nutrition.js), History
+// is chart-only (no list view) with tap-a-point-to-manage instead, since with
 // per-meal nutrition entries a flat list gets long fast.
 
 function initBodyViewToggle() {
@@ -5226,7 +5235,7 @@ function renderNutritionChart() {
             const point = pointByDate[date];
             if (!point) return '';
             const rows = point.entries.map(e =>
-                tooltipDeleteRowHtml(`${e.meal || 'Day Total'}${e.calories != null ? `: ${e.calories} cal` : ''}`, e.id)
+                tooltipDeleteRowHtml(`${e.name || e.meal || 'Day Total'}${e.calories != null ? `: ${e.calories} cal` : ''}`, e.id)
             ).join('');
             return `<div class="tooltip-date-label">${escapeHtml(formatHistoryDate(date))}</div>${rows}`;
         },
@@ -5239,14 +5248,14 @@ function renderNutritionChart() {
                 get: getNutrition, save: saveNutrition, id: btn.dataset.id, message: 'Entry deleted',
                 after: () => {
                     if (isBodyHistoryVisible()) renderNutritionChart();
-                    renderNutritionToday();
+                    renderFoodDay();
                 },
             });
         },
     });
 }
 
-// ============ TODAY'S NUTRITION GOALS ============
+// ============ NUTRITION TARGETS (the bars on the day page) ============
 
 // Height is entered as feet+inches (the natural US unit for a person's
 // height) but stored as a single total-inches number - simplest to do math
@@ -5317,9 +5326,9 @@ function renderNutritionToday() {
     // would close the box mid-edit. Saving the goal redraws the rows anyway.
     if (editingGoalKey && document.getElementById('nutrition-goal-edit-input')?.dataset.key === editingGoalKey) return;
     const goals = getNutritionGoals();
-    const today = todayStr();
-    const todays = getNutrition().filter(e => e.date === today);
-    const sum = key => todays.reduce((s, e) => s + (e[key] || 0), 0);
+    const day = shownFoodDay();
+    const foods = getNutrition().filter(e => e.date === day);
+    const sum = key => foods.reduce((s, e) => s + (e[key] || 0), 0);
     const consumed = { calories: sum('calories'), protein: sum('protein'), fat: sum('fat'), carbs: sum('carbs') };
 
     // One-time upgrade from the generic default to a profile-based estimate,
@@ -5394,76 +5403,11 @@ function initNutritionGoalsInlineEdit() {
     }, true);
 }
 
-function initNutritionMealPicker() {
-    document.querySelectorAll('#nutrition-meal-picker .bg-option').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('#nutrition-meal-picker .bg-option').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-        });
-    });
-}
-
-function resetNutritionMealPicker() {
-    document.querySelectorAll('#nutrition-meal-picker .bg-option').forEach((b, i) => b.classList.toggle('selected', i === 0));
-}
-
+// The forms on the Log side (day page, Add Food, recipes) are in nutrition.js.
 function initBodyTab() {
-    setDateValue('bw-date', todayStr());
-    setDateValue('nutrition-date', todayStr());
-
     initBodyViewToggle();
-    initNutritionMealPicker();
     initNutritionGoalsInlineEdit();
-
-    document.getElementById('log-weight-form').addEventListener('submit', e => {
-        e.preventDefault();
-        const date = document.getElementById('bw-date').value;
-        const weightVal = document.getElementById('bw-weight').value;
-        if (!date) { showToast('Choose a date first.'); return; }
-        if (!weightVal) { flagField('bw-weight', 'Enter your weight.'); return; }
-
-        const entries = getBodyweight();
-        entries.push({ id: Date.now(), date, weight: parseFloat(weightVal), comment: null });
-        saveBodyweight(entries);
-
-        document.getElementById('bw-weight').value = '';
-        if (isBodyHistoryVisible()) renderBodyweightChart();
-    });
-
-    document.getElementById('log-nutrition-form').addEventListener('submit', e => {
-        e.preventDefault();
-        const date = document.getElementById('nutrition-date').value;
-        const caloriesVal = document.getElementById('nutrition-calories').value;
-        const proteinVal = document.getElementById('nutrition-protein').value;
-        const fatVal = document.getElementById('nutrition-fat').value;
-        const carbsVal = document.getElementById('nutrition-carbs').value;
-        if (!date || (!caloriesVal && !proteinVal && !fatVal && !carbsVal)) {
-            if (!date) showToast('Choose a date first.');
-            else flagField('nutrition-calories', 'Enter calories or at least one macro.');
-            return;
-        }
-        const meal = document.querySelector('#nutrition-meal-picker .bg-option.selected').dataset.meal || null;
-
-        const entries = getNutrition();
-        entries.push({
-            id: Date.now(),
-            date,
-            meal,
-            calories: caloriesVal ? parseFloat(caloriesVal) : null,
-            protein: proteinVal ? parseFloat(proteinVal) : null,
-            fat: fatVal ? parseFloat(fatVal) : null,
-            carbs: carbsVal ? parseFloat(carbsVal) : null,
-        });
-        saveNutrition(entries);
-
-        document.getElementById('nutrition-calories').value = '';
-        document.getElementById('nutrition-protein').value = '';
-        document.getElementById('nutrition-fat').value = '';
-        document.getElementById('nutrition-carbs').value = '';
-        resetNutritionMealPicker();
-        renderNutritionToday();
-        if (isBodyHistoryVisible()) renderNutritionChart();
-    });
+    initFoodPages();
 }
 
 // ============ REVIEW TAB ============
@@ -6469,13 +6413,13 @@ function showTool(tool) {
 }
 
 // ---- Export ----
-// One CSV of everything: workout sets, cardio, bodyweight and nutrition,
+// One CSV of everything: workout sets, cardio, bodyweight, nutrition and recipes,
 // one row each with a Type column, sorted by date. Columns that don't apply
 // to a row's type are left blank, so it filters cleanly in a spreadsheet.
 
 const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'RPE (1-5)', 'Effort', 'Failed',
-    'Time (min)', 'Distance (mi)', 'Zones', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
+    'Time (min)', 'Distance (mi)', 'Zones', 'Bodyweight (lb)', 'Meal', 'Food', 'Portions', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
 
 function plural(n, word) {
     const many = word.endsWith('entry') ? word.replace(/entry$/, 'entries') : `${word}s`;
@@ -6688,7 +6632,7 @@ function buildExportCsv() {
     getNutrition().forEach(e => {
         const r = blank();
         Object.assign(r, {
-            'Type': 'Nutrition', 'Date': e.date, 'Meal': e.meal || '',
+            'Type': 'Nutrition', 'Date': e.date, 'Meal': e.meal || '', 'Food': e.name || '', 'Portions': e.portions ?? '',
             'Calories': e.calories ?? '', 'Protein (g)': e.protein ?? '', 'Fat (g)': e.fat ?? '', 'Carbs (g)': e.carbs ?? '',
         });
         rows.push({ r, order: 2, sub: '', n: 0, id: e.id });
@@ -6698,6 +6642,15 @@ function buildExportCsv() {
         || a.sub.localeCompare(b.sub)
         || a.n - b.n
         || a.id - b.id);
+    // Recipes have no day: at the end, with the numbers for the whole recipe.
+    getRecipes().forEach(recipe => {
+        const whole = recipePortion(recipe, recipe.portions || 1);
+        rows.push({ r: {
+            ...blank(), 'Type': 'Recipe', 'Food': recipe.name, 'Portions': recipe.portions ?? '',
+            'Calories': whole.calories ?? '', 'Protein (g)': whole.protein ?? '', 'Fat (g)': whole.fat ?? '', 'Carbs (g)': whole.carbs ?? '',
+            'Note': (recipe.ingredients || []).map(x => [x.amount, x.name].filter(Boolean).join(' ')).join('; '),
+        } });
+    });
     const lines = [EXPORT_CSV_HEADERS, ...rows.map(x => EXPORT_CSV_HEADERS.map(h => x.r[h]))];
     // BOM so Excel reads it as UTF-8 (exercise names / notes with accents).
     return '\uFEFF' + lines.map(line => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -7087,7 +7040,7 @@ function renderEverything() {
     renderPlanFilterChips();
     renderPlanList();
     renderCategoryManager();
-    renderNutritionToday();
+    renderFoodDay();
     if (isBodyHistoryVisible()) {
         renderBodyweightChart();
         renderNutritionChart();
@@ -7097,6 +7050,26 @@ function renderEverything() {
     renderCalendar();
     if (activeTool === 'data') renderExportTool();
     if (typeof renderProgramViews === 'function') renderProgramViews();
+}
+
+// A date input lying invisibly over what looks like the button (inside a
+// .date-picker-wrap): a tap on it opens the native picker.
+function wireDateOverlay(input) {
+    input.classList.add('date-overlay-input');
+    input.addEventListener('click', () => {
+        // Desktop Chrome only opens the picker from its own icon, so
+        // ask for it explicitly; harmless where the tap already opened it.
+        try {
+            if (input.showPicker) input.showPicker();
+        } catch (err) {
+            // Blocked (e.g. the preview's cross-origin iframe): show the
+            // field itself until a date is picked.
+            input.classList.add('date-fallback-input');
+        }
+    });
+    const restore = () => input.classList.remove('date-fallback-input');
+    input.addEventListener('change', restore);
+    input.addEventListener('blur', restore);
 }
 
 // Every date input in the app is visually hidden (.visually-hidden-date) in
@@ -7116,24 +7089,10 @@ function initDatePickerButtons() {
         wrap.className = 'date-picker-wrap';
         btn.parentNode.insertBefore(wrap, btn);
         wrap.append(btn, input);
-        input.classList.add('date-overlay-input');
         btn.tabIndex = -1;
         btn.setAttribute('aria-hidden', 'true'); // the input on top is the real control
         input.setAttribute('aria-label', 'Date');
-        input.addEventListener('click', () => {
-            // Desktop Chrome only opens the picker from its own icon, so
-            // ask for it explicitly; harmless where the tap already opened it.
-            try {
-                if (input.showPicker) input.showPicker();
-            } catch (err) {
-                // Blocked (e.g. the preview's cross-origin iframe): show the
-                // field itself until a date is picked.
-                input.classList.add('date-fallback-input');
-            }
-        });
-        const restore = () => input.classList.remove('date-fallback-input');
-        input.addEventListener('change', restore);
-        input.addEventListener('blur', restore);
+        wireDateOverlay(input);
         input.addEventListener('change', () => syncDateLabel(input));
         input.addEventListener('input', () => syncDateLabel(input));
         syncDateLabel(input);
@@ -7190,7 +7149,7 @@ function handleDayRollover() {
             if (keep.includes(input.id)) input.value = activeSession.date;
             else if (input.value === lastSeenDay) input.value = today;
         });
-        renderNutritionToday();
+        renderFoodDay();
         renderLogCategoryStep(); // the "Today" row
         renderCalendar();
         if (typeof renderProgress === 'function') renderProgress(); // "Today" on the lifts
@@ -7244,6 +7203,7 @@ document.addEventListener('DOMContentLoaded', () => {
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         logForDate = null;
         calMonth = calSelectedDate = calCategory = null;
+        resetFoodPages();
         bootSettled = true;
         if (user) {
             currentUser = user;

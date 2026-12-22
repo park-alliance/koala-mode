@@ -15,6 +15,7 @@ blocked and fails the check.
 | `programs` | Building, starting, moving on, finishing, skipping, week weights |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |
 | `account` | Sign-up and setup, weight and food, deleting an account |
+| `nutrition` | The day page, typed and spoken lines, the common foods, recipes and portions |
 | `tools` | 1RM: the answer from your log, trying other numbers, opening the set log |
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
 | `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall |

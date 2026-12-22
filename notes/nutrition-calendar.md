@@ -2,23 +2,46 @@
 
 The charts themselves are described in `history-charts.md`.
 
-- Weight & Nutrition tab (nav icon is a flame): a `#body-view-toggle`
-  Log/History segmented toggle (reusing the `.view-toggle`/`.bg-option`
-  chip pattern) splits it into two views instead of one long scroll -
-  History was previously always visible below the forms.
-  - **Log**: a one-line Bodyweight row (`.bodyweight-log-card`, no
-    longer an actual card), then a "Today" strip (`renderNutritionToday()`)
-    - Calories, Protein, Fat, Carbs as full-width rows (Dec 2026; were
-    side by side under Calories) against `nutritionGoals`, each bar with
-    a dark tick at the goal, filling toward it; past the goal it fills
-    to the tick and the extra runs on in a paler navy. The right side
-    reads "44g left · 196 / 240g" or "12g over · 182 / 170g"
-    (`nutritionGoalBarHtml()`), then the nutrition form - tap directly on a bar's row to edit
-    that target inline (no gear icon/panel for this one). Nutrition
-    entries carry an optional `meal` field (Whole Day/Breakfast/Lunch/
-    Dinner/Snack chips, default Whole Day = `null`) so more than one entry
-    per day is a normal, labeled thing rather than ambiguous duplicate
-    rows.
+- Weight & Nutrition tab (nav icon is a flame): `#body-view-toggle` splits it
+  into Log and History.
+  - **Log** is in `nutrition.js` (Dec 22, 2026: option B1 of
+    previews/nutrition, after a look at how other food apps do it, report:
+    https://claude.ai/artifact/YRdgBrgb8c9s35VugjBQF1). Four pages, one showing
+    at a time (`showFoodPage()`):
+    - **Day page** (`#food-day`, `renderFoodDay()`): arrows, a swipe or a tap
+      on the title change the day; never past today. `foodDay` is null for
+      today, so it follows midnight, and coming back to the tab starts on
+      today. Weight, bars and foods all belong to the day showing. The weight
+      reads as text with a pencil once logged; changing it replaces that
+      day's weigh-ins (two in one day used to make the chart take the
+      heavier). Then the target bars, the foods in meal order (tap to edit or
+      delete) and Add Food.
+    - Target bars (`renderNutritionToday()`, `nutritionGoalBarHtml()`, in
+      `app.js`): Calories, Protein, Fat, Carbs against `nutritionGoals`, each
+      with a dark tick at the goal, filling toward it; past the goal it fills
+      to the tick and the extra runs on in a paler navy. "44g left · 196 /
+      240g" or "12g over · 182 / 170g". Tap a row to edit that target.
+    - **Add Food** (`#food-page`): meal pills, one line to type or speak
+      ("wrap 710 cal 50 protein", `parseFood()`), four boxes it fills, what's
+      left after this, then "Your dinners": foods logged before, most eaten
+      lately first, one tap logs again. Entries from before foods had names
+      show by date. A box typed by hand is never changed by the line; all
+      three macros and no calories works them out. The meal starts on the
+      likely one (`likelyMeal()`: clock, or Whole Day for someone who logs
+      whole days). Nothing is focused on opening, so the list isn't under
+      the keyboard. Edit Food is the same page.
+    - **Common foods** (`food-presets.js`, about 330, USDA numbers): show up
+      while typing, for the amount typed ("6 oz chicken", "2 eggs",
+      `parseAmount()`), or the usual serving. Come with the app, so they work
+      with no signal. Hidden once the line has its own calories.
+    - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
+      Recipe" on Add Food: a name, ingredients typed as "2 lb chicken" (common
+      food, own food, or its own numbers), and how many portions it makes. It
+      then sits in the list; a tap logs 1 portion, and tapping it on the day
+      changes how many. A logged portion copies the numbers, so changing or
+      deleting a recipe never touches past days.
+    - Mocked and not picked: one big line on the day page (B2), a two-number
+      page (B4). Later ideas (B3, B5, B6) are in `todo.md`.
   - **History**: chart-only, no list (`renderBodyweightChart()` /
     `renderNutritionChart()`, the latter plots calories/day summed across
     that day's meals) - reuses the same trend-chart code as per-exercise
@@ -31,11 +54,6 @@ The charts themselves are described in `history-charts.md`.
     `onDelete` option) with an Undo in the toast, no confirm. The
     Nutrition chart still opens a panel listing that date's entries with a
     delete button each (`tooltipHtml`/`onTooltipClick` options).
-  - Same `.log-submit-row` date-next-to-button pattern as before is used
-    for the exercise set-log form and the Review tab's "Save Review" row
-    too. Weight/Nutrition boxes and their submit buttons intentionally
-    share one plain color scheme now (no tinted background, no
-    button-color distinction between the two forms).
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
   `calView`) between the range label and the arrows (moved out of the top
