@@ -14,6 +14,12 @@ App Store and native iOS plans are in `app-store.md`.
   previews/last-time)
 - Retire the Christmas theme after the holidays (no date set); a spring
   theme comes next (keep navy, grey round pills and the hand-drawn icons)
+  - Spring look picked Dec 22: BC3 (sun and clouds on the left of the header,
+    cherry blossom branch on the right, falling petals, pale blue background,
+    pink PR trophies, sky blue sign-in). Not built. Keep the winter theme
+    until Joseph says to switch. The koala in it is a stand-in for his own
+    drawings. Mockup and the code that draws it are in project files,
+    previews/spring (option-BC3.png, source/spring.js)
 - Koala art: waiting on Joseph's hand-drawn versions of the reference set (see
   `design.md`), then decide which screens get them
 - Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
