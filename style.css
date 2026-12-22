@@ -1489,6 +1489,30 @@ input, select {
     height: auto;
 }
 
+/* Tap a set in the day's plot: a small tag with its RPE. */
+.mini-set-hit {
+    cursor: pointer;
+}
+
+.mini-set-tag {
+    display: none;
+    pointer-events: none;
+}
+
+.mini-set-tag.visible {
+    display: inline;
+}
+
+.mini-set-tag rect {
+    fill: var(--accent);
+}
+
+.mini-set-tag text {
+    font-size: 10px;
+    font-weight: 600;
+    fill: #fff;
+}
+
 /* "All sets" day tooltip: the day's sets wrap instead of running off screen. */
 .tooltip-sets {
     white-space: normal;
