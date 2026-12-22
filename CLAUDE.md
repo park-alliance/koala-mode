@@ -64,6 +64,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
 - `privacy.html` / `support.html` - standalone public pages (privacy policy and help, linked from Tools > Data > Account and needed for the App Store listing); support goes through GitHub issues until there's a dedicated email
 - `tests/` + `.github/workflows/checks.yml` - automatic checks (made-up data, local Firebase); not loaded by the app
+- `.claude/skills/modern-web-guidance/` - Google Chrome's web best-practices skill (Dec 22, 2026), installed with `npx modern-web-guidance@latest install`; don't hand-edit it. `skills-lock.json` records the version, `.mwgrc` turns off its usage reporting. Notes in `notes/` win where its advice differs
 - `.gitignore` ignores `server.log` (local dev server log, not committed)
 
 ## Data safety (full detail in `notes/data.md`)
