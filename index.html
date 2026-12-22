@@ -355,54 +355,119 @@
                 <button type="button" class="bg-option" data-view="history">History</button>
             </div>
 
+            <!-- nutrition.js: one of these four shows at a time -->
             <div id="body-log-view">
-                <div class="bodyweight-log-card">
-                    <span class="bodyweight-log-label">Bodyweight</span>
-                    <form id="log-weight-form" class="header-weight-log bodyweight-log-row" novalidate>
-                        <button type="button" class="icon-btn date-picker-btn" id="bw-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
-                        <input type="date" id="bw-date" class="visually-hidden-date" required>
-                        <input type="number" id="bw-weight" step="0.1" inputmode="decimal" placeholder="Weight" class="header-weight-input">
-                        <button type="submit" class="primary-btn header-weight-btn">Log</button>
-                    </form>
-                </div>
-                <div id="nutrition-today" class="nutrition-today">
-                    <h3>Today</h3>
+                <div id="food-day">
+                    <div class="food-day-nav">
+                        <button type="button" class="icon-btn cal-nav-btn" id="food-prev" title="Previous day" aria-label="Previous day"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <span class="date-picker-wrap">
+                            <h2 id="food-day-label"></h2>
+                            <input type="date" id="food-date" class="visually-hidden-date" aria-label="Day">
+                        </span>
+                        <button type="button" class="icon-btn cal-nav-btn" id="food-next" title="Next day" aria-label="Next day"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                    </div>
+                    <div class="bodyweight-log-card">
+                        <span class="bodyweight-log-label">Bodyweight</span>
+                        <button type="button" id="bw-edit" class="bodyweight-value hidden" aria-label="Edit bodyweight"></button>
+                        <form id="log-weight-form" class="header-weight-log" novalidate>
+                            <input type="number" id="bw-weight" step="0.1" inputmode="decimal" placeholder="lb" class="header-weight-input" aria-label="Bodyweight in pounds">
+                            <button type="submit" id="bw-submit" class="primary-btn header-weight-btn">Log</button>
+                        </form>
+                    </div>
                     <div id="nutrition-today-bars"></div>
+                    <div id="food-day-list" class="food-day-list"></div>
+                    <div class="food-day-add"><button type="button" class="primary-btn" id="food-add-btn">Add Food</button></div>
                 </div>
-                <form id="log-nutrition-form" class="log-group log-group-nutrition" novalidate>
-                    <div class="form-row form-row-4">
-                        <label>Calories
-                            <input type="number" id="nutrition-calories" step="1" inputmode="numeric" placeholder="-">
-                        </label>
-                        <label>Protein (g)
-                            <input type="number" id="nutrition-protein" step="1" inputmode="numeric" placeholder="-">
-                        </label>
-                        <label>Fat (g)
-                            <input type="number" id="nutrition-fat" step="1" inputmode="numeric" placeholder="-">
-                        </label>
-                        <label>Carbs (g)
-                            <input type="number" id="nutrition-carbs" step="1" inputmode="numeric" placeholder="-">
-                        </label>
-                    </div>
-                    <div class="form-row">
-                        <label>Meal</label>
-                        <div class="button-group" id="nutrition-meal-picker">
-                            <button type="button" class="bg-option selected" data-meal="">Whole Day</button>
-                            <button type="button" class="bg-option" data-meal="Breakfast">Breakfast</button>
-                            <button type="button" class="bg-option" data-meal="Lunch">Lunch</button>
-                            <button type="button" class="bg-option" data-meal="Dinner">Dinner</button>
-                            <button type="button" class="bg-option" data-meal="Snack">Snack</button>
-                        </div>
-                    </div>
-                    <div class="form-row log-submit-row">
-                        <div class="date-row">
-                            <button type="button" class="icon-btn date-picker-btn" id="nutrition-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
-                            <input type="date" id="nutrition-date" class="visually-hidden-date" required>
-                        </div>
-                        <button type="submit" class="primary-btn">Log Nutrition</button>
-                    </div>
-                </form>
 
+                <div id="food-page" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="food-cancel">Cancel</button>
+                        <h2 id="food-page-title"></h2>
+                    </div>
+                    <div class="add-ex-pills" id="nutrition-meal-picker" role="group" aria-label="Meal">
+                        <button type="button" class="bg-option add-ex-pill" data-meal="Breakfast">Breakfast</button>
+                        <button type="button" class="bg-option add-ex-pill" data-meal="Lunch">Lunch</button>
+                        <button type="button" class="bg-option add-ex-pill" data-meal="Dinner">Dinner</button>
+                        <button type="button" class="bg-option add-ex-pill" data-meal="Snack">Snack</button>
+                        <button type="button" class="bg-option add-ex-pill" data-meal="">Whole Day</button>
+                    </div>
+                    <form id="log-nutrition-form" novalidate>
+                        <input type="text" id="food-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done">
+                        <div id="food-portions" class="hidden">
+                            <div class="food-label">Portions</div>
+                            <div class="add-ex-pills" id="food-portion-pills" role="group" aria-label="Portions">
+                                <button type="button" class="bg-option add-ex-pill" data-portions="0.5">½</button>
+                                <button type="button" class="bg-option add-ex-pill" data-portions="1">1</button>
+                                <button type="button" class="bg-option add-ex-pill" data-portions="1.5">1½</button>
+                                <button type="button" class="bg-option add-ex-pill" data-portions="2">2</button>
+                                <button type="button" class="bg-option add-ex-pill" data-portions="other">Other</button>
+                                <input type="number" id="food-portions-other" class="hidden" step="any" min="0" inputmode="decimal" placeholder="-" aria-label="Portions">
+                            </div>
+                        </div>
+                        <div class="food-boxes">
+                            <label>Calories
+                                <input type="number" id="nutrition-calories" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Protein (g)
+                                <input type="number" id="nutrition-protein" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Fat (g)
+                                <input type="number" id="nutrition-fat" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Carbs (g)
+                                <input type="number" id="nutrition-carbs" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                        </div>
+                        <div class="food-actions">
+                            <span id="food-left" class="food-left"></span>
+                            <button type="button" id="food-delete" class="link-btn hidden">Delete</button>
+                            <button type="submit" id="food-submit" class="primary-btn">Log</button>
+                        </div>
+                    </form>
+                    <div id="food-list">
+                        <div class="food-list-head" id="food-list-head">
+                            <div class="add-ex-section" id="food-list-title"></div>
+                            <button type="button" class="bg-option add-chip" id="recipe-new">+ New Recipe</button>
+                        </div>
+                        <div id="food-results"></div>
+                    </div>
+                </div>
+
+                <div id="recipe-page" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="recipe-cancel">Cancel</button>
+                        <h2 id="recipe-title"></h2>
+                        <button type="button" class="add-ex-navbtn add-ex-done" id="recipe-save">Save</button>
+                    </div>
+                    <form id="recipe-form" novalidate>
+                        <input type="text" id="recipe-name" class="food-line" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Name" aria-label="Recipe name">
+                    </form>
+                    <div class="add-ex-section">Ingredients</div>
+                    <div id="recipe-ingredients"></div>
+                    <button type="button" class="bg-option add-chip" id="recipe-add-ingredient">+ Add Ingredient</button>
+                    <div class="recipe-portions">
+                        <span id="recipe-portions-label">Portions it makes</span>
+                        <span class="recipe-stepper">
+                            <button type="button" id="recipe-minus" aria-label="One less portion">&minus;</button>
+                            <input type="number" id="recipe-portions" min="1" max="99" step="1" inputmode="numeric" aria-labelledby="recipe-portions-label">
+                            <button type="button" id="recipe-plus" aria-label="One more portion">+</button>
+                        </span>
+                    </div>
+                    <div class="food-row recipe-one hidden" id="recipe-one"></div>
+                    <button type="button" id="recipe-delete" class="link-btn hidden">Delete Recipe</button>
+                </div>
+
+                <div id="ingredient-page" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="ingredient-cancel">Cancel</button>
+                        <h2 id="ingredient-title"></h2>
+                    </div>
+                    <form id="ingredient-form" novalidate>
+                        <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken" aria-label="Amount and food">
+                    </form>
+                    <div id="ingredient-results"></div>
+                    <button type="button" id="ingredient-remove" class="link-btn hidden">Remove Ingredient</button>
+                </div>
             </div>
 
             <div id="body-history-view" class="hidden">
@@ -629,7 +694,9 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-init.js"></script>
     <script src="exercise-presets.js"></script>
+    <script src="food-presets.js"></script>
     <script src="app.js"></script>
+    <script src="nutrition.js"></script>
     <script src="spreadsheet-import.js"></script>
     <script src="programs.js"></script>
     <script src="tour.js"></script>

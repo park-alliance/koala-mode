@@ -1,0 +1,393 @@
+// Weight & Nutrition: the day page, Add Food, the common foods and recipes.
+const { test, expect, makeAccount, ready, settled, confirmDialog, undo, tab, TODAY } = require('../helpers');
+const { demo } = require('../demo-data');
+
+// typed or spoken, name, calories, protein, fat, carbs, meal (left out = none)
+const PHRASES = [
+    ['chicken wrap 710 calories 50 protein','Chicken wrap',710,50],
+    ['chicken wrap 710 cal 50 protein 24 fat 60 carbs','Chicken wrap',710,50,24,60],
+    ['Chicken wrap, 710 calories, 50 grams of protein, 24 grams of fat and 60 grams of carbs.','Chicken wrap',710,50,24,60],
+    ['2350 170 75 240','',2350,170,75,240],
+    ['2,350 calories 170 protein','',2350,170],
+    ['710','',710],
+    ['710 calories','',710],
+    ['chicken wrap 710','Chicken wrap',710],
+    ['chicken wrap 710 50','Chicken wrap',710,50],
+    ['chicken wrap','Chicken wrap'],
+    ['2 eggs and toast 320 calories 18 protein','2 eggs and toast',320,18],
+    ['2 eggs and 2 toast 320','2 eggs and 2 toast',320],
+    ['two eggs and toast 320 calories','Two eggs and toast',320],
+    ['protein shake 180 calories 30 protein','Protein shake',180,30],
+    ['protein shake 180 cal 30g','Protein shake',180,30],
+    ['protein bar 200 calories 20 grams protein','Protein bar',200,20],
+    ['low fat yogurt 150 calories 15 protein','Low fat yogurt',150,15],
+    ['fat free milk 90 cal 8 protein','Fat free milk',90,8],
+    ['2% milk 120 cal 8 protein','2% milk',120,8],
+    ['7up 140 calories','7up',140],
+    ['12 oz steak 750 cal 60g protein','12 oz steak',750,60],
+    ['200g chicken 330 cal 62g protein','200g chicken',330,62],
+    ['6 egg whites 100 calories 22 protein','6 egg whites',100,22],
+    ['half a pizza 1,100 calories','Half a pizza',1100],
+    ['Greek yogurt with granola 350 calories 25 grams of protein','Greek yogurt with granola',350,25],
+    ['protein 50 fat 20 carbs 60','',null,50,20,60],
+    ['P 50 F 20 C 60','',null,50,20,60],
+    ['50p 20f 60c','',null,50,20,60],
+    ['50P/20F/60C','',null,50,20,60],
+    ['burger calories 900 protein 45','Burger',900,45],
+    ['burger protein 45 calories 900','Burger',900,45],
+    ['50 grams of protein and 710 calories','',710,50],
+    ['chicken wrap 710 calories 50 protein for lunch','Chicken wrap',710,50,null,null,'Lunch'],
+    ['Lunch: chicken wrap 710 cal','Chicken wrap',710,null,null,null,'Lunch'],
+    ['oatmeal for breakfast 350 calories','Oatmeal for breakfast',350],
+    ['I had a chicken wrap, about 710 calories','Chicken wrap',710],
+    ['chicken wrap with 50 grams of protein 710 calories','Chicken wrap',710,50],
+    ['rice and beans 540 calories with 20 grams of protein','Rice and beans',540,20],
+    ['1.5 scoops whey 180 cal 36 protein','1.5 scoops whey',180,36],
+    ['chicken wrap seven hundred ten calories fifty protein','Chicken wrap',710,50],
+    ['five guys burger 980 calories','Five guys burger',980],
+    ['burger twelve hundred calories','Burger',1200],
+    ['Chick-fil-A nuggets 250 calories 27 protein','Chick-fil-A nuggets',250,27],
+    ['mac & cheese 480 cal 18 pro 22 fat 52 carb','Mac & cheese',480,18,22,52],
+    ['whole day 2350 calories 170 protein','Whole day',2350,170],
+    ['chicken rice bowl 0 fat 500 calories','Chicken rice bowl',500,null,0],
+    ['3 tacos 600 calories 35 protein 30 fat 45 carbs','3 tacos',600,35,30,45],
+    ['carb balance tortilla 70 calories 5 protein','Carb balance tortilla',70,5],
+    ['peanut butter 2 tbsp 190 calories 7 protein 16 fat','Peanut butter 2 tbsp',190,7,16],
+    ['salad 420 calories, 32 of protein','Salad',420,32],
+    ['rice 200g','Rice 200g'],
+    ['chicken and rice 200g 330 cal','Chicken and rice 200g',330],
+    ['salmon rice and greens 830 calories 56 grams protein 28 grams fat 89 grams carbs','Salmon rice and greens',830,56,28,89],
+    ['add oatmeal 350 cal','Oatmeal',350],
+    ['coffee 5 calories','Coffee',5],
+    ['pizza 3 slices 840','Pizza 3 slices',840],
+    ['turkey sandwich, 480, 32','Turkey sandwich',480,32],
+    ['burrito 980 calories 42 protein 38 fat 110 carbs dinner','Burrito dinner',980,42,38,110],
+    ['zero sugar gatorade 10 calories','Zero sugar gatorade',10],
+    ['50/20/60','',50,20,60],
+    ['steak 8oz','Steak 8oz'],
+    ['cafe latte 190 kcal','Cafe latte',190],
+    ['turkey chili 2','Turkey chili 2'],
+    ['1 protein bar 200 calories 20 protein','1 protein bar',200,20],
+    ['2 protein bars','2 protein bars'],
+    ['2 fat free yogurts 180 cal','2 fat free yogurts',180],
+    ['2 carb balance tortillas 140 cal','2 carb balance tortillas',140],
+    ['6 oz chicken','6 oz chicken'],
+    ['2 eggs','2 eggs'],
+    ['chicken 6 oz','Chicken 6 oz'],
+];
+
+const food = (id, date, meal, name, calories, protein, fat = null, carbs = null) => ({ id, date, meal, name, calories, protein, fat, carbs });
+const withFoods = () => ({
+    ...demo(),
+    nutrition: [...demo().nutrition,
+        food(301, '2026-12-13', 'Dinner', 'Leftover chili', 590, 44, 20, 58),
+        food(302, '2026-12-14', 'Dinner', 'Salmon and rice', 715, 48, 26, 72),
+        food(303, '2026-12-15', 'Dinner', 'Salmon and rice', 700, 47, 25, 71),
+        food(304, '2026-12-15', 'Breakfast', 'Oats and whey', 540, 40, 12, 68),
+        { id: 305, date: '2026-12-10', meal: 'Dinner', calories: 800, protein: 50, fat: null, carbs: null }],
+});
+const added = async (account, before) => (await account.saved('nutrition')).filter(e => !before.some(b => b.id === e.id));
+
+const openBody = async (open, data) => {
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await tab(page, 'body');
+    return { account, page };
+};
+const type = async (page, text) => { await page.locator('#food-add-btn').click(); await page.locator('#food-line').fill(text); };
+const row = (page, text) => page.locator('#food-results .food-row', { hasText: text });
+
+test('a typed or spoken line is read right', async ({ open }) => {
+    const page = await open(null);
+    const wrong = await page.evaluate(phrases => phrases.map(([text, name, calories = null, protein = null, fat = null, carbs = null, meal = null]) => {
+        const got = JSON.stringify(parseFood(text));
+        const want = JSON.stringify({ name, meal, calories, protein, fat, carbs });
+        return got === want ? null : `${text}: ${got}`;
+    }).filter(Boolean), PHRASES);
+    expect(wrong).toEqual([]);
+});
+
+test('amounts of common foods are read and worked out right', async ({ open }) => {
+    const page = await open(null);
+    const first = text => page.evaluate(text => {
+        const amount = parseAmount(parseFood(text).name);
+        const [top] = searchCommonFoods(amount.food, 1);
+        if (!top) return null;
+        const r = commonFoodResult(top, amount);
+        return `${r.log.name} = ${r.log.calories}`;
+    }, text);
+    for (const [text, want] of [
+        ['6 oz chicken', '6 oz chicken breast, cooked = 281'], ['chicken 6 oz', '6 oz chicken breast, cooked = 281'],
+        ['6oz chicken breast', '6 oz chicken breast, cooked = 281'], ['200g white rice', '200 g white rice, cooked = 260'],
+        ['2 lb chicken', '2 lb chicken breast, cooked = 1497'], ['1 cup of rice', '1 cup white rice, cooked = 205'],
+        ['a cup of white rice', '1 cup white rice, cooked = 205'], ['half a cup of oats', '½ cup oats, dry = 153'], ['1/2 cup oats', '½ cup oats, dry = 153'],
+        ['1 1/2 cups milk', '1½ cups milk, whole = 223'], ['2 eggs', '2 eggs, whole = 143'], ['egg', 'Egg, whole = 72'], ['two boiled eggs', '2 eggs, hard-boiled = 155'],
+        ['banana', 'Banana = 105'], ['a banana', 'Banana = 105'], ['2 bananas', '2 bananas = 210'], ['half an avocado', '½ avocado = 161'],
+        ['2 tbsp olive oil', '2 tbsp olive oil = 239'], ['1 tsp olive oil', '1 tsp olive oil = 40'], ['3 slices whole wheat bread', '3 slices whole wheat bread = 242'],
+        ['93% lean beef', '4 oz ground beef, 93% lean, cooked = 237'], ['2 baked potatoes', '2 potatoes, baked = 322'], ['salmon', '4 oz salmon, cooked = 234'],
+        ['2 cups of steak', '6 oz sirloin steak, cooked = 373'], ['zzz', null],
+    ]) expect(await first(text), text).toBe(want);
+    // Every food: its usual serving can be worked out and its numbers add up.
+    const odd = await page.evaluate(() => commonFoods.filter(f => {
+        const p = commonFoodPortion(f, { n: null, unit: null, food: '' });
+        const alcohol = /beer|wine|vodka/i.test(f.name);
+        const sum = f.protein * 4 + f.fat * 9 + f.carbs * 4;
+        // Cocoa, tomato paste and vinegar carry fiber and acids that count for less.
+        const special = /Cocoa|Tomato paste|vinegar/.test(f.name);
+        return !(p.grams > 0 && p.grams < 400) || (!alcohol && !special && Math.abs(sum - f.calories) > Math.max(16, f.calories * 0.16));
+    }).map(f => f.name));
+    expect(odd).toEqual([]);
+});
+
+test('food typed as one line is saved with its name, and Undo takes it back', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, 'Turkey chili 610 calories 45 protein');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('610');
+    await expect(page.locator('#food-left')).toHaveText('After this: 1790 cal and 125g protein left');
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#toast')).toContainText('Logged Turkey chili');
+    await expect(page.locator('#food-day-list .food-row')).toHaveText(/Turkey chili\s*Dinner · 45g\sprotein\s*610 cal/);
+    const saved = food(expect.any(Number), TODAY, 'Dinner', 'Turkey chili', 610, 45);
+    await expect.poll(() => account.saved('nutrition')).toEqual([...withFoods().nutrition, saved]);
+    await undo(page);
+    await expect.poll(() => account.saved('nutrition')).toEqual(withFoods().nutrition);
+});
+
+test('numbers typed in the boxes win over the line, and macros make the calories', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, 'Wrap 700 cal');
+    await page.locator('#nutrition-calories').fill('650');
+    await page.locator('#food-line').fill('Wrap 700 cal 30 protein');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('650');
+    await page.locator('#nutrition-calories').fill('');
+    await page.locator('#food-line').fill('Wrap 30 protein 10 fat');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('');
+    await page.locator('#nutrition-carbs').fill('50');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('410');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), TODAY, 'Dinner', 'Wrap', 410, 30, 10, 50)]);
+});
+
+test('nothing typed is not saved', async ({ open }) => {
+    const { account, page } = await openBody(open, demo());
+    await page.locator('#food-add-btn').click();
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#toast')).toContainText('Enter calories');
+    await page.locator('#food-line').fill('Mystery stew');
+    await page.locator('#food-line').press('Enter');
+    await expect(page.locator('#food-page')).toBeVisible();
+    await expect(page.locator('#food-results')).toContainText('Not on the list yet');
+    expect(await account.saved('nutrition')).toEqual(demo().nutrition);
+});
+
+test('a food from before logs again with one tap, with its latest numbers', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await page.locator('#food-add-btn').click();
+    // 5:30 pm: dinners, the most eaten first, then old ones without a name.
+    await expect(page.locator('#nutrition-meal-picker .selected')).toHaveText('Dinner');
+    await expect(page.locator('#food-list-title')).toHaveText('Your dinners');
+    await expect(page.locator('#food-results .food-row-name')).toHaveText(['Salmon and rice', 'Leftover chili', 'Thu, Dec 10']);
+    await page.locator('#nutrition-meal-picker [data-meal="Breakfast"]').click();
+    await expect(page.locator('#food-results .food-row-name')).toHaveText(['Oats and whey']);
+    await page.locator('#nutrition-meal-picker [data-meal="Lunch"]').click();
+    await page.locator('#food-line').fill('salm');
+    await expect(row(page, 'Salmon and rice')).toHaveCount(1);
+    await row(page, 'Salmon and rice').locator('.food-row-add').click();
+    await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), TODAY, 'Lunch', 'Salmon and rice', 700, 47, 25, 71)]);
+});
+
+test('a common food logs the amount typed', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, '6 oz chicken');
+    await expect(page.locator('#food-results .add-ex-section')).toHaveText('Common foods, for 6 oz');
+    await row(page, 'Chicken breast, cooked').locator('.food-row-main').click();
+    await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), TODAY, 'Dinner', '6 oz chicken breast, cooked', 281, 53, 6, 0)]);
+});
+
+test('someone who logs whole days starts on Whole Day', async ({ open }) => {
+    const { account, page } = await openBody(open, demo());
+    await type(page, '2350 170 75 240');
+    await expect(page.locator('#nutrition-meal-picker .selected')).toHaveText('Whole Day');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, demo().nutrition)).toEqual([{ id: expect.any(Number), date: TODAY, meal: null, calories: 2350, protein: 170, fat: 75, carbs: 240 }]);
+});
+
+test('edit and delete a food', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    const before = withFoods().nutrition;
+    await page.locator('#food-prev').click();
+    await expect(page.locator('#food-day-label')).toHaveText('Tue, Dec 15');
+    await page.locator('#food-day-list .food-row', { hasText: 'Oats and whey' }).click();
+    await page.locator('#food-line').fill('Oats, whey and banana');
+    await page.locator('#nutrition-calories').fill('640');
+    await page.locator('#nutrition-fat').fill('');
+    await page.locator('#nutrition-meal-picker [data-meal="Snack"]').click();
+    await page.locator('#food-submit').click();
+    const edited = before.map(e => (e.id === 304 ? food(304, '2026-12-15', 'Snack', 'Oats, whey and banana', 640, 40, null, 68) : e));
+    const byId = list => [...list].sort((a, b) => a.id - b.id);
+    await expect.poll(async () => byId(await account.saved('nutrition'))).toEqual(byId(edited));
+
+    await settled(page);
+    await page.locator('#food-day-list .food-row', { hasText: 'Salmon and rice' }).click();
+    await page.locator('#food-delete').click();
+    await expect.poll(async () => byId(await account.saved('nutrition'))).toEqual(byId(edited.filter(e => e.id !== 303)));
+    await undo(page);
+    await expect.poll(async () => byId(await account.saved('nutrition'))).toEqual(byId(edited));
+});
+
+test('food and weight go on the day that is showing', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await expect(page.locator('#food-next')).toBeDisabled();
+    await page.locator('#food-date').fill('2026-12-08');
+    await expect(page.locator('#food-day-label')).toHaveText('Tue, Dec 8');
+    await expect(page.locator('#bw-edit')).toContainText('181.2');
+    await expect(page.locator('#nutrition-today-bars')).toContainText('2300 / 2400');
+    await page.locator('#food-next').click();
+    await page.locator('#bw-weight').fill('180.9');
+    await page.locator('#bw-submit').click();
+    await expect(page.locator('#toast')).toContainText('Logged 180.9 lb');
+    await type(page, 'Late snack 200 cal for a snack');
+    await expect(page.locator('#food-page-title')).toContainText('Wed, Dec 9');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), '2026-12-09', 'Snack', 'Late snack', 200, null)]);
+    await expect.poll(() => account.saved('bodyweight')).toEqual([...demo().bodyweight, { id: expect.any(Number), date: '2026-12-09', weight: 180.9, comment: null }]);
+    // Leaving and coming back starts on today again.
+    await tab(page, 'log');
+    await tab(page, 'body');
+    await expect(page.locator('#food-day-label')).toHaveText('Today');
+});
+
+test('changing a weight replaces that day, and Undo brings it back', async ({ open }) => {
+    const data = demo();
+    data.bodyweight.push({ id: 103, date: TODAY, weight: 180, comment: null }, { id: 104, date: TODAY, weight: 181, comment: null });
+    const { account, page } = await openBody(open, data);
+    await page.locator('#bw-edit').click();
+    await expect(page.locator('#bw-weight')).toHaveValue('181');
+    await page.locator('#bw-weight').fill('180.4');
+    await page.locator('#bw-submit').click();
+    await expect.poll(() => account.saved('bodyweight')).toEqual([...demo().bodyweight, { id: 104, date: TODAY, weight: 180.4, comment: null }]);
+    await undo(page);
+    await expect.poll(async () => (await account.saved('bodyweight')).sort((a, b) => a.id - b.id)).toEqual(data.bodyweight);
+});
+
+const addIngredient = async (page, line, name) => {
+    await page.locator('#recipe-add-ingredient').click();
+    await page.locator('#ingredient-line').fill(line);
+    await page.locator('#ingredient-results .food-row', { hasText: name }).first().click();
+};
+
+test('make a recipe, eat a portion, change it later', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    const before = withFoods().nutrition;
+    await page.locator('#food-add-btn').click();
+    await page.locator('#recipe-new').click();
+    await page.locator('#recipe-save').click();
+    await expect(page.locator('#toast')).toContainText('Give the recipe a name');
+    await page.locator('#recipe-name').fill('chicken, rice and potatoes');
+    await addIngredient(page, '2 lb chicken', 'Chicken breast, cooked');
+    await addIngredient(page, '900 g rice', 'White rice, cooked');
+    await addIngredient(page, 'magic sauce 240 cal 10 protein', 'Magic sauce');
+    await page.locator('#recipe-portions').fill('6');
+    await page.locator('#recipe-plus').click();
+    await page.locator('#recipe-minus').click();
+    await expect(page.locator('#recipe-one')).toHaveText(/1 portion\s*53g\sprotein · 6g\sfat · 42g\scarbs\s*484 cal/);
+    await page.locator('#recipe-save').click();
+    const recipe = {
+        id: expect.any(Number), name: 'Chicken, rice and potatoes', portions: 6, ingredients: [
+            { name: 'Chicken breast, cooked', amount: '2 lb', calories: 1496.9, protein: 281.2, fat: 32.7, carbs: 0 },
+            { name: 'White rice, cooked', amount: '900 g', calories: 1170, protein: 24.3, fat: 2.7, carbs: 253.8 },
+            { name: 'Magic sauce', amount: '', calories: 240, protein: 10, fat: null, carbs: null },
+        ],
+    };
+    await expect.poll(() => account.saved('recipes')).toEqual([recipe]);
+
+    // It's on top of the list; one tap is one portion.
+    await expect(page.locator('#food-results .food-row').first()).toContainText('Chicken, rice and potatoes');
+    await page.locator('#food-results [data-log="0"]').first().click();
+    const [{ id }] = await account.saved('recipes');
+    const eaten = { ...food(expect.any(Number), TODAY, 'Dinner', 'Chicken, rice and potatoes', 484, 53, 6, 42), portions: 1, recipeId: id };
+    await expect.poll(() => added(account, before)).toEqual([eaten]);
+
+    // Ate more: 1½, then 3 portions.
+    await settled(page);
+    await page.locator('#food-day-list .food-row').click();
+    await page.locator('[data-portions="1.5"]').click();
+    await expect(page.locator('#nutrition-calories')).toHaveValue('726');
+    await page.locator('[data-portions="1"]').click();
+    await expect(page.locator('#nutrition-calories')).toHaveValue('484');
+    await page.locator('[data-portions="other"]').click();
+    await page.locator('#food-portions-other').fill('3');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, before)).toEqual([{ ...eaten, calories: 1452, protein: 159, fat: 18, carbs: 126, portions: 3 }]);
+    await expect(page.locator('#food-day-list')).toContainText('Dinner, 3 portions');
+
+    // Changing the recipe leaves the day alone.
+    await settled(page);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-recipe]').click();
+    await page.locator('#recipe-ingredients .food-row', { hasText: 'Magic sauce' }).click();
+    await expect(page.locator('#ingredient-line')).toHaveValue('Magic sauce 240 cal 10 protein');
+    await page.locator('#ingredient-remove').click();
+    await page.locator('#recipe-ingredients .food-row', { hasText: 'White rice' }).click();
+    await expect(page.locator('#ingredient-line')).toHaveValue('900 g White rice, cooked');
+    await page.locator('#ingredient-line').fill('450 g white rice');
+    await page.locator('#ingredient-results .food-row').first().click();
+    await page.locator('#recipe-save').click();
+    await expect.poll(async () => (await account.saved('recipes'))[0].ingredients.map(x => `${x.amount} ${x.name}`)).toEqual(['2 lb Chicken breast, cooked', '450 g White rice, cooked']);
+    expect((await added(account, before))[0].calories).toBe(1452);
+
+    // So does deleting it.
+    await page.locator('[data-recipe]').click();
+    await page.locator('#recipe-delete').click();
+    await expect.poll(() => account.saved('recipes')).toEqual([]);
+    await undo(page);
+    await expect.poll(async () => (await account.saved('recipes')).length).toBe(1);
+    expect((await added(account, before))[0].calories).toBe(1452);
+});
+
+test('leaving a recipe with changes asks first', async ({ open }) => {
+    const { account, page } = await openBody(open, demo());
+    await page.locator('#food-add-btn').click();
+    await page.locator('#recipe-new').click();
+    await page.locator('#recipe-cancel').click(); // nothing in it yet
+    await expect(page.locator('#food-page')).toBeVisible();
+    await page.locator('#recipe-new').click();
+    await addIngredient(page, '2 eggs', '2 eggs, whole');
+    await page.locator('#recipe-cancel').click();
+    await expect(page.locator('.ios-dialog')).toContainText('Leave without saving?');
+    await page.locator('.ios-dialog-cancel').click();
+    await expect(page.locator('#recipe-page')).toBeVisible();
+    await page.locator('#recipe-cancel').click();
+    await confirmDialog(page);
+    await expect(page.locator('#food-page')).toBeVisible();
+    expect(await account.saved('recipes')).toBeUndefined();
+});
+
+test('a sync while typing leaves what was typed', async ({ open }) => {
+    const account = await makeAccount(withFoods());
+    const [page, other] = await Promise.all([open(account), open(account)]);
+    await tab(page, 'body');
+    await type(page, 'Half a burrito 450');
+    await other.evaluate(() => saveNutrition([...getNutrition(), { id: 900, date: '2026-12-16', meal: 'Lunch', name: 'Soup', calories: 300, protein: null, fat: null, carbs: null }]));
+    await expect.poll(() => page.evaluate(() => getNutrition().some(e => e.id === 900))).toBe(true);
+    await expect(page.locator('#food-line')).toHaveValue('Half a burrito 450');
+    await expect(page.locator('#food-left')).toContainText('1650 cal');
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#food-day-list .food-row-name')).toHaveText(['Soup', 'Half a burrito']);
+});
+
+test('an account from before recipes opens with no signal after the update', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account, { serviceWorkers: 'allow' });
+    await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+        while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50));
+        // As a phone that has never asked the server for this list.
+        const missing = JSON.parse(localStorage.getItem(missingDocsKey())).filter(k => k !== 'recipes');
+        localStorage.setItem(missingDocsKey(), JSON.stringify(missing));
+    });
+    await page.context().setOffline(true);
+    await page.reload();
+    await ready(page);
+    expect(await page.evaluate(() => getRecipes())).toEqual([]);
+});

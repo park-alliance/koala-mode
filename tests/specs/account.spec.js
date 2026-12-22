@@ -5,9 +5,16 @@ const { demo } = require('../demo-data');
 test('sign up, set up, and the starting data is right', async ({ open }) => {
     const page = await open(null);
     await page.locator('#auth-toggle-mode-btn').click();
-    await page.locator('#auth-email').fill(`new-${process.pid}-${Date.now()}@example.com`);
+    const email = `new-${process.pid}-${Date.now()}@example.com`;
+    await page.locator('#auth-email').fill(email);
+    await page.locator('#auth-password').fill('1234567');
+    await page.locator('#auth-submit-btn').click();
+    await expect(page.locator('#auth-error')).toHaveText('Passwords need at least 8 characters.');
     await page.locator('#auth-password').fill(PASSWORD);
     await page.locator('#auth-submit-btn').click();
+    await expect(page.locator('#toast')).toContainText(`Check ${email}`);
+    const { body: mail } = await call('http://127.0.0.1:9099/emulator/v1/projects/demo-koala-mode/oobCodes');
+    expect(mail.oobCodes.filter(m => m.email === email).map(m => m.requestType)).toEqual(['VERIFY_EMAIL']);
     await ready(page);
     await page.locator('.setup-template-btn[data-template="ppl"]').click();
     await page.locator('#setup-next-btn').click();
@@ -42,6 +49,7 @@ test('weigh-ins and food are saved', async ({ open }) => {
     await tab(page, 'body');
     await page.locator('#bw-weight').fill('180.6');
     await page.locator('#log-weight-form button[type=submit]').click();
+    await page.locator('#food-add-btn').click();
     await page.locator('#nutrition-calories').fill('650');
     await page.locator('#nutrition-protein').fill('45');
     await page.locator('#nutrition-meal-picker [data-meal="Lunch"]').click();
@@ -75,4 +83,14 @@ test('deleting an account needs the password, then removes everything of theirs 
     const again = await call(`${AUTH}/accounts:signInWithPassword?key=demo`, { method: 'POST', body: JSON.stringify({ email: account.email, password: PASSWORD }) });
     expect(again.status).toBe(400);
     expect(await other.saved('logs')).toEqual(demo().logs);
+});
+
+test('an older account with a 6-character password still signs in', async ({ open }) => {
+    const email = `short-${process.pid}-${Date.now()}@example.com`;
+    await call(`${AUTH}/accounts:signUp?key=demo`, { method: 'POST', body: JSON.stringify({ email, password: '123456' }) });
+    const page = await open(null);
+    await page.locator('#auth-email').fill(email);
+    await page.locator('#auth-password').fill('123456');
+    await page.locator('#auth-submit-btn').click();
+    await ready(page);
 });

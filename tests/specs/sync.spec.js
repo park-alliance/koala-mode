@@ -21,6 +21,8 @@ test('sets logged on two devices both stay, even if one was offline', async ({ o
 
     await phone.context().setOffline(false);
     await expect.poll(() => weights(account), { timeout: 20000 }).toEqual([201, 202, 301]);
+    // The delete was the last thing done offline, so it's sent last.
+    await expect.poll(async () => (await account.saved('logs')).some(l => l.id === 1)).toBe(false);
     const logs = await account.saved('logs');
     expect(logs.filter(l => l.id < 100).sort((a, b) => a.id - b.id)).toEqual(demo().logs.filter(l => l.id !== 1));
     expect(new Set(logs.map(l => l.id)).size).toBe(logs.length);
@@ -169,6 +171,21 @@ test('only the owner can read or change their data', async ({ open }) => {
     expect(await owner.saved('logs')).toEqual(demo().logs);
     // The same calls work on your own data, so the refusals above mean something.
     expect(await attempt(owner.uid)(await open(owner))).toEqual(['allowed', 'allowed', 'allowed']);
+});
+
+test('an account can only save the records the app uses', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const { allowed, others } = await page.evaluate(async () => {
+        const mine = db.collection('users').doc(currentUser.uid);
+        const save = ref => ref.set({ value: 1 }).then(() => 'allowed', err => err.code);
+        return {
+            // Real values: the app is watching these records.
+            allowed: await Promise.all(DATA_KEYS.map(key => userDoc(key).set({ value: cloudData[key] }).then(() => 'allowed', err => `${key}: ${err.code}`))),
+            others: [await save(mine), await save(mine.collection('appData').doc('junk')), await save(mine.collection('junk').doc('logs'))],
+        };
+    });
+    expect(new Set(allowed)).toEqual(new Set(['allowed']));
+    expect(others).toEqual(['permission-denied', 'permission-denied', 'permission-denied']);
 });
 
 test('a save the server turns down is shown, not hidden', async ({ open }) => {
