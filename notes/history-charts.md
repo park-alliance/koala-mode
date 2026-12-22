@@ -53,9 +53,10 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   3 sessions" box above the log form and a single "Only <weight>"
   checkbox were dropped in favor of the chips.
 - History list = one row per weight (Dec 2026, `renderHistorySetList()` /
-  `historyWeightRowsHtml()`): each day is a date line ("Thu, Dec 17",
-  `formatHistoryDate()`, year added when not this year; a "4 sets ·
-  e1RM 253" summary at the right was dropped as not needed), then its sets in set order grouped by weight in
+  `historyWeightRowsHtml()`): two columns like a spreadsheet, the date on the left ("12/17/26",
+  not bold, always two digits ("08/04/26") so the slashes line up, `historyColumnDate()`; "Thu, Dec 17" was tried first; a "4 sets · e1RM 253" summary was dropped as not
+  needed) and its sets stacked on the right (`.history-day-sets`), rows kept
+  tight, in set order grouped by weight in
   light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are
   their own rows with their tag, PR trophy after the rep, notes in small
   text). Hairlines between days only. Each day has a tiny grey pencil at
@@ -63,7 +64,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   (`historyOpenDate`, one at a time, reset per exercise) as the old one-
   set-per-row list, each set with a pencil and a red x, plus "Delete all N
   sets" under them (2+ sets, hidden while a weight filter hides some);
-  the pencil becomes "Done" to close. The day being logged is always open this way, with
+  the pencil becomes "Done" to close. Opened sets stay in the
+  right column; the edit form takes the full width. The day being logged is always open this way, with
   no Done or Delete all (`liveHistoryDate()`, Dec 2026). Deletes are instant with an Undo toast
   (`deleteLogEntries()`). The pencil and the x were added because without them
   deleting took date > pencil > Delete set and nothing showed it was there.
@@ -105,7 +107,7 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
   Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
 - Cardio history (Dec 2026, `renderCardioHistory()` / `cardioEntryText()`):
-  same look as the lifting history - a "Thu, Dec 17" date line, then one grey
+  same two columns as the lifting history - the date, then one grey
   row per session ("25 min · 3.1 mi · Zone 3", intervals "1 min Zone 3, 1 min
   Zone 4") with a small x to delete it (Undo in the toast). It used to show
   "08/04/2026" dates and "?m @ Zone 2" for a zone with no time.
