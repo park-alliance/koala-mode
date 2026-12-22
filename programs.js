@@ -472,6 +472,10 @@ function programBuilderHtml() {
     const link = (attr, text) => `<button type="button" class="link-btn" ${attr}>${text}</button>`;
     const section = (title, right, body) => `<div class="prog-sec prog-sec-row"><span>${title}</span>${right || ''}</div><div class="prog-form-card">${body}</div>`;
     const strip = (tag, attrs) => `<div class="prog-strip">${weeks.map((w, k) => `<${tag} ${attrs(k)} style="background:${PROGRAM_TYPES[w.type].color}">${PROGRAM_TYPES[w.type].name[0]}</${tag}>`).join('')}</div>`;
+    // Things to add, as plain rows with a + (pills looked out of place in the cards).
+    const pickList = (rows, cancelAttr) => `<div class="prog-pick-list">${rows.map(([attr, name, sub]) =>
+        `<button type="button" class="prog-pick-row" ${attr}><span>${escapeHtml(name)}</span><span class="prog-muted">${sub}</span><b aria-hidden="true">+</b></button>`).join('')}</div>`
+        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" ${cancelAttr}>Cancel</button></div>`;
     let html = `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
         + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
         + `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`;
@@ -500,7 +504,7 @@ function programBuilderHtml() {
             + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
         + `</div>`
         + (order.length >= 7 ? '' : programAddOpen
-            ? `<div class="button-group prog-pills prog-day-pills">${getPlans().map(p => `<button type="button" class="bg-option" data-prog-addpick="${p.id}">${escapeHtml(p.name)}</button>`).join('')}</div>`
+            ? pickList(getPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, '']), 'data-prog-addwk')
             : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`));
 
     // Strength goals (optional): a row per lift with one, and + to add.
@@ -515,9 +519,9 @@ function programBuilderHtml() {
             + `<button type="button" class="icon-btn danger-btn" data-prog-lift="${ex.id}" aria-label="Remove ${escapeHtml(ex.name)} goal">${ICON_X}</button></div>`;
     }).join('') + `</div>` : '')
         + (programLiftsOpen && rest.length
-            ? `<div class="button-group prog-pills prog-day-pills">${rest.map(({ ex }) => `<button type="button" class="bg-option" data-prog-lift="${ex.id}">${escapeHtml(ex.name)}</button>`).join('')}</div>`
+            ? pickList(rest.map(({ ex, base }) => [`data-prog-lift="${ex.id}"`, ex.name, `Max ~${Math.round(base)}`]), 'data-prog-liftsopen')
             : rest.length ? `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-liftsopen>${ids.length ? '+ Set another goal' : '+ Set a strength goal'}</button></div>` : ''))
-        + `<p class="prog-muted prog-small">${ids.length ? 'The program sets the weight for these lifts. Everything else follows your plans.' : 'Pick a lift and its weight climbs each week toward your goal. Without one, weights follow your plans.'}</p>`;
+        + (ids.length ? `<p class="prog-muted prog-small">The program sets the weight for these lifts. Everything else follows your plans.</p>` : '');
 }
 
 function programCreateFromDraft() {
@@ -920,7 +924,7 @@ function initPrograms() {
         else if ('progNew' in d) programView = 'new';
         else if ('progWeeksopen' in d) programWeeksOpen = !programWeeksOpen;
         else if ('progMoretypes' in d) programMoreTypes = true;
-        else if ('progLiftsopen' in d) programLiftsOpen = true;
+        else if ('progLiftsopen' in d) programLiftsOpen = !programLiftsOpen;
         else if ('progWhy' in d) programView = 'why';
         else if ('progHome' in d) { programView = 'home'; programDraft = null; }
         else if (d.progWeeks) {
@@ -941,7 +945,7 @@ function initPrograms() {
             else { const j = i + Number(how); if (j >= 0 && j < order.length) [order[i], order[j]] = [order[j], order[i]]; }
             programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
         }
-        else if ('progAddwk' in d) programAddOpen = true;
+        else if ('progAddwk' in d) programAddOpen = !programAddOpen;
         else if (d.progAddpick) {
             const order = programDraft.pattern.filter(Boolean).concat(d.progAddpick).slice(0, 7);
             programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);

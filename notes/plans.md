@@ -203,7 +203,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
   week details; Work / Deload / Test show first, Build / Push / Peak behind
   "More". "+ Set a strength goal"
-  picks a lift (none by default, `liftIds` empty). Only lifts with a goal follow
+  picks a lift from a plain list (pills were tried there and looked off; none
+  picked by default, `liftIds` empty). Only lifts with a goal follow
   the week types and get tested; with none, weights follow the plans and a
   Deload just halves the sets. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
