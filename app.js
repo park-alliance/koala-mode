@@ -2621,7 +2621,7 @@ function renderLogPlanPickerList() {
 function startSessionFromPlan(planId, program) {
     const plan = getPlans().find(p => p.id === planId);
     if (!plan || plan.exerciseIds.length === 0) {
-        showAlert('No exercises yet', 'Edit this plan and add an exercise before starting it.');
+        showAlert('No exercises yet', 'Edit this workout and add an exercise before starting it.');
         return;
     }
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
@@ -2748,16 +2748,16 @@ function renderWorkoutSummary(session) {
     // say so instead of offering to save it again. Nothing extra stored.
     const saved = savable.length ? getPlans().find(p => p.exerciseIds.join() === savable.join()) : null;
     if (saved) {
-        html += `<div class="summary-save-plan"><p class="summary-saved">Saved as plan "${escapeHtml(saved.name)}"</p></div>`;
+        html += `<div class="summary-save-plan"><p class="summary-saved">Saved to Workouts as "${escapeHtml(saved.name)}"</p></div>`;
     } else if (savable.length) {
-        html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save as plan</button></div></div>`;
+        html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save to Workouts</button></div></div>`;
     }
     document.getElementById('session-summary-body').innerHTML = html;
     lastShareSummary = { session, summary: s };
     document.getElementById('session-summary-share').classList.toggle('hidden', !s.exercises.length);
     if (savable.length && !saved) {
         document.getElementById('summary-save-plan-btn').addEventListener('click', e =>
-            showInlineNewField(e.currentTarget.parentElement, 'Plan name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
+            showInlineNewField(e.currentTarget.parentElement, 'Workout name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
     }
 }
 
@@ -2765,7 +2765,7 @@ function saveWorkoutAsPlan(name, exerciseIds) {
     const plans = getPlans();
     plans.push({ id: `plan-${Date.now()}`, name, exerciseIds: [...exerciseIds] });
     savePlans(plans);
-    document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved as plan "${escapeHtml(name)}"</p>`;
+    document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved to Workouts as "${escapeHtml(name)}"</p>`;
 }
 
 // ============ SHARE IMAGE (WORKOUT SUMMARY) ============
@@ -3119,11 +3119,11 @@ function finishSession() {
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
-// "Log" and "Plan Workout" are the Workout tab's two sub-pages
+// "Log" and "Workouts" (called plans in the code and stored data) are the Workout tab's two sub-pages
 // (#workout-subtabs, same segmented control as Tools and Weight & Nutrition).
 // They're never open together: switching to one closes whatever step of the
 // other was showing. Log is the default. An active planned workout
-// lives under Plan Workout and survives a trip to Log - it's
+// lives under Workouts and survives a trip to Log - it's
 // only ended by Exit/Finish.
 
 function setWorkoutSubtab(pane) {
@@ -3443,7 +3443,7 @@ async function removeCurrentFromSession() {
         return;
     }
     const name = (getExercises().find(e => e.id === session.exerciseIds[index]) || {}).name || 'this exercise';
-    const ok = await confirmSheet(`Remove ${name}?`, "It's only removed from today's workout. Your saved plan stays the same.", 'Remove Exercise');
+    const ok = await confirmSheet(`Remove ${name}?`, "It's only removed from today's workout. Your saved workout stays the same.", 'Remove Exercise');
     if (!ok || activeSession !== session || session.currentIndex !== index) return;
     activeSession.exerciseIds.splice(activeSession.currentIndex, 1);
     activeSession.completed.splice(activeSession.currentIndex, 1);
@@ -3628,7 +3628,7 @@ function wirePlanListActions(container) {
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
             deleteWithUndo({
-                get: getPlans, save: savePlans, id: btn.dataset.delete, message: 'Plan deleted',
+                get: getPlans, save: savePlans, id: btn.dataset.delete, message: 'Saved workout deleted',
                 after: renderPlanList,
             });
         });
@@ -3731,15 +3731,15 @@ function renderPlanList() {
     const exercises = getExercises();
     syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data plan-empty">No plans yet.<br>Build one with + New Plan, or after a workout tap <strong>Save as plan</strong> under Today\'s workout.</p>';
+        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New Workout, or after training tap <strong>Save to Workouts</strong> under Today\'s workout.</p>';
         return;
     }
 
     const plans = allPlans.filter(p => planMatchesFilter(p, exercises));
     if (plans.length === 0) {
         container.innerHTML = planFilterFavorites && planFilterCategories.size === 0
-            ? '<p class="no-data">No favorites yet. Tap the star on a plan.</p>'
-            : '<p class="no-data">No plans match the selected filter.</p>';
+            ? '<p class="no-data">No favorites yet. Tap the star on a workout.</p>'
+            : '<p class="no-data">No workouts match the selected filter.</p>';
         return;
     }
 
@@ -3771,7 +3771,12 @@ function copyPlan(planId) {
 let planEditorTargets = {};
 let planEditorOpenId = null;
 
-function openPlanEditor(planId) {
+// onDone (optional): called with the saved plan, or null on Back, instead of
+// going to the Workouts list. The program builder uses it.
+let planEditorOnDone = null;
+
+function openPlanEditor(planId, onDone = null) {
+    planEditorOnDone = onDone;
     const plans = getPlans();
     const plan = planId ? plans.find(p => p.id === planId) : null;
     planEditorId = plan ? plan.id : null;
@@ -4124,20 +4129,27 @@ function cleanedPlanTargets() {
     return out;
 }
 
-function closePlanEditor() {
+function closePlanEditor(savedPlan = null) {
     document.getElementById('plan-editor').classList.add('hidden');
+    document.querySelector('main').scrollTop = 0;
+    if (planEditorOnDone) {
+        const done = planEditorOnDone;
+        planEditorOnDone = null;
+        done(savedPlan);
+        return;
+    }
     document.getElementById('log-plan-picker').classList.remove('hidden');
     renderLogPlanPickerList();
 }
 
 function initPlanTab() {
     document.getElementById('new-plan-btn').addEventListener('click', () => openPlanEditor(null));
-    document.getElementById('plan-editor-back').addEventListener('click', closePlanEditor);
+    document.getElementById('plan-editor-back').addEventListener('click', () => closePlanEditor());
 
     document.getElementById('plan-save-btn').addEventListener('click', () => {
         const name = document.getElementById('plan-name-input').value.trim();
         if (!name) {
-            showToast('Name this plan first');
+            showToast('Name this workout first');
             document.getElementById('plan-name-input').focus();
             return;
         }
@@ -4154,7 +4166,7 @@ function initPlanTab() {
         else plans.push(plan);
         savePlans(plans);
 
-        closePlanEditor();
+        closePlanEditor(plan);
     });
 }
 
@@ -5764,7 +5776,7 @@ function initRestTimer() {
 }
 
 // ============ CORNER REST TIMER ============
-// Tiny chips at the right end of the active tab's sub-tab row (Log / Plan
+// Tiny chips at the right end of the active tab's sub-tab row (Log / Workouts
 // Workout, Month / 3 Months / Year, ...), so the rest timer is one tap away
 // on every tab without a page of its own. Same state as the Tools timer
 // above (which is hidden now): idle = "2:00" + play; tap the time for
@@ -6012,7 +6024,7 @@ function renderAccountSection() {
 }
 
 function accountDeletePanelHtml() {
-    const counts = [plural(getLogs().length, 'set'), plural(getPlans().length, 'plan'),
+    const counts = [plural(getLogs().length, 'set'), plural(getPlans().length, 'saved workout'),
         plural(getBodyweight().length, 'weigh-in'), plural(getNutrition().length, 'nutrition entry')].join(', ');
     const method = signInMethod();
     const confirmLine = method === 'password'

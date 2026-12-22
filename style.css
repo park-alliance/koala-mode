@@ -5028,6 +5028,7 @@ label.data-row {
 .prog-pick-row > span:first-child { flex: 1; }
 .prog-pick-row b { width: 24px; text-align: center; font-size: 20px; font-weight: 400; color: var(--accent); }
 .prog-pick-row:active { background: var(--accent-tint); }
+.prog-pick-new { margin: 12px 0 4px; }
 .prog-optional { font-weight: 400; text-transform: none; letter-spacing: 0; }
 /* Builder: week types with a "More" link; Programs page: + New Program, running card */
 .prog-type-pills { align-items: center; margin: 12px 0 4px; }

@@ -131,7 +131,7 @@ function programMissed() { return null; }
 
 function programPlanName(planId) {
     const plan = getPlans().find(p => p.id === planId);
-    return plan ? plan.name : 'Deleted plan';
+    return plan ? plan.name : 'Deleted workout';
 }
 
 function programEndDate(sched) { return sched.reduce((m, s) => (s.date > m ? s.date : m), ''); }
@@ -186,7 +186,7 @@ function programStartSession(n) {
     const s = programSessions(prog)[n];
     if (!s) return;
     const plan = getPlans().find(p => p.id === s.planId);
-    if (!plan) { showToast('That day\u2019s plan was deleted. Edit the program\u2019s week to pick another.'); return; }
+    if (!plan) { showToast('That workout was deleted. Edit the program to pick another.'); return; }
     if (prog.pins && prog.pins[n] && prog.pins[n] !== todayStr()) { delete prog.pins[n]; saveProgram(prog); }
     startSessionFromPlan(plan.id, { id: prog.id, n });
 }
@@ -324,11 +324,9 @@ function programRunningCardHtml(prog) {
 // + New Program: pick a starting point.
 function programNewHtml() {
     return `<div class="step-nav-row"><button type="button" class="back-btn" data-prog-home>&larr; Programs</button><h2>New program</h2></div>`
-        + (getPlans().length
-            ? `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
-                `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`
-                + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-why>How it's laid out</button></div>`
-            : `<p class="log-empty-hint">Programs are built from your saved plans. Make a plan or two under Plans first, like Push, Pull and Legs.</p>`);
+        + `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
+            `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`
+        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-why>How it's laid out</button></div>`;
 }
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
@@ -473,9 +471,9 @@ function programBuilderHtml() {
     const section = (title, right, body) => `<div class="prog-sec prog-sec-row"><span>${title}</span>${right || ''}</div><div class="prog-form-card">${body}</div>`;
     const strip = (tag, attrs) => `<div class="prog-strip">${weeks.map((w, k) => `<${tag} ${attrs(k)} style="background:${PROGRAM_TYPES[w.type].color}">${PROGRAM_TYPES[w.type].name[0]}</${tag}>`).join('')}</div>`;
     // Things to add, as plain rows with a + (pills looked out of place in the cards).
-    const pickList = (rows, cancelAttr) => `<div class="prog-pick-list">${rows.map(([attr, name, sub]) =>
+    const pickList = (rows, cancelAttr, extra = '') => `<div class="prog-pick-list">${rows.map(([attr, name, sub]) =>
         `<button type="button" class="prog-pick-row" ${attr}><span>${escapeHtml(name)}</span><span class="prog-muted">${sub}</span><b aria-hidden="true">+</b></button>`).join('')}</div>`
-        + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" ${cancelAttr}>Cancel</button></div>`;
+        + `${extra}<div class="log-list-links"><button type="button" class="link-btn log-list-link" ${cancelAttr}>Cancel</button></div>`;
     let html = `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
         + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
         + `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`;
@@ -504,13 +502,15 @@ function programBuilderHtml() {
             + `<span class="prog-order-btns"><button type="button" class="icon-btn" data-prog-ord="${k},-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>&uarr;</button><button type="button" class="icon-btn" data-prog-ord="${k},1" aria-label="Move down"${k === order.length - 1 ? ' disabled' : ''}>&darr;</button><button type="button" class="icon-btn danger-btn" data-prog-ord="${k},x" aria-label="Remove">${ICON_X}</button></span></div>`).join('')
         + `</div>`
         + (order.length >= 7 ? '' : programAddOpen
-            ? pickList(getPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, '']), 'data-prog-addwk')
+            ? pickList(getPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, '']), 'data-prog-addwk',
+                '<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip" data-prog-newwk>+ New Workout</button></div>')
             : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`));
 
     // Strength goals (optional): a row per lift with one, and + to add.
     const cands = programDraftLifts(d), ids = programDraftLiftIds(d, cands);
     const rest = cands.filter(x => !ids.includes(x.ex.id));
     const title = 'Strength goals <span class="prog-optional">(optional)</span>';
+    if (!order.length) return html;
     if (!cands.length) return html + section(title, '', `<p class="prog-muted prog-goal-hint">Log a few sets of these exercises first, then you can set a goal here.</p>`);
     return html + section(title, '', (ids.length ? `<div class="prog-goal-list">` + cands.filter(x => ids.includes(x.ex.id)).map(({ ex, base }) => {
         const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
@@ -521,12 +521,29 @@ function programBuilderHtml() {
         + (programLiftsOpen && rest.length
             ? pickList(rest.map(({ ex, base }) => [`data-prog-lift="${ex.id}"`, ex.name, `Max ~${Math.round(base)}`]), 'data-prog-liftsopen')
             : rest.length ? `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-liftsopen>${ids.length ? '+ Set another goal' : '+ Set a strength goal'}</button></div>` : ''))
-        + (ids.length ? `<p class="prog-muted prog-small">The program sets the weight for these lifts. Everything else follows your plans.</p>` : '');
+        + (ids.length ? `<p class="prog-muted prog-small">The program sets the weight for these lifts. Everything else follows your saved workouts.</p>` : '');
+}
+
+function programDraftAddWorkout(planId) {
+    const order = programDraft.pattern.filter(Boolean).concat(planId).slice(0, 7);
+    programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
+    programAddOpen = false;
+}
+
+// "+ New Workout" under the add list: the normal workout editor, then back to this
+// draft with the new workout added (Back changes nothing).
+function programBuildWorkout() {
+    document.getElementById('program-pane').classList.add('hidden');
+    document.querySelector('main').scrollTop = 0;
+    openPlanEditor(null, plan => {
+        if (plan && programDraft) programDraftAddWorkout(plan.id);
+        showWorkoutPane('program');
+    });
 }
 
 function programCreateFromDraft() {
     const d = programDraft;
-    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = true; renderProgramPane(); return; }
+    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = getPlans().length > 0; renderProgramPane(); return; }
     const goals = {};
     const liftIds = programDraftLiftIds(d, programDraftLifts(d));
     liftIds.forEach(id => { goals[id] = Number(d.goals[id]) || roundToPlate(exerciseOneRm(id) * 1.08); });
@@ -913,7 +930,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (!('progEnd' in d)) programEndArmed = false;
@@ -945,11 +962,10 @@ function initPrograms() {
             else { const j = i + Number(how); if (j >= 0 && j < order.length) [order[i], order[j]] = [order[j], order[i]]; }
             programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
         }
+        else if ('progNewwk' in d || ('progAddwk' in d && !getPlans().length)) { programBuildWorkout(); return; }
         else if ('progAddwk' in d) programAddOpen = !programAddOpen;
         else if (d.progAddpick) {
-            const order = programDraft.pattern.filter(Boolean).concat(d.progAddpick).slice(0, 7);
-            programDraft.pattern = PROGRAM_DOW.map((_, x) => order[x] || null);
-            programAddOpen = false;
+            programDraftAddWorkout(d.progAddpick);
         }
         else if ('progSwap' in d) programSwapOpen = !programSwapOpen;
         else if (d.progLift) {

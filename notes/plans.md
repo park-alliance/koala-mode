@@ -1,4 +1,9 @@
-# Plan Workout, workout summary, share image, Programs
+# Workouts (saved plans), workout summary, share image, Programs
+
+- Naming (Dec 2026): the Plans sub-tab is now "Workouts" and a saved plan is
+  a "workout" everywhere it shows, because Plans and Programs read alike.
+  Code, ids and the stored `plans` key still say plan (no data rename). Below,
+  "plan" means a saved workout, and "Save as plan" now reads "Save to Workouts".
 
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
@@ -201,7 +206,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
   workouts in order and optional strength goals, each in a white card
   (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
-  week details; Work / Deload / Test show first, Build / Push / Peak behind
+  week details. "+ Add a workout" lists the saved ones, and under the list
+  the same dashed "+ New Workout" chip as on the Workouts page opens the normal editor (`programBuildWorkout()`)
+  and comes back to the program with the new one added; it's saved under
+  Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
   "More". "+ Set a strength goal"
   picks a lift from a plain list (pills were tried there and looked off; none
   picked by default, `liftIds` empty). Only lifts with a goal follow
@@ -215,4 +223,4 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   finished ones. The "A program is a run of weeks..." note was removed. Plans and
   programs stay on two pages: one shared Plans page was mocked and turned
   down. So were program cards with their own Start, and climbing bars for
-  the weeks (round2-B / round2-C). The Workout tabs now read Log / Plans / Programs.
+  the weeks (round2-B / round2-C). The Workout tabs now read Log / Workouts / Programs.
