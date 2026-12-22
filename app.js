@@ -1206,11 +1206,11 @@ function switchTab(tab) {
     if (from) tabScroll[from] = main.scrollTop;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
     moveCornerTimer(tab);
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
     if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
     if (tab === 'calendar') renderCalendar(); // picks up a new day after midnight
-    if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
 }
 
 // ============ LOG TAB ============
@@ -4998,6 +4998,9 @@ function nutritionGoalBarHtml(key, label, consumed, goal, editableValue, unit) {
 }
 
 function renderNutritionToday() {
+    // A goal is being typed in: a background refresh (the last save syncing)
+    // would close the box mid-edit. Saving the goal redraws the rows anyway.
+    if (editingGoalKey && document.getElementById('nutrition-goal-edit-input')?.dataset.key === editingGoalKey) return;
     const goals = getNutritionGoals();
     const today = todayStr();
     const todays = getNutrition().filter(e => e.date === today);
@@ -6834,6 +6837,7 @@ function handleDayRollover() {
         renderNutritionToday();
         renderLogCategoryStep(); // the "Today" row
         renderCalendar();
+        if (typeof renderProgress === 'function') renderProgress(); // "Today" on the lifts
         if (typeof renderProgramUpNext === 'function') renderProgramUpNext();
         if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
             const dateInput = document.getElementById('log-date');
