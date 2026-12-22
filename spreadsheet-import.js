@@ -416,7 +416,7 @@ function importParseDate(raw, dayFirst = false) {
     const ok = (y, m, d) => {
         y = parseInt(y, 10); m = parseInt(m, 10); d = parseInt(d, 10);
         if (y < 100) y += 2000;
-        if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1950 || y > 2100) return null;
+        if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(y, m, 0)).getUTCDate() || y < 1950 || y > 2100) return null;
         return `${y}-${pad(m)}-${pad(d)}`;
     };
     if (/^\d{5}(\.\d+)?$/.test(s)) {
@@ -436,7 +436,7 @@ function importParseDate(raw, dayFirst = false) {
 }
 
 function importNum(raw) {
-    const s = String(raw ?? '').trim().replace(/,(\d{1,2})$/, '.$1');
+    const s = String(raw ?? '').trim().replace(/,(?=\d{3}(\D|$))/g, '').replace(/,(\d{1,2})$/, '.$1');
     if (!s) return null;
     const n = parseFloat(s.replace(/^\+/, ''));
     return Number.isFinite(n) ? n : null;

@@ -1124,7 +1124,7 @@ input, select {
     display: flex;
     gap: 6px;
     align-items: center;
-    flex-wrap: wrap;
+    flex: none;
 }
 
 .move-ex-select {
@@ -2404,6 +2404,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .step-nav-row .back-btn {
+    flex: none;
+    white-space: nowrap;
     margin-bottom: 0;
 }
 
@@ -4986,6 +4988,27 @@ label.data-row {
     height: 2px;
     background: rgba(255, 255, 255, 0.55);
     transition: width 1s linear;
+}
+
+/* 320px screens (iPhone SE, or Display Zoom): keep Log and the calendar's
+   next arrow on screen. */
+@media (max-width: 370px) {
+    .bodyweight-log-card { gap: 6px; }
+    .bodyweight-log-card .header-weight-log { gap: 4px; }
+    .header-weight-input { width: 72px; }
+    .primary-btn.header-weight-btn { padding: 7px 10px; }
+    .cal-month-row { gap: 2px; }
+    .cal-month-row h2 { font-size: 15px; }
+    .cal-range-toggle .bg-option { padding: 0 6px; font-size: 12px; }
+}
+
+/* Set log: Set N / date / Note / Failed ran into each other on the narrowest
+   screens, so there they take two rows of two. */
+@media (max-width: 359px) {
+    #log-step-detail:not(.in-session) .log-attr-chips { flex-wrap: wrap; justify-self: stretch; }
+    #log-step-detail:not(.in-session) .log-attr-chips > * { flex: 1 0 40%; }
+    #log-step-detail:not(.in-session) .log-attr-chips .date-picker-wrap,
+    #log-step-detail:not(.in-session) .log-attr-chips .date-picker-btn { width: 100%; }
 }
 
 /* ============ Programs (programs.js) ============

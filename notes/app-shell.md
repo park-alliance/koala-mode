@@ -8,7 +8,8 @@ bottom of a full-height flex column (`#app-shell { display:flex;
 flex-direction:column; height:100dvh }`, `main { flex:1; overflow-y:auto }`),
 **not** `position:fixed` - iOS Safari's fixed positioning jitters/floats
 during scroll and toolbar show/hide as a home-screen PWA, so the fix was to
-sidestep it structurally rather than patch around it. `env(safe-area-inset-
+sidestep it structurally rather than patch around it. All tabs share that
+one scroller, so `switchTab()` remembers each tab's place (`tabScroll`). `env(safe-area-inset-
 bottom)` padding on the nav still handles the home indicator; viewport meta
 tag has `viewport-fit=cover` for that to resolve correctly. Exercise/category
 management and plan management were folded into the Log tab rather than

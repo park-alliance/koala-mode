@@ -37,6 +37,10 @@ const DATA_DEFAULTS = {
     programs: [],
 };
 
+// A fresh copy each time: callers push into these arrays, which must never
+// change the defaults (the next account signed in would see them).
+function dataDefault(key) { return JSON.parse(JSON.stringify(DATA_DEFAULTS[key])); }
+
 let currentUser = null;
 let cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
 let dataUnsubscribers = [];
@@ -200,7 +204,7 @@ async function ensureSeeded() {
 async function initialLoadAndSync() {
     const snaps = await Promise.all(DATA_KEYS.map(key => userDoc(key).get()));
     DATA_KEYS.forEach((key, i) => {
-        cloudData[key] = snaps[i].exists ? snaps[i].data().value : DATA_DEFAULTS[key];
+        cloudData[key] = snaps[i].exists ? snaps[i].data().value : dataDefault(key);
     });
     renderEverything();
     renderReviewFormFields();
@@ -208,7 +212,7 @@ async function initialLoadAndSync() {
 
     dataUnsubscribers = DATA_KEYS.map(key =>
         userDoc(key).onSnapshot(snap => {
-            cloudData[key] = snap.exists ? snap.data().value : DATA_DEFAULTS[key];
+            cloudData[key] = snap.exists ? snap.data().value : dataDefault(key);
             renderEverything();
         })
     );
@@ -286,9 +290,12 @@ function uniqueExerciseId(category, name) {
     return `${base}-${n}`;
 }
 
+// Never hands out an id twice, even after the newest set is deleted: Undo
+// puts that set back by id, so a set logged in between can't have taken it.
+let highestLogId = 0;
 function nextLogId() {
-    const logs = getLogs();
-    return logs.reduce((max, l) => Math.max(max, l.id), 0) + 1;
+    highestLogId = getLogs().reduce((max, l) => Math.max(max, l.id), highestLogId) + 1;
+    return highestLogId;
 }
 
 function todayStr() {
@@ -374,6 +381,14 @@ function addTrendValues(points, days) {
     return points;
 }
 
+// "Oct 12", with the year when it isn't this year.
+function chartSinceDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const opts = { month: 'short', day: 'numeric' };
+    if (y !== new Date().getFullYear()) opts.year = 'numeric';
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', opts);
+}
+
 // "▲ 19 lb since Oct 12" above a chart: last minus first value in the
 // range shown (the trend line's, when there is one).
 function chartChangeHtml(points, unit = 'lb') {
@@ -381,8 +396,7 @@ function chartChangeHtml(points, unit = 'lb') {
     const key = points[0].trend != null ? 'trend' : 'value';
     const diff = points[points.length - 1][key] - points[0][key];
     const rounded = Math.abs(diff) >= 10 || unit === 'cal' ? Math.round(Math.abs(diff)) : Math.round(Math.abs(diff) * 10) / 10;
-    const [y, m, d] = points[0].date.split('-').map(Number);
-    const since = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const since = chartSinceDate(points[0].date);
     const arrow = rounded === 0 ? '' : `<span class="chart-change-arrow">${diff > 0 ? '▲' : '▼'}</span>`;
     return `<div class="chart-change">${rounded === 0 ? 'No change' : `${arrow}<b>${rounded} ${unit}</b>`} since ${since}</div>`;
 }
@@ -416,7 +430,7 @@ function buildTrendChartHTML(points, opts = {}) {
     const linePoints = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.value).toFixed(1)}`).join(' ');
 
     // Grid lines on round numbers.
-    const decimals = step < 1 ? 1 : 0;
+    const decimals = [0, 1, 2].find(n => Math.abs(step * 10 ** n - Math.round(step * 10 ** n)) < 1e-6) ?? 2;
     let gridHtml = '';
     ticks.forEach(v => {
         const y = yFor(v);
@@ -431,11 +445,17 @@ function buildTrendChartHTML(points, opts = {}) {
     const shortDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     if (spanDays >= 50) {
         const [fy, fm] = points[0].date.split('-').map(Number);
+        // Over about 8 months the names would run into each other, so label
+        // every 2nd / 3rd / 6th month, or just January.
+        const monthPx = innerW * 30.4 / spanDays;
+        const every = [1, 2, 3, 6].find(n => n * monthPx >= 40) || 12;
+        const yearEvery = Math.max(1, Math.ceil(40 / (12 * monthPx)));
         for (let y = fy, m = fm + 1; ; m++) {
             if (m > 12) { m = 1; y++; }
             const n = Date.UTC(y, m - 1, 1) / 86400000;
             if (n > days[days.length - 1]) break;
-            const x = xForDay(n);
+            if ((m - 1) % every || (every === 12 && y % yearEvery)) continue;
+            const x = Math.min(xForDay(n), width - (m === 1 ? 25 : 12));
             const label = new Date(y, m - 1, 1).toLocaleDateString('en-US', m === 1 ? { month: 'short', year: 'numeric' } : { month: 'short' });
             xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${label}</text>`;
         }
@@ -1140,7 +1160,8 @@ function initCalendarTab() {
     grid.addEventListener('click', e => {
         const cell = e.target.closest('.cal-cell[data-date]');
         if (!cell) return;
-        if (cell.dataset.date > todayStr() && calSelectedDate !== cell.dataset.date) return; // nothing to show yet
+        // A future day has nothing to show unless the running program lands on it.
+        if (cell.dataset.date > todayStr() && calSelectedDate !== cell.dataset.date && !cell.classList.contains('cal-plan')) return;
         calSelectedDate = calSelectedDate === cell.dataset.date ? null : cell.dataset.date; // tap again to close
         renderCalendar();
     });
@@ -1176,9 +1197,16 @@ function initTabs() {
     });
 }
 
+// All tabs share one scroller (main), so each remembers its own place.
+const tabScroll = {};
+
 function switchTab(tab) {
+    const main = document.querySelector('main');
+    const from = document.querySelector('.tab-btn.active')?.dataset.tab;
+    if (from) tabScroll[from] = main.scrollTop;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
     moveCornerTimer(tab);
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
     if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
@@ -1575,12 +1603,18 @@ function renderExerciseListManagerPanel(category) {
     });
 }
 
+// The set log is showing as part of the planned workout, not opened straight
+// from the Log page while a workout waits under Workouts / Programs.
+function detailInSession() {
+    return !!activeSession && !document.getElementById('log-session-view').classList.contains('hidden');
+}
+
 function populateDetailView(exerciseId) {
     logCurrentExerciseId = exerciseId;
     const exercise = getExercises().find(e => e.id === exerciseId);
     // In a planned workout the session's own exercise heading replaces the nav row.
-    document.getElementById('log-step-detail').classList.toggle('in-session',
-        !!activeSession && !document.getElementById('log-session-view').classList.contains('hidden'));
+    const inSession = detailInSession();
+    document.getElementById('log-step-detail').classList.toggle('in-session', inSession);
     document.getElementById('log-detail-exercise-name').textContent = exercise ? exercise.name : '(exercise removed)';
 
     const isCardio = exercise && exercise.category === getCardioCategory();
@@ -1591,12 +1625,11 @@ function populateDetailView(exerciseId) {
 
     if (isCardio) {
         resetCardioForm();
-        document.getElementById('cardio-date-row').classList.toggle('hidden', !!activeSession);
-        if (activeSession) setDateValue('cardio-date', activeSession.date);
+        document.getElementById('cardio-date-row').classList.toggle('hidden', inSession);
         renderCardioHistory(exerciseId);
     } else {
-        const dateForToday = activeSession ? activeSession.date : todayStr();
-        document.getElementById('log-date-row').classList.toggle('hidden', !!activeSession);
+        const dateForToday = inSession ? activeSession.date : todayStr();
+        document.getElementById('log-date-row').classList.toggle('hidden', inSession);
         setDateValue('log-date', dateForToday);
 
         const mostRecentLog = mostRecentLoggedWeight(exerciseId);
@@ -1617,6 +1650,9 @@ function populateDetailView(exerciseId) {
     if (isCardio) {
         document.getElementById('log-history-list').classList.remove('hidden');
         document.getElementById('log-history-chart').classList.add('hidden');
+        // Left over from the last lifting exercise.
+        document.getElementById('log-history-common-chips').classList.add('hidden');
+        document.getElementById('log-history-metrics').classList.add('hidden');
     }
 }
 
@@ -2533,7 +2569,7 @@ function initLogTab() {
         renderLogHistory(logCurrentExerciseId);
 
         noteSessionLog(newEntry);
-        if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
+        if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             // With planned sets, the exercise checks itself off once all of
             // them are logged; without, any logged set does (as before).
             const target = sessionTargetFor(logCurrentExerciseId);
@@ -2572,7 +2608,7 @@ function resetCardioSegments() {
 }
 
 function resetCardioForm() {
-    setDateValue('cardio-date', todayStr());
+    setDateValue('cardio-date', detailInSession() ? activeSession.date : todayStr());
     document.getElementById('cardio-total-time').value = '';
     document.getElementById('cardio-distance').value = '';
     document.getElementById('cardio-comment').value = '';
@@ -2583,17 +2619,19 @@ function resetCardioForm() {
 // date line, then one grey row per session ("25 min · 3.1 mi · Zone 3")
 // with a small x to delete it (Undo in the toast). Zones without a time
 // read just "Zone 2" (was "?m @ Zone 2").
+function cardioZonesText(l) {
+    return (l.segments || []).map(sg => {
+        const zone = sg.zone || '';
+        const time = sg.time != null && sg.time !== '' ? `${sg.time} min` : '';
+        return zone && time ? `${time} ${zone}` : (zone || time);
+    }).filter(Boolean).join(', ');
+}
+
 function cardioEntryText(l) {
     const parts = [];
     if (l.totalTime) parts.push(`${l.totalTime} min`);
     if (l.distance) parts.push(`${l.distance} mi`);
-    if (l.segments && l.segments.length) {
-        parts.push(l.segments.map(sg => {
-            const zone = sg.zone || '';
-            const time = sg.time != null && sg.time !== '' ? `${sg.time} min` : '';
-            return zone && time ? `${time} ${zone}` : (zone || time);
-        }).filter(Boolean).join(', '));
-    }
+    parts.push(cardioZonesText(l));
     return parts.filter(Boolean).join(' · ') || 'Logged';
 }
 
@@ -2651,6 +2689,11 @@ function initCardioForm() {
             if (t || z) segments.push({ time: t ? parseFloat(t) : null, zone: z || null });
         });
 
+        if (!totalTimeVal && !distanceVal && !segments.length && !commentVal) {
+            flagField('cardio-total-time', 'Enter a time or distance.');
+            return;
+        }
+
         const logs = getLogs();
         const newEntry = {
             id: nextLogId(),
@@ -2668,7 +2711,7 @@ function initCardioForm() {
         resetCardioForm();
         renderCardioHistory(logCurrentExerciseId);
 
-        if (activeSession && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
+        if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             setSessionDone(activeSession.currentIndex, true);
             saveActiveSession(activeSession);
             renderSessionStrip();
@@ -2689,11 +2732,16 @@ function renderLogPlanPickerList() {
 // program (optional) = { id, n } from programs.js: which program day this
 // workout is, so finishing it marks that day done and its planned sets
 // follow the program's week type.
-function startSessionFromPlan(planId, program) {
+async function startSessionFromPlan(planId, program) {
     const plan = getPlans().find(p => p.id === planId);
     if (!plan || plan.exerciseIds.length === 0) {
         showAlert('No exercises yet', 'Edit this workout and add an exercise before starting it.');
         return;
+    }
+    if (activeSession) {
+        const running = activeSession;
+        const ok = await confirmSheet(`Start ${plan.name}?`, `${running.planName} is still in progress, and this ends it. Sets you logged stay saved.`, 'Start Workout', false);
+        if (!ok || activeSession !== running) return;
     }
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
@@ -2701,7 +2749,18 @@ function startSessionFromPlan(planId, program) {
     enterSessionMode();
 }
 
+// A workout left open from an earlier day with nothing logged yet becomes
+// today's, so its first sets don't land on the old date.
+function moveUntouchedSessionToToday() {
+    if (!activeSession || !(activeSession.date < todayStr()) || sessionLogs(activeSession).length) return;
+    activeSession.date = todayStr();
+    activeSession.startedAt = Date.now();
+    delete activeSession.completedAt;
+    saveActiveSession(activeSession);
+}
+
 function enterSessionMode() {
+    moveUntouchedSessionToToday();
     openSessionRowMenuIdx = null;
     setWorkoutSubtab(activeSession.program ? 'program' : 'plan');
     document.getElementById('program-pane').classList.add('hidden');
@@ -2736,6 +2795,7 @@ function exitSessionMode() {
 
 function noteSessionLog(entry) {
     if (!activeSession || !activeSession.exerciseIds.includes(entry.exerciseId)) return;
+    if (entry.date !== activeSession.date) return; // backdated from the Log page
     if (!Array.isArray(activeSession.logIds)) return; // older session: date fallback covers it
     activeSession.logIds.push(entry.id);
     saveActiveSession(activeSession);
@@ -3203,11 +3263,18 @@ function setWorkoutSubtab(pane) {
 }
 
 function showWorkoutPane(pane) {
+    // A workout being built or edited stays open under its page while you
+    // look at another one; only Back or Save closes it.
+    const editorOpen = planEditorActive && !activeSession && pane === (planEditorOnDone ? 'program' : 'plan');
     setWorkoutSubtab(pane);
     ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary', 'program-pane']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
         document.getElementById('log-step-category').classList.remove('hidden');
+    } else if (editorOpen) {
+        document.getElementById('plan-editor').classList.remove('hidden');
+        renderPlanEditorExerciseList();
+        renderPlanEditorPicker();
     } else if (pane === 'program' && activeSession && activeSession.program) {
         enterSessionMode();
     } else if (pane === 'program') {
@@ -3256,8 +3323,11 @@ function renderSessionStartedLine() {
     const start = activeSession && activeSession.startedAt;
     const mins = start ? Math.round((Date.now() - start) / 60000) : null;
     const show = mins != null && mins >= 0 && mins <= 300;
-    el.classList.toggle('hidden', !show);
+    // Left open from an earlier day: say which day its sets are saved to.
+    const oldDay = !show && !!activeSession && activeSession.date !== todayStr();
+    el.classList.toggle('hidden', !show && !oldDay);
     if (show) el.textContent = `${Math.max(1, mins)} min`;
+    else if (oldDay) el.textContent = friendlyDateLabel(activeSession.date);
 }
 
 let openSessionRowMenuIdx = null;
@@ -3390,6 +3460,7 @@ function sessionSetsDone(exerciseId) {
 // and RPE 1 marked for a warmup set. Past the last planned set, or for
 // a blank planned value, the form keeps its usual carry-over behavior.
 function applyPlannedSetToLogForm(exerciseId) {
+    if (!detailInSession()) return;
     const target = sessionTargetFor(exerciseId);
     if (!target) return;
     const n = parseInt(document.getElementById('log-set-number').value, 10) || 1;
@@ -3405,6 +3476,7 @@ function jumpToSessionIndex(idx) {
     if (idx < 0 || idx >= activeSession.exerciseIds.length) return;
     activeSession.currentIndex = idx;
     saveActiveSession(activeSession);
+    document.getElementById('session-picker-panel').classList.add('hidden'); // Swap was for the one just left
     renderSessionStrip();
     populateDetailView(activeSession.exerciseIds[idx]);
 }
@@ -3831,7 +3903,7 @@ function renderPlanList() {
     const exercises = getExercises();
     syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New Workout, or after training tap <strong>Save to Workouts</strong> under Today\'s workout.</p>';
+        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New Workout, or after training tap <strong>Save to Workouts</strong> under Today on the Log page.</p>';
         return;
     }
 
@@ -3874,9 +3946,11 @@ let planEditorOpenId = null;
 // onDone (optional): called with the saved plan, or null on Back, instead of
 // going to the Workouts list. The program builder uses it.
 let planEditorOnDone = null;
+let planEditorActive = false; // opened and not yet saved or backed out of
 
 function openPlanEditor(planId, onDone = null) {
     planEditorOnDone = onDone;
+    planEditorActive = true;
     const plans = getPlans();
     const plan = planId ? plans.find(p => p.id === planId) : null;
     planEditorId = plan ? plan.id : null;
@@ -4230,6 +4304,7 @@ function cleanedPlanTargets() {
 }
 
 function closePlanEditor(savedPlan = null) {
+    planEditorActive = false;
     document.getElementById('plan-editor').classList.add('hidden');
     document.querySelector('main').scrollTop = 0;
     if (planEditorOnDone) {
@@ -4774,8 +4849,7 @@ function bodyweightHeadlineHtml(points) {
     const parts = [];
     if (weekAgo) parts.push(change(last.trend - weekAgo.trend, 'this week'));
     if (points.length > 1 && points[0] !== weekAgo) {
-        const [y, m, d] = points[0].date.split('-').map(Number);
-        parts.push(change(last.trend - points[0].trend, `since ${new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`));
+        parts.push(change(last.trend - points[0].trend, `since ${chartSinceDate(points[0].date)}`));
     }
     return `<div class="chart-headline">
         <div class="chart-headline-label">Trend weight</div>
@@ -4924,6 +4998,9 @@ function nutritionGoalBarHtml(key, label, consumed, goal, editableValue, unit) {
 }
 
 function renderNutritionToday() {
+    // A goal is being typed in: a background refresh (the last save syncing)
+    // would close the box mid-edit. Saving the goal redraws the rows anyway.
+    if (editingGoalKey && document.getElementById('nutrition-goal-edit-input')?.dataset.key === editingGoalKey) return;
     const goals = getNutritionGoals();
     const today = todayStr();
     const todays = getNutrition().filter(e => e.date === today);
@@ -4934,7 +5011,7 @@ function renderNutritionToday() {
     // the first time one becomes computable (sex/height set + a weight
     // logged) for someone who's never touched the target themselves.
     let calorieTarget = goals.calorieTarget;
-    if (!calorieTargetAutoBaselined && calorieTarget === DEFAULT_NUTRITION_GOALS.calorieTarget) {
+    if (!calorieTargetAutoBaselined && !goals.calorieTargetSet && calorieTarget === DEFAULT_NUTRITION_GOALS.calorieTarget) {
         const maintenance = computeMaintenanceCalories();
         if (maintenance != null) {
             calorieTargetAutoBaselined = true;
@@ -4958,7 +5035,10 @@ function renderNutritionToday() {
 }
 
 function commitNutritionGoalEdit(key, rawValue) {
-    saveNutritionGoals({ ...getNutritionGoals(), [key]: parseFloat(rawValue) || 0 });
+    const goals = { ...getNutritionGoals(), [key]: parseFloat(rawValue) || 0 };
+    // Typed by hand (even if it's the default 2200): never replace it with an estimate.
+    if (key === 'calorieTarget') goals.calorieTargetSet = true;
+    saveNutritionGoals(goals);
     if (editingGoalKey === key) {
         editingGoalKey = null;
         renderNutritionToday();
@@ -4969,11 +5049,17 @@ function commitNutritionGoalEdit(key, rawValue) {
 // - replaces the old single gear-panel-with-4-inputs approach.
 function initNutritionGoalsInlineEdit() {
     const container = document.getElementById('nutrition-today-bars');
+    // Tapping another row while one is being edited: hold off the blur, which
+    // would redraw the rows mid-tap and swallow it. The click saves instead.
+    container.addEventListener('mousedown', e => {
+        if (editingGoalKey && e.target.closest('.nutrition-goal-row') && !e.target.closest('.nutrition-goal-edit-input')) e.preventDefault();
+    });
     container.addEventListener('click', e => {
         if (e.target.closest('.nutrition-goal-edit-input')) return;
 
         const row = e.target.closest('.nutrition-goal-row');
         if (!row || editingGoalKey === row.dataset.key) return;
+        if (editingGoalKey) document.getElementById('nutrition-goal-edit-input')?.blur();
         editingGoalKey = row.dataset.key;
         renderNutritionToday();
     });
@@ -5577,8 +5663,6 @@ function friendlyAuthError(err) {
         case 'auth/cancelled-popup-request':
         case 'auth/user-cancelled':
             return null;
-        case 'auth/popup-blocked':
-            return 'The Google sign-in window was blocked. Allow pop-ups and try again.';
         default:
             return 'Something went wrong. Please try again.';
     }
@@ -5763,10 +5847,10 @@ function nudgeRestTimer(delta) {
         ? Math.max(0, Math.round((restTimerEndAt - Date.now()) / 1000))
         : restTimerRemaining;
     const next = Math.max(0, Math.min(REST_TIMER_MAX_MINUTES * 60 + 59, remaining + delta));
+    if (next === 0) { resetRestTimer(); return; } // back to the default, ready for the next rest
     restTimerRemaining = next;
     if (delta > 0) restTimerTotal = Math.max(restTimerTotal, next);
     if (restTimerInterval) {
-        if (next === 0) { pauseRestTimer(); return; }
         restTimerEndAt = Date.now() + next * 1000;
     }
     saveRestTimerState();
@@ -6056,7 +6140,7 @@ function showTool(tool) {
 
 const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'RPE (1-5)', 'Effort', 'Failed',
-    'Time (min)', 'Distance (mi)', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
+    'Time (min)', 'Distance (mi)', 'Zones', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
 
 function plural(n, word) {
     const many = word.endsWith('entry') ? word.replace(/entry$/, 'entries') : `${word}s`;
@@ -6252,7 +6336,7 @@ function buildExportCsv() {
             'Note': l.comment || '',
         });
         if (isCardio) {
-            Object.assign(r, { 'Time (min)': l.totalTime ?? '', 'Distance (mi)': l.distance ?? '' });
+            Object.assign(r, { 'Time (min)': l.totalTime ?? '', 'Distance (mi)': l.distance ?? '', 'Zones': cardioZonesText(l) });
         } else {
             Object.assign(r, {
                 'Set': l.set ?? '', 'Weight (lb)': l.weight ?? '', 'Reps': l.reps ?? '',
@@ -6324,6 +6408,8 @@ let oneRmLift = 'bench';
 // Last-chosen exercise per lift (null = manual entry), so switching lifts
 // back and forth doesn't lose your pick. Not persisted.
 const oneRmExerciseByLift = {};
+const oneRmPicked = {};  // lifts whose exercise was chosen by hand
+let oneRmTyped = false;  // weight / reps typed by hand: keep them on a redraw
 
 function roundToPlate(weight) {
     return Math.round(weight / 5) * 5;
@@ -6371,12 +6457,15 @@ function renderOneRmTool(prefill) {
 
     const select = document.getElementById('onerm-exercise');
     const candidates = oneRmCandidateExercises(oneRmLift);
-    if (!(oneRmLift in oneRmExerciseByLift)) {
+    // Keeps looking while there's nothing logged for the lift yet, so its
+    // first sets show up here without a restart.
+    const first = !(oneRmLift in oneRmExerciseByLift);
+    if (first || (!oneRmExerciseByLift[oneRmLift] && !oneRmPicked[oneRmLift] && !oneRmTyped)) {
         const pref = ONERM_LIFTS[oneRmLift].preferred;
         const withData = candidates.filter(e => recentBestOneRmSet(e.id));
         const pick = (pref && withData.find(e => pref.test(e.name))) || (oneRmLift !== 'other' && withData[0]) || null;
         oneRmExerciseByLift[oneRmLift] = pick ? pick.id : null;
-        prefill = true;
+        if (first || pick) prefill = true;
     }
     let selectedId = oneRmExerciseByLift[oneRmLift];
     if (selectedId && !candidates.some(e => e.id === selectedId)) selectedId = oneRmExerciseByLift[oneRmLift] = null;
@@ -6385,7 +6474,9 @@ function renderOneRmTool(prefill) {
         `<option value="${escapeHtml(e.id)}"${e.id === selectedId ? ' selected' : ''}>${escapeHtml(e.name)}${oneRmLift === 'other' ? ` (${escapeHtml(e.category)})` : ''}</option>`).join('');
 
     const source = document.getElementById('onerm-source');
+    if (selectedId && !oneRmTyped) prefill = true; // sets logged since the last look
     if (prefill) {
+        oneRmTyped = false;
         const best = selectedId ? recentBestOneRmSet(selectedId) : null;
         if (best) {
             document.getElementById('onerm-weight').value = best.weight;
@@ -6444,10 +6535,12 @@ function initOneRmTool() {
     });
     document.getElementById('onerm-exercise').addEventListener('change', e => {
         oneRmExerciseByLift[oneRmLift] = e.target.value || null;
+        oneRmPicked[oneRmLift] = true;
         renderOneRmTool(true);
     });
     ['onerm-weight', 'onerm-reps'].forEach(id => {
         document.getElementById(id).addEventListener('input', () => {
+            oneRmTyped = true;
             document.getElementById('onerm-source').textContent = '';
             renderOneRmResult();
         });
@@ -6733,10 +6826,19 @@ let lastSeenDay = null;
 function handleDayRollover() {
     const today = todayStr();
     if (lastSeenDay && lastSeenDay !== today) {
+        // A planned workout running past midnight keeps its own date (its date
+        // chips are hidden, so a jump to the new day would split the workout).
+        moveUntouchedSessionToToday();
+        const keep = detailInSession() ? ['log-date', 'cardio-date'] : [];
         document.querySelectorAll('input[type="date"]').forEach(input => {
-            if (input.value === lastSeenDay) input.value = today;
+            if (keep.includes(input.id)) input.value = activeSession.date;
+            else if (input.value === lastSeenDay) input.value = today;
         });
         renderNutritionToday();
+        renderLogCategoryStep(); // the "Today" row
+        renderCalendar();
+        if (typeof renderProgress === 'function') renderProgress(); // "Today" on the lifts
+        if (typeof renderProgramUpNext === 'function') renderProgramUpNext();
         if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
             const dateInput = document.getElementById('log-date');
             updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, dateInput.value));
@@ -6778,6 +6880,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // A different account starts the setup wizard fresh.
         setupSkipped = false;
         setupWizardShown = false;
+        planEditorActive = false;
+        planEditorOnDone = null;
+        oneRmTyped = false;
+        [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         bootSettled = true;
         if (user) {
             currentUser = user;

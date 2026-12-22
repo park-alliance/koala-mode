@@ -224,3 +224,16 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   programs stay on two pages: one shared Plans page was mocked and turned
   down. So were program cards with their own Start, and climbing bars for
   the weeks (round2-B / round2-C). The Workout tabs now read Log / Workouts / Programs.
+
+## Edge cases (Dec 22 bug hunt)
+
+- A workout being built or edited stays open under its own page when you look
+  at another sub-tab (`planEditorActive`); only Back or Save closes it. From
+  the program builder it stays under Programs.
+- A workout keeps the date it started on, even past midnight. One left open
+  with nothing logged moves to today when reopened
+  (`moveUntouchedSessionToToday()`); one with sets keeps its day, shown in the
+  header in place of the minutes.
+- If a running program's next workout was deleted, its card reads "Deleted
+  workout" with Skip instead of Start (`programSkipSession()`). Skipping the
+  last one finishes the program.

@@ -7,7 +7,14 @@ The charts and set list under the log form are in `history-charts.md`.
   their own order.
 - Workout tab opens on Log, or on Plan Workout if a planned
   workout is in progress (`resumeSessionIfAny()`). An active session
-  survives switching to Log and back; only Exit/Finish ends it.
+  survives switching to Log and back; only Exit/Finish ends it (or starting
+  another workout, which asks first).
+- The set log acts as part of that workout only when opened from it
+  (`detailInSession()`): hidden date chip, planned sets, exercise check-off.
+  Opened straight from Log it is a plain set log with its own date.
+- Under 360px wide the four Attributes chips take two rows of two, so they
+  don't run into each other.
+- An empty cardio entry isn't saved ("Enter a time or distance.").
   There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
   finish/save. Weight field pre-fills from the exercise's most recent logged

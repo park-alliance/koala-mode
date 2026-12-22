@@ -11,7 +11,7 @@ Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
 `nutritionGoals`, `profile`, `programs`.
 
-`nutritionGoals` = `{ calorieTarget, protein, fat, carbs }` (g targets for the
+`nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
 on the Weight & Nutrition tab). `profile` = `{ sex, heightIn }`, captured
 (optionally) in the first-run setup wizard - `heightIn` is total inches
@@ -21,7 +21,12 @@ Jeor, assumes a fixed age since the wizard doesn't ask for one) uses
 `profile` + the latest bodyweight only to seed a smarter one-time default
 for `nutritionGoals.calorieTarget` the first time enough data exists - a
 separate visible "maintenance/exercise burned" bar was tried and scrapped
-as too confusing, see git history if revisiting this.
+as too confusing, see git history if revisiting this. `calorieTargetSet:
+true` means the target was typed by hand, so the estimate never replaces it.
+
+Log ids are never reused while the app is open (`nextLogId()` keeps a high-water
+mark), since Undo puts a deleted set back by id. Missing docs read as a fresh
+copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
 `plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
 (optional, only stored when a plan has planned sets) =
@@ -36,7 +41,8 @@ phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older record
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 { [n]: date }, missAck?, perWeek?, finishedAt?, sourceId? }]` - one active at a time.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
-goals, perWeek - no startDate / baseline / done). Start on a saved one
+goals, perWeek - no startDate / baseline / done). `skipped: true` in `done`
+is a day passed over because its workout was deleted (see plans.md). Start on a saved one
 (`programBegin()`) adds a new `'active'` copy with its own id, the chosen
 start date, baseline from today's maxes and `sourceId` = the saved one's id;
 the saved program stays for next time. Saved ones live in "Your programs"
