@@ -1,0 +1,15 @@
+{
+  "name": "koala-mode-checks",
+  "private": true,
+  "description": "Automatic checks for Koala Mode. Not part of the app.",
+  "scripts": {
+    "rules": "node -e \"fs.copyFileSync('../firestore.rules','firestore.rules')\"",
+    "test": "npm run -s rules && firebase emulators:exec --project demo-koala-mode --only auth,firestore \"playwright test\"",
+    "emulators": "npm run -s rules && firebase emulators:start --project demo-koala-mode --only auth,firestore"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "firebase": "10.14.1",
+    "firebase-tools": "15.40.0"
+  }
+}
