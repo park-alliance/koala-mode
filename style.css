@@ -3373,9 +3373,15 @@ main {
     font-size: 17px;
 }
 
+/* A label too long for the row ("Nov - Jan 2027") wraps, so the arrows stay on screen. */
 .cal-month-row h2 {
-    margin-right: auto;
-    white-space: nowrap;
+    flex: 1 1 0;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+@media (max-width: 350px) {
+    .cal-month-row { gap: 6px; }
 }
 
 /* Month / 3 Mo / Year: small grey segmented chips between the month name
@@ -5294,6 +5300,7 @@ button.prog-card { cursor: pointer; }
 .prog-cal-legend .ring { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--accent); }
 .prog-cal-legend .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-light); }
 .cal-cell.cal-next { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-cell.cal-next.cal-selected { box-shadow: 0 0 0 1.5px var(--berry); }
 .cal-cell.cal-plan { position: relative; }
 .cal-cell.cal-plan::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent-light); }
 

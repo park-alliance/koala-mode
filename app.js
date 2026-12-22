@@ -937,9 +937,10 @@ function calRangeLabel(months) {
     const [y1, m1] = months[months.length - 1].split('-').map(Number);
     const thisYear = new Date().getFullYear();
     if (calView === 'year') return String(y0);
-    if (calView === 'month') return `${CAL_MONTHS[m0 - 1]}${y0 !== thisYear ? ` ${y0}` : ''}`;
+    // Short month names next to a year: the arrows have to fit on the row too.
+    if (calView === 'month') return y0 === thisYear ? CAL_MONTHS[m0 - 1] : `${CAL_MONTHS[m0 - 1].slice(0, 3)} ${y0}`;
     const a = CAL_MONTHS[m0 - 1].slice(0, 3), b = CAL_MONTHS[m1 - 1].slice(0, 3);
-    return y0 === y1 ? `${a} - ${b}${y1 !== thisYear ? ` ${y1}` : ''}` : `${a} ${y0} - ${b} ${y1}`;
+    return `${a} - ${b}${y0 === y1 && y1 === thisYear ? '' : ` ${y1}`}`;
 }
 
 function renderCalendar() {
@@ -1184,7 +1185,7 @@ function initCalendarTab() {
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
-        selectLogExercise(exercise.id);
+        selectLogExercise(exercise.id, calSelectedDate);
         document.querySelector('main').scrollTop = 0;
     });
 }
@@ -1609,7 +1610,7 @@ function detailInSession() {
     return !!activeSession && !document.getElementById('log-session-view').classList.contains('hidden');
 }
 
-function populateDetailView(exerciseId) {
+function populateDetailView(exerciseId, date = null) {
     logCurrentExerciseId = exerciseId;
     const exercise = getExercises().find(e => e.id === exerciseId);
     // In a planned workout the session's own exercise heading replaces the nav row.
@@ -1624,11 +1625,11 @@ function populateDetailView(exerciseId) {
     document.getElementById('log-cardio-form').classList.toggle('hidden', !isCardio);
 
     if (isCardio) {
-        resetCardioForm();
+        resetCardioForm(date);
         document.getElementById('cardio-date-row').classList.toggle('hidden', inSession);
         renderCardioHistory(exerciseId);
     } else {
-        const dateForToday = inSession ? activeSession.date : todayStr();
+        const dateForToday = inSession ? activeSession.date : (date || todayStr());
         document.getElementById('log-date-row').classList.toggle('hidden', inSession);
         setDateValue('log-date', dateForToday);
 
@@ -1656,12 +1657,13 @@ function populateDetailView(exerciseId) {
     }
 }
 
-function selectLogExercise(exerciseId) {
+// date (optional): the day to log to, when opened from a past day in the Calendar.
+function selectLogExercise(exerciseId, date = null) {
     document.getElementById('log-step-exercise').classList.add('hidden');
     document.getElementById('log-step-detail').classList.remove('hidden');
     document.getElementById('log-back-to-exercise').classList.remove('hidden');
     document.getElementById('log-session-view').classList.add('hidden');
-    populateDetailView(exerciseId);
+    populateDetailView(exerciseId, date);
     const ex = getExercises().find(e => e.id === exerciseId);
     if (ex && ex.category !== getCardioCategory() && typeof tourMaybeSetLog === 'function') tourMaybeSetLog();
 }
@@ -2607,8 +2609,8 @@ function resetCardioSegments() {
     addCardioSegmentRow();
 }
 
-function resetCardioForm() {
-    setDateValue('cardio-date', detailInSession() ? activeSession.date : todayStr());
+function resetCardioForm(date = null) {
+    setDateValue('cardio-date', detailInSession() ? activeSession.date : (date || todayStr()));
     document.getElementById('cardio-total-time').value = '';
     document.getElementById('cardio-distance').value = '';
     document.getElementById('cardio-comment').value = '';
@@ -2708,7 +2710,7 @@ function initCardioForm() {
         saveLogs(logs);
         noteSessionLog(newEntry);
 
-        resetCardioForm();
+        resetCardioForm(date); // stays on the day just logged, like the set log
         renderCardioHistory(logCurrentExerciseId);
 
         if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
