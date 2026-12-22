@@ -4152,7 +4152,7 @@ label.data-row {
 
 /* "Finish Workout" under the set form, once every exercise is checked off. */
 #session-finish-row {
-    margin-top: 20px;
+    margin: 20px 0;
 }
 
 /* ===== Plan list: expanding rows (tap a plan to open it in place) ===== */

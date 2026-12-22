@@ -92,3 +92,6 @@ App Store and native iOS plans are in `app-store.md`.
 - Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
   Year when not selected, red Remove / Delete account text, green chart change
   (found Dec 22 with a scan; colors left alone)
+- Streamline mockups 5 (tick exercises on one page when building a workout) and
+  6 (cardio laid out like the set log): shown Dec 22, not picked yet
+  (project files, previews/streamline)

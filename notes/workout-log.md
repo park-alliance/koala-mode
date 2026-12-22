@@ -17,8 +17,17 @@ The charts and set list under the log form are in `history-charts.md`.
 - An empty cardio entry isn't saved ("Enter a time or distance.").
   There are no gear buttons at the top of the Workout pages anymore.
 - Session-based workout logging: start a session, log sets (weight/reps),
-  finish/save. Weight field pre-fills from the exercise's most recent logged
-  set - "most recent" is by workout date then set number
+  finish/save.
+- Sets fill in from last time (Dec 2026, `fillLogFormForSet()`,
+  previews/streamline 1): Set N opens with the weight and grey reps of Set N
+  on the exercise's last day (`lastTimeSets()`), warmup and its RPE 1
+  included, so repeating a day is one tap a set. Log a different weight than
+  last time's matching set and the form keeps your numbers instead (coming
+  off a warmup, only a weight past the working one counts as different). A
+  set that failed gives its weight but no reps; other RPEs aren't copied.
+  A saved workout's planned numbers win, its blanks fill from last time.
+- Past last time's sets, or with none, the weight field pre-fills from the
+  most recent logged set - "most recent" is by workout date then set number
   (`mostRecentLoggedWeight()`), not by log id, since a backdated entry gets a
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
@@ -32,18 +41,20 @@ The charts and set list under the log form are in `history-charts.md`.
   Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the RPE chips, both rows running on under the Log Set column (`syncLogChipWidths()` sets the width, shrinking the chips only as far as needed to fit). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. The % of Max and RPE chips are grey round pills (see Style); the Attributes chips are small rounded rectangles (6px radius). Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
   for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
   1RM plot itself was tried first and moved here.)
-- The Log tab's category and exercise pickers are a one-column plain list
-  (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
-  between, a chevron at the right, no card), followed by small italic "New" and
-  "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
-  grid; a grouped card list, stacked row cards, a list with last-set detail
-  and left-aligned tile text were previewed and not picked.
-- A category's exercise list on the Log tab has the same search box as the
-  pickers below (`searchExercises()`, `wireExerciseSearch()`): it searches
-  every category, and "New" carries the text over (Dec 2026).
-- Exercise pickers elsewhere (plan editor's "Add exercise", a planned
-  workout's "+ Add exercise" / Swap) use the same flow and rows as the Log
-  tab: a `.log-list` of categories with chevrons, tap one for a
+- The Log page (Dec 2026, previews/streamline 2A): a search box over every
+  exercise, then the categories as a one-column plain list (`.log-list` /
+  `.log-list-row`: 44px rows straight on the page, hairlines, a chevron, no
+  card) that open in place, one at a time, to their exercises
+  (`renderLogListBody()`, `logOpenCategory`, not stored). Small italic "New" /
+  "Edit" links are for whatever is open: that category's exercises, or the
+  categories when none is. An exercise done today shows "3 sets" (cardio
+  "Done"). Going back from a set log keeps the category open and the scroll
+  place. While searching, "New in Push" carries the text to the Add Exercise
+  page. This replaced a second page per category; categories as pills (2B),
+  a 2-column tile grid, a grouped card list, stacked row cards and a list
+  with last-set detail were previewed and not picked.
+- Exercise pickers in the plan editor and a program day (a running workout's
+  Add / Swap has its own page, see `plans.md`) use the Log rows: a `.log-list` of categories with chevrons, tap one for a
   "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
   right (`renderExercisePickerButtons()`, open category kept per picker in
   `pickerOpenCategory`). The plan editor stays in the category after a
@@ -51,7 +62,7 @@ The charts and set list under the log form are in `history-charts.md`.
   first, others with their category beside the name), and a dashed
   "+ New Exercise" chip under a category's list opens the Add Exercise page
   (search text carried over); Done comes back with the new ones already in
-  the workout, and Swap takes the first one. This replaced
+  the workout. This replaced
   collapsible category labels over a 2-column grid of big tile buttons.
   The plan's own exercises in the editor are the same hairline rows with
   small up / down / x icons,; a planned workout's exercises are round pills
@@ -69,8 +80,9 @@ The charts and set list under the log form are in `history-charts.md`.
   right away and turns the circle into a solid check; tapping the check
   takes it back. Typing hides the pills and searches the whole library
   (own groups first, grouped by muscle, the typed word bold), with a
-  'Create "..."' row on top for anything not in the library (all-lowercase
-  input is title-cased, `tidyExerciseName()`; Return = Create). Done keeps
+  'Create "..."' row under the matches (on top, a half-typed name got created
+  by mistake) for anything not in the library (all-lowercase
+  input is title-cased, `tidyExerciseName()`; Return = Create only when nothing matches). Done keeps
   the adds; Cancel removes everything added on that visit that has no
   logged sets. Exercises already in the category are left out. This
   replaced a name field with Add / Cancel and preset rows under it, which
@@ -87,9 +99,8 @@ The charts and set list under the log form are in `history-charts.md`.
   category list (closed by its "<- Done" link, `#exercise-manager-gear-btn`) - rename/delete only (pencil/x icons); no exercise listing
   or move-to there anymore. The "Edit" link (`#log-edit-exercises-btn`)
   under a category's own exercise list (e.g. under
-  "Legs") opens the panel where individual exercises get renamed, deleted,
-  or moved to another category (a "Done" link, `#exercise-list-gear-btn`,
-  appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
+  "Legs") opens a page (`openExerciseManager()`, closed by "<- Done") where
+  individual exercises get renamed, deleted, or moved to another category (pencil / arrow+select / x, all on one row
   per exercise) - `renderExerciseListManagerPanel()` in `app.js`. 
 - RPE, how hard a set felt (Dec 2026, replaced the Effort row's Warmup /
   Working / Max): a row of five pills 1-5 (`#log-rpe-row`, row 2 of the
