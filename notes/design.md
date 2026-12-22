@@ -32,8 +32,8 @@ Read before changing anything visual.
   leaf), fox, wombat, echidna and the bird. Joseph approved the characters,
   the year-end cards and four workout complete splashes: the pile, weight
   counted in koalas, high five, and New best with a sunburst (the favorite).
-  Grainy crayon is the material; dark paper is a maybe; loose strokes, oil
-  pastel, cut paper and colored pencil were turned down. Reference images
+  Grainy crayon is the material, on a navy background too (keep the
+  characters clean, no dark-paper specks); loose strokes, oil pastel, cut paper and colored pencil were turned down. Reference images
   only, same rule as above. Files and marks: project files,
   koala-art/crew-and-splash/README.md
 
