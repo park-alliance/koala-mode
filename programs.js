@@ -3,7 +3,7 @@
 // savePrograms, startSessionFromPlan, exerciseOneRm, roundToPlate, ...).
 //
 // A program is a run of weeks on top of the user's saved plans. Each week has
-// a type (Test / Build / Push / Peak / Off) and the same weekly pattern of
+// a type (Test / Work / Build / Push / Peak / Off = Deload) and the same weekly pattern of
 // plans repeats underneath. The week type reshapes the planned sets of the
 // program's key lifts (% of the baseline max), so a plan is written once and
 // its weights climb week to week. Workouts run IN ORDER, not pinned to dates:
@@ -27,21 +27,29 @@
 
 const PROGRAM_TYPES = {
     test: { name: 'Test', color: 'var(--accent)', desc: 'Baseline or retest your maxes' },
+    work: { name: 'Work', color: 'var(--accent-mid)', desc: '~75-85% of max, 4 \u00d7 5, +2.5% a week' },
     build: { name: 'Build', color: 'var(--rep-teal)', desc: '~70-77% of max, 4 \u00d7 8, +2.5% a week' },
     push: { name: 'Push', color: 'var(--rep-gold)', desc: '~80-87% of max, 4 \u00d7 4' },
     peak: { name: 'Peak', color: 'var(--berry)', desc: '~90%, singles and doubles' },
-    off: { name: 'Off', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
+    off: { name: 'Deload', color: '#b9c4ce', desc: 'Deload: ~60%, half the sets' },
 };
 const PROGRAM_SCHEMES = {
+    // Work weeks climb 2.5% a week; each later Work block (after a deload)
+    // starts one step above where the last one started (see programWeeks).
+    work: { sets: 4, reps: 5, pcts: [75, 77.5, 80, 82.5, 85] },
     build: { sets: 4, reps: 8, pcts: [70, 72.5, 75, 77.5] },
     push: { sets: 4, reps: 4, pcts: [80, 82.5, 85, 87.5] },
     peak: { sets: 3, reps: 2, pcts: [90] },
     off: { sets: 2, reps: 5, pcts: [60] },
 };
+// Simple ones first (Dec 2026): steady Work weeks with a deload and a test,
+// instead of a Build / Push / Peak cycle. The cycles stay below them.
 const PROGRAM_TEMPLATES = [
-    { id: 'strength12', name: '12-week strength', sub: 'Test, Build 4, Off, Push 4, Peak, Test', phases: [['test', 1], ['build', 4], ['off', 1], ['push', 4], ['peak', 1], ['test', 1]] },
-    { id: 'block8', name: '8-week strength block', sub: 'Test, Build 3, Off, Push 2, Test', phases: [['test', 1], ['build', 3], ['off', 1], ['push', 2], ['test', 1]] },
-    { id: 'custom', name: 'Start from scratch', sub: 'Pick your own phases', phases: [['build', 4], ['off', 1]] },
+    { id: 'simple10', name: '10-week simple', sub: 'Work 5, Deload, Work 3, Test', phases: [['work', 5], ['off', 1], ['work', 3], ['test', 1]] },
+    { id: 'testwork', name: 'Test to test', sub: 'Test, Work 6, Test, Deload', phases: [['test', 1], ['work', 6], ['test', 1], ['off', 1]] },
+    { id: 'strength12', name: '12-week strength', sub: 'Test, Build 4, Deload, Push 4, Peak, Test', phases: [['test', 1], ['build', 4], ['off', 1], ['push', 4], ['peak', 1], ['test', 1]] },
+    { id: 'block8', name: '8-week strength block', sub: 'Test, Build 3, Deload, Push 2, Test', phases: [['test', 1], ['build', 3], ['off', 1], ['push', 2], ['test', 1]] },
+    { id: 'custom', name: 'Start from scratch', sub: 'Pick your own phases', phases: [['work', 4], ['off', 1]] },
 ];
 const PROGRAM_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -66,7 +74,14 @@ function saveProgram(prog) {
 
 function programWeeks(prog) {
     const out = [];
-    prog.phases.forEach(ph => { for (let i = 0; i < ph.weeks; i++) out.push({ type: ph.type, i }); });
+    // i = week within its phase. For Work, each earlier Work phase adds one
+    // step, so a second block after a deload starts a little heavier.
+    let workBlocks = 0;
+    prog.phases.forEach(ph => {
+        const add = ph.type === 'work' ? workBlocks : 0;
+        for (let i = 0; i < ph.weeks; i++) out.push({ type: ph.type, i: i + add });
+        if (ph.type === 'work') workBlocks++;
+    });
     return out;
 }
 
@@ -225,7 +240,7 @@ let programDraft = null;
 let programBuilderStep = 1;
 let programSelPhase = 0;
 let programOpenDay = -1;
-let programPreviewType = 'build';
+let programPreviewType = 'work';
 let programSelDate = null;
 let programEndArmed = false;
 let programShowLibrary = false; // true: show the program list even while one is running
@@ -356,8 +371,9 @@ function programWhyHtml() {
     };
     const steps = [
         ['test', 'Baseline test', 'Week 1', 'Find your starting max on each key lift.', ['grgic']],
-        ['build', 'Build', '3-4 weeks', 'Moderate weight, more reps, a little heavier each week.', ['acsm', 'williams']],
-        ['off', 'Rest week', '1 week', 'Lighter weight and fewer sets.', ['bell']],
+        ['work', 'Work', '3-6 weeks', 'The simple way: steady sets of 5, a little heavier each week.', ['acsm', 'williams']],
+        ['build', 'Or Build', '3-4 weeks', 'Moderate weight, more reps, a little heavier each week.', ['acsm', 'williams']],
+        ['off', 'Deload', '1 week', 'Lighter weight and fewer sets.', ['bell']],
         ['push', 'Push', '2-4 weeks', 'Heavier weight, fewer reps.', ['acsm', 'moesgaard']],
         ['peak', 'Peak', '1 week', 'Singles and doubles near your max.', ['acsm']],
         ['test', 'Test', 'Last week', 'Same test as week 1, to see what changed.', ['grgic']],
@@ -424,7 +440,7 @@ function programBuilderHtml() {
                 return `<div class="prog-ex"><span>${escapeHtml(ex ? ex.name : 'Deleted exercise')}</span><span class="prog-muted">${escapeHtml(planTargetSummary(t) || 'as planned')}</span></div>`;
             }).join('') : '';
             preview = `<div class="prog-sec">${escapeHtml(plan ? plan.name : '')} by week type</div>`
-                + `<div class="button-group prog-pills">${['build', 'push', 'peak', 'off', 'test'].map(t => `<button type="button" class="bg-option${programPreviewType === t ? ' selected' : ''}" data-prog-preview="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')}</div>`
+                + `<div class="button-group prog-pills">${['work', 'build', 'push', 'peak', 'off', 'test'].map(t => `<button type="button" class="bg-option${programPreviewType === t ? ' selected' : ''}" data-prog-preview="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')}</div>`
                 + `<div class="prog-panel">${rows}</div>`;
         }
         return `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-step="1" aria-label="Back">&larr;</button><h2 class="prog-title">Your week</h2>`
@@ -435,7 +451,7 @@ function programBuilderHtml() {
                 return `<button type="button" class="log-list-row" data-prog-day="${k}"><span><b class="prog-dow">${dn}</b><span class="${pid ? '' : 'prog-muted'}">${pid ? escapeHtml(programPlanName(pid)) : 'Rest'}</span></span>${ICON_CHEVRON}</button>`
                     + (programOpenDay === k ? `<div class="button-group prog-pills prog-day-pills">${plans.map(p => `<button type="button" class="bg-option${pid === p.id ? ' selected' : ''}" data-prog-pick="${k}|${p.id}">${escapeHtml(p.name)}</button>`).join('')}<button type="button" class="bg-option${pid ? '' : ' selected'}" data-prog-pick="${k}|">Rest</button></div>` : '');
             }).join('') + `</div>` + preview
-            + `<p class="prog-note">Key lifts follow the week type as % of your max; other exercises keep the plan's own sets (halved in an Off week).</p>`;
+            + `<p class="prog-note">Key lifts follow the week type as % of your max; other exercises keep the plan's own sets (halved in a Deload week).</p>`;
     }
     // step 3: lifts + goals
     const cands = programDraftLifts(d);
@@ -891,7 +907,7 @@ function initPrograms() {
         }
         else if (d.progPhase != null && programView === 'builder') programSelPhase = Number(d.progPhase);
         else if (d.progType) programDraft.phases[programSelPhase].type = d.progType;
-        else if ('progAddphase' in d) { programDraft.phases.push({ type: 'build', weeks: 2 }); programSelPhase = programDraft.phases.length - 1; }
+        else if ('progAddphase' in d) { programDraft.phases.push({ type: 'work', weeks: 2 }); programSelPhase = programDraft.phases.length - 1; }
         else if (d.progDay != null) programOpenDay = programOpenDay === Number(d.progDay) ? -1 : Number(d.progDay);
         else if (d.progPick != null) { const [k, id] = d.progPick.split('|'); programDraft.pattern[Number(k)] = id || null; programOpenDay = -1; programDraft.liftIds = null; }
         else if (d.progPreview) programPreviewType = d.progPreview;
