@@ -873,17 +873,17 @@ function renderExercisePickerButtons(containerId, excludeIds, onPick, opts = {})
 // - Month: a Sunday-first grid; every day with anything logged is filled
 //   one navy color - just "worked out or not". (Shading by set count was
 //   tried first and dropped: set counts aren't comparable across workout
-//   types.) Tap a day for a panel under the grid (like the chart day
-//   panels): each exercise that day with its sets on one line; tap an
-//   exercise name to open its set log.
+//   types.) Under it: totals, a pill per category (pick one and only its
+//   days stay navy), then the month's workouts, newest first. Tap a day or
+//   a row and that day takes the list's place; tap an exercise name to open
+//   its set log on that day, or "Log a workout" on an empty past day.
 // - 3 Months / Year: small month grids (3 side by side; the year as 4 rows
 //   of 3, like a phone calendar's year view) with each month's workout
 //   count; tap one to open it in Month view. The year also gets a
-//   workouts-per-month bar chart.
-// Every view ends with a summary of its date range: workouts, average per
-// week, and how many days hit each
-// category. Chevrons (or a swipe) move by the view's span. Nothing is
-// stored - computed from the logs on each render.
+//   workouts-per-month bar chart. Both end with workouts, average per week
+//   and how many days hit each category.
+// Chevrons (or a swipe) move by the view's span. Nothing is stored -
+// computed from the logs on each render.
 
 const CAL_WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const CAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -891,6 +891,8 @@ const CAL_VIEW_SPAN = { month: 1, quarter: 3, year: 12 };
 let calView = 'month';     // 'month' | 'quarter' | 'year'
 let calMonth = null;       // 'YYYY-MM' anchor; null = this month. Quarter shows it and the 2 months before; year shows its year.
 let calSelectedDate = null;
+let calCategory = null;    // Month view's pill; null = All
+let calListScroll = 0;     // where the list was before a day opened
 
 // date -> { logs } for every day with anything logged.
 function calDaySummaries() {
@@ -944,31 +946,57 @@ function calRangeLabel(months) {
 }
 
 function renderCalendar() {
-    const grid = document.getElementById('cal-grid');
-    if (!grid) return;
+    // Every save redraws the app; opening the tab draws this one (switchTab()).
+    if (!document.getElementById('tab-calendar').classList.contains('active')) return;
     const days = calDaySummaries();
     const months = calViewMonths();
+    const thisMonth = todayStr().slice(0, 7);
+    if (calCategory && !getCategories().includes(calCategory)) calCategory = null; // renamed or deleted
     document.querySelectorAll('#cal-view-tabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.calView === calView));
     document.getElementById('cal-month-label').textContent = calRangeLabel(months);
+    document.getElementById('cal-today').classList.toggle('hidden', months.includes(thisMonth));
 
-    const progBox = document.getElementById('cal-program');
-    if (progBox) progBox.innerHTML = typeof programCalendarCardHtml === 'function' ? programCalendarCardHtml() : '';
+    document.getElementById('cal-program').innerHTML = typeof programCalendarCardHtml === 'function' ? programCalendarCardHtml() : '';
+    const isMonth = calView === 'month';
+    if (!isMonth) calSelectedDate = null;
+    const grid = document.getElementById('cal-grid');
     const multi = document.getElementById('cal-multi');
-    if (calView === 'month') {
-        grid.classList.remove('hidden');
-        multi.classList.add('hidden');
+    grid.classList.toggle('hidden', !isMonth);
+    multi.className = `cal-multi cal-multi-${calView}${isMonth ? ' hidden' : ''}`;
+    if (isMonth) {
         grid.innerHTML = calMonthGridHtml(months[0], days);
-        renderCalendarDayPanel(days);
     } else {
-        grid.classList.add('hidden');
-        multi.classList.remove('hidden');
-        multi.className = `cal-multi cal-multi-${calView}`;
         multi.innerHTML = months.map(ym => calMiniMonthHtml(ym, days)).join('')
             + (calView === 'year' ? calPerMonthChartHtml(months, days) : '');
-        calSelectedDate = null;
-        renderCalendarDayPanel(days);
     }
-    document.getElementById('cal-summary').innerHTML = calSummaryHtml(months, days);
+    // Under the month: the tapped day, or the list of workouts.
+    renderCalendarDayPanel(days);
+    const summary = document.getElementById('cal-summary');
+    const pills = summary.querySelector('.cal-pills');
+    const pillScroll = pills ? pills.scrollLeft : 0;
+    summary.classList.toggle('cal-summary-month', isMonth);
+    summary.innerHTML = !isMonth ? calSummaryHtml(months, days) : calSelectedDate ? '' : calMonthListHtml(months[0], days);
+    const newPills = summary.querySelector('.cal-pills');
+    if (newPills) newPills.scrollLeft = pillScroll;
+}
+
+// The categories trained in one day's logs, main one first: most sets wins
+// (warmups only count if there's nothing else), ties go to what was logged
+// first, cardio goes last. It follows each exercise's category today, since
+// sets don't store a workout name.
+function calDayCategories(logs, exById) {
+    const work = logs.filter(l => !isWarmupSet(l));
+    const counts = {};
+    (work.length ? work : logs).forEach(l => {
+        const cat = exById[l.exerciseId]?.category;
+        if (cat) counts[cat] = (counts[cat] || 0) + 1;
+    });
+    const cardio = getCardioCategory();
+    return Object.keys(counts).sort((a, b) => (a === cardio) - (b === cardio) || counts[b] - counts[a]);
+}
+
+function calExercisesById() {
+    return Object.fromEntries(getExercises().map(e => [e.id, e]));
 }
 
 function calMonthGridHtml(ym, days) {
@@ -976,6 +1004,7 @@ function calMonthGridHtml(ym, days) {
     const [y, m] = ym.split('-').map(Number);
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
+    const exById = calExercisesById();
     // Running program (programs.js): pale dots on projected days, outline on the next one.
     const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
     let html = CAL_WEEKDAYS.map(d => `<div class="cal-weekday">${d}</div>`).join('');
@@ -983,17 +1012,68 @@ function calMonthGridHtml(ym, days) {
     for (let d = 1; d <= daysInMonth; d++) {
         const iso = calIso(y, m, d);
         const info = days[iso];
+        const cats = info ? calDayCategories(info.logs, exById) : [];
         const cls = ['cal-cell'];
-        if (info) cls.push('cal-worked');
+        // With a pill picked, only that category's days stay navy.
+        if (info && (!calCategory || cats.includes(calCategory))) cls.push('cal-worked');
         if (iso === today) cls.push('cal-today');
         if (iso === calSelectedDate) cls.push('cal-selected');
         if (iso > today) cls.push('cal-future');
         if (prog && !info && prog.days[iso]) cls.push('cal-plan');
         if (prog && prog.next === iso) cls.push('cal-next');
-        const label = info ? `${calDayTitle(iso)}: workout` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso);
+        const label = info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso);
         html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span></button>`;
     }
     return html;
+}
+
+// Under the month grid: "14 workouts - 4.7 a week", a pill per category
+// ever trained with its days this month, then the month's workouts, newest
+// first. A row opens that day.
+function calMonthListHtml(ym, days) {
+    const all = Object.keys(days).sort();
+    if (!all.length) return '<p class="cal-rest">Your workouts show up here once you log a set.</p>';
+    const exById = calExercisesById();
+    const dayCats = {};
+    all.forEach(d => { dayCats[d] = calDayCategories(days[d].logs, exById); });
+    const inMonth = all.filter(d => d.startsWith(`${ym}-`));
+    const monthName = CAL_MONTHS[Number(ym.slice(5)) - 1];
+    const isPast = ym < todayStr().slice(0, 7);
+    const stats = calRangeStats([ym], days);
+
+    const line = inMonth.length
+        ? `<b>${calPlural(inMonth.length, 'workout')}</b>${stats ? ` - ${stats.perWeek.toFixed(1)} a week` : ''}`
+        : `No workouts in ${monthName}${isPast ? '' : ' yet'}`;
+    const cats = getCategories().filter(c => all.some(d => dayCats[d].includes(c)));
+    const pill = (cat, label, count) => `<button type="button" class="cal-pill${calCategory === cat ? ' selected' : ''}" data-cal-cat="${escapeHtml(cat || '')}" aria-pressed="${calCategory === cat}">${escapeHtml(label)}${count ? `<span class="cal-pill-count">${count}</span>` : ''}</button>`;
+    let html = `<div class="cal-list-head">${line}</div>`;
+    if (cats.length > 1) {
+        html += `<div class="cal-pills" role="group" aria-label="Kind of workout">${pill(null, 'All', 0)}`
+            + cats.map(c => pill(c, c, inMonth.filter(d => dayCats[d].includes(c)).length)).join('') + '</div>';
+    }
+
+    const matches = d => !calCategory || dayCats[d].includes(calCategory);
+    const shown = inMonth.filter(matches).reverse();
+    if (!shown.length) {
+        if (inMonth.length) html += `<p class="cal-rest cal-none">No ${escapeHtml(calCategory)} in ${monthName}${isPast ? '' : ' yet'}.</p>`;
+        // "When did I last do legs?" still has an answer early in a month.
+        const last = isPast ? null : all.filter(matches).pop();
+        if (last) html += `<button type="button" class="cal-row" data-cal-day="${last}"><span class="cal-row-main"><span class="cal-row-title">${escapeHtml(calCategory || 'Last workout')}</span><span class="cal-row-sub">Last: ${escapeHtml(calDayTitle(last))}</span></span>${ICON_CHEVRON}</button>`;
+        return html;
+    }
+
+    // PRs only for the exercises on screen, each checked once.
+    const prIds = new Set();
+    new Set(shown.flatMap(d => days[d].logs.map(l => l.exerciseId))).forEach(id => computeExercisePRIds(id).forEach(x => prIds.add(x)));
+    return html + shown.map(d => {
+        const logs = days[d].logs.slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+        const [main, ...rest] = dayCats[d];
+        const names = [...new Set(logs.map(l => l.exerciseId))].map(id => exById[id] ? exById[id].name : 'Deleted exercise');
+        const prs = new Set(logs.filter(l => prIds.has(l.id)).map(l => l.exerciseId)).size;
+        return `<button type="button" class="cal-row" data-cal-day="${d}"><span class="cal-row-date"><b>${Number(d.slice(8))}</b>${escapeHtml(calDayTitle(d).split(',')[0])}</span>`
+            + `<span class="cal-row-main"><span class="cal-row-title">${escapeHtml(main || 'Workout')}${rest.length ? `<span class="cal-row-extra"> + ${escapeHtml(rest.join(', '))}</span>` : ''}</span><span class="cal-row-sub">${escapeHtml(names.join(', '))}</span></span>`
+            + (prs ? `<span class="cal-row-prs" role="img" aria-label="${calPlural(prs, 'PR')}">${ICON_TROPHY}${prs}</span>` : '') + `</button>`;
+    }).join('');
 }
 
 // A small month for the 3 Months / Year views: name + workout count, then
@@ -1036,16 +1116,16 @@ function calPerMonthChartHtml(months, days) {
     return `<div class="cal-per-month"><h3>Workouts per month</h3><div class="cal-bars">${bars}</div></div>`;
 }
 
-// Summary for the view's range, counting only days up to today. Empty
-// until there's at least one workout on or before the range end.
-function calSummaryHtml(months, days) {
+// Workout days in a range and their average per week, counting only days up
+// to today. Null until there's a workout on or before the range end.
+function calRangeStats(months, days) {
     const today = todayStr();
     const [y0, m0] = months[0].split('-').map(Number);
     const [y1, m1] = months[months.length - 1].split('-').map(Number);
     const start = calIso(y0, m0, 1);
     const endIso = calIso(y1, m1, new Date(y1, m1, 0).getDate());
     const firstLog = Object.keys(days).sort()[0];
-    if (start > today || !firstLog || firstLog > endIso) return '';
+    if (start > today || !firstLog || firstLog > endIso) return null;
     // Per week counts from the first workout ever if that's later than the
     // range start, so a year you started mid-way isn't averaged over empty months.
     const from = firstLog > start ? firstLog : start;
@@ -1053,7 +1133,14 @@ function calSummaryHtml(months, days) {
     const dates = Object.keys(days).filter(d => d >= from && d <= end).sort();
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const elapsed = Math.max(dayNum(end) - dayNum(from) + 1, 7);
-    const perWeek = dates.length / (elapsed / 7);
+    return { dates, perWeek: dates.length / (elapsed / 7) };
+}
+
+// Summary under 3 Months / Year.
+function calSummaryHtml(months, days) {
+    const stats = calRangeStats(months, days);
+    if (!stats) return '';
+    const { dates, perWeek } = stats;
     // Days that included each category, most first.
     const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
     const catDays = {};
@@ -1099,37 +1186,73 @@ function calExerciseLinesHtml(logs, isCardio) {
     return html;
 }
 
+// The tapped day, under the grid in place of the list. Its x (or tapping
+// the day again) goes back to the list.
 function renderCalendarDayPanel(days = calDaySummaries()) {
     const panel = document.getElementById('cal-day-panel');
-    if (!calSelectedDate) { panel.innerHTML = ''; panel.classList.remove('visible'); return; }
-    const info = days[calSelectedDate];
-    panel.classList.add('visible');
+    panel.classList.toggle('visible', !!calSelectedDate);
+    if (!calSelectedDate) { panel.innerHTML = ''; return; }
+    const date = calSelectedDate;
+    const info = days[date];
+    const exById = calExercisesById();
+    const cats = info ? calDayCategories(info.logs, exById) : [];
+    let html = `<div class="cal-day-head"><h3>${escapeHtml(calDayTitle(date))}${cats.length ? ` - ${escapeHtml(cats.join(' + '))}` : ''}</h3>`
+        + `<button type="button" class="icon-btn cal-day-close" title="Back to the list" aria-label="Back to the list">${ICON_X}</button></div>`;
     if (!info) {
+        const today = todayStr();
         const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
-        const planned = prog && prog.days[calSelectedDate];
-        panel.innerHTML = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}</div><p class="cal-rest">${planned ? `About here: ${escapeHtml(planned)}. No set days, so do it whenever suits you.` : 'Rest day'}</p>`;
+        const planned = prog && prog.days[date];
+        html += `<p class="cal-rest">${planned ? `About here: ${escapeHtml(planned)}. No set days, so do it whenever suits you.` : date === today ? 'Nothing logged yet' : 'Rest day'}</p>`;
+        if (date <= today) html += '<button type="button" class="link-btn cal-log-link">Log a workout</button>';
+        panel.innerHTML = html;
         return;
     }
     const cardio = getCardioCategory();
-    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
     // Exercises in the order they were first logged that day.
-    const groups = [];
-    const byEx = {};
+    const byEx = new Map();
     info.logs.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach(l => {
-        if (!byEx[l.exerciseId]) { byEx[l.exerciseId] = []; groups.push(l.exerciseId); }
-        byEx[l.exerciseId].push(l);
+        if (!byEx.has(l.exerciseId)) byEx.set(l.exerciseId, []);
+        byEx.get(l.exerciseId).push(l);
     });
-    let html = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}<span class="tooltip-summary">${groups.length} exercise${groups.length === 1 ? '' : 's'}</span></div>`;
-    groups.forEach(exId => {
+    byEx.forEach((exLogs, exId) => {
         const ex = exById[exId];
-        const logs = byEx[exId].slice().sort((a, b) => (a.set || 0) - (b.set || 0));
-        const name = ex ? ex.name : 'Deleted exercise';
-        html += `<div class="cal-ex">`;
-        html += `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(name)}<span class="cal-ex-sets">${ex && ex.category === cardio ? '' : `${logs.length} set${logs.length === 1 ? '' : 's'}`}</span></button>`;
-        html += calExerciseLinesHtml(logs, !!ex && ex.category === cardio);
-        html += `</div>`;
+        const isCardio = !!ex && ex.category === cardio;
+        const logs = exLogs.slice().sort((a, b) => (a.set || 0) - (b.set || 0));
+        html += `<div class="cal-ex">`
+            + `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(ex ? ex.name : 'Deleted exercise')}<span class="cal-ex-sets">${isCardio ? '' : calPlural(logs.length, 'set')}</span></button>`
+            + calExerciseLinesHtml(logs, isCardio) + `</div>`;
     });
     panel.innerHTML = html;
+}
+
+// Open a day under the grid, or null to go back to the list where it was.
+function calOpenDay(date) {
+    const main = document.querySelector('main');
+    if (date && !calSelectedDate) calListScroll = main.scrollTop;
+    if (date) calMonth = date.slice(0, 7) === todayStr().slice(0, 7) ? null : date.slice(0, 7);
+    calSelectedDate = date;
+    renderCalendar();
+    main.scrollTop = date ? 0 : calListScroll;
+}
+
+// ---- Log a workout for a past day ----
+// Calendar > an empty past day > "Log a workout" opens the Log page with that
+// day held for every exercise opened there, until Done. In memory only.
+let logForDate = null;
+
+function setLogForDate(date) {
+    logForDate = date;
+    const bar = document.getElementById('log-for-day');
+    bar.classList.toggle('hidden', !date);
+    document.getElementById('tab-log').classList.toggle('logging-past-day', !!date);
+    if (date) bar.querySelector('span').textContent = `Logging for ${calDayTitle(date)}`;
+}
+
+function startLogForDate(date) {
+    setLogForDate(date < todayStr() ? date : null);
+    switchTab('log');
+    showWorkoutPane('log');
+    document.querySelector('main').scrollTop = 0;
 }
 
 function initCalendarTab() {
@@ -1158,13 +1281,27 @@ function initCalendarTab() {
         renderCalendar();
         document.querySelector('main').scrollTop = 0;
     });
+    document.getElementById('cal-today').addEventListener('click', () => {
+        calMonth = null;
+        calSelectedDate = null;
+        renderCalendar();
+        document.querySelector('main').scrollTop = 0;
+    });
+    // Pills pick a category; a row opens its day.
+    document.getElementById('cal-summary').addEventListener('click', e => {
+        const pill = e.target.closest('[data-cal-cat]');
+        const row = e.target.closest('[data-cal-day]');
+        if (pill) {
+            calCategory = pill.dataset.calCat || null;
+            renderCalendar();
+        } else if (row) calOpenDay(row.dataset.calDay);
+    });
     grid.addEventListener('click', e => {
         const cell = e.target.closest('.cal-cell[data-date]');
         if (!cell) return;
         // A future day has nothing to show unless the running program lands on it.
         if (cell.dataset.date > todayStr() && calSelectedDate !== cell.dataset.date && !cell.classList.contains('cal-plan')) return;
-        calSelectedDate = calSelectedDate === cell.dataset.date ? null : cell.dataset.date; // tap again to close
-        renderCalendar();
+        calOpenDay(calSelectedDate === cell.dataset.date ? null : cell.dataset.date); // tap again to close
     });
     // Swipe left/right on the grid to change month.
     let startX = null, startY = null;
@@ -1178,6 +1315,8 @@ function initCalendarTab() {
     });
     // Exercise name in the day panel -> that exercise's set log.
     document.getElementById('cal-day-panel').addEventListener('click', e => {
+        if (e.target.closest('.cal-day-close')) { calOpenDay(null); return; }
+        if (e.target.closest('.cal-log-link')) { startLogForDate(calSelectedDate); return; }
         const btn = e.target.closest('.cal-ex-name[data-id]');
         if (!btn) return;
         const exercise = getExercises().find(x => String(x.id) === btn.dataset.id);
@@ -1185,8 +1324,18 @@ function initCalendarTab() {
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
+        setLogForDate(null); // only this exercise opens on the tapped day
         selectLogExercise(exercise.id, calSelectedDate);
         document.querySelector('main').scrollTop = 0;
+    });
+    // Done logging for a past day: back to that day in the Calendar.
+    document.getElementById('log-for-day-done').addEventListener('click', () => {
+        const date = logForDate;
+        setLogForDate(null);
+        showWorkoutPane('log');
+        calView = 'month';
+        switchTab('calendar');
+        calOpenDay(date);
     });
 }
 
@@ -1629,7 +1778,7 @@ function populateDetailView(exerciseId, date = null) {
         document.getElementById('cardio-date-row').classList.toggle('hidden', inSession);
         renderCardioHistory(exerciseId);
     } else {
-        const dateForToday = inSession ? activeSession.date : (date || todayStr());
+        const dateForToday = inSession ? activeSession.date : (date || logForDate || todayStr());
         document.getElementById('log-date-row').classList.toggle('hidden', inSession);
         setDateValue('log-date', dateForToday);
 
@@ -2610,7 +2759,7 @@ function resetCardioSegments() {
 }
 
 function resetCardioForm(date = null) {
-    setDateValue('cardio-date', detailInSession() ? activeSession.date : (date || todayStr()));
+    setDateValue('cardio-date', detailInSession() ? activeSession.date : (date || logForDate || todayStr()));
     document.getElementById('cardio-total-time').value = '';
     document.getElementById('cardio-distance').value = '';
     document.getElementById('cardio-comment').value = '';
@@ -2745,6 +2894,7 @@ async function startSessionFromPlan(planId, program) {
         const ok = await confirmSheet(`Start ${plan.name}?`, `${running.planName} is still in progress, and this ends it. Sets you logged stay saved.`, 'Start Workout', false);
         if (!ok || activeSession !== running) return;
     }
+    setLogForDate(null);
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
     saveActiveSession(activeSession);
@@ -3269,6 +3419,7 @@ function showWorkoutPane(pane) {
     // look at another one; only Back or Save closes it.
     const editorOpen = planEditorActive && !activeSession && pane === (planEditorOnDone ? 'program' : 'plan');
     setWorkoutSubtab(pane);
+    document.getElementById('log-for-day').classList.toggle('hidden', pane !== 'log' || !logForDate);
     ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary', 'program-pane']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
@@ -6884,6 +7035,8 @@ document.addEventListener('DOMContentLoaded', () => {
         setupWizardShown = false;
         planEditorActive = false;
         planEditorOnDone = null;
+        setLogForDate(null);
+        calMonth = calSelectedDate = calCategory = null;
         oneRmTyped = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         bootSettled = true;

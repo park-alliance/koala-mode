@@ -41,29 +41,49 @@ The charts themselves are described in `history-charts.md`.
   `calView`) between the range label and the arrows (moved out of the top
   sub-tab row Dec 2026; that row now only holds the corner timer), a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
   (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
-  - **Month**: Sunday-first grid. Every day with anything logged is filled
-    solid navy (`.cal-worked`) - just worked out or not. Shading by set
-    count in 4 levels with a legend was tried first and dropped, since set
-    counts aren't comparable across workout types. Past rest days are
-    plain white squares, future days have no fill, today's number is bold
-    + underlined, the tapped day gets a berry outline. Tapping a day opens
-    a panel under the grid (same look as the chart day panels): each
-    exercise that day with its sets on one line, same-weight sets grouped
-    ("185 x 10, 10 - 205 x 6") (`calSetsLine()`); tapping an exercise name
-    opens its set log. A mini plot per exercise was tried and made the
-    panel too long.
+  - **Month** (rebuilt Dec 22, 2026: option B of previews/calendar, with parts
+    of A and C). Sunday-first grid of short 34px squares. Every day with
+    anything logged is solid navy - just worked out or not. Shading by set
+    count was tried first and dropped, since set counts aren't comparable
+    across workout types. Past rest days are white, future days have no fill,
+    today is bold + underlined, the tapped day gets a berry outline.
+    - Under the grid (`calMonthListHtml()`): "14 workouts - 4.7 a week", a
+      grey pill per category ever trained with its days this month, then the
+      month's workouts newest first, with a trophy and the number of
+      exercises that hit a PR. Picking a pill (`calCategory`) leaves only that
+      category's days navy and shortens the list. In a month with none yet it
+      shows the last date it was done.
+    - Tapping a day or a row puts that day in the list's place
+      (`calOpenDay()`, `renderCalendarDayPanel()`): each exercise with its
+      sets on one line, same-weight sets grouped ("185 x 10, 10 - 205 x 6")
+      (`calSetsLine()`). The x, or tapping the day again, goes back to the
+      list. An exercise name opens its set log on that day. A mini plot per
+      exercise was tried and made it too long.
+    - A day's names come from `calDayCategories()`: most sets first, warmups
+      ignored unless they're all there is, cardio last. Sets don't store a
+      workout name, so moving an exercise to another category renames old days.
+    - "Log a workout" on an empty past day opens the Log page with that day
+      held for every exercise (`logForDate`, a "Logging for Sun, Dec 13" bar
+      with Done). In memory only; cleared by Done, starting a planned workout,
+      opening an exercise from a day, and sign-out. It does not tick off a
+      program workout.
+    - "Today" shows at the left of the timer row when this month isn't in view.
+    - Not picked: names inside the squares (long names like "Shoulders" get
+      cut), planning workouts on future days, weight and food in the day.
+      Report: https://claude.ai/artifact/AZp8wGGEU2S7TZ278o4FxC
   - **3 Months / Year**: small dot-grid months, 3 across (`calMiniMonthHtml()`),
     each with its workout count; the current month's name is berry. Tap
     one to open it in Month view. Year adds a "Workouts per month" bar
     chart (`calPerMonthChartHtml()`), bars also open their month.
-  - Every view ends with a summary of its range (`calSummaryHtml()`):
+  - 3 Months and Year end with a summary of their range (`calSummaryHtml()`):
     workouts, average per week (counted from the first-ever workout if
     that's later than the range start, so a part year isn't diluted), and
     days per category. A longest-streak stat was tried and removed.
-  - **Running program** (Dec 2026): a card above the month row (name, week
-    N of M and type, next workout, workouts left, ends ~date; tap opens
-    Workout > Program), the next projected workout day outlined
-    (`.cal-next`) and other projected days with a pale dot (`.cal-plan`),
-    from `programCalendarMarks()` in programs.js. Tapping a projected day
-    says "About here: Plan" (other future days do nothing). No week strip (it was mocked and crossed out).
+  - **Running program** (Dec 2026): one line above the month row (name, week
+    N of M; tap opens Workout > Programs; it was a card that repeated Up next),
+    the next projected workout day outlined (`.cal-next`) and other projected
+    days with a pale dot (`.cal-plan`), from `programCalendarMarks()` in
+    programs.js. Tapping a projected day says "About here: Plan" (other future
+    days do nothing). No week strip (it was mocked and crossed out).
+  `renderCalendar()` does nothing while the tab is hidden; opening it draws it.
   Nothing is stored - computed from `logs` on each render.

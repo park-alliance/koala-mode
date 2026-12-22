@@ -91,3 +91,6 @@ What was built when, and which options were picked. Only needed when asking
   keep their old tag. Just the numbers; an explaining line under them, words inside the
   pills and words at the ends were mocked and not picked, previews/rpe. The
   first-time tour says what RPE stands for
+- New Calendar month view (Dec 22): shorter grid, category pills, the month's
+  workouts as a list, "Log a workout" for a past day, a Today link and a
+  one-line program row. Picked from 6 options after 3 audits; previews/calendar
