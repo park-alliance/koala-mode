@@ -1250,15 +1250,24 @@ input, select {
 .log-session-header-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: 10px;
     margin-bottom: 12px;
 }
 
 .log-session-header-row h2 {
     margin: 0;
     flex: 1;
-    min-width: 120px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.log-session-header-row .session-exit-btn {
+    display: flex;
+    align-items: center;
+    padding: 2px 2px 2px 0;
+    margin-left: -4px;
 }
 
 .log-session-header-row .back-btn {
@@ -1278,59 +1287,108 @@ input, select {
     color: var(--muted);
 }
 
-/* Planned-workout exercise list: plain hairline rows like the Log tab's
-   lists (was a stack of bordered cards). The current exercise is bold
-   accent text with a thin accent bar at its left; done ones are muted and
-   struck through. */
+/* Planned workout exercises (Dec 2026, "take 2"): round pills that wrap,
+   like the app's other choice pills. Done = solid navy with a check,
+   current = navy ring, others grey; "2/4" sets in small text. The old
+   hairline list (checkbox + gear per row) was replaced. */
 .session-strip {
     display: flex;
-    flex-direction: column;
-    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
 }
 
-.session-pill-row {
-    display: flex;
+.session-ex-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 0 2px 0 8px;
-    border-bottom: 1px solid var(--border);
-    border-left: 3px solid transparent;
+    gap: 5px;
+    min-height: 34px;
+    padding: 0 13px;
+    border: none;
+    border-radius: 999px;
+    background: var(--chip-grey);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    max-width: 100%;
 }
-
-.session-pill-row.completed .session-pill-name {
+.session-ex-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.session-ex-pill small {
+    font-size: 11.5px;
+    opacity: 0.75;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.session-ex-pill.current {
+    background: #fff;
+    box-shadow: inset 0 0 0 2px var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+}
+.session-ex-pill.done {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
+.session-ex-pill.done small {
+    font-weight: 500;
+}
+.session-ex-pill.done.current {
+    box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px #fff;
+}
+.session-add-pill {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--border);
     color: var(--muted);
 }
 
-.session-pill-row.completed .session-pill-label {
-    text-decoration: line-through;
+/* The current exercise's heading under the pills: name, gear,
+   then its plan and "set 3 of 4" with dots. In a planned workout it
+   replaces the set log's own nav row (.in-session). */
+.session-ex-head-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
-
-.session-pill-row.current {
-    border-left-color: var(--accent);
-}
-
-.session-complete-cb {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-}
-
-.session-pill-name {
+.session-ex-head-row h2 {
+    margin: 0;
     flex: 1;
-    padding: 10px 0;
-    border: none;
-    background: none;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    font: inherit;
-    font-size: 16px;
+    font-size: 21px;
+    min-width: 0;
+}
+.session-ex-head .session-complete-cb {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+}
+.session-ex-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 13.5px;
+    color: var(--muted);
+    margin: 3px 0 0;
+}
+.session-ex-head {
+    margin-bottom: 14px;
+}
+#log-step-detail.in-session > .step-nav-row {
+    display: none;
 }
 
-.session-pill-row.current .session-pill-name {
-    font-weight: bold;
-    color: var(--accent);
+/* One-line header: back (exit), plan name, minutes, Finish */
+.session-finish-link {
+    text-decoration: none;
+    font-weight: 700;
+    font-style: normal;
+    font-size: 15px;
 }
 
 .session-row-gear {
@@ -1359,10 +1417,6 @@ input, select {
     color: var(--danger) !important;
 }
 
-#session-add-btn {
-    display: block;
-    margin-bottom: 16px;
-}
 
 .plan-exercise-row {
     display: flex;
@@ -4051,15 +4105,6 @@ label.data-row {
 }
 
 /* ===== Planned workout: targets + set dots in the exercise list ===== */
-.session-pill-target {
-    display: block;
-    font-size: 12px;
-    font-weight: normal;
-    color: var(--muted);
-    text-decoration: none;
-    margin-top: 2px;
-}
-
 .session-set-dots {
     display: flex;
     gap: 4px;
@@ -4610,17 +4655,8 @@ label.data-row {
 .session-started {
     font-size: 13px;
     color: var(--muted);
-    margin: -4px 0 8px;
-    font-variant-numeric: tabular-nums;
-}
-.session-ex-time {
-    margin-left: auto;
-    margin-right: 8px;
-    font-size: 13px;
-    color: var(--muted);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-    padding: 4px 0;
 }
 
 /* Today's targets as full-width rows with a goal tick (Dec 2026,

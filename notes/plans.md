@@ -67,8 +67,21 @@
     A missing name or no exercises shows a toast instead of an alert.
     Previewed against a "<- Plans | Save" row with the title under it,
     and that plus one-line set rows.
-  - **During the workout**: each exercise row shows its plan summary and
-    one dot per planned set (small = warmup, filled = logged; sets done =
+  - **During the workout** (layout reworked Dec 2026, "planned workout
+    take 2", previews/refine/3-planned-workout-chips-v2.png, option A):
+    one header line - back arrow (exit, asks first), plan name, minutes so
+    far ("8 min", worked out on each re-render, not a ticking clock) and a
+    "Finish" link that works any time (asks first when exercises aren't
+    checked off). Under it the exercises are round grey pills that wrap
+    (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
+    done = solid navy with a check and its minutes, others "2/4" sets;
+    "+ Add" is the last pill. Tapping another pill moves on and checks off
+    the one you leave if it has any sets logged that day
+    (`checkOffCurrentIfLogged()`; one with none stays unchecked), and Finish
+    does the same for the current one. Then the current exercise's own
+    heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
+    gear (Swap / Remove), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
+    per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
     that exercise's logs on the workout date, same count as Set N). The
     log form fills the planned set matching Set N
     (`applyPlannedSetToLogForm()`): weight (% resolved to lb, rounded to
@@ -81,11 +94,15 @@
     checks the finished one off, and a "Log another set" link that brings
     the form back. When everything is checked the button is "Finish
     Workout". Only for exercises with planned sets. Any time during a
-    planned workout, ticking the current exercise's checkbox does the same
-    move-on (`moveOnFromSessionExercise()`), however many sets were logged
-    (or planned). A "Done with X - next: Y" link under the form and then a
+    planned workout, tapping another exercise's pill moves on, however
+    many sets were logged (or planned); the checkbox by the name was
+    built first and dropped for this. A "Done with X - next: Y" link under the form and then a
     "Done" chip by the exercise name came first and were dropped for just
-    the checkbox. Targets are read live
+    the checkbox. The set log's own nav row is hidden in a session
+    (`.in-session` on `#log-step-detail`). Replaced: a hairline list with a
+    checkbox + gear per row, "<- Exit planned workout" and a separate
+    "Started 5:42 PM" line; square chips that cut off the last exercise
+    were mocked first. Targets are read live
     from the plan, not copied into `activeSession`.
 - Workout summary: tapping Finish Workout on a planned workout shows a
   summary in place of the session (`finishSession()` /
@@ -97,11 +114,10 @@
   `startedAt` (ms) and `logIds` (sets logged during it, via
   `noteSessionLog()`), and `completedAt` (ms per exercise, parallel to
   `completed`, null when not done; set by `setSessionDone()`). The
-  session shows "Started 5:42 PM · 29 min" under the plan name
-  (`renderSessionStartedLine()`, minutes up to the latest check-off, not
-  a live clock) and each checked-off exercise its own minutes - from the
-  previous check-off or the start (`sessionExerciseMinutes()`) - at the
-  right of its row as plain grey "11 min" straight away (a navy pill
+  session header shows the minutes so far (`renderSessionStartedLine()`)
+  and each checked-off exercise's pill its own minutes - from the
+  previous check-off or the start (`sessionExerciseMinutes()`) - as
+  small "11 min" straight away (a navy pill
   "✓ 11 min · 29 total" flashing first was dropped; a sticky always-on
   header clock was previewed and not wanted); a session started before those existed falls back to
   that day's sets of the plan's exercises and shows no time. A duration

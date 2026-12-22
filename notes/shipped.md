@@ -73,3 +73,10 @@ What was built when, and which options were picked. Only needed when asking
   Built: koala opening screen instead of a sign-in flash, iPhone-style alerts /
   action sheets / Undo toasts instead of browser pop-ups, one font on every
   button. Screens in project files, previews/iphone-prompts
+- Planned workout take 2 (Dec 21, refinement round, previews/refine): one
+  header line (back, plan name, minutes, Finish any time), exercises as round
+  pills that wrap (tap the next one to move on; the one you leave is checked
+  off if it has sets), and the current exercise's name / gear above the set log. Option A of 2. The same round also mocked a Progress tab, one Plans
+  page (Plan Workout + Program), a quieter set log and first-time tips
+  (doc "Koala Mode: refinement round and self-audit",
+  https://claude.ai/artifact/QA7tgETP9tZVUz3srA3wUC); no decision on those yet

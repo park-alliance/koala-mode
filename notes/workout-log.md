@@ -40,8 +40,8 @@ The charts and set list under the log form are in `history-charts.md`.
   pick and drops back to the categories once it's empty. This replaced
   collapsible category labels over a 2-column grid of big tile buttons.
   The plan's own exercises in the editor are the same hairline rows with
-  small up / down / x icons, and a planned workout's exercise list is
-  plain hairline rows too (current one = accent bar + bold), no cards.
+  small up / down / x icons,; a planned workout's exercises are round pills
+  that wrap (see notes/plans.md).
 - Add Exercise page (Dec 2026): "New" under a category's exercise list
   opens its own iOS-style page (`#log-step-add`, `openAddExercisePage()`):
   a "Cancel | Add to Legs | Done" bar, a rounded grey search bar with a

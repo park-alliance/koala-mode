@@ -1504,6 +1504,9 @@ function renderExerciseListManagerPanel(category) {
 function populateDetailView(exerciseId) {
     logCurrentExerciseId = exerciseId;
     const exercise = getExercises().find(e => e.id === exerciseId);
+    // In a planned workout the session's own exercise heading replaces the nav row.
+    document.getElementById('log-step-detail').classList.toggle('in-session',
+        !!activeSession && !document.getElementById('log-session-view').classList.contains('hidden'));
     document.getElementById('log-detail-exercise-name').textContent = exercise ? exercise.name : '(exercise removed)';
 
     const isCardio = exercise && exercise.category === getCardioCategory();
@@ -3131,20 +3134,29 @@ function sessionExerciseMinutes(idx) {
     return { ex: Math.max(1, Math.round((t - prev) / 60000)), total: Math.max(1, Math.round((t - start) / 60000)) };
 }
 
-// "Started 5:42 PM", plus the time at the latest check-off ("· 29 min").
+// Minutes so far, at the right of the one-line header ("8 min"). Worked
+// out whenever the session re-renders (each set, each check-off), not a
+// ticking clock. Over 5 hours (left open) shows nothing.
 function renderSessionStartedLine() {
     const el = document.getElementById('log-session-started');
     if (!el) return;
     const start = activeSession && activeSession.startedAt;
-    el.classList.toggle('hidden', !start);
-    if (!start) return;
-    const last = (activeSession.completedAt || []).reduce((m, v) => (v != null && v > m ? v : m), 0);
-    const time = new Date(start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    el.textContent = `Started ${time}${last ? ` · ${Math.max(1, Math.round((last - start) / 60000))} min` : ''}`;
+    const mins = start ? Math.round((Date.now() - start) / 60000) : null;
+    const show = mins != null && mins >= 0 && mins <= 300;
+    el.classList.toggle('hidden', !show);
+    if (show) el.textContent = `${Math.max(1, mins)} min`;
 }
 
 let openSessionRowMenuIdx = null;
 
+const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
+
+// Planned workout (Dec 2026, "take 2"): the exercises are round pills that
+// wrap, so every one shows (done = navy with a check and its minutes,
+// current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on and checks off the
+// one you leave if it has sets logged. Under them the current exercise
+// gets its own heading: name, gear (Swap / Remove), and its plan + "set 3 of 4" with dots. Replaced a
+// hairline list with a checkbox and gear per row.
 function renderSessionStrip() {
     const container = document.getElementById('log-session-strip');
     const exercises = getExercises();
@@ -3154,71 +3166,86 @@ function renderSessionStrip() {
         const isCurrent = idx === activeSession.currentIndex;
         const isDone = !!activeSession.completed[idx];
         const target = sessionTargetFor(id);
-        const done = target ? sessionSetsDone(id) : 0;
-        const rowCls = `session-pill-row${isCurrent ? ' current' : ''}${isDone ? ' completed' : ''}`;
-        const menuOpen = openSessionRowMenuIdx === idx;
+        const done = sessionSetsDone(id);
+        const count = target ? `${Math.min(done, target.sets.length)}/${target.sets.length}` : (done ? String(done) : '');
         const mins = isDone ? sessionExerciseMinutes(idx) : null;
-        // Checked off: quiet grey "11 min" right away (a navy pill that
-        // flashed first was dropped).
-        const timeHtml = mins == null ? '' : `<span class="session-ex-time">${mins.ex} min</span>`;
-        return `
-        <div class="${rowCls}">
-            <input type="checkbox" class="session-complete-cb" data-idx="${idx}" ${isDone ? 'checked' : ''}>
-            <button type="button" class="session-pill-name" data-idx="${idx}"><span class="session-pill-label">${escapeHtml(name)}</span>${target ? `<span class="session-pill-target">${escapeHtml(planTargetSummary(target))}</span>` : ''}</button>
-            ${timeHtml}
-            ${target && mins == null ? `<span class="session-set-dots" aria-label="${Math.min(done, target.sets.length)} of ${target.sets.length} sets">${target.sets.map((st, i) => `<i class="${i < done ? 'done' : ''}${st.warmup ? ' warm' : ''}"></i>`).join('')}</span>` : ''}
-            <button type="button" class="session-row-gear" data-idx="${idx}" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
-        </div>
-        ${menuOpen ? `
-        <div class="session-row-menu">
-            <button type="button" class="link-btn session-row-swap" data-idx="${idx}">Swap</button>
-            <button type="button" class="link-btn danger-text session-row-remove" data-idx="${idx}">Remove</button>
-        </div>` : ''}`;
-    }).join('');
+        const cls = `session-ex-pill${isCurrent ? ' current' : ''}${isDone ? ' done' : ''}`;
+        return `<button type="button" class="${cls}" data-idx="${idx}">${isDone ? SESSION_PILL_CHECK : ''}<span>${escapeHtml(name)}</span>${mins ? `<small class="session-ex-time">${mins.ex} min</small>` : (count ? `<small>${count}</small>` : '')}</button>`;
+    }).join('') + '<button type="button" class="session-ex-pill session-add-pill" id="session-add-btn">+ Add</button>';
 
-    container.querySelectorAll('.session-pill-name').forEach(btn => {
-        btn.addEventListener('click', () => jumpToSessionIndex(parseInt(btn.dataset.idx, 10)));
-    });
-    container.querySelectorAll('.session-complete-cb').forEach(cb => {
-        cb.addEventListener('change', () => {
-            const idx = parseInt(cb.dataset.idx, 10);
-            // Ticking the exercise you're on = done with it: move to the next one.
-            if (cb.checked && idx === activeSession.currentIndex) {
-                moveOnFromSessionExercise(nextUndoneSessionIndex());
-                return;
-            }
-            setSessionDone(idx, cb.checked);
-            saveActiveSession(activeSession);
-            renderSessionStrip();
-        });
-    });
-    container.querySelectorAll('.session-row-gear').forEach(btn => {
+    // Tapping another exercise = moving on: the one you leave is checked
+    // off if it has any sets logged (no checkbox to tick).
+    container.querySelectorAll('.session-ex-pill[data-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.dataset.idx, 10);
-            openSessionRowMenuIdx = openSessionRowMenuIdx === idx ? null : idx;
-            renderSessionStrip();
-        });
-    });
-    container.querySelectorAll('.session-row-swap').forEach(btn => {
-        btn.addEventListener('click', () => {
             openSessionRowMenuIdx = null;
-            jumpToSessionIndex(parseInt(btn.dataset.idx, 10));
-            openSessionPicker('swap');
+            if (idx === activeSession.currentIndex) return;
+            checkOffCurrentIfLogged();
+            jumpToSessionIndex(idx);
         });
     });
-    container.querySelectorAll('.session-row-remove').forEach(btn => {
-        btn.addEventListener('click', () => {
-            openSessionRowMenuIdx = null;
-            jumpToSessionIndex(parseInt(btn.dataset.idx, 10));
-            removeCurrentFromSession();
-        });
-    });
+    document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
+
+    renderSessionExerciseHead();
 
     document.getElementById('log-session-title').textContent = activeSession.planName;
     renderSessionStartedLine();
 
     const allDone = activeSession.completed.length > 0 && activeSession.completed.every(c => c);
     document.getElementById('session-finish-row').classList.toggle('hidden', !allDone);
+}
+
+function checkOffCurrentIfLogged() {
+    const idx = activeSession.currentIndex;
+    if (!activeSession.completed[idx] && sessionSetsDone(activeSession.exerciseIds[idx]) > 0) setSessionDone(idx, true);
+}
+
+function renderSessionExerciseHead() {
+    const head = document.getElementById('session-ex-head');
+    const idx = activeSession.currentIndex;
+    const id = activeSession.exerciseIds[idx];
+    const ex = getExercises().find(e => e.id === id);
+    const isDone = !!activeSession.completed[idx];
+    const target = sessionTargetFor(id);
+    const done = sessionSetsDone(id);
+    let sub = '';
+    if (target) {
+        const n = target.sets.length;
+        const where = done >= n ? `${n} of ${n} sets` : `set ${done + 1} of ${n}`;
+        const dots = `<span class="session-set-dots" aria-hidden="true">${target.sets.map((st, i) => `<i class="${i < done ? 'done' : ''}${st.warmup ? ' warm' : ''}"></i>`).join('')}</span>`;
+        sub = `${escapeHtml(planTargetSummary(target))} · ${where}${dots}`;
+    } else if (done) {
+        sub = `${done} set${done === 1 ? '' : 's'} logged`;
+    }
+    const menuOpen = openSessionRowMenuIdx === idx;
+    head.innerHTML = `
+        <div class="session-ex-head-row">
+            <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
+            <button type="button" class="session-row-gear" id="session-current-gear" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
+        </div>
+        ${sub ? `<div class="session-ex-sub">${sub}</div>` : ''}
+        ${menuOpen ? `
+        <div class="session-row-menu">
+            <button type="button" class="link-btn" id="session-current-swap">Swap</button>
+            <button type="button" class="link-btn danger-text" id="session-current-remove">Remove</button>
+        </div>` : ''}`;
+
+    document.getElementById('session-current-gear').addEventListener('click', () => {
+        openSessionRowMenuIdx = openSessionRowMenuIdx === idx ? null : idx;
+        renderSessionExerciseHead();
+    });
+    if (menuOpen) {
+        document.getElementById('session-current-swap').addEventListener('click', () => {
+            openSessionRowMenuIdx = null;
+            renderSessionExerciseHead();
+            openSessionPicker('swap');
+        });
+        document.getElementById('session-current-remove').addEventListener('click', () => {
+            openSessionRowMenuIdx = null;
+            renderSessionExerciseHead();
+            removeCurrentFromSession();
+        });
+    }
 }
 
 // Planned sets during a workout. Targets are read live from the plan (not
@@ -3392,7 +3419,19 @@ function initSessionControls() {
     document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
     document.getElementById('session-summary-share').addEventListener('click', shareWorkoutImage);
 
-    document.getElementById('session-add-btn').addEventListener('click', () => openSessionPicker('add'));
+    // Finish any time; asks first when some exercises aren't checked off.
+    document.getElementById('session-finish-link').addEventListener('click', async () => {
+        if (!activeSession) return;
+        checkOffCurrentIfLogged();
+        saveActiveSession(activeSession);
+        const left = activeSession.completed.filter(c => !c).length;
+        if (left > 0) {
+            const session = activeSession;
+            const ok = await confirmSheet('Finish this workout?', `${left} of ${session.completed.length} exercises aren't checked off. Sets you logged stay saved.`, 'Finish Workout', false);
+            if (!ok || activeSession !== session) return;
+        }
+        finishSession();
+    });
     initSessionNextUp();
 }
 

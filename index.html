@@ -154,19 +154,23 @@
             </div>
 
             <div id="log-session-view" class="hidden">
+                <!-- One header line: back (exit), plan name, minutes, Finish -->
                 <div class="log-session-header-row">
-                    <button class="back-btn" id="log-session-exit">&larr; Exit planned workout</button>
+                    <button class="back-btn session-exit-btn" id="log-session-exit" title="Exit planned workout" aria-label="Exit planned workout"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 5 8 12 15 19"/></svg></button>
                     <h2 id="log-session-title"></h2>
+                    <span id="log-session-started" class="session-started hidden"></span>
+                    <button type="button" class="link-btn session-finish-link" id="session-finish-link">Finish</button>
                 </div>
-                <div id="log-session-started" class="session-started hidden"></div>
+                <!-- Exercises as round pills that wrap (+ Add at the end) -->
                 <div id="log-session-strip" class="session-strip"></div>
-                <button type="button" class="link-btn" id="session-add-btn">+ Add exercise</button>
                 <div id="session-finish-row" class="hidden">
                     <button type="button" class="primary-btn" id="session-finish-btn">Finish Workout</button>
                 </div>
                 <div id="session-picker-panel" class="hidden">
                     <div id="session-picker-list"></div>
                 </div>
+                <!-- The current exercise: checkbox, name, gear; plan + set count under it -->
+                <div id="session-ex-head" class="session-ex-head"></div>
             </div>
 
             <div id="log-session-summary" class="hidden">
