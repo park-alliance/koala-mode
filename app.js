@@ -2360,11 +2360,11 @@ function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length
         const live = date === liveHistoryDate();
         const open = live || date === historyOpenDate;
         html += `<div class="history-day${open ? ' open' : ''}">` + (live
-            ? `<div class="history-day-head"><span class="history-day-date">${formatHistoryDate(date)}</span></div>`
+            ? `<div class="history-day-head"><span class="history-day-date">${historyColumnDate(date)}</span></div>`
             : `<button type="button" class="history-day-head" data-date="${date}" aria-expanded="${open}">
-                <span class="history-day-date">${formatHistoryDate(date)}</span>
+                <span class="history-day-date">${historyColumnDate(date)}</span>
                 <span class="history-day-sub"${open ? '' : ' role="img" aria-label="Edit"'}>${open ? 'Done' : ICON_PENCIL}</span>
-            </button>`);
+            </button>`) + '<div class="history-day-sets">';
         if (open) {
             // Newest set first, each with its pencil and x.
             sets.slice().reverse().forEach(l => { html += historySetRowHtml(l, prIds); });
@@ -2376,7 +2376,7 @@ function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length
         } else {
             html += historyWeightRowsHtml(sets, prIds);
         }
-        html += `</div>`;
+        html += `</div></div>`;
     });
     container.innerHTML = html;
 }
@@ -2388,6 +2388,14 @@ function formatHistoryDate(iso) {
     const opts = { weekday: 'short', month: 'short', day: 'numeric' };
     if (y !== new Date().getFullYear()) opts.year = 'numeric';
     return date.toLocaleDateString('en-US', opts);
+}
+
+// The history list's date column: a past year takes the weekday's place
+// ("Dec 17, 2025"), so every date fits on one line.
+function historyColumnDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    if (y === new Date().getFullYear()) return formatHistoryDate(iso);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // A day's sets as one row per weight, in set order: back-to-back sets at
@@ -3061,8 +3069,8 @@ function resetCardioForm(date = null) {
     setCardioIntervals(false);
 }
 
-// Cardio history: same look as the lifting history - a "Thu, Dec 17"
-// date line, then one grey row per session ("25 min · 3.1 mi · Zone 3")
+// Cardio history: same two columns as the lifting history - the
+// date, then one grey row per session ("25 min · 3.1 mi · Zone 3")
 // with a small x to delete it (Undo in the toast). Zones without a time
 // read just "Zone 2" (was "?m @ Zone 2").
 function cardioZonesText(l) {
@@ -3094,7 +3102,7 @@ function renderCardioHistory(exerciseId) {
 
     let html = '';
     Object.keys(byDate).sort().reverse().forEach(date => {
-        html += `<div class="history-day cardio-day"><div class="history-day-head"><span class="history-day-date">${formatHistoryDate(date)}</span></div>`;
+        html += `<div class="history-day cardio-day"><div class="history-day-head"><span class="history-day-date">${historyColumnDate(date)}</span></div><div class="history-day-sets">`;
         byDate[date].forEach(l => {
             const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
             html += `<div class="history-wrow cardio-row">
@@ -3102,7 +3110,7 @@ function renderCardioHistory(exerciseId) {
                 <button class="icon-btn danger-btn cardio-del" data-id="${l.id}" title="Delete" aria-label="Delete">${ICON_X}</button>
             </div>`;
         });
-        html += `</div>`;
+        html += `</div></div>`;
     });
 
     container.innerHTML = html;

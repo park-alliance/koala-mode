@@ -5003,23 +5003,29 @@ label.data-row {
     margin-top: -2px;
 }
 
-/* Exercise history, one row per weight (Dec 2026): each day is a date
-   line with "N sets · e1RM" at the right, then its sets grouped by weight
-   in light grey ("205 × 5, 5"). Tapping the date opens that day's sets one
-   per row with the edit pencil; "Done" (same spot) closes it. Days are
-   split by a hairline; sets within a day have none. */
+/* Exercise history in two columns (Dec 2026): the date on the left, that
+   day's sets stacked on the right, grouped by weight in light grey
+   ("205 × 5, 5"). Tapping a day opens its sets one per row with the edit
+   pencil; "Done" (same spot) closes it. Days are split by a hairline; sets
+   within a day have none. The date line spans the whole row, under the
+   sets, so its pencil stays at the right edge. */
 .history-day {
-    padding: 10px 0 11px;
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr) 24px;
+    padding: 5px 0;
     border-bottom: 1px solid var(--border);
 }
 .history-day-head {
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: start;
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     width: 100%;
     background: none;
     border: none;
-    padding: 2px 0;
+    padding: 0;
+    line-height: 20px;
     margin: 0;
     font: inherit;
     text-align: left;
@@ -5027,8 +5033,26 @@ label.data-row {
     color: var(--text);
 }
 .history-day-date {
-    font-weight: 600;
     font-size: 15px;
+}
+.history-day-sets {
+    grid-area: 1 / 2 / 2 / 3;
+}
+/* Taps on a closed day's sets go through to the date line, which opens it. */
+.history-day:not(.open, .cardio-day) .history-day-sets {
+    pointer-events: none;
+}
+/* No pencil column when the sets carry their own buttons. */
+.history-day.open .history-day-sets,
+.cardio-day .history-day-sets {
+    grid-column-end: -1;
+}
+/* An opened day's sets start under "Done"; the edit form takes the full width. */
+.history-day.open .history-day-head[data-date] + .history-day-sets {
+    grid-row: 2;
+}
+.history-day.open .history-day-sets:has(.history-set-editing) {
+    grid-area: 2 / 1 / 3 / -1;
 }
 .history-day-sub {
     font-size: 12.5px;
@@ -5051,8 +5075,8 @@ label.data-row {
     flex-wrap: wrap;
     align-items: center;
     gap: 0 6px;
-    margin-top: 3px;
     font-size: 15px;
+    line-height: 20px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
 }
@@ -5083,6 +5107,7 @@ label.data-row {
 .history-wrow .effort-badge,
 .history-wrow .failed-badge {
     margin-left: 2px;
+    line-height: 1.2;
 }
 .history-day:not(.open) {
     cursor: pointer;

@@ -109,3 +109,6 @@ What was built when, and which options were picked. Only needed when asking
   recipes split into portions. Option B1 of 6, previews/nutrition
 - % of Max chips run light to heavy, .6 to 1 (Dec 22), the same way as RPE, in
   the set log and the plan editor. They ran 1 to .6 before
+- Exercise history in two columns (Dec 22): date on the left, sets on the right,
+  tighter rows, date no longer bold. From Joseph's sketch,
+  previews/history-columns
