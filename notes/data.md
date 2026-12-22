@@ -93,7 +93,8 @@ Important behaviors:
   device", so the ones the server said are missing are kept in localStorage
   (`koala-mode-missing-<uid>`) and read as their default.
 - `activeSession` follows other devices (`followRemoteSession()`): a workout
-  finished on one closes on the other.
+  finished on one closes on the other. This device's own earlier saves also
+  come back through there; `sessionSaves` tells them apart, so they're ignored.
 - `ensureSeeded()` runs once per user, gated by a `seeded` doc - new
   accounts start empty (the setup wizard fills in exercises). If the
   `seeded` doc is missing but categories/exercises/logs already exist, it

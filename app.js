@@ -352,6 +352,7 @@ function stopSync() {
     cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
     Object.keys(syncedItems).forEach(key => delete syncedItems[key]);
     savedVersions.clear();
+    sessionSaves = [];
 }
 
 function getCategories() { return cloudData.categories; }
@@ -396,7 +397,15 @@ function getPrograms() { return cloudData.programs || []; }
 function savePrograms(v) { cloudData.programs = v; syncWrite('programs', v); }
 
 function getActiveSession() { return cloudData.activeSession; }
-function saveActiveSession(v) { cloudData.activeSession = v; syncWrite('activeSession', v); }
+// Each save comes back from Firestore a moment later. These are the ones still
+// to come back (as text), so an older one isn't taken for another device's change.
+let sessionSaves = [];
+function saveActiveSession(v) {
+    cloudData.activeSession = v;
+    const text = itemText(v ?? null);
+    if (sessionSaves[sessionSaves.length - 1] !== text) sessionSaves.push(text);
+    syncWrite('activeSession', v);
+}
 
 // The category currently treated as "cardio" (its exercises get the cardio
 // log form instead of weight/reps). Tracked by a pointer rather than a
@@ -3949,8 +3958,15 @@ function resumeSessionIfAny() {
 // workout finished there doesn't come back to life from this one. Our own
 // saves land here too, but then nothing differs.
 function followRemoteSession() {
-    const remote = getActiveSession();
-    if (itemText(remote ?? null) === itemText(activeSession ?? null)) return;
+    const text = itemText(getActiveSession() ?? null);
+    const own = sessionSaves.lastIndexOf(text);
+    sessionSaves = own < 0 ? [] : sessionSaves.slice(own + 1);
+    if (sessionSaves.length) {
+        // An earlier save of our own, with a newer one on its way: keep the newer.
+        cloudData.activeSession = activeSession;
+        return;
+    }
+    if (text === itemText(activeSession ?? null)) return;
     const had = activeSession;
     const wasShowing = !document.getElementById('log-session-view').classList.contains('hidden');
     const openExercise = had ? had.exerciseIds[had.currentIndex] : null;

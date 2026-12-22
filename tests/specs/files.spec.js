@@ -37,7 +37,6 @@ test('Firebase is the same version in the page, sw.js and these checks', () => {
 });
 
 test('manifest.json has the app name and icons', () => {
-    test.fail(true, 'Known problem, Dec 22: manifest.json is empty. Remove this line once it is filled in.');
     const manifest = JSON.parse(read('manifest.json'));
     expect(manifest.name).toBe('Koala Mode');
     expect(manifest.display).toBe('standalone');
