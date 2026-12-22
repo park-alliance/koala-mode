@@ -8,11 +8,12 @@
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
   the list (OR match: a plan shows if any of its exercises are in a
-  selected category) with "+ New Plan" as a ghost chip at the end of the
+  selected category) with "+ New" as a ghost chip at the end of the
   same row, Favorites first (`.plan-toolbar`; the chips are round grey
   pills, see `design.md`; New Plan led the row for a while and was moved back to
   the end at Joseph's request). The
-  filter chips only show once there are 7+ plans (`PLAN_FILTER_MIN`, was 2; `syncPlanFilterVisibility()`,
+  filter chips show once there are 2+ plans (`PLAN_FILTER_MIN`; it was 7 for a while and
+  Joseph asked for them back, Dec 22; `syncPlanFilterVisibility()`,
   which also clears any filter left on); with none, the list says to build
   one or use "Save as plan" under Today's workout. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
@@ -223,7 +224,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workouts in order and optional strength goals, each in a white card
   (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
   week details. "+ Add a workout" lists the saved ones, and under the list
-  the same dashed "+ New Workout" chip as on the Workouts page opens the normal editor (`programBuildWorkout()`)
+  a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
   and comes back to the program with the new one added; it's saved under
   Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
   "More". "+ Set a strength goal"

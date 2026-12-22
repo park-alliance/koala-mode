@@ -1183,7 +1183,7 @@ input, select {
 }
 
 /* Plan Workout toolbar: the filter chips (Favorites first, then the
-   categories), then "+ New Plan" as a dashed ghost chip at the end. */
+   categories), then "+ New" as a dashed ghost chip at the end. */
 .plan-toolbar {
     display: flex;
     flex-wrap: wrap;
