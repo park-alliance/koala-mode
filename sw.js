@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v96';
+const CACHE_NAME = 'koala-mode-v97';
 // Loaded by index.html from Google's CDN; without them the app can't start,
 // so they're cached up front too (keep the version in step with index.html).
 const FIREBASE_FILES = ['app', 'auth', 'firestore']
@@ -8,7 +8,9 @@ const CORE_FILES = [
     './index.html',
     './style.css',
     './exercise-presets.js',
+    './food-presets.js',
     './app.js',
+    './nutrition.js',
     './spreadsheet-import.js',
     './programs.js',
     './tour.js',

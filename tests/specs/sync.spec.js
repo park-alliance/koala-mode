@@ -21,6 +21,8 @@ test('sets logged on two devices both stay, even if one was offline', async ({ o
 
     await phone.context().setOffline(false);
     await expect.poll(() => weights(account), { timeout: 20000 }).toEqual([201, 202, 301]);
+    // The delete was the last thing done offline, so it's sent last.
+    await expect.poll(async () => (await account.saved('logs')).some(l => l.id === 1)).toBe(false);
     const logs = await account.saved('logs');
     expect(logs.filter(l => l.id < 100).sort((a, b) => a.id - b.id)).toEqual(demo().logs.filter(l => l.id !== 1));
     expect(new Set(logs.map(l => l.id)).size).toBe(logs.length);

@@ -9,7 +9,7 @@ Per-user data lives at `users/{uid}/appData/{key}`, one Firestore doc per key.
 Each doc is just `{ value: <data> }`. Keys (`DATA_KEYS` in `app.js`):
 `categories`, `exercises`, `logs`, `bodyweight`, `nutrition`, `reviews`,
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
-`nutritionGoals`, `profile`, `programs`.
+`nutritionGoals`, `profile`, `programs`, `recipes`.
 
 A new key also has to go in the list in `firestore.rules`, and be published in
 the Firebase console, before the app saves to it: other names are refused.
@@ -26,6 +26,17 @@ for `nutritionGoals.calorieTarget` the first time enough data exists - a
 separate visible "maintenance/exercise burned" bar was tried and scrapped
 as too confusing, see git history if revisiting this. `calorieTargetSet:
 true` means the target was typed by hand, so the estimate never replaces it.
+
+`nutrition` = `[{ id, date, meal, calories, protein, fat, carbs, name?, portions?,
+recipeId? }]`. `meal` is null for a whole day; each number may be null (not
+entered). The numbers are always what was eaten: for a recipe that's all the
+`portions` together. The last three are only there since Dec 22, 2026, when known.
+
+`recipes` = `[{ id, name, portions, ingredients: [{ name, amount, calories,
+protein, fat, carbs }] }]` - numbers are for the `amount` that went in ("2 lb",
+only a label; may be empty). `recipeId` on a nutrition entry is just for the
+list on Add Food; the recipe may be changed or gone. The common foods list is
+not stored.
 
 Log ids come from `nextLogId()`: clock-based (ms) since Dec 22, 2026, 1, 2, 3...
 before that. Never reused while the app is open, since Undo puts a deleted set
@@ -85,11 +96,11 @@ Important behaviors:
 - `syncWrite(key, value)` always takes the **entire** current array/object for
   that key. What it writes depends on the key:
   - `logs`, `bodyweight`, `nutrition`, `categories`, `exercises`, `plans`,
-    `programs` (`MERGED_LISTS`, Dec 22, 2026): it compares the list with the
+    `programs`, `recipes` (`MERGED_LISTS`, Dec 22, 2026): it compares the list with the
     last synced one and sends only the items added or removed (`arrayUnion` /
     `arrayRemove`; an edit is both). So a phone that was offline no longer wipes
     out sets logged on another device. Leaving an item out of the array still
-    deletes it. For the last four, where order matters, a rename, edit or
+    deletes it. For `categories`, `exercises`, `plans` and `programs`, where order matters, a rename, edit or
     reorder still overwrites the whole doc.
   - Everything else is a whole-doc overwrite, not a merge.
 - Size limit: Firestore holds 1 MiB per doc, so `logs` fills up at about 8,000
@@ -100,7 +111,9 @@ Important behaviors:
 - Opening offline needs every doc in Firestore's local copy. Docs that don't
   exist yet (`programs`, `activeSession`) can't be told apart from "not on this
   device", so the ones the server said are missing are kept in localStorage
-  (`koala-mode-missing-<uid>`) and read as their default.
+  (`koala-mode-missing-<uid>`) and read as their default. A new key added to an
+  app people already use goes in `LATER_DOCS`, or a phone that updates and is
+  then opened with no signal won't open. Only safe for keys in `MERGED_LISTS`.
 - `activeSession` follows other devices (`followRemoteSession()`): a workout
   finished on one closes on the other. This device's own earlier saves also
   come back through there; `sessionSaves` tells them apart, so they're ignored.
