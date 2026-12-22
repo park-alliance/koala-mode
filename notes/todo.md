@@ -18,6 +18,32 @@ App Store and native iOS plans are in `app-store.md`.
      phone still on the old version would not show sets in `logs-2`.
   5. Try it past 8,000 made-up sets on a second account, offline and with two
      devices, before it goes near the owner's.
+  6. Add `logs-2` and so on to `firestore.rules` and publish them first.
+- **Before sharing the app as a public test** (safety check, Dec 22; details,
+  console steps and test results in the "Is Koala Mode safe to share as a public
+  test?" doc, https://claude.ai/artifact/3aD8pz49m8ee9HUjFVqNYK).
+  Before inviting a small group:
+  - [ ] Joseph: publish `firestore.rules` in the Firebase console. The copy in
+        the repo is tighter than what was there before, and the live ones have
+        not been looked at
+  - [ ] Joseph: check the Firebase plan. If it's Blaze, set a budget alert
+  - [ ] Joseph: pick a private email or form for feedback, then add it to
+        `support.html` and `privacy.html` (both only offer public GitHub issues)
+  - [ ] Joseph: try Sign in with Google from the Home Screen icon on an iPhone,
+        and see if the reset and confirmation emails land in spam
+  - [ ] Tell testers it's a test with no backups, and to export now and then
+  Before posting the link publicly:
+  - [ ] Joseph: decide about the old workout history. The original spreadsheet
+        is still in this public repo's first commit. The cleanest fix is a new
+        repo without the old history
+  - [ ] Turn on Firebase App Check (console setup plus a small code change)
+  - [ ] Joseph: in the console, set the minimum password length to 8 and turn on
+        email enumeration protection
+  - [ ] Saved workouts, programs, exercises and categories: an edit made offline
+        overwrites the whole list, so it can erase one added on another device
+        (`MERGED_LISTS` in `app.js`; logged sets are safe)
+  - [ ] Deleting an account while a second device is open: that device can save
+        a set back to the server afterwards
 - Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
