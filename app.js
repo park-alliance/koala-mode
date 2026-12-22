@@ -7035,10 +7035,10 @@ document.addEventListener('DOMContentLoaded', () => {
         setupWizardShown = false;
         planEditorActive = false;
         planEditorOnDone = null;
-        setLogForDate(null);
-        calMonth = calSelectedDate = calCategory = null;
         oneRmTyped = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
+        setLogForDate(null);
+        calMonth = calSelectedDate = calCategory = null;
         bootSettled = true;
         if (user) {
             currentUser = user;
