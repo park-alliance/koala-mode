@@ -23,8 +23,7 @@ App Store and native iOS plans are in `app-store.md`.
   previews/muscle-map
 - Spreadsheet import could also be offered as a fourth row on the setup
   wizard's welcome screen
-- Still open from the Dec 21 UI rounds (details in `shipped.md`): exercise
-  chips across the top of a planned workout (liked, not built), Workout home
+- Still open from the Dec 21 UI rounds (details in `shipped.md`): Workout home
   "Last 7 days / Up next" (mocked, no decision), dark mode (waits until closer
   to the App Store launch), rest per exercise in plans
 - From the "vibe-coded" check (PR 47), not done: settle on 2-3 button shapes
