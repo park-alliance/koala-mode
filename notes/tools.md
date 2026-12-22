@@ -10,7 +10,8 @@
     phone's picker), its estimate big, how the trend moved, and the set it
     comes from ("200 × 8 on Fri, Dec 4"). That set is the best estimated 1RM of the
     exercise's last 30 days of logging, preferring sets of 10 reps or fewer
-    (`recentBestOneRmSet()`, Epley).
+    (`recentBestOneRmSet()`, Epley plus the set's RPE, see
+    `history-charts.md`). Numbers typed by hand have no RPE.
     - The chips follow your log until you pick an exercise yourself
       (`defaultOneRmExercise()`, `oneRmPicked`): the lift's main exercise
       (`ONERM_LIFTS` regexes) or, for Other, the heaviest lift of your last
