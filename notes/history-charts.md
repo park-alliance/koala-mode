@@ -108,3 +108,5 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   row per session ("25 min · 3.1 mi · Zone 3", intervals "1 min Zone 3, 1 min
   Zone 4") with a small x to delete it (Undo in the toast). It used to show
   "08/04/2026" dates and "?m @ Zone 2" for a zone with no time.
+- Long ranges label every 2nd / 3rd / 6th month (or just January) so the names
+  never overlap, and "since Oct 12, 2025" shows the year when it isn't this one.

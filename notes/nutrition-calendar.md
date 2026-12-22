@@ -65,5 +65,5 @@ The charts themselves are described in `history-charts.md`.
     Workout > Program), the next projected workout day outlined
     (`.cal-next`) and other projected days with a pale dot (`.cal-plan`),
     from `programCalendarMarks()` in programs.js. Tapping a projected day
-    says "About here: Plan". No week strip (it was mocked and crossed out).
+    says "About here: Plan" (other future days do nothing). No week strip (it was mocked and crossed out).
   Nothing is stored - computed from `logs` on each render.

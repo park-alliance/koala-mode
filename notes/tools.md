@@ -9,6 +9,8 @@
     non-cardio exercises) plus "Enter manually", and prefills weight/reps
     from that exercise's best estimated-1RM set in its last 30 days of
     logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
+    Refreshes with new sets each time the page opens, unless you typed your
+    own numbers (`oneRmTyped`).
     Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
     with approximate reps), and the exercise's e1RM trend chart (tapping a point opens the same day panel + mini plot of every set that day as the Workout history charts). Tapping a
     percent row jumps to that exercise's set log on the Workout tab with
@@ -34,7 +36,8 @@
   (`buildExportCsv()`): workout sets, cardio, bodyweight and nutrition, one
   row each with a Type column (Set / Cardio / Bodyweight / Nutrition),
   sorted by date; columns that don't apply to a row are blank (sets have
-  "RPE (1-5)", plus "Effort" for the older Warmup / Working / Max tags). On touch
+  "RPE (1-5)", plus "Effort" for the older Warmup / Working / Max tags;
+  cardio has "Zones", like "20 min Zone 2, 5 min Zone 4"). On touch
   devices it uses the share sheet (`saveFile()`), since a download link in
   a home-screen PWA only opens a preview. Separate per-type CSVs, a JSON
   backup and an import (backup restore + Strong / Hevy CSVs) were built
@@ -91,7 +94,7 @@
   `switchTab()`), so the timer is on every tab. Idle: clock + default rest
   ("2:00") and a play chip. Tap the time for - / + chips (15s; while idle
   they change the default itself, so it sticks; while running/paused they
-  nudge the countdown; they fold away after 5 quiet seconds; while open
+  nudge the countdown, and reaching 0 goes back to the default; they fold away after 5 quiet seconds; while open
   `.open` lays them over the end of the tab row, since Log / Plan Workout /
   Program leave no room for them on a phone); paused
   mid-count adds a reset chip. Running: the time chip goes navy with a

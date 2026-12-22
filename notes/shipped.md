@@ -89,3 +89,5 @@ What was built when, and which options were picked. Only needed when asking
   keep their old tag. Just the numbers; an explaining line under them, words inside the
   pills and words at the ends were mocked and not picked, previews/rpe. The
   first-time tour says what RPE stands for
+- Bug hunt (Dec 22): every screen checked with demo data at 390 and 320px wide,
+  about 25 fixes, no layout changes. Lasting rules are in each topic file

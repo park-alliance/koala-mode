@@ -186,9 +186,29 @@ function programStartSession(n) {
     const s = programSessions(prog)[n];
     if (!s) return;
     const plan = getPlans().find(p => p.id === s.planId);
-    if (!plan) { showToast('That workout was deleted. Edit the program to pick another.'); return; }
+    if (!plan) { showToast('That workout was deleted. Skip it to move on.'); return; }
     if (prog.pins && prog.pins[n] && prog.pins[n] !== todayStr()) { delete prog.pins[n]; saveProgram(prog); }
     startSessionFromPlan(plan.id, { id: prog.id, n });
+}
+
+// Only offered when the workout's plan was deleted: a running program can't be
+// edited, so without this it could never move on or finish.
+function programSkipSession(n) {
+    const prog = activeProgram();
+    if (!prog || (prog.done || []).some(d => d.n === n)) return;
+    prog.done = (prog.done || []).concat({ n, date: todayStr(), skipped: true });
+    programSaveProgress(prog);
+}
+
+// Saves after a workout is done or skipped; the last one finishes the program.
+function programSaveProgress(prog) {
+    const finished = prog.done.length >= programSessions(prog).length;
+    if (finished) {
+        prog.status = 'finished';
+        prog.finishedAt = todayStr();
+    }
+    saveProgram(prog);
+    if (finished) setTimeout(() => openProgramStory(prog.id), 400);
 }
 
 // Called by app.js finishSession() for a program workout.
@@ -220,15 +240,7 @@ function programSessionFinished(session) {
             else { prog.final = prog.final || {}; prog.final[id] = best; }
         });
     }
-    const total = programSessions(prog).length;
-    if (prog.done.length >= total) {
-        prog.status = 'finished';
-        prog.finishedAt = todayStr();
-        saveProgram(prog);
-        setTimeout(() => openProgramStory(prog.id), 400);
-        return;
-    }
-    saveProgram(prog);
+    programSaveProgress(prog);
 }
 
 // ---- views ----
@@ -256,13 +268,13 @@ function programUpNextCardHtml(prog, next, sched, withProgName) {
     const plan = getPlans().find(p => p.id === next.planId);
     const hasGoal = !!plan && plan.exerciseIds.some(id => (prog.liftIds || []).includes(id));
     const pct = sc && hasGoal ? ` - ${sc.pcts[Math.min(next.i, sc.pcts.length - 1)]}% of max` : '';
-    const others = sched.filter(o => !o.status && o.wk === next.wk && o.n !== next.n && o.planId !== next.planId);
+    const others = sched.filter(o => !o.status && o.wk === next.wk && o.n !== next.n && o.planId !== next.planId && getPlans().some(p => p.id === o.planId));
     const seen = new Set();
     const swaps = others.filter(o => (seen.has(o.planId) ? false : seen.add(o.planId)));
     return `<div class="prog-card"><div class="prog-card-kicker">Up next${withProgName ? ` - ${escapeHtml(prog.name)}` : ''} - week ${next.wk + 1} <span style="color:${PROGRAM_TYPES[next.type].color}">${PROGRAM_TYPES[next.type].name}</span></div>`
         + `<div class="prog-card-row"><div><div class="prog-card-title">${escapeHtml(programPlanName(next.planId))}</div>`
-        + `<div class="prog-muted prog-small">Whenever you're ready${pct}</div></div>`
-        + `<button type="button" class="primary-btn small-btn" data-prog-start="${next.n}">Start</button></div>`
+        + `<div class="prog-muted prog-small">${plan ? `Whenever you're ready${pct}` : 'You deleted this one, so skip it to move on'}</div></div>`
+        + (plan ? `<button type="button" class="primary-btn small-btn" data-prog-start="${next.n}">Start</button>` : `<button type="button" class="primary-btn small-btn" data-prog-skip="${next.n}">Skip</button>`) + `</div>`
         + (swaps.length ? (programSwapOpen
             ? `<div class="button-group prog-pills prog-swap"><span class="prog-muted prog-small">Instead:</span>${swaps.map(o => `<button type="button" class="bg-option" data-prog-start="${o.n}">${escapeHtml(programPlanName(o.planId))}</button>`).join('')}</div>`
             : `<button type="button" class="link-btn prog-swap-link" data-prog-swap>Do ${swaps.length === 1 ? escapeHtml(programPlanName(swaps[0].planId)) : 'another'} instead</button>`) : '')
@@ -916,10 +928,11 @@ function initPrograms() {
     const pane = document.getElementById('program-pane');
     const upNext = document.getElementById('program-up-next');
     if (upNext) upNext.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-start],[data-prog-swap]');
+        const el = e.target.closest('[data-prog-start],[data-prog-swap],[data-prog-skip]');
         if (!el) return;
         if ('progSwap' in el.dataset) { programSwapOpen = !programSwapOpen; renderProgramViews(); return; }
         programSwapOpen = false;
+        if (el.dataset.progSkip != null) { programSkipSession(Number(el.dataset.progSkip)); renderProgramViews(); return; }
         programStartSession(Number(el.dataset.progStart));
     });
     const calProg = document.getElementById('cal-program');
@@ -927,10 +940,11 @@ function initPrograms() {
         if (!e.target.closest('[data-prog-goto]')) return;
         switchTab('log');
         programShowLibrary = false;
+        if (programView !== 'builder') programView = 'home'; // not over a program being built
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-weeksopen],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-ord],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (!('progEnd' in d)) programEndArmed = false;
@@ -975,6 +989,7 @@ function initPrograms() {
         }
         else if ('progCreate' in d) { programCreateFromDraft(); return; }
         else if (d.progStart != null) { programSwapOpen = false; programStartSession(Number(d.progStart)); return; }
+        else if (d.progSkip != null) { programSwapOpen = false; programSkipSession(Number(d.progSkip)); }
         else if ('progEnd' in d) {
             if (!programEndArmed) programEndArmed = true;
             else { const prog = activeProgram(); if (prog) { prog.status = 'ended'; saveProgram(prog); } programEndArmed = false; programShowLibrary = true; }
@@ -995,6 +1010,8 @@ function initPrograms() {
         renderProgramPane();
         renderProgramUpNext();
     });
+    // Keep the draft in step while typing: a sync or a trip to another page redraws the form.
+    pane.addEventListener('input', () => { if (programView === 'builder') programSyncDraftInputs(); });
     pane.addEventListener('change', e => {
         if (e.target.dataset.progStartfor && e.target.value) { programStartDates[e.target.dataset.progStartfor] = e.target.value; renderProgramPane(); }
     });
