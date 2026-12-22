@@ -2,6 +2,22 @@
 
 App Store and native iOS plans are in `app-store.md`.
 
+- **IMPORTANT: room for more than about 8,000 sets** (Joseph, Dec 22: on the
+  list as important, not started). All sets are in one Firestore doc, `logs`,
+  which fills up at about 8,000 sets, roughly 2 years at 80 sets a week. Once
+  it is full the app says so and new sets don't save. To see how close an
+  account is: Tools > Data > Export and count the Set and Cardio rows. Plan (it
+  replaces an earlier idea to split the history by year):
+  1. Old sets never move. When `logs` is nearly full, new sets go into a second
+     doc, `logs-2`, then `logs-3` and so on.
+  2. The app reads them all into the same `getLogs()` list, so no screen changes.
+  3. An edit or delete goes to the doc that set is already in. `MERGED_LISTS`
+     already works out what was added and removed, so this is mostly in
+     `syncWrite()`.
+  4. Ship the reading part a week or two before the writing part, because a
+     phone still on the old version would not show sets in `logs-2`.
+  5. Try it past 8,000 made-up sets on a second account, offline and with two
+     devices, before it goes near the owner's.
 - Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
@@ -38,20 +54,6 @@ App Store and native iOS plans are in `app-store.md`.
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's
   history; screens in project files, previews/refine/built-progress.png
-- **Workout history size limit (needs Joseph's OK, it changes stored data):**
-  all sets are in one Firestore doc, which fills up at about 8,000 sets, roughly
-  2 years at 80 sets a week. To see how close an account is: Tools > Data >
-  Export and count the Set and Cardio rows. Recommended plan:
-  1. One doc per year, `logs-2026` and so on, next to `logs`. The app reads them
-     all into the same `getLogs()` list, so no screen changes.
-  2. `saveLogs()` sorts each change into its year. `MERGED_LISTS` already works
-     out what was added and removed, so this is mostly in `syncWrite()`.
-  3. Move old sets once per account, online only: write the year docs, read them
-     back, compare the count, and only then empty `logs`. Keep a copy in
-     `logs-backup` until it has run fine for a month.
-  4. Phones still on the old version would show an empty history, so ship the
-     reading part first and the move a week or two later.
-  5. Try it on a second account with made-up data before the owner's.
 - Import of the app's own export drops RPE, Failed and warmup tags, so a failed
   set can come back as a PR. Needs columns for those in the import
 - Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
