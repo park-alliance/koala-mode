@@ -17,7 +17,13 @@ Read before changing anything visual.
   winter/Christmas theme with the original light header (keep it)
 - Prefers mockups to compare before building; keep things simple and
   uncluttered; dislikes "or" dividers and extra labels
-- Mascot redesign was tried and dropped for now
+- Koala art direction (Dec 22): crayon texture, no outlines, light flat
+  backgrounds, a different koala for each moment (finish, PR, rest day,
+  opening, empty lists...). Joseph is keeping the reference set and will
+  hand-draw the same images; use his drawings in the app, not the reference
+  ones. Don't build it in until he says so. Gallery:
+  https://claude.ai/artifact/Ky2ogwJaewhQvJZg9vBcDN, files in project files,
+  koala-art. Replaces the earlier mascot redesign, which was dropped
 
 ## Style details
 
