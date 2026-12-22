@@ -4449,9 +4449,9 @@ function renderPlanFilterChips() {
     });
 }
 
-// Filters only show once the list is long enough to need them. Clears any
+// Filters show once there's more than one plan to choose between. Clears any
 // filter left on so it can't hide a plan unseen.
-const PLAN_FILTER_MIN = 7;
+const PLAN_FILTER_MIN = 2;
 function syncPlanFilterVisibility() {
     const show = getPlans().length >= PLAN_FILTER_MIN;
     document.getElementById('plan-filter-chips').classList.toggle('hidden', !show);
@@ -4468,7 +4468,7 @@ function renderPlanList() {
     const exercises = getExercises();
     syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New Workout, or after training tap <strong>Save to Workouts</strong> under Today on the Log page.</p>';
+        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New, or after training tap <strong>Save to Workouts</strong> under Today on the Log page.</p>';
         return;
     }
 
