@@ -5002,6 +5002,15 @@ label.data-row {
     .cal-range-toggle .bg-option { padding: 0 6px; font-size: 12px; }
 }
 
+/* Set log: Set N / date / Note / Failed ran into each other on the narrowest
+   screens, so there they take two rows of two. */
+@media (max-width: 359px) {
+    #log-step-detail:not(.in-session) .log-attr-chips { flex-wrap: wrap; justify-self: stretch; }
+    #log-step-detail:not(.in-session) .log-attr-chips > * { flex: 1 0 40%; }
+    #log-step-detail:not(.in-session) .log-attr-chips .date-picker-wrap,
+    #log-step-detail:not(.in-session) .log-attr-chips .date-picker-btn { width: 100%; }
+}
+
 /* ============ Programs (programs.js) ============
    Program sub-page of the Workout tab, the Log tab's "Up next" row and the
    full-screen finish story. Week type colors: Test navy, Build teal, Push
