@@ -4,22 +4,32 @@
   (1RM, Plates - hidden -, the rest timer described below, and Export),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
-  - **1RM**: Bench/Squat/Deadlift/Other chips. Each lift lists the user's
-    exercises whose name matches (`ONERM_LIFTS` regexes; Other = all
-    non-cardio exercises) plus "Enter manually", and prefills weight/reps
-    from that exercise's best estimated-1RM set in its last 30 days of
-    logging, preferring sets of 10 reps or fewer (`recentBestOneRmSet()`).
-    Refreshes with new sets each time the page opens, unless you typed your
-    own numbers (`oneRmTyped`).
-    Shows the Epley estimate, a percent chart (100-60% in 10% steps - nothing under 60%, that's warm-up weight - rounded to 5 lb,
-    with approximate reps), and the exercise's e1RM trend chart (tapping a point opens the same day panel + mini plot of every set that day as the Workout history charts). Tapping a
-    percent row jumps to that exercise's set log on the Workout tab with
-    the weight filled in (it used to load the plate loader; with "Enter
-    manually" selected there's no exercise, so it still loads Plates). No caption text
-    (Epley note, "Percent chart" heading, tap hint) - removed as obvious.
+  - **1RM** (answer first since Dec 22, 2026; option A of
+    previews/weight-tools): Bench/Squat/Deadlift/Other chips, the exercise's
+    name (a native `<select>` laid see-through over it, so a tap opens the
+    phone's picker), its estimate big, how the trend moved, and the set it
+    comes from ("200 × 8 on Fri, Dec 4"). That set is the best estimated 1RM of the
+    exercise's last 30 days of logging, preferring sets of 10 reps or fewer
+    (`recentBestOneRmSet()`, Epley).
+    - The chips follow your log until you pick an exercise yourself
+      (`defaultOneRmExercise()`, `oneRmPicked`): the lift's main exercise
+      (`ONERM_LIFTS` regexes) or, for Other, the heaviest lift of your last
+      day that the first three chips don't show. Other used to open blank.
+    - "Try another set" opens the Weight / Reps boxes with that set in them
+      (`oneRmOpen`); "Back to 200 × 8" closes them. Typed numbers stay when
+      you leave the page and come back (`oneRmTyped`). With nothing logged the
+      boxes are open from the start. "Enter manually" in the picker = no
+      exercise.
+    - Percent rows (100-60% in 10% steps - nothing under 60%, that's warm-up
+      weight - rounded to 5 lb, with approximate reps). A tap opens that
+      exercise's set log with the weight filled in; no exercise, no arrow.
+    - The e1RM trend chart; a point opens the same day panel + mini plot as
+      the Workout history charts. No captions or headings (removed as obvious).
+    - Not picked: a list of every lift (close to the tabled Progress tab), and
+      Tools as one menu without sub-tabs (previews/weight-tools).
   - **Plates** (hidden for now: `.hidden` on its `#tools-subtabs` button,
-    code untouched - remove the class to bring it back; while hidden, a
-    1RM percent-row tap with "Enter manually" does nothing instead of
+    code untouched - remove the class to bring it back; while hidden,
+    1RM percent rows with "Enter manually" are plain text instead of
     loading Plates): no instruction text (the tap hints and "tap to add a
     pair" label were removed as obvious). Total (incl. bar) top-left, no per-side breakdown, with a "Target lb" box
     top-right that fills plates greedily. Tap the bar on the drawing
