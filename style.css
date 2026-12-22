@@ -1287,15 +1287,23 @@ input, select {
     color: var(--muted);
 }
 
-/* Planned workout exercises (Dec 2026, "take 2"): round pills that wrap,
+/* Planned workout exercises (Dec 2026, "take 2"): round pills in one row
+   that scrolls sideways, same weight in every state so they don't resize,
    like the app's other choice pills. Done = solid navy with a check,
    current = navy ring, others grey; "2/4" sets in small text. The old
    hairline list (checkbox + gear per row) was replaced. */
 .session-strip {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
-    margin-bottom: 18px;
+    margin: 0 -16px 18px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.session-strip::-webkit-scrollbar {
+    display: none;
 }
 
 .session-ex-pill {
@@ -1310,8 +1318,10 @@ input, select {
     color: var(--text);
     font: inherit;
     font-size: 14px;
+    font-weight: 500;
     cursor: pointer;
-    max-width: 100%;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 .session-ex-pill span {
     overflow: hidden;
@@ -1328,15 +1338,10 @@ input, select {
     background: #fff;
     box-shadow: inset 0 0 0 2px var(--accent);
     color: var(--accent);
-    font-weight: 700;
 }
 .session-ex-pill.done {
     background: var(--accent);
     color: #fff;
-    font-weight: 600;
-}
-.session-ex-pill.done small {
-    font-weight: 500;
 }
 .session-ex-pill.done.current {
     box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px #fff;
@@ -4599,6 +4604,23 @@ label.data-row {
     font-size: 15px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+}
+/* Cardio history: same date line and grey rows, with a small x per session. */
+.cardio-day .history-day-head {
+    cursor: default;
+}
+.cardio-row {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+}
+.cardio-row .cardio-del {
+    flex-shrink: 0;
+    padding: 2px;
+}
+.cardio-row .cardio-del svg {
+    width: 14px;
+    height: 14px;
 }
 .history-w {
     min-width: 2.3em;
