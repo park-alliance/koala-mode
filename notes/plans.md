@@ -1,4 +1,9 @@
-# Plan Workout, workout summary, share image, Programs
+# Workouts (saved plans), workout summary, share image, Programs
+
+- Naming (Dec 2026): the Plans sub-tab is now "Workouts" and a saved plan is
+  a "workout" everywhere it shows, because Plans and Programs read alike.
+  Code, ids and the stored `plans` key still say plan (no data rename). Below,
+  "plan" means a saved workout, and "Save as plan" now reads "Save to Workouts".
 
 - Plans: saved/planned workouts, managed from the Plan Workout
   sub-page - a row of toggleable category filter chips that live-filter
@@ -171,9 +176,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   the finish story, 6 sparse one-stat cards, a sets-per-week bar chart,
   an attendance dot grid and a "N missed. Life happens." line. Calendar
   shading of program days: not wanted
-- Simple program defaults (Dec 2026): a "Work" week type (4 x 5 at 75 /
-  77.5 / 80 / 82.5 / 85% of max, +2.5% a week; a later Work phase after a
-  deload starts one step higher, see `programWeeks()`), and two simple
+- Simple program defaults (Dec 2026): a "Work" week type (3 x 5 from
+  70% of max, +2.5% a week up to 85%; a later Work phase after a deload picks
+  up at the last one's top weight, see `programWeeks()`, so the heaviest week
+  comes right before the test. It was 4 x 5 at 75-85% and peaked in week 5), and two simple
   templates listed first: "10-week simple" (Work 5, Deload, Work 3, Test) and
   "Test to test" (Test, Work 6, Test, Deload). The Build / Push / Peak
   templates stay below them. The "Off" week type now reads "Deload" (stored
@@ -194,3 +200,27 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   today) for "ends ~" and the Calendar.
 - Up next card on Workout > Log (`#program-up-next`, `programUpNextCardHtml()`)
   sits at the top of the Log page while a program runs.
+- Retests (Dec 2026): any test after week 1 adds a last single at the lift's
+  goal after the one at the starting max, so the test can beat it. Research
+  and the refine / organize plan (shorter builder, who sets each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
+- One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
+  workouts in order and optional strength goals, each in a white card
+  (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
+  week details. "+ Add a workout" lists the saved ones, and under the list
+  the same dashed "+ New Workout" chip as on the Workouts page opens the normal editor (`programBuildWorkout()`)
+  and comes back to the program with the new one added; it's saved under
+  Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
+  "More". "+ Set a strength goal"
+  picks a lift from a plain list (pills were tried there and looked off; none
+  picked by default, `liftIds` empty). Only lifts with a goal follow
+  the week types and get tested; with none, weights follow the plans and a
+  Deload just halves the sets. Each goal row shows its first and heaviest sets
+  (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
+  and a preview by week type. `perWeek` is now just the number of workouts.
+- Programs page (`programHomeHtml()`): a "Running now" card that opens the
+  running program's own page, your saved programs, "+ New Program" (the 5
+  starting points and the "How it's laid out" link, `programNewHtml()`), then
+  finished ones. The "A program is a run of weeks..." note was removed. Plans and
+  programs stay on two pages: one shared Plans page was mocked and turned
+  down. So were program cards with their own Start, and climbing bars for
+  the weeks (round2-B / round2-C). The Workout tabs now read Log / Workouts / Programs.

@@ -31,13 +31,20 @@ The charts and set list under the log form are in `history-charts.md`.
   "Edit" text links, no icons (`.log-list-links`; "+ New" / gear "Edit" came first). This replaced a 2-column tile
   grid; a grouped card list, stacked row cards, a list with last-set detail
   and left-aligned tile text were previewed and not picked.
+- A category's exercise list on the Log tab has the same search box as the
+  pickers below (`searchExercises()`, `wireExerciseSearch()`): it searches
+  every category, and "New" carries the text over (Dec 2026).
 - Exercise pickers elsewhere (plan editor's "Add exercise", a planned
   workout's "+ Add exercise" / Swap) use the same flow and rows as the Log
   tab: a `.log-list` of categories with chevrons, tap one for a
   "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
   right (`renderExercisePickerButtons()`, open category kept per picker in
   `pickerOpenCategory`). The plan editor stays in the category after a
-  pick and drops back to the categories once it's empty. This replaced
+  pick. A search box on top finds any of your exercises (the open category's
+  first, others with their category beside the name), and a dashed
+  "+ New Exercise" chip under a category's list opens the Add Exercise page
+  (search text carried over); Done comes back with the new ones already in
+  the workout, and Swap takes the first one. This replaced
   collapsible category labels over a 2-column grid of big tile buttons.
   The plan's own exercises in the editor are the same hairline rows with
   small up / down / x icons,; a planned workout's exercises are round pills

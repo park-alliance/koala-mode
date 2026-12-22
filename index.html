@@ -125,8 +125,8 @@
 
             <div class="view-toggle subtabs" id="workout-subtabs">
                 <button type="button" class="bg-option selected" data-pane="log">Log</button>
-                <button type="button" class="bg-option" data-pane="plan">Plan Workout</button>
-                <button type="button" class="bg-option" data-pane="program">Program</button>
+                <button type="button" class="bg-option" data-pane="plan">Workouts</button>
+                <button type="button" class="bg-option" data-pane="program">Programs</button>
             </div>
 
             <!-- Multi-week programs (programs.js): the list / builder / running
@@ -136,15 +136,15 @@
             <div id="log-plan-picker" class="hidden">
                 <div class="plan-toolbar">
                     <div id="plan-filter-chips" class="button-group"></div>
-                    <button type="button" class="bg-option add-chip" id="new-plan-btn">+ New Plan</button>
+                    <button type="button" class="bg-option add-chip" id="new-plan-btn">+ New Workout</button>
                 </div>
                 <div id="plan-list"></div>
             </div>
 
             <div id="plan-editor" class="hidden">
                 <div class="plan-editor-header">
-                    <button type="button" class="back-btn plan-editor-back" id="plan-editor-back" title="Back to plans" aria-label="Back to plans">&larr;</button>
-                    <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Plan name" aria-label="Plan name" autocomplete="off">
+                    <button type="button" class="back-btn plan-editor-back" id="plan-editor-back" title="Back" aria-label="Back">&larr;</button>
+                    <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Workout name" aria-label="Workout name" autocomplete="off">
                     <button type="button" class="primary-btn plan-editor-save" id="plan-save-btn">Save</button>
                 </div>
                 <div class="plan-editor-section">Exercises</div>
@@ -185,7 +185,6 @@
                     <div id="exercise-manager-normal">
                         <div id="category-manager-list"></div>
                     </div>
-                    <button type="button" class="link-btn sign-out-link" id="sign-out-btn-1">Sign Out</button>
                 </div>
 
                 <div id="program-up-next"></div>

@@ -28,7 +28,7 @@ The Account section and Delete account are in `tools.md`.
   Google does.
 - First-run setup wizard (Dec 2026, `#setup-wizard`, `renderSetupWizard()`):
   shown on its own while a user has zero categories - `.setup-mode` on
-  `#tab-log` hides the sub-tabs, Edit panel and Sign Out around it. Three
+  `#tab-log` hides the sub-tabs and Edit panel around it. Three
   steps with dots: (1) "Welcome to Koala Mode", list rows Push / Pull / Legs,
   Muscle groups, Start empty (each with a muted line listing its
   categories); (2) "Back | Your exercises | Next" with one row per category
