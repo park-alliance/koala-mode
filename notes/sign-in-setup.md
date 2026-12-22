@@ -49,3 +49,11 @@ The Account section and Delete account are in `tools.md`.
   Exercise List" buttons. A single long list with circles (option B) was
   mocked and not picked (project files, previews/first-run). A spreadsheet
   import could be a fourth row on step 1 later.
+- First-time tour (Dec 2026, option A of previews/refine/5-first-time-tips;
+  the inline tip cards of option B were not picked): `tour.js`. Once the
+  setup wizard closes with categories made, step 1 spotlights the tab bar
+  ("Your 4 tabs"), step 2 the categories; step 3 ("Log a set", on the Log
+  Set button) waits for the first non-cardio set log opened from the Log
+  tab. Navy bubble, dimmed rest, "N of 3 - Skip tour". Progress lives in
+  localStorage `koala-mode-tour` (device-local; '1' / '3' / 'done'), so
+  existing users and "Start empty" never see it.
