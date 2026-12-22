@@ -72,8 +72,10 @@
     one header line - back arrow (exit, asks first), plan name, minutes so
     far ("8 min", worked out on each re-render, not a ticking clock) and a
     "Finish" link that works any time (asks first when exercises aren't
-    checked off). Under it the exercises are round grey pills that wrap
-    (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
+    checked off). Under it the exercises are round grey pills in one row
+    that scrolls sideways, the current one kept in view (wrapping to
+    several rows came first; the current pill used to go bold, which
+    made pills resize) (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
     done = solid navy with a check and its minutes, others "2/4" sets;
     "+ Add" is the last pill. Tapping another pill moves on and checks off
     the one you leave if it has any sets logged that day
