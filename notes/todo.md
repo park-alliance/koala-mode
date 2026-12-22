@@ -8,7 +8,7 @@ App Store and native iOS plans are in `app-store.md`.
   import, undo. Screens in project files, previews/import. Next ideas: a
   Google Sheets picker (needs Google's app review), cardio rows, one sheet per
   exercise layouts, JSON backup restore (old code in PR 15's first commit)
-- From the competitor comparison: optional RIR/RPE effort chips. (A "last
+- (Shelved, not a to-do: a "last
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
   previews/last-time)

@@ -672,16 +672,34 @@ function weightFilterCaption(weightFilter) {
     return weightFilter == null ? '' : ` at ${weightFilter.slice().sort((a, b) => a - b).join(', ')} lb`;
 }
 
-// Set effort: optional `effort` on a log entry - 'warmup', 'working' or
-// 'max'; absent = not marked (all old sets). Warmups are plotted like any
-// set, but never count toward PRs or the recent-best 1RM.
+// How hard a set felt: optional `rpe` on a log entry, a whole number 1-5
+// (absent = not marked). RPE 1 is warmup territory: plotted like any set,
+// but it never counts toward PRs or the recent-best 1RM.
+const RPE_OPTIONS = [1, 2, 3, 4, 5];
+const RPE_WARMUP = 1;
+function setRpe(l) {
+    return RPE_OPTIONS.includes(l.rpe) ? l.rpe : null;
+}
+
+// The tag RPE replaced (Dec 2026): `effort` = 'warmup', 'working' or 'max'.
+// The log form no longer writes it, but older sets keep it as logged (never
+// converted to a number), and the spreadsheet import still marks warmups.
 const EFFORT_OPTIONS = ['warmup', 'working', 'max'];
 const EFFORT_LABELS = { warmup: 'Warmup', working: 'Working', max: 'Max' };
 function setEffort(l) {
     return EFFORT_OPTIONS.includes(l.effort) ? l.effort : null;
 }
 function countsTowardStats(l) { // PRs + recent-best 1RM
-    return !l.failed && setEffort(l) !== 'warmup';
+    return !l.failed && !isWarmupSet(l);
+}
+function isWarmupSet(l) {
+    return setRpe(l) === RPE_WARMUP || setEffort(l) === 'warmup';
+}
+function effortBadgeHtml(l) {
+    const rpe = setRpe(l);
+    if (rpe) return `<span class="effort-badge effort-rpe-${rpe}">RPE ${rpe}</span>`;
+    const effort = setEffort(l);
+    return effort ? `<span class="effort-badge effort-${effort}">${EFFORT_LABELS[effort]}</span>` : '';
 }
 
 function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = null) {
@@ -1586,7 +1604,7 @@ function populateDetailView(exerciseId) {
         setLogRepsSuggestion(null);
         collapseLogComment();
         setLogFailed(false);
-        setLogEffort(null);
+        setLogRpe(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
         applyPlannedSetToLogForm(exerciseId);
         renderLogHistory(exerciseId);
@@ -1828,17 +1846,21 @@ function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, we
 
 function historySetRowHtml(l, prIds) {
     if (l.id === editingLogId) {
-        // Same pieces as the log form: weight/reps fields, then effort +
-        // Failed as toggle chips, the note, and Delete / Cancel / Save.
-        const effortNow = setEffort(l);
+        // Same pieces as the log form: weight/reps fields, then RPE +
+        // Failed as toggle chips (plus the old Warmup / Working / Max tag if
+        // the set has one, kept unless it's tapped off or an RPE is picked), the note, and Delete / Cancel / Save.
+        const rpeNow = setRpe(l);
+        const oldEffort = rpeNow ? null : setEffort(l);
         return `<div class="history-set history-set-editing" data-id="${l.id}">
             <div class="history-edit-fields">
                 <label>Weight (lb)<input type="number" class="history-edit-input" data-field="weight" step="0.5" inputmode="decimal" value="${l.weight ?? ''}"></label>
                 <label>Reps<input type="number" class="history-edit-input" data-field="reps" step="1" inputmode="numeric" value="${l.reps ?? ''}"></label>
             </div>
             <div class="history-edit-chips">
-                ${EFFORT_OPTIONS.map(e => `<button type="button" class="history-edit-chip${effortNow === e ? ' selected' : ''}" data-effort="${e}">${EFFORT_LABELS[e]}</button>`).join('')}
+                <span class="history-edit-rpe-label">RPE</span>
+                ${RPE_OPTIONS.map(n => `<button type="button" class="history-edit-chip${rpeNow === n ? ' selected' : ''}" data-rpe="${n}" aria-label="RPE ${n}">${n}</button>`).join('')}
                 <button type="button" class="history-edit-chip history-edit-failed-chip${l.failed ? ' selected' : ''}" data-failed="1">Failed</button>
+                ${oldEffort ? `<span class="history-edit-old-effort">Old tag <button type="button" class="history-edit-chip selected" data-effort="${oldEffort}">${EFFORT_LABELS[oldEffort]}</button></span>` : ''}
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
             <div class="history-edit-actions">
@@ -1857,9 +1879,8 @@ function historySetRowHtml(l, prIds) {
     const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
     const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
     const failedBadge = l.failed ? '<span class="failed-badge">Failed</span>' : '';
-    const effort = setEffort(l);
-    const effortBadge = effort ? `<span class="effort-badge effort-${effort}">${EFFORT_LABELS[effort]}</span>` : '';
-    return `<div class="history-set${l.failed || effort === 'warmup' ? ' failed-set' : ''}">
+    const effortBadge = effortBadgeHtml(l);
+    return `<div class="history-set${l.failed || isWarmupSet(l) ? ' failed-set' : ''}">
         <span>Set ${l.set || '-'}: ${main}${effortBadge}${failedBadge}${prBadge}${comment}</span>
         <span class="history-set-actions">
             <button class="icon-btn history-edit-btn" data-id="${l.id}" title="Edit" aria-label="Edit set ${l.set || ''}">${ICON_PENCIL}</button>
@@ -1924,7 +1945,8 @@ function formatHistoryDate(iso) {
 function historyWeightRowsHtml(sets, prIds) {
     const rows = [];
     sets.forEach(l => {
-        const warm = setEffort(l) === 'warmup';
+        // '' or the warmup tag (an old "Warmup" and a new "RPE 1" don't share a row).
+        const warm = isWarmupSet(l) ? effortBadgeHtml(l) : '';
         const last = rows[rows.length - 1];
         if (last && last.weight === (l.weight ?? null) && last.warm === warm && last.failed === !!l.failed) last.sets.push(l);
         else rows.push({ weight: l.weight ?? null, warm, failed: !!l.failed, sets: [l] });
@@ -1932,7 +1954,7 @@ function historyWeightRowsHtml(sets, prIds) {
     return rows.map(r => {
         const reps = r.sets.map(l => `${l.reps ?? '?'}${prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : ''}`).join(', ');
         const weight = r.weight != null && r.weight !== '' ? `<span class="history-w">${formatLb(Number(r.weight))}</span><span>× ${reps}</span>` : `<span>${reps} reps</span>`;
-        const tag = r.warm ? '<span class="effort-badge effort-warmup">Warmup</span>' : r.failed ? '<span class="failed-badge">Failed</span>' : '';
+        const tag = r.warm ? r.warm : r.failed ? '<span class="failed-badge">Failed</span>' : '';
         const notes = r.sets.filter(l => l.comment).map(l => `<span class="card-sub">${escapeHtml(l.comment)}</span>`).join(' ');
         return `<div class="history-wrow">${weight}${tag}${notes}</div>`;
     }).join('');
@@ -2157,6 +2179,9 @@ function saveHistoryEdit(row) {
     const effortChip = row.querySelector('.history-edit-chip.selected[data-effort]');
     if (effortChip) entry.effort = effortChip.dataset.effort;
     else delete entry.effort;
+    const rpeChip = row.querySelector('.history-edit-chip.selected[data-rpe]');
+    if (rpeChip) entry.rpe = parseInt(rpeChip.dataset.rpe, 10);
+    else delete entry.rpe;
     saveLogs(logs);
     editingLogId = null;
     renderLogHistory(logCurrentExerciseId);
@@ -2232,10 +2257,12 @@ function initLogHistoryControls() {
         }
         const chip = e.target.closest('.history-edit-chip');
         if (chip) {
-            // Effort chips: one at a time, tap again to uncheck. Failed: on/off.
-            if (chip.dataset.effort) {
+            // RPE chips (and an old effort tag): one at a time, tap again to
+            // uncheck. Failed: on/off.
+            if (chip.dataset.rpe || chip.dataset.effort) {
                 const on = !chip.classList.contains('selected');
-                chip.parentElement.querySelectorAll('[data-effort]').forEach(c => c.classList.remove('selected'));
+                const chips = chip.closest('.history-edit-chips');
+                chips.querySelectorAll('[data-rpe], [data-effort]').forEach(c => c.classList.remove('selected'));
                 chip.classList.toggle('selected', on);
             } else chip.classList.toggle('selected');
             return;
@@ -2364,10 +2391,9 @@ function setLogFailed(on) {
 }
 let logNoteOpenedByFailed = false;
 
-// Effort row (Warmup / Working / Max, optional - tap again to uncheck).
-// Per set like Failed, cleared after each logged set, so a forgotten
-// Warmup can't silently drop working sets from PRs.
-let logSetEffort = null;
+// RPE row (1-5, optional - tap again to uncheck). Per set like Failed, cleared after
+// each logged set, so a forgotten 1 can't silently drop sets from PRs.
+let logSetRpe = null;
 
 // Reps suggested by a % of Max preset (or a Tools 1RM row) show as grey
 // placeholder text, not a typed value; logging with the field empty uses
@@ -2385,10 +2411,10 @@ function setLogRepsSuggestion(reps) {
     }
 }
 
-function setLogEffort(effort) {
-    logSetEffort = effort;
-    document.querySelectorAll('#log-effort-row .log-effort-chip').forEach(b => {
-        const on = (b.dataset.effort || null) === effort;
+function setLogRpe(rpe) {
+    logSetRpe = rpe;
+    document.querySelectorAll('#log-rpe-row .log-rpe-chip').forEach(b => {
+        const on = parseInt(b.dataset.rpe, 10) === rpe;
         b.classList.toggle('selected', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -2396,40 +2422,38 @@ function setLogEffort(effort) {
 
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
-    // Effort row spans exactly the Attributes chips (Set N left edge to
-    // Failed right edge), which change width with the date label.
+    // RPE and % of Max are two rows of five same-size chips. Three chips
+    // span the Attributes chips (Set N left edge to Failed right edge),
+    // which change width with the date label, and all five shrink only as
+    // far as needed to fit (narrow phones).
     const attrChips = document.querySelector('.log-attr-chips');
-    // The % of Max chips are the same size as the effort chips, the row
-    // just carrying on for two more to the right - shrunk only as far as
-    // needed when five don't fit (narrow phones).
     const logActions = document.querySelector('.log-actions');
     const CHIP_GAP = 5;
-    const EFFORT_CHIP_MIN = 68; // px, fits "Working" / "Warmup" comfortably
-    const syncEffortRowWidth = () => {
+    const CHIP_MIN = 68; // px, before shrinking to fit
+    const syncLogChipWidths = () => {
         const a = attrChips.getBoundingClientRect();
         if (a.width <= 0) return;
         const avail = logActions.getBoundingClientRect().right - a.left;
         // In a planned workout the date chip is hidden, so the Attributes
-        // row gets narrow - never let that squeeze the Effort chips below
-        // what "Working" needs (it used to cut "Warmup" to "Warmu").
-        const effortW = Math.min(Math.max(a.width, 3 * EFFORT_CHIP_MIN + 2 * CHIP_GAP), avail);
-        document.querySelector('.log-effort-items').style.width = `${effortW}px`;
-        const chipW = Math.min((effortW - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
-        const pct = document.querySelector('.log-actions .log-percent-items');
-        if (pct) pct.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
+        // row gets narrow - never let that squeeze these chips.
+        const span = Math.max(a.width, 3 * CHIP_MIN + 2 * CHIP_GAP);
+        const chipW = Math.min((span - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        document.querySelectorAll('.log-actions .log-percent-items, .log-actions .log-rpe-items').forEach(el => {
+            el.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
+        });
     };
-    window.syncLogChipWidths = syncEffortRowWidth; // re-run after the % row re-renders
+    window.syncLogChipWidths = syncLogChipWidths; // re-run after the % row re-renders
     if (window.ResizeObserver) {
-        const ro = new ResizeObserver(syncEffortRowWidth);
+        const ro = new ResizeObserver(syncLogChipWidths);
         ro.observe(attrChips);
         ro.observe(logActions);
     }
-    document.getElementById('log-effort-row').addEventListener('click', e => {
-        const chip = e.target.closest('.log-effort-chip');
+    document.getElementById('log-rpe-row').addEventListener('click', e => {
+        const chip = e.target.closest('.log-rpe-chip');
         if (!chip) return;
-        const effort = chip.dataset.effort || null;
-        // Tapping the selected chip again unchecks it (no effort marked).
-        setLogEffort(effort === logSetEffort ? null : effort);
+        const rpe = parseInt(chip.dataset.rpe, 10);
+        // Tapping the selected chip again unchecks it (no RPE marked).
+        setLogRpe(rpe === logSetRpe ? null : rpe);
     });
 }
 
@@ -2487,7 +2511,7 @@ function initLogTab() {
         };
         // Only stored when true, so existing sets (no field) read as not failed.
         if (logSetFailed) newEntry.failed = true;
-        if (logSetEffort) newEntry.effort = logSetEffort;
+        if (logSetRpe) newEntry.rpe = logSetRpe;
         logs.push(newEntry);
         saveLogs(logs);
         popLogSetButton();
@@ -2502,7 +2526,7 @@ function initLogTab() {
         // exercise use the same weight, so re-typing it each set is friction.
         collapseLogComment();
         setLogFailed(false);
-        setLogEffort(null);
+        setLogRpe(null);
         updateLogSetNumberUI(nextSet);
         applyPlannedSetToLogForm(logCurrentExerciseId);
 
@@ -3363,7 +3387,7 @@ function sessionSetsDone(exerciseId) {
 
 // Fills the log form from the planned set matching the current Set N:
 // weight (lb, or % of Max resolved to lb), reps as the grey suggestion,
-// and Warmup marked for a warmup set. Past the last planned set, or for
+// and RPE 1 marked for a warmup set. Past the last planned set, or for
 // a blank planned value, the form keeps its usual carry-over behavior.
 function applyPlannedSetToLogForm(exerciseId) {
     const target = sessionTargetFor(exerciseId);
@@ -3374,7 +3398,7 @@ function applyPlannedSetToLogForm(exerciseId) {
     const w = resolvePlannedWeight(target, set, exerciseId);
     if (w != null) document.getElementById('log-weight').value = w;
     if (set.reps != null) setLogRepsSuggestion(set.reps);
-    setLogEffort(set.warmup ? 'warmup' : null);
+    setLogRpe(set.warmup ? RPE_WARMUP : null);
 }
 
 function jumpToSessionIndex(idx) {
@@ -6031,7 +6055,7 @@ function showTool(tool) {
 // to a row's type are left blank, so it filters cleanly in a spreadsheet.
 
 const ICON_DOWNLOAD = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
-const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'Effort', 'Failed',
+const EXPORT_CSV_HEADERS = ['Type', 'Date', 'Exercise', 'Category', 'Set', 'Weight (lb)', 'Reps', 'RPE (1-5)', 'Effort', 'Failed',
     'Time (min)', 'Distance (mi)', 'Bodyweight (lb)', 'Meal', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note'];
 
 function plural(n, word) {
@@ -6232,7 +6256,7 @@ function buildExportCsv() {
         } else {
             Object.assign(r, {
                 'Set': l.set ?? '', 'Weight (lb)': l.weight ?? '', 'Reps': l.reps ?? '',
-                'Effort': l.effort || '', 'Failed': l.failed ? 'yes' : '',
+                'RPE (1-5)': l.rpe ?? '', 'Effort': l.effort || '', 'Failed': l.failed ? 'yes' : '',
             });
         }
         rows.push({ r, order: 0, sub: r['Exercise'], n: l.set ?? 0, id: l.id });

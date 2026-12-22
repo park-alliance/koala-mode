@@ -237,12 +237,14 @@
                          the Log Set column; Log Set sits on the Attributes row. -->
                     <div class="log-actions">
                     <div id="log-percent-row" class="log-percent-row hidden"></div>
-                    <div id="log-effort-row" class="log-effort-row">
-                        <span class="log-row-label">Effort</span>
-                        <div class="log-effort-items">
-                            <button type="button" class="log-effort-chip" data-effort="warmup">Warmup</button>
-                            <button type="button" class="log-effort-chip" data-effort="working">Working</button>
-                            <button type="button" class="log-effort-chip" data-effort="max">Max</button>
+                    <div id="log-rpe-row" class="log-rpe-row">
+                        <span class="log-row-label">RPE</span>
+                        <div class="log-rpe-items" role="group" aria-label="RPE, rate of perceived exertion">
+                            <button type="button" class="log-rpe-chip" data-rpe="1" aria-pressed="false">1</button>
+                            <button type="button" class="log-rpe-chip" data-rpe="2" aria-pressed="false">2</button>
+                            <button type="button" class="log-rpe-chip" data-rpe="3" aria-pressed="false">3</button>
+                            <button type="button" class="log-rpe-chip" data-rpe="4" aria-pressed="false">4</button>
+                            <button type="button" class="log-rpe-chip" data-rpe="5" aria-pressed="false">5</button>
                         </div>
                     </div>
                     <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">

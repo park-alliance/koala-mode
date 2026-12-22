@@ -69,7 +69,7 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   Previewed: one wrapped line per day (project files, previews/ui-research).
 - Logged sets can be edited inline from an opened history day (pencil icon):
   `saveHistoryEdit()`. The edit form mirrors the log form: Weight / Reps
-  as two equal fields, a chip row Warmup / Working / Max / Failed (effort
+  as two equal fields, a chip row RPE 1-5 / Failed (RPE
   is one-at-a-time with tap-again-to-uncheck, Failed on/off), the note,
   then "Delete set" (red text, left) and Cancel / Save (right).
 - Tapping a chart point opens its detail as a panel UNDER the chart
