@@ -233,12 +233,12 @@
                             <input type="number" id="log-reps" step="1" inputmode="numeric" placeholder="reps">
                         </label>
                     </div>
-                    <!-- 3-column grid: row label | pills | Log Set. The % pills stop at
-                         the Log Set column; Log Set sits on the Attributes row. -->
+                    <!-- % of max pills, RPE pills, Set / date / Note / Failed chips,
+                         note field when open, full-width Log Set. -->
                     <div class="log-actions">
                     <div id="log-percent-row" class="log-percent-row hidden"></div>
                     <div id="log-rpe-row" class="log-rpe-row">
-                        <span class="log-row-label">RPE</span>
+                        <span class="log-rpe-label" aria-hidden="true">RPE</span>
                         <div class="log-rpe-items" role="group" aria-label="RPE, rate of perceived exertion">
                             <button type="button" class="log-rpe-chip" data-rpe="1" aria-pressed="false">1</button>
                             <button type="button" class="log-rpe-chip" data-rpe="2" aria-pressed="false">2</button>
@@ -247,10 +247,7 @@
                             <button type="button" class="log-rpe-chip" data-rpe="5" aria-pressed="false">5</button>
                         </div>
                     </div>
-                    <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
-                    <div class="form-row log-submit-row log-set-meta-row">
-                        <span class="log-row-label">Attributes</span>
-                        <div class="log-attr-chips">
+                    <div class="log-set-meta-row log-attr-chips">
                         <button type="button" class="link-btn set-number-btn" id="log-set-label" title="Change set number">Set 1</button>
                         <input type="number" id="log-set-number" step="1" min="1" inputmode="numeric" class="set-number-input hidden" aria-label="Set number">
                         <div class="date-row" id="log-date-row">
@@ -259,25 +256,25 @@
                         </div>
                         <button type="button" class="link-btn" id="log-comment-toggle">+ Note</button>
                         <button type="button" class="link-btn failed-toggle" id="log-failed-toggle" aria-pressed="false">Failed</button>
-                        </div>
-                        <span class="pr-burst-wrap">
-                            <button type="submit" class="primary-btn log-set-btn"><svg class="koala-mark koala-in-btn" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>Log Set</button>
-                            <span class="pr-burst" id="pr-burst" aria-hidden="true">
-                                <span class="pr-burst-line" style="transform:rotate(0deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(30deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(60deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(90deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(120deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(150deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(180deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(210deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(240deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(270deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(300deg)"><span class="pr-burst-line-inner"></span></span>
-                                <span class="pr-burst-line" style="transform:rotate(330deg)"><span class="pr-burst-line-inner"></span></span>
-                            </span>
-                        </span>
                     </div>
+                    <input type="text" id="log-comment" placeholder="Comment (optional)" class="hidden">
+                    <span class="pr-burst-wrap">
+                        <button type="submit" class="primary-btn log-set-btn"><svg class="koala-mark koala-in-btn" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>Log Set</button>
+                        <span class="pr-burst" id="pr-burst" aria-hidden="true">
+                            <span class="pr-burst-line" style="--a:0deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:30deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:60deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:90deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:120deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:150deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:180deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:210deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:240deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:270deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:300deg"><span class="pr-burst-line-inner"></span></span>
+                            <span class="pr-burst-line" style="--a:330deg"><span class="pr-burst-line-inner"></span></span>
+                        </span>
+                    </span>
                     </div>
                 </form>
 

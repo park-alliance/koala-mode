@@ -16,15 +16,32 @@ The charts and set list under the log form are in `history-charts.md`.
   higher id than same-day entries logged earlier. The field also carries
   over (not cleared) after logging a set, since most sets of an exercise use
   the same weight. The set number auto-advances and shows as plain text
-  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" - with Log Set at the right of the same row (`.log-set-meta-row`); tapping it swaps in a small number input
+  ("Set 3", `#log-set-label`) as the first of a row of matching small outlined chips - Set N, date, "+ Note", "Failed" (`.log-set-meta-row`); tapping it swaps in a small number input
   (`#log-set-number`) for a manual change. A 1-4 chip row + pencil was
   replaced by this.
-- Under the weight/reps fields, a "% of 1RM" chip row (`#log-percent-row`,
-  `renderLogPercentRow()`), labeled "% of Max", items "1: 300lb", ".9: 270lb"... as the same outlined pills as the row below, left-aligned, sitting right above the Set/Today/Note/Failed row: 100% / 90% / 80% / 70% / 60% (`ONERM_PERCENTS`, shared with the Tools table) of the
-  exercise's recent best estimated 1RM (`recentBestOneRmSet()`, same as the
-  Tools 1RM tab), rounded to 5 lb; tap one to fill the weight field and suggest reps with the expected count at that % (`presetRepsForPercent()`, same as the Tools table's ~reps; tapping a Tools table row does the same). The suggested reps show as grey placeholder text, not a typed value (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging with the field empty uses it. Tapping the selected % chip again unchecks it, clearing the weight and suggested reps (restoring the earlier values was tried and dropped). Log Set is 36px tall, a touch taller than the 32px chips, and bottom-aligned with them (`align-self: end`) so it only sticks up. Pills read "1 - 300lb", ".9 - 270lb"... (on phones ".9 - 270", no lb; stacking ".9" over "270" on two lines, and a squashed ".9 270", were dropped). Spacing is an even 20px: fields to % of Max, to Attributes, to the History rule. Layout is one 3-column grid (`.log-actions`: row label | pills | Log Set): "% of Max" / "Attributes" labels (`.log-row-label`) in the left column, the % pills are the same size and spacing as the RPE chips, both rows running on under the Log Set column (`syncLogChipWidths()` sets the width, shrinking the chips only as far as needed to fit). Stopping them at the Log Set column squashed them on phones, and Log Set sits on the Attributes row at the same 32px height as the chips. The % of Max and RPE chips are grey round pills (see Style); the Attributes chips are small rounded rectangles (6px radius). Note and Failed toggle: tap again to back out (Note clears its text; turning Failed off closes the note it auto-opened if still empty). Hidden
-  for exercises with no weighted sets. (A 25-100% grid drawn on the Est.
-  1RM plot itself was tried first and moved here.)
+- Set-log layout (Dec 2026, option A of previews/refine/4-set-log-buttons):
+  one column, no row labels, `.log-actions` as a plain flex column: Weight /
+  Reps, % of max pills, RPE pills, the square Set N / date / Note / Failed
+  chips, the note field when open (under the chip that opened it), then a
+  full-width 50px Log Set. The one label left is a small "RPE" in front of
+  the RPE pills, since bare 1-5 says nothing. This replaced a 3-column grid
+  ("% of Max" / "Attributes" labels, a 36px Log Set at the end of the
+  Attributes row) and the JS that sized its chips. Option B, % of Max tucked
+  behind a pill by Weight, was not picked.
+- % of max pills (`#log-percent-row`, `renderLogPercentRow()`): "1 - 255",
+  ".9 - 230"... = 100 / 90 / 80 / 70 / 60% (`ONERM_PERCENTS`, shared with the
+  Tools table) of the exercise's recent best estimated 1RM
+  (`recentBestOneRmSet()`, same as the Tools 1RM tab), rounded to 5 lb. Tap
+  one to fill the weight field and suggest reps with the expected count at
+  that % (`presetRepsForPercent()`; tapping a Tools table row does the same).
+  The suggested reps show as grey placeholder text, not a typed value
+  (`setLogRepsSuggestion()`, kept in `#log-reps`'s `data-suggested`); logging
+  with the field empty uses it. Tapping the selected chip again unchecks it,
+  clearing the weight and suggested reps (restoring the earlier values was
+  tried and dropped). Hidden for exercises with no weighted sets. (A 25-100%
+  grid drawn on the Est. 1RM plot itself was tried first and moved here.)
+- Note and Failed toggle: tap again to back out (Note clears its text; turning
+  Failed off closes the note it auto-opened if still empty).
 - The Log tab's category and exercise pickers are a one-column plain list
   (`.log-list` / `.log-list-row`: 44px rows straight on the page, hairlines
   between, a chevron at the right, no card), followed by small italic "New" and
@@ -85,9 +102,8 @@ The charts and set list under the log form are in `history-charts.md`.
   appears at the right of the nav row while it's open) (pencil / arrow+select / x, all on one row
   per exercise) - `renderExerciseListManagerPanel()` in `app.js`. 
 - RPE, how hard a set felt (Dec 2026, replaced the Effort row's Warmup /
-  Working / Max): a row of five pills 1-5 (`#log-rpe-row`, row 2 of the
-  set-log actions, same size as the % of Max pills, `syncLogChipWidths()`)
-  with no other text. The only explanation is "RPE is rate of perceived
+  Working / Max): a row of five pills 1-5 (`#log-rpe-row`, under
+  the % of max pills) with only a small "RPE" in front. The only explanation is "RPE is rate of perceived
   exertion, 1 to 5." in the first-time tour's Log a set step: a line under
   the pills saying what each number means was built and dropped, by the
   owner's choice. 1-5 is the owner's choice over the usual 1-10. Optional:
@@ -104,7 +120,7 @@ The charts and set list under the log form are in `history-charts.md`.
   `effort: 'warmup'` for warmup rows. Tried and dropped back then: a single
   cycling chip, Working as an always-selected default, and effort styling
   on plot dots.
-- Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
+- Failed sets: a "Failed" chip next to "+ Note" stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets
   show a "Failed" tag in history but are excluded from PRs
@@ -118,7 +134,7 @@ The charts and set list under the log form are in `history-charts.md`.
   history reflects what was actually a PR at the time. Shows as a trophy
   badge (`ICON_TROPHY`) next to that set in history, plus a one-time toast
   and a radiating-lines CSS burst around the Log Set button
-  (`triggerPRBurst()`, `#pr-burst`) at the moment it's logged.
+  (`triggerPRBurst()`, `#pr-burst`, lines spread around the button's edge) at the moment it's logged.
 - Log Set "pop" (`popLogSetButton()`): on each logged set the button
   bounces and reads "Logged" with a check for ~0.9s (width pinned, no
   motion under reduced motion), so you can tell it saved with the keypad
