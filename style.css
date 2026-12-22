@@ -5781,9 +5781,9 @@ button.prog-wk-row { border: 0; }
 .prog-order-name { flex: 1; min-width: 0; }
 .prog-order-name .prog-small { display: block; }
 .prog-order-row .prog-order-btns { flex: none; }
-/* A day's name, typed right in the row */
-.prog-day-name { width: 100%; height: 26px; padding: 0; border: 0; border-bottom: 1px dashed #c3ccd4; border-radius: 0; background: none; font: inherit; font-size: 16px; color: var(--text); }
-.prog-day-name:focus { outline: none; border-bottom: 1px solid var(--accent); }
+.prog-week-chips { gap: 6px; margin: 10px 0 4px; }
+.prog-week-chips .bg-option { min-width: 34px; min-height: 34px; padding: 0 11px; font-size: 14px; }
+.prog-day-sets { flex: none; margin: 0; padding: 10px 0; font-size: 14px; }
 .prog-changed { color: var(--accent); font-weight: 600; }
 /* One day of one week */
 .prog-day-title { flex: 1; min-width: 0; margin: 0; font-size: 22px; }

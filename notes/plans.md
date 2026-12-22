@@ -257,6 +257,16 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
   Not picked: B, several workouts per day taking turns.
 
+- Planning a program's workouts (Dec 22): tapping a day in the builder opens it
+  in the normal workout editor (`programEditDay()`, `openPlanEditor()` with
+  `own`): name, exercises, sets, reps, weight. It's kept in the program
+  (`dayPlans`), so the saved workout stays as it was. Pills on the card pick
+  "Every week" or one week; a week's day has "Edit sets" per exercise. The
+  arrows and remove are behind "Reorder or remove". Back asks when there are
+  unsaved changes. Replaced names typed in the row (a tap only renamed the
+  day, which read as broken), arrows always showing, a "Plan week by week"
+  link and tapping the W / D / T strip.
+
 ## Edge cases (Dec 22 bug hunt)
 
 - A workout being built or edited stays open under its own page when you look
