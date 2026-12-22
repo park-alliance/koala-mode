@@ -44,7 +44,7 @@ test('building a program saves it, and starting it keeps the saved one', async (
     expect(active.id).not.toBe(saved.id);
 });
 
-test('starting another program ends the running one, after a second tap', async ({ open }) => {
+test('starting another program ends the running one, but not on one tap', async ({ open }) => {
     const data = withProgram({ done: [{ n: 0, date: '2026-12-11', sets: 3, prs: 0 }] });
     data.programs.push({ id: 'prog-saved', name: 'Next one', status: 'saved', perWeek: 1, phases: [{ type: 'work', weeks: 2 }], pattern: ['plan-b', null, null, null, null, null, null], liftIds: [SQUAT], goals: {} });
     const account = await makeAccount(data);
@@ -52,9 +52,11 @@ test('starting another program ends the running one, after a second tap', async 
     await pane(page, 'program');
     await page.locator('[data-prog-open="prog-saved"]').click();
     await page.locator('[data-prog-begin="prog-saved"]').click();
-    await expect(page.locator('[data-prog-begin="prog-saved"]')).toContainText('Tap again');
-    expect((await program(account)).status).toBe('active');
-    await page.locator('[data-prog-begin="prog-saved"]').click();
+    // It asks first, with a pop-up or by turning the button into "Tap again".
+    const again = page.locator('.ios-dialog-action, [data-prog-begin="prog-saved"]:has-text("Tap again")').first();
+    await expect(again).toBeVisible();
+    expect(await account.saved('programs')).toEqual(data.programs);
+    await again.click();
     await expect.poll(async () => (await account.saved('programs')).map(p => p.status)).toEqual(['ended', 'saved', 'active']);
     expect(await program(account)).toEqual({ ...data.programs[0], status: 'ended' }); // its history stays
     // Squat's best is 250 x 5, about 292.
