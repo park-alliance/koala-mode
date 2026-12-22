@@ -3661,32 +3661,6 @@ main {
     font-size: 14px;
 }
 
-/* "Logging for Sun, Dec 13 ... Done" over the Log page's steps. */
-#log-for-day {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    padding: 0 12px;
-    border-radius: var(--radius-control);
-    background: var(--accent-tint);
-    color: var(--accent);
-    font-size: 14px;
-    font-weight: 600;
-}
-
-#log-for-day .link-btn {
-    min-height: 40px;
-    padding-left: 16px;
-    font-size: 14px;
-}
-
-/* Up next and Today are about today, not the day being filled in. */
-.logging-past-day #program-up-next,
-.logging-past-day .log-today-list {
-    display: none;
-}
-
 .cal-rest {
     color: var(--muted);
     margin: 4px 0 0;

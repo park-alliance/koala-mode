@@ -63,10 +63,11 @@ The charts themselves are described in `history-charts.md`.
       ignored unless they're all there is, cardio last. Sets don't store a
       workout name, so moving an exercise to another category renames old days.
     - "Log a workout" on an empty past day opens the Log page with that day
-      held for every exercise (`logForDate`, a "Logging for Sun, Dec 13" bar
-      with Done). In memory only; cleared by Done, starting a planned workout,
-      opening an exercise from a day, and sign-out. It does not tick off a
-      program workout.
+      filled in for every exercise opened there (`logForDate`); the set log's
+      date chip shows it. In memory only; leaving the Log page, starting a
+      planned workout or signing out goes back to today. It does not tick off
+      a program workout. A "Logging for Sun, Dec 13 / Done" bar was built and
+      crossed out.
     - "Today" shows at the left of the timer row when this month isn't in view.
     - Not picked: names inside the squares (long names like "Shoulders" get
       cut), planning workouts on future days, weight and food in the day.

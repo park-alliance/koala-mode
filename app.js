@@ -1372,21 +1372,14 @@ function calOpenDay(date) {
 
 // ---- Log a workout for a past day ----
 // Calendar > an empty past day > "Log a workout" opens the Log page with that
-// day held for every exercise opened there, until Done. In memory only.
+// day filled in for every exercise opened there; the set log's date chip shows
+// it. Leaving the Log page goes back to today. In memory only.
 let logForDate = null;
 
-function setLogForDate(date) {
-    logForDate = date;
-    const bar = document.getElementById('log-for-day');
-    bar.classList.toggle('hidden', !date);
-    document.getElementById('tab-log').classList.toggle('logging-past-day', !!date);
-    if (date) bar.querySelector('span').textContent = `Logging for ${calDayTitle(date)}`;
-}
-
 function startLogForDate(date) {
-    setLogForDate(date < todayStr() ? date : null);
     switchTab('log');
     showWorkoutPane('log');
+    logForDate = date < todayStr() ? date : null; // after the two above, which clear it
     document.querySelector('main').scrollTop = 0;
 }
 
@@ -1459,18 +1452,8 @@ function initCalendarTab() {
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
-        setLogForDate(null); // only this exercise opens on the tapped day
         selectLogExercise(exercise.id, calSelectedDate);
         document.querySelector('main').scrollTop = 0;
-    });
-    // Done logging for a past day: back to that day in the Calendar.
-    document.getElementById('log-for-day-done').addEventListener('click', () => {
-        const date = logForDate;
-        setLogForDate(null);
-        showWorkoutPane('log');
-        calView = 'month';
-        switchTab('calendar');
-        calOpenDay(date);
     });
 }
 
@@ -1489,6 +1472,7 @@ function switchTab(tab) {
     const main = document.querySelector('main');
     const from = document.querySelector('.tab-btn.active')?.dataset.tab;
     if (from) tabScroll[from] = main.scrollTop;
+    logForDate = null;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
     if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
@@ -3029,7 +3013,7 @@ async function startSessionFromPlan(planId, program) {
         const ok = await confirmSheet(`Start ${plan.name}?`, `${running.planName} is still in progress, and this ends it. Sets you logged stay saved.`, 'Start Workout', false);
         if (!ok || activeSession !== running) return;
     }
-    setLogForDate(null);
+    logForDate = null;
     activeSession = { planId: plan.id, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
     saveActiveSession(activeSession);
@@ -3554,7 +3538,7 @@ function showWorkoutPane(pane) {
     // look at another one; only Back or Save closes it.
     const editorOpen = planEditorActive && !activeSession && pane === (planEditorOnDone ? 'program' : 'plan');
     setWorkoutSubtab(pane);
-    document.getElementById('log-for-day').classList.toggle('hidden', pane !== 'log' || !logForDate);
+    logForDate = null;
     ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'plan-editor', 'log-session-view', 'log-session-summary', 'program-pane']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
     if (pane === 'log') {
@@ -7206,7 +7190,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof importState !== 'undefined' && importState) closeImportFlow();
         oneRmTyped = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
-        setLogForDate(null);
+        logForDate = null;
         calMonth = calSelectedDate = calCategory = null;
         bootSettled = true;
         if (user) {
