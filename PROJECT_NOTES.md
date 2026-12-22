@@ -7,6 +7,7 @@ the task needs:
 - To-do list and tabled ideas: `notes/todo.md`
 - App Store and iOS plans: `notes/app-store.md`
 - What shipped and when: `notes/shipped.md`
+- References to look at first (science, apps, app design, art): `notes/references.md`
 - How each feature works: see the table at the top of `CLAUDE.md`
 
 ## What it is
