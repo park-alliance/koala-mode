@@ -110,12 +110,12 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
   keep their rep-band colors - Most reps; on those two the dots stay
   full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use
-  `opts.trendSpread` (`LIFT_TREND_SPREAD`, 10 days): a bell-curve average of the
-  days on both sides, so one odd day bends the line instead of spiking it, and
+  `opts.trendSpread` (`LIFT_TREND_SPREAD`, 21 days, Joseph's pick): a bell-curve average of the
+  days on both sides, so one odd day barely moves the line, and
   a past stretch can shift a little as new days come in. Weight and Calories use
   the trailing 7 days. Every trend line is drawn as a curve (`smoothPath()`).
   Until Dec 22, 2026 the lifts used a trailing 21-day average in straight
-  pieces; that average only rounded, and a 21-day spread, were mocked up
+  pieces; that average only rounded, and a 10-day spread, were mocked up
   (previews/e1rm-rpe). All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
   Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
   (`chartChangeHtml()`, trend value when there is one); a big "253 lb"

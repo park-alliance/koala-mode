@@ -640,7 +640,7 @@ function chartChangeHtml(points, unit = 'lb') {
 }
 
 // Days, for the exercise charts' trendSpread.
-const LIFT_TREND_SPREAD = 10;
+const LIFT_TREND_SPREAD = 21;
 
 function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
