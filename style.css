@@ -5011,7 +5011,7 @@ label.data-row {
    sets, so its pencil stays at the right edge. */
 .history-day {
     display: grid;
-    grid-template-columns: 100px minmax(0, 1fr) 24px;
+    grid-template-columns: 84px minmax(0, 1fr) 24px;
     padding: 5px 0;
     border-bottom: 1px solid var(--border);
 }
@@ -5034,6 +5034,7 @@ label.data-row {
 }
 .history-day-date {
     font-size: 15px;
+    font-variant-numeric: tabular-nums;
 }
 .history-day-sets {
     grid-area: 1 / 2 / 2 / 3;

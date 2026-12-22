@@ -2390,12 +2390,11 @@ function formatHistoryDate(iso) {
     return date.toLocaleDateString('en-US', opts);
 }
 
-// The history list's date column: a past year takes the weekday's place
-// ("Dec 17, 2025"), so every date fits on one line.
+// The history list's date column: "08/04/26". Always two
+// digits, so the left edge and the slashes line up down the list.
 function historyColumnDate(iso) {
-    const [y, m, d] = iso.split('-').map(Number);
-    if (y === new Date().getFullYear()) return formatHistoryDate(iso);
-    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const [y, m, d] = iso.split('-');
+    return `${m}/${d}/${y.slice(-2)}`;
 }
 
 // A day's sets as one row per weight, in set order: back-to-back sets at

@@ -53,9 +53,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   3 sessions" box above the log form and a single "Only <weight>"
   checkbox were dropped in favor of the chips.
 - History list = one row per weight (Dec 2026, `renderHistorySetList()` /
-  `historyWeightRowsHtml()`): two columns like a spreadsheet, the date on the left ("Thu, Dec 17",
-  not bold; a past year reads "Dec 17, 2025" so it stays on one line,
-  `historyColumnDate()`; a "4 sets · e1RM 253" summary was dropped as not
+  `historyWeightRowsHtml()`): two columns like a spreadsheet, the date on the left ("12/17/26",
+  not bold, always two digits ("08/04/26") so the slashes line up, `historyColumnDate()`; "Thu, Dec 17" was tried first; a "4 sets · e1RM 253" summary was dropped as not
   needed) and its sets stacked on the right (`.history-day-sets`), rows kept
   tight, in set order grouped by weight in
   light grey normal-weight text ("205 × 5, 5"; warmups / failed sets are

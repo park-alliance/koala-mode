@@ -110,5 +110,5 @@ What was built when, and which options were picked. Only needed when asking
 - % of Max chips run light to heavy, .6 to 1 (Dec 22), the same way as RPE, in
   the set log and the plan editor. They ran 1 to .6 before
 - Exercise history in two columns (Dec 22): date on the left, sets on the right,
-  tighter rows, date no longer bold. From Joseph's sketch,
+  tighter rows, dates like 12/17/26, not bold. From Joseph's sketch,
   previews/history-columns

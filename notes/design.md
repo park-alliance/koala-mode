@@ -130,7 +130,8 @@ Read before changing anything visual.
   - Toasts that tell you to do something end with a period ("Enter your
     reps."); ones that say what happened don't ("Push Day deleted").
   - The text on a set or cardio entry is a "Note" (stored as `comment`).
-  - Days read "Thu, Dec 17" (`formatHistoryDate()`), not 12/17/2026.
+  - Days read "Thu, Dec 17" (`formatHistoryDate()`), not 12/17/2026. The one
+    exception is the exercise history list's date column: "12/17/26".
   - New things start from the dashed "+ New ..." chip (`.add-chip`); any small
     Start button is solid navy (`.small-btn.primary-btn`); reorder arrows are
     `ICON_ARROW_UP` / `ICON_ARROW_DOWN`.
