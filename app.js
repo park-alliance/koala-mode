@@ -886,6 +886,8 @@ function renderCalendar() {
     document.querySelectorAll('#cal-view-tabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.calView === calView));
     document.getElementById('cal-month-label').textContent = calRangeLabel(months);
 
+    const progBox = document.getElementById('cal-program');
+    if (progBox) progBox.innerHTML = typeof programCalendarCardHtml === 'function' ? programCalendarCardHtml() : '';
     const multi = document.getElementById('cal-multi');
     if (calView === 'month') {
         grid.classList.remove('hidden');
@@ -909,6 +911,8 @@ function calMonthGridHtml(ym, days) {
     const [y, m] = ym.split('-').map(Number);
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
+    // Running program (programs.js): pale dots on projected days, outline on the next one.
+    const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
     let html = CAL_WEEKDAYS.map(d => `<div class="cal-weekday">${d}</div>`).join('');
     for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell cal-blank"></div>';
     for (let d = 1; d <= daysInMonth; d++) {
@@ -919,7 +923,9 @@ function calMonthGridHtml(ym, days) {
         if (iso === today) cls.push('cal-today');
         if (iso === calSelectedDate) cls.push('cal-selected');
         if (iso > today) cls.push('cal-future');
-        const label = info ? `${calDayTitle(iso)}: workout` : calDayTitle(iso);
+        if (prog && !info && prog.days[iso]) cls.push('cal-plan');
+        if (prog && prog.next === iso) cls.push('cal-next');
+        const label = info ? `${calDayTitle(iso)}: workout` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso);
         html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span></button>`;
     }
     return html;
@@ -1034,7 +1040,9 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
     const info = days[calSelectedDate];
     panel.classList.add('visible');
     if (!info) {
-        panel.innerHTML = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}</div><p class="cal-rest">Rest day</p>`;
+        const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
+        const planned = prog && prog.days[calSelectedDate];
+        panel.innerHTML = `<div class="tooltip-date-label">${escapeHtml(calDayTitle(calSelectedDate))}</div><p class="cal-rest">${planned ? `About here: ${escapeHtml(planned)}. No set days, so do it whenever suits you.` : 'Rest day'}</p>`;
         return;
     }
     const cardio = getCardioCategory();
@@ -1421,7 +1429,7 @@ function todaysWorkoutRowHtml() {
     if (!logs.length) return '';
     const exCount = new Set(logs.map(l => l.exerciseId)).size;
     return `<div class="log-list log-today-list"><button type="button" class="log-list-row" id="log-today-workout">`
-        + `<span>Today's workout<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
+        + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
 }
 
 function selectLogCategory(category) {

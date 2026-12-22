@@ -61,7 +61,8 @@ Read before changing anything visual.
 - Icons are inline SVGs, not emoji. Most are monochrome line icons
   (`stroke="currentColor"`, no fill). The owner sketched replacements
   (Dec 2026) and these follow the sketches in a hand-drawn style: the
-  Workout (red dumbbell), Weight & Nutrition (red flame, navy shadow),
+  Workout (red barbell: straight bar, big plates and collars, option C of
+  previews/refine/7-barbell-icon, Dec 2026, so it no longer reads as an H), Weight & Nutrition (red flame, navy shadow),
   Tools (the sketch itself, `icon-toolbox.png`) and Calendar (red with
   white day squares) tab icons are full-color - black outline, red fill -
   and stay in color on inactive tabs (the bold label marks the active one - drawn with

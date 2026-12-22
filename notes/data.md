@@ -32,7 +32,7 @@ lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 on. Plans without `targets` behave as before. Copy deep-copies it.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
-phases: [{ type, weeks }], pattern: [planId|null x7, Mon first], liftIds,
+phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 { [n]: date }, missAck?, perWeek?, finishedAt?, sourceId? }]` - one active at a time.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
@@ -43,9 +43,11 @@ the saved program stays for next time. Saved ones live in "Your programs"
 on the Program home (open in place: weeks strip, week, start date, Start /
 Edit / Delete); while one is running, "Your programs" under its overview
 shows the same list, and starting another takes a second tap.
-Sessions are numbered `n` in order (weeks x the pattern's plan days); the
-schedule is computed from `done` + `pins` + today, never stored, so a missed
-day slides the rest. `activeSession.program = { id, n }` (optional) ties a
+Sessions are numbered `n` in order (weeks x the pattern's non-null slots,
+in slot order). Since Dec 2026 there are no fixed days: new programs keep
+the workout order packed at the front of `pattern`, and `days` / `pins` /
+`missAck` on old records are ignored (left in place, never read). Projected
+dates come from `done` + `perWeek` + today, never stored. `activeSession.program = { id, n }` (optional) ties a
 workout to its program; `programSessionTarget()` swaps in week-type weights
 for key lifts only. Test weeks write `baseline` (week 1) / `final` (last)
 from the best non-warmup e1RM.

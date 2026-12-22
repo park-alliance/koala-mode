@@ -37,8 +37,9 @@ The charts themselves are described in `history-charts.md`.
     share one plain color scheme now (no tinted background, no
     button-color distinction between the two forms).
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
-  underline sub-tabs Month / 3 Months / Year (`#cal-view-tabs`, `calView`),
-  a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
+  a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
+  `calView`) between the range label and the arrows (moved out of the top
+  sub-tab row Dec 2026; that row now only holds the corner timer), a range label ("December", "Oct - Dec", "2026") with prev/next chevrons
   (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
   - **Month**: Sunday-first grid. Every day with anything logged is filled
     solid navy (`.cal-worked`) - just worked out or not. Shading by set
@@ -59,4 +60,10 @@ The charts themselves are described in `history-charts.md`.
     workouts, average per week (counted from the first-ever workout if
     that's later than the range start, so a part year isn't diluted), and
     days per category. A longest-streak stat was tried and removed.
+  - **Running program** (Dec 2026): a card above the month row (name, week
+    N of M and type, next workout, workouts left, ends ~date; tap opens
+    Workout > Program), the next projected workout day outlined
+    (`.cal-next`) and other projected days with a pale dot (`.cal-plan`),
+    from `programCalendarMarks()` in programs.js. Tapping a projected day
+    says "About here: Plan". No week strip (it was mocked and crossed out).
   Nothing is stored - computed from `logs` on each render.
