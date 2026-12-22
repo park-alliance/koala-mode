@@ -677,19 +677,8 @@ function weightFilterCaption(weightFilter) {
 // but it never counts toward PRs or the recent-best 1RM.
 const RPE_OPTIONS = [1, 2, 3, 4, 5];
 const RPE_WARMUP = 1;
-const RPE_HINTS = {
-    1: '1 - Warmup, not counted for PRs',
-    2: '2 - Easy, 4 or more reps left',
-    3: '3 - Medium, about 3 reps left',
-    4: '4 - Hard, 1 or 2 reps left',
-    5: '5 - All out, no reps left',
-};
-const RPE_HINT_DEFAULT = 'How hard it felt: 1 warmup, 5 all out';
 function setRpe(l) {
     return RPE_OPTIONS.includes(l.rpe) ? l.rpe : null;
-}
-function rpeHint(rpe) {
-    return RPE_HINTS[rpe] || RPE_HINT_DEFAULT;
 }
 
 // The tag RPE replaced (Dec 2026): `effort` = 'warmup', 'working' or 'max'.
@@ -1869,9 +1858,8 @@ function historySetRowHtml(l, prIds) {
             </div>
             <div class="history-edit-chips">
                 <span class="history-edit-rpe-label">RPE</span>
-                ${RPE_OPTIONS.map(n => `<button type="button" class="history-edit-chip${rpeNow === n ? ' selected' : ''}" data-rpe="${n}" aria-label="RPE ${rpeHint(n)}">${n}</button>`).join('')}
+                ${RPE_OPTIONS.map(n => `<button type="button" class="history-edit-chip${rpeNow === n ? ' selected' : ''}" data-rpe="${n}" aria-label="RPE ${n}">${n}</button>`).join('')}
                 <button type="button" class="history-edit-chip history-edit-failed-chip${l.failed ? ' selected' : ''}" data-failed="1">Failed</button>
-                <span class="rpe-hint">${rpeHint(rpeNow)}</span>
                 ${oldEffort ? `<span class="history-edit-old-effort">Old tag <button type="button" class="history-edit-chip selected" data-effort="${oldEffort}">${EFFORT_LABELS[oldEffort]}</button></span>` : ''}
             </div>
             <input type="text" class="history-edit-note" data-field="comment" placeholder="Note (optional)" value="${escapeHtml(l.comment || '')}">
@@ -2276,7 +2264,6 @@ function initLogHistoryControls() {
                 const chips = chip.closest('.history-edit-chips');
                 chips.querySelectorAll('[data-rpe], [data-effort]').forEach(c => c.classList.remove('selected'));
                 chip.classList.toggle('selected', on);
-                chips.querySelector('.rpe-hint').textContent = rpeHint(on ? chip.dataset.rpe : null);
             } else chip.classList.toggle('selected');
             return;
         }
@@ -2404,8 +2391,7 @@ function setLogFailed(on) {
 }
 let logNoteOpenedByFailed = false;
 
-// RPE row (1-5, optional - tap again to uncheck), with a line under it
-// saying what the picked number means. Per set like Failed, cleared after
+// RPE row (1-5, optional - tap again to uncheck). Per set like Failed, cleared after
 // each logged set, so a forgotten 1 can't silently drop sets from PRs.
 let logSetRpe = null;
 
@@ -2427,7 +2413,6 @@ function setLogRepsSuggestion(reps) {
 
 function setLogRpe(rpe) {
     logSetRpe = rpe;
-    document.getElementById('log-rpe-hint').textContent = rpeHint(rpe);
     document.querySelectorAll('#log-rpe-row .log-rpe-chip').forEach(b => {
         const on = parseInt(b.dataset.rpe, 10) === rpe;
         b.classList.toggle('selected', on);

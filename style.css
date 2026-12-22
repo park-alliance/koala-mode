@@ -1880,7 +1880,6 @@ input, select {
     color: var(--muted);
 }
 
-.history-edit-chips .rpe-hint,
 .history-edit-old-effort {
     grid-column: 2 / -1;
 }
@@ -2836,20 +2835,6 @@ input:focus, select:focus, textarea:focus {
     border-color: var(--accent);
     background: var(--accent-tint);
     font-weight: 600;
-}
-
-/* What the picked number means, one line under the chips (always there, so
-   picking one doesn't move the form). */
-.rpe-hint {
-    grid-column: 1 / -1;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted);
-}
-
-.log-actions #log-rpe-row .log-row-label {
-    align-self: start;
-    line-height: 32px; /* centered on the chips, not chips + hint */
 }
 
 /* History tags, same shape as the Failed tag. */

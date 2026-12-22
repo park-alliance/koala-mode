@@ -86,5 +86,6 @@ What was built when, and which options were picked. Only needed when asking
 - One set of corners (Dec 22): action buttons are all 10px rounded rectangles,
   chips stay pills, panels 14px. Option B of 3, previews/button-shapes
 - RPE 1-5 on the set log (Dec 22) replaced Warmup / Working / Max; old sets
-  keep their old tag. Built with an explaining line under the numbers; words
-  inside the pills and words at the ends were the other mockups, previews/rpe
+  keep their old tag. Just the numbers; an explaining line under them, words inside the
+  pills and words at the ends were mocked and not picked, previews/rpe. The
+  first-time tour says what RPE stands for

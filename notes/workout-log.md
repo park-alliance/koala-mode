@@ -87,9 +87,10 @@ The charts and set list under the log form are in `history-charts.md`.
 - RPE, how hard a set felt (Dec 2026, replaced the Effort row's Warmup /
   Working / Max): a row of five pills 1-5 (`#log-rpe-row`, row 2 of the
   set-log actions, same size as the % of Max pills, `syncLogChipWidths()`)
-  with a line under it saying what the picked number means (`RPE_HINTS`):
-  1 warmup, 2 easy (4+ reps left), 3 medium (about 3 left), 4 hard (1-2
-  left), 5 all out. 1-5 is the owner's choice over the usual 1-10. Optional:
+  with no other text. The only explanation is "RPE is rate of perceived
+  exertion, 1 to 5." in the first-time tour's Log a set step: a line under
+  the pills saying what each number means was built and dropped, by the
+  owner's choice. 1-5 is the owner's choice over the usual 1-10. Optional:
   nothing selected by default, tap again to uncheck, cleared after each
   logged set. Stored as `rpe` on the log entry. RPE 1 behaves as Warmup did:
   plotted, but left out of PRs and the recent-best 1RM
