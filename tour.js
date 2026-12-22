@@ -39,7 +39,7 @@ const TOUR_STEPS = {
     3: {
         target: () => document.querySelector('#log-set-form .log-set-btn'),
         title: 'Log a set',
-        body: 'Type the weight and reps, then tap <b>Log Set</b>. Everything in between is optional: the top row is your max and 90% to 60% of it, to fill the weight for you, and Failed keeps a miss out of your records.<br><br><b>RPE</b> is rate of perceived exertion, 1 to 5.',
+        body: 'Type the weight and reps, then tap <b>Log Set</b>. Everything in between is optional: % of Max fills the weight for you, and Failed keeps a miss out of your records.<br><br><b>RPE</b> is rate of perceived exertion, 1 to 5.',
         btn: 'Got it',
     },
 };

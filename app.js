@@ -1726,13 +1726,15 @@ function renderLogPercentRow(exerciseId) {
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
     // Same percents as the Tools 1RM table (ONERM_PERCENTS), heaviest first.
-    // "1 - 300", ".9 - 270" ... pills across the full width, no row label.
-    row.innerHTML = `<div class="log-percent-items" role="group" aria-label="% of max">` +
+    // Row label on the left ("% of Max", lined up with "Attributes" below),
+    // then "1 - 300lb", ".9 - 270lb" ... pills.
+    row.innerHTML = `<span class="log-row-label">% of Max</span><div class="log-percent-items">` +
         ONERM_PERCENTS.map(p => {
             const w = Math.round(oneRm * p / 100 / 5) * 5;
-            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}</button>`;
+            return `<button type="button" class="log-percent-chip${typed === w ? ' selected' : ''}" data-weight="${w}" data-pct="${p}"><span class="log-percent-pct">${p === 100 ? '1' : '.' + p / 10}<span class="log-percent-sep"> - </span></span>${w}<span class="log-percent-unit">lb</span></button>`;
         }).join('') + `</div>`;
     row.classList.remove('hidden');
+    if (window.syncLogChipWidths) window.syncLogChipWidths();
 }
 
 function renderLogHistory(exerciseId) {
@@ -2420,6 +2422,32 @@ function setLogRpe(rpe) {
 
 function initLogFailedToggle() {
     document.getElementById('log-failed-toggle').addEventListener('click', () => setLogFailed(!logSetFailed));
+    // RPE and % of Max are two rows of five same-size chips. Three chips
+    // span the Attributes chips (Set N left edge to Failed right edge),
+    // which change width with the date label, and all five shrink only as
+    // far as needed to fit (narrow phones).
+    const attrChips = document.querySelector('.log-attr-chips');
+    const logActions = document.querySelector('.log-actions');
+    const CHIP_GAP = 5;
+    const CHIP_MIN = 68; // px, before shrinking to fit
+    const syncLogChipWidths = () => {
+        const a = attrChips.getBoundingClientRect();
+        if (a.width <= 0) return;
+        const avail = logActions.getBoundingClientRect().right - a.left;
+        // In a planned workout the date chip is hidden, so the Attributes
+        // row gets narrow - never let that squeeze these chips.
+        const span = Math.max(a.width, 3 * CHIP_MIN + 2 * CHIP_GAP);
+        const chipW = Math.min((span - 2 * CHIP_GAP) / 3, (avail - 4 * CHIP_GAP) / 5);
+        document.querySelectorAll('.log-actions .log-percent-items, .log-actions .log-rpe-items').forEach(el => {
+            el.style.width = `${5 * chipW + 4 * CHIP_GAP}px`;
+        });
+    };
+    window.syncLogChipWidths = syncLogChipWidths; // re-run after the % row re-renders
+    if (window.ResizeObserver) {
+        const ro = new ResizeObserver(syncLogChipWidths);
+        ro.observe(attrChips);
+        ro.observe(logActions);
+    }
     document.getElementById('log-rpe-row').addEventListener('click', e => {
         const chip = e.target.closest('.log-rpe-chip');
         if (!chip) return;

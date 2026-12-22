@@ -89,6 +89,3 @@ What was built when, and which options were picked. Only needed when asking
   keep their old tag. Just the numbers; an explaining line under them, words inside the
   pills and words at the ends were mocked and not picked, previews/rpe. The
   first-time tour says what RPE stands for
-- Set log with one obvious button (Dec 22): no row labels, full-width Log Set.
-  Option A of previews/refine/4-set-log-buttons; screens in
-  previews/refine/built-set-log.png

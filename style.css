@@ -932,8 +932,7 @@ form {
 
 /* Radiating-lines burst around the Log Set button, played once when the
    just-logged set is a PR (see triggerPRBurst() in app.js). Each line is an
-   outer span fixed at its angle (--a), spread around the edge of the wide
-   button so none hide behind it. It wraps an
+   outer span fixed at its angle (rotate only, no animation) wrapping an
    inner span that does the actual fly-out-and-fade, so a rotated line still
    travels straight outward along its own axis. */
 .pr-burst-wrap {
@@ -949,9 +948,8 @@ form {
 
 .pr-burst-line {
     position: absolute;
-    top: clamp(0%, 50% - 120% * cos(var(--a)), 100%);
-    left: calc(50% + 50% * sin(var(--a)));
-    transform: rotate(var(--a));
+    top: 50%;
+    left: 50%;
     width: 0;
     height: 0;
 }
@@ -959,7 +957,7 @@ form {
 .pr-burst-line-inner {
     position: absolute;
     left: -1px;
-    top: -10px;
+    top: -24px;
     width: 2px;
     height: 8px;
     border-radius: 1px;
@@ -2446,8 +2444,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Set-log meta row: Set N, date, + Note and Failed sit on one line as
-   matching small outlined chips. Set N auto-advances; tap it to type a
-   different number. */
+   matching small outlined chips, with Log Set at the right. Set N
+   auto-advances; tap it to type a different number. */
+.log-set-meta-row {
+    gap: 5px;
+    flex-wrap: nowrap;
+}
 
 .log-set-meta-row .link-btn,
 .log-set-meta-row .date-picker-btn {
@@ -2543,7 +2545,26 @@ input:focus, select:focus, textarea:focus {
     gap: 3px;
 }
 
-/* % of max chip: base look, shared by the set log and the plan editor. */
+/* "% of Max" row above the Set/Today/Note/Failed row
+   (renderLogPercentRow()): a small label, then compact tappable
+   "1: 300lb  .9: 270lb ..." items that fill the weight field. */
+.log-percent-row {
+    margin: -4px 0 10px;
+}
+
+.log-percent-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.log-percent-items {
+    display: flex;
+    justify-content: flex-start;
+    gap: 5px;
+}
+
+/* Same outlined pill as the Set / Today / Note / Failed chips below. */
 .log-percent-chip {
     display: inline-flex;
     align-items: center;
@@ -2569,10 +2590,67 @@ input:focus, select:focus, textarea:focus {
     color: var(--accent);
 }
 
+/* Set-log rows get a left label column ("% of Max" / "Attributes") of one
+   fixed width so the pills in both rows start at the same x. */
+.log-row-label {
+    flex: 0 0 64px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.log-percent-row:not(.hidden) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.log-percent-row .log-percent-items {
+    flex-wrap: nowrap;
+}
+
 /* Open note / on Failed read as "on" - tap again to turn off. */
 .log-set-meta-row #log-comment-toggle.active {
     color: var(--accent);
     border-color: var(--accent);
+}
+
+/* Phones: drop "lb" in the % pills and the calendar icon so each row fits. */
+@media (max-width: 430px) {
+    .log-percent-unit {
+        display: none;
+    }
+    .log-row-label {
+        flex-basis: 52px;
+        font-size: 11px;
+    }
+    .log-percent-row:not(.hidden),
+    .log-set-meta-row {
+        gap: 4px;
+    }
+    .log-percent-items {
+        gap: 4px;
+    }
+    .log-percent-chip,
+    .log-set-meta-row .link-btn,
+    .log-set-meta-row .date-picker-btn {
+        padding: 0 5px;
+        font-size: 12px;
+    }
+    .log-percent-pct {
+        font-size: 10px;
+    }
+    .log-set-meta-row .date-picker-btn svg {
+        display: none;
+    }
+    .log-set-btn {
+        padding-left: 8px;
+        padding-right: 10px;
+        font-size: 14px;
+    }
+    .log-set-btn .koala-in-btn {
+        width: 20px;
+        height: 20px;
+    }
 }
 
 .log-set-meta-row .date-picker-label {
@@ -2586,114 +2664,177 @@ input:focus, select:focus, textarea:focus {
     font-size: 13px;
 }
 
-/* ---- Set-log actions (option A of previews/refine/4-set-log-buttons) ----
-   One column under Weight / Reps: % of max pills, RPE pills, the small
-   square Set N / date / Note / Failed chips, the note field when it's open,
-   then a full-width Log Set. No label column; only RPE keeps its name, in
-   front of its pills, since bare 1-5 would say nothing. */
+/* ---- Set-log action grid (matches the mockup) ----
+   Columns: row label | pills | Log Set. Row 1 = % of Max (pills stop at the
+   Log Set column), row 2 = note field (when open), row 3 = Attributes with
+   Log Set beside it at the same height. Chips are small rounded rectangles,
+   not ovals. */
 .log-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin: 16px 0 20px;
-}
-
-.log-percent-row,
-.log-rpe-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    column-gap: 8px;
+    row-gap: 8px;
     align-items: center;
-    gap: 6px;
+    margin-bottom: 12px;
 }
 
-.log-percent-row.hidden {
-    display: none;
+.log-actions #log-percent-row,
+.log-actions #log-rpe-row,
+.log-actions .log-set-meta-row {
+    display: contents;
 }
 
-.log-percent-items,
-.log-rpe-items {
-    flex: 1;
-    min-width: 0;
+.log-actions #log-percent-row.hidden {
+    display: none !important;
+}
+
+.log-actions .log-row-label {
+    grid-column: 1;
+}
+
+.log-actions #log-percent-row .log-row-label,
+.log-actions .log-percent-items {
+    grid-row: 1;
+}
+
+.log-actions .log-percent-items {
+    grid-column: 2 / -1; /* runs on under Log Set - no need to match the rows below */
+    justify-self: start; /* width set in JS, syncLogChipWidths() */
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
 }
 
-.log-rpe-label {
-    flex: none;
-    margin-right: 4px;
-    font-size: 13px;
-    color: var(--muted);
+.log-actions #log-rpe-row .log-row-label,
+.log-actions .log-rpe-items {
+    grid-row: 2;
+    margin-top: 20px;
 }
 
-.log-actions .log-percent-chip,
-.log-rpe-chip {
-    height: 34px;
-    min-width: 0;
-    padding: 0 2px;
-    justify-content: center;
-    gap: 0;
-    font: inherit;
-    font-size: 13px;
-    white-space: nowrap;
-    cursor: pointer;
+.log-actions .log-rpe-items {
+    grid-column: 2 / -1;
+    justify-self: start; /* same width as the % of Max chips */
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
 }
 
 .log-actions #log-comment {
+    grid-column: 1 / -1;
+    grid-row: 3;
     margin: 0;
 }
 
-.log-attr-chips {
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    grid-row: 4;
+}
+
+.log-actions .log-attr-chips {
+    grid-column: 2;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
+    justify-self: start; /* content width - the chip rows above are sized from it */
+    max-width: 100%;
     min-width: 0;
 }
 
-.log-attr-chips .link-btn,
-.log-attr-chips .date-picker-btn {
-    height: 34px;
-    padding: 0 11px;
-    justify-content: center;
-    border-radius: var(--radius-compact);
-    background: var(--card-bg);
-}
-
-.log-attr-chips .date-row {
-    margin: 0;
-}
-
 .log-actions .pr-burst-wrap {
-    display: block;
+    grid-column: 3;
+    margin-left: 0 !important;
 }
 
-/* The page's one main button. */
-.log-actions .log-set-btn {
-    width: 100%;
-    height: 50px;
+/* Rectangles, one height, for every chip in both rows. */
+.log-actions .log-percent-chip,
+.log-actions .log-attr-chips .link-btn,
+.log-actions .log-attr-chips .date-picker-btn {
+    height: 32px;
+    border-radius: var(--radius-compact);
     justify-content: center;
-    gap: 8px;
-    font-size: 17px;
+    padding: 0 7px;
+    min-width: 0;
+}
+
+.log-actions .log-percent-chip {
+    width: 100%;
+}
+
+/* Log Set: same height as the chips, on the Attributes row. */
+.log-actions .log-set-btn {
+    height: 36px; /* a touch taller than the 32px chips */
+    min-height: 0;
+    padding: 0 12px;
+    font-size: 14px;
     border-radius: var(--radius-control);
 }
 
 .log-actions .log-set-btn .koala-in-btn {
-    width: 34px;
-    height: 34px;
+    width: 20px;
+    height: 20px;
 }
 
-/* Small phones (iPhone SE): "Yesterday" still has to fit on the chip row. */
-@media (max-width: 370px) {
-    .log-attr-chips {
+/* Phones: the % pills run the full width (under Log Set too), so ".9 - 270"
+   fits on one line; only "lb" is dropped. Stacking ".9" over the weight,
+   and a squashed ".9 270" that stopped at the Log Set column, were dropped. */
+@media (max-width: 430px) {
+    .log-actions {
+        grid-template-columns: 52px minmax(0, 1fr) auto;
+        column-gap: 6px;
+    }
+    .log-actions .log-percent-items {
         gap: 5px;
     }
-    .log-attr-chips .link-btn,
-    .log-attr-chips .date-picker-btn {
-        padding: 0 7px;
-        font-size: 12px;
-    }
     .log-actions .log-percent-chip {
-        font-size: 12px;
+        gap: 0;
+        padding: 0 2px;
     }
+    .log-actions .log-attr-chips {
+        gap: 4px;
+    }
+}
+
+/* Even vertical rhythm in the set-log form: 20px from the weight/reps
+   fields to % of Max, 20px to Attributes, 20px to the History rule. */
+.log-actions {
+    row-gap: 0;
+    margin-top: 20px; /* collapses with the fields row's bottom margin */
+}
+
+.log-actions #log-comment {
+    margin-top: 14px;
+}
+
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    margin-top: 20px;
+}
+
+
+
+/* RPE row (1-5): row 2 of the set-log actions,
+   same 32px rectangles as the % of Max pills; optional, tap again to uncheck. */
+.log-rpe-chip {
+    height: 32px;
+    border-radius: var(--radius-compact);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 0 4px;
+    cursor: pointer;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.log-rpe-chip.selected {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    font-weight: 600;
 }
 
 /* History tags, same shape as the Failed tag. */
@@ -2719,11 +2860,29 @@ input:focus, select:focus, textarea:focus {
 }
 
 
+/* No % of Max row (bodyweight exercises): RPE is the first row. */
+.log-actions #log-percent-row.hidden + #log-rpe-row .log-row-label,
+.log-actions #log-percent-row.hidden + #log-rpe-row .log-rpe-items {
+    margin-top: 0;
+}
+
 .effort-badge.effort-working,
 .effort-badge.effort-rpe-2,
 .effort-badge.effort-rpe-3,
 .effort-badge.effort-rpe-4 {
     color: var(--muted);
+}
+
+/* Attributes row: Log Set (36px) is bottom-aligned with the 32px chips
+   instead of centered, so it only sticks up, not down. */
+.log-actions .log-set-meta-row .log-row-label,
+.log-actions .log-attr-chips,
+.log-actions .pr-burst-wrap {
+    align-self: end;
+}
+
+.log-actions .log-set-meta-row .log-row-label {
+    line-height: 32px;
 }
 
 /* Keep the spaces around "-" in ".9 - 270" (a flex item trims its edges). */
@@ -3922,7 +4081,6 @@ label.data-row {
     justify-content: center;
     padding: 0 4px;
     height: 32px;
-    font-size: 12px;
     border: 1px solid var(--chip-grey);
     background: var(--chip-grey);
     color: var(--text);
@@ -4272,7 +4430,7 @@ label.data-row {
 /* Set log: % of Max, RPE, the History list/plot toggle, Filter and Plot
    are the same grey pills (also the edit-set form's RPE chips - its
    Failed chip stays square - the plan editor's lb / % of Max and the
-   setup wizard's Female / Male), keeping their own sizes; Set N / date / Note / Failed stay
+   setup wizard's Female / Male), keeping their own sizes; Attributes (Set N / date / Note / Failed) stay
    square outlined chips. The list/plot toggle sits on the History line. */
 .log-actions .log-percent-chip,
 .log-rpe-chip,
@@ -4672,8 +4830,8 @@ label.data-row {
 
 @keyframes log-set-pop {
     0% { transform: scale(1); }
-    35% { transform: scale(0.97); }
-    70% { transform: scale(1.02); }
+    35% { transform: scale(0.9); }
+    70% { transform: scale(1.08); }
     100% { transform: scale(1); }
 }
 
