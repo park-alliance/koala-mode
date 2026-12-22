@@ -1,4 +1,8 @@
-const CACHE_NAME = 'koala-mode-v89';
+const CACHE_NAME = 'koala-mode-v90';
+// Loaded by index.html from Google's CDN; without them the app can't start,
+// so they're cached up front too (keep the version in step with index.html).
+const FIREBASE_FILES = ['app', 'auth', 'firestore']
+    .map(name => `https://www.gstatic.com/firebasejs/10.14.1/firebase-${name}-compat.js`);
 const CORE_FILES = [
     './',
     './index.html',
@@ -13,13 +17,19 @@ const CORE_FILES = [
     './icon-192.png',
     './icon-512.png',
     './icon-toolbox.png',
+    ...FIREBASE_FILES,
 ];
+// How long opening the app waits for a weak connection before using the saved copy.
+const OPEN_TIMEOUT_MS = 5000;
 
 self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache =>
             Promise.all(CORE_FILES.map(url =>
-                fetch(url, { cache: 'reload' }).then(response => cache.put(url, response))
+                fetch(url, { cache: 'reload' }).then(response => {
+                    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+                    return cache.put(url, response);
+                })
             ))
         )
     );
@@ -35,17 +45,48 @@ self.addEventListener('activate', event => {
     self.clients.claim();
 });
 
+// Pages opened from the saved copy: their scripts and styles come from it
+// too, so an old page never runs with half of a new version.
+const savedCopyPages = new Set();
+
+function fromNetwork(event) {
+    return fetch(event.request, { cache: 'reload' }).then(response => {
+        if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
+        }
+        return response;
+    });
+}
+
+async function openPage(event) {
+    const saved = await caches.match(event.request, { ignoreSearch: true });
+    if (!saved) return fromNetwork(event);
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('slow connection')), OPEN_TIMEOUT_MS));
+    try {
+        return await Promise.race([fromNetwork(event), timeout]);
+    } catch (err) {
+        savedCopyPages.add(event.resultingClientId);
+        return saved;
+    }
+}
+
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
-    event.respondWith(
-        fetch(event.request, { cache: 'reload' })
-            .then(response => {
-                if (response.ok) {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-                }
-                return response;
-            })
-            .catch(() => caches.match(event.request))
-    );
+    const url = event.request.url;
+    // Only the app's own files and the Firebase scripts. Firestore's and the
+    // sign-in's traffic is left alone: it used to be stored here as well.
+    if (!url.startsWith(self.registration.scope) && !FIREBASE_FILES.includes(url)) return;
+    if (event.request.mode === 'navigate') {
+        event.respondWith(openPage(event));
+    } else if (savedCopyPages.has(event.clientId) || FIREBASE_FILES.includes(url)) {
+        // The Firebase files never change for a version, so no need to ask again.
+        event.respondWith(caches.match(event.request).then(saved => saved || fromNetwork(event)));
+    } else {
+        event.respondWith(fromNetwork(event).catch(async err => {
+            const saved = await caches.match(event.request);
+            if (saved) return saved;
+            throw err;
+        }));
+    }
 });

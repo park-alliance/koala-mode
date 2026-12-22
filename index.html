@@ -240,7 +240,7 @@
                     <h2 id="log-detail-exercise-name"></h2>
                 </div>
 
-                <form id="log-set-form">
+                <form id="log-set-form" novalidate>
                     <div class="form-row form-row-2">
                         <label>Weight (lb)
                             <input type="number" id="log-weight" step="0.5" inputmode="decimal" placeholder="lb">
@@ -308,7 +308,7 @@
                     </div>
                 </div>
 
-                <form id="log-cardio-form" class="hidden">
+                <form id="log-cardio-form" class="hidden" novalidate>
                     <div class="date-row" id="cardio-date-row">
                         <button type="button" class="icon-btn date-picker-btn" id="cardio-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
                         <input type="date" id="cardio-date" class="visually-hidden-date" required>
@@ -362,7 +362,7 @@
             <div id="body-log-view">
                 <div class="bodyweight-log-card">
                     <span class="bodyweight-log-label">Bodyweight</span>
-                    <form id="log-weight-form" class="header-weight-log bodyweight-log-row">
+                    <form id="log-weight-form" class="header-weight-log bodyweight-log-row" novalidate>
                         <button type="button" class="icon-btn date-picker-btn" id="bw-date-btn" aria-label="Change date" title="Change date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></button>
                         <input type="date" id="bw-date" class="visually-hidden-date" required>
                         <input type="number" id="bw-weight" step="0.1" inputmode="decimal" placeholder="Weight" class="header-weight-input">
@@ -373,7 +373,7 @@
                     <h3>Today</h3>
                     <div id="nutrition-today-bars"></div>
                 </div>
-                <form id="log-nutrition-form" class="log-group log-group-nutrition">
+                <form id="log-nutrition-form" class="log-group log-group-nutrition" novalidate>
                     <div class="form-row form-row-4">
                         <label>Calories
                             <input type="number" id="nutrition-calories" step="1" inputmode="numeric" placeholder="-">

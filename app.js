@@ -49,11 +49,105 @@ function userDoc(key) {
     return db.collection('users').doc(currentUser.uid).collection('appData').doc(key);
 }
 
+// Lists saved as "these items were added / removed" rather than as the whole
+// list, so two devices (or a phone that was offline) can't wipe out each
+// other's entries. true = the order matters, so anything other than adding to
+// the end or removing still writes the whole list. Everything else is always
+// a whole-doc overwrite.
+const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true };
+
+// The items of each merged list as last loaded, synced or written: what a
+// save is compared with. Kept as text because callers change items in place.
+const syncedItems = {};
+// Every version of an item this device has saved since it opened, by
+// `key/id`. A sync can briefly show the list as it was a moment ago, so a
+// delete or edit takes out all versions of the item, not just the one shown.
+const savedVersions = new Map();
+
+// Same text for the same item, whatever order its fields are in.
+function itemText(v) {
+    if (Array.isArray(v)) return `[${v.map(itemText).join(',')}]`;
+    if (v && typeof v === 'object') {
+        return `{${Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => `${JSON.stringify(k)}:${itemText(v[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(v ?? null);
+}
+
+function noteSynced(key) {
+    if (key in MERGED_LISTS) syncedItems[key] = Array.isArray(cloudData[key]) ? cloudData[key].map(itemText) : null;
+}
+
+// What changed in a merged list since the last sync: { added, removed }
+// (texts), or null when it has to be written whole.
+function listChanges(key, before, after) {
+    const had = new Set(before), has = new Set(after);
+    // Two identical items can't be told apart by arrayUnion / arrayRemove.
+    if (had.size !== before.length || has.size !== after.length) return null;
+    const added = after.filter(t => !had.has(t));
+    const removed = before.filter(t => !has.has(t));
+    if (MERGED_LISTS[key]) {
+        if (added.length && removed.length) return null;
+        const expected = before.filter(t => has.has(t)).concat(added);
+        if (expected.some((t, i) => t !== after[i])) return null;
+    }
+    return { added, removed };
+}
+
 function syncWrite(key, value) {
-    userDoc(key).set({ value }).catch(err => {
+    const ref = userDoc(key);
+    const before = syncedItems[key];
+    let changes = null;
+    if (key in MERGED_LISTS && Array.isArray(value)) {
+        const after = value.map(itemText);
+        changes = before ? listChanges(key, before, after) : null;
+        syncedItems[key] = after;
+    }
+    let saving;
+    if (changes) {
+        const { arrayUnion, arrayRemove } = firebase.firestore.FieldValue;
+        if (!changes.added.length && !changes.removed.length) return;
+        const added = changes.added.map(t => JSON.parse(t));
+        const removed = new Set(changes.removed);
+        const now = new Set(syncedItems[key]);
+        const versionsOf = item => (item && item.id != null && savedVersions.get(`${key}/${item.id}`)) || [];
+        [...changes.removed.map(t => JSON.parse(t)), ...added].forEach(item =>
+            versionsOf(item).forEach(t => { if (!now.has(t)) removed.add(t); }));
+        added.forEach((item, i) => {
+            if (item && item.id != null) savedVersions.set(`${key}/${item.id}`, new Set([...versionsOf(item), changes.added[i]]));
+        });
+        const batch = db.batch();
+        if (removed.size) batch.set(ref, { value: arrayRemove(...[...removed].map(t => JSON.parse(t))) }, { merge: true });
+        if (added.length) batch.set(ref, { value: arrayUnion(...added) }, { merge: true });
+        saving = batch.commit();
+    } else {
+        saving = ref.set({ value });
+    }
+    saving.catch(err => {
         console.error(`Failed to save ${key}:`, err);
-        showToast("Couldn't save - check your connection and try again.");
+        showToast(saveErrorText(key, err), 8000);
     });
+}
+
+// Offline saves wait in a queue and don't end up here; these were turned down.
+// Firestore holds 1 MiB per doc, which the log reaches at about 8,000 sets.
+function saveErrorText(key, err) {
+    if (err && (err.code === 'invalid-argument' || err.code === 'resource-exhausted') && docIsNearlyFull(key)) {
+        return `Not saved. Your ${key === 'logs' ? 'workout history' : 'saved data'} has reached its size limit, so export it in Tools > Data and get in touch through Help and support.`;
+    }
+    return "Couldn't save that. Reload the app and try again.";
+}
+
+const DOC_LIMIT_BYTES = 1048576;
+// Firestore's own size rules: text + 1, numbers 8, true / false / null 1, field names + 1.
+function storedBytes(v) {
+    if (v === null || v === undefined || typeof v === 'boolean') return 1;
+    if (typeof v === 'number') return 8;
+    if (typeof v === 'string') return new TextEncoder().encode(v).length + 1;
+    if (Array.isArray(v)) return v.reduce((n, x) => n + storedBytes(x), 0);
+    return Object.keys(v).reduce((n, k) => n + k.length + 1 + storedBytes(v[k]), 0);
+}
+function docIsNearlyFull(key, extra = []) {
+    return storedBytes(cloudData[key]) + storedBytes(extra) > DOC_LIMIT_BYTES * 0.95;
 }
 
 // Takes HTML (not text) so callers can include an inline icon (e.g. the PR
@@ -70,9 +164,9 @@ function showToast(html, ms = 4000) {
 // Toast with an Undo button: deletes happen right away, iPhone style,
 // instead of asking first. message is plain text. Undo is ignored if a
 // different account has signed in since.
-function showUndoToast(message, onUndo) {
+function showUndoToast(message, onUndo, ms = 6000) {
     const uid = currentUser && currentUser.uid;
-    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">Undo</button>`, 6000);
+    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">Undo</button>`, ms);
     document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
         document.getElementById('toast').classList.add('hidden');
         if (currentUser && currentUser.uid === uid) onUndo();
@@ -202,9 +296,12 @@ async function ensureSeeded() {
 }
 
 async function initialLoadAndSync() {
-    const snaps = await Promise.all(DATA_KEYS.map(key => userDoc(key).get()));
+    const user = currentUser;
+    const values = await Promise.all(DATA_KEYS.map(loadDoc));
+    if (currentUser !== user) return; // signed out while loading
     DATA_KEYS.forEach((key, i) => {
-        cloudData[key] = snaps[i].exists ? snaps[i].data().value : dataDefault(key);
+        cloudData[key] = values[i];
+        noteSynced(key);
     });
     renderEverything();
     renderReviewFormFields();
@@ -213,15 +310,48 @@ async function initialLoadAndSync() {
     dataUnsubscribers = DATA_KEYS.map(key =>
         userDoc(key).onSnapshot(snap => {
             cloudData[key] = snap.exists ? snap.data().value : dataDefault(key);
+            noteSynced(key);
+            if (!snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
+            if (key === 'activeSession') followRemoteSession();
             renderEverything();
         })
     );
+}
+
+// Offline, Firestore can't say whether a doc doesn't exist or just isn't on
+// this device, so it fails. Some docs are only made on first use (programs,
+// activeSession), so the ones the server said don't exist are remembered here
+// and read as their default; anything else missing still stops the app from
+// opening, since it would look empty and could be saved over real data.
+function missingDocsKey() { return `koala-mode-missing-${currentUser.uid}`; }
+function missingDocs() {
+    try { return JSON.parse(localStorage.getItem(missingDocsKey())) || []; } catch (e) { return []; }
+}
+function noteMissingDoc(key, missing) {
+    const list = missingDocs();
+    if (list.includes(key) === missing) return;
+    try {
+        localStorage.setItem(missingDocsKey(), JSON.stringify(missing ? [...list, key] : list.filter(k => k !== key)));
+    } catch (e) { /* storage unavailable: opening offline may not work, nothing is lost */ }
+}
+async function loadDoc(key) {
+    let snap;
+    try {
+        snap = await userDoc(key).get();
+    } catch (err) {
+        if (err.code === 'unavailable' && currentUser && missingDocs().includes(key)) return dataDefault(key);
+        throw err;
+    }
+    if (currentUser && !snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
+    return snap.exists ? snap.data().value : dataDefault(key);
 }
 
 function stopSync() {
     dataUnsubscribers.forEach(unsub => unsub());
     dataUnsubscribers = [];
     cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
+    Object.keys(syncedItems).forEach(key => delete syncedItems[key]);
+    savedVersions.clear();
 }
 
 function getCategories() { return cloudData.categories; }
@@ -292,9 +422,11 @@ function uniqueExerciseId(category, name) {
 
 // Never hands out an id twice, even after the newest set is deleted: Undo
 // puts that set back by id, so a set logged in between can't have taken it.
+// Based on the clock (ids were 1, 2, 3... before), so two devices logging at
+// the same time don't pick the same one either.
 let highestLogId = 0;
 function nextLogId() {
-    highestLogId = getLogs().reduce((max, l) => Math.max(max, l.id), highestLogId) + 1;
+    highestLogId = getLogs().reduce((max, l) => Math.max(max, l.id), Math.max(highestLogId, Date.now() - 1)) + 1;
     return highestLogId;
 }
 
@@ -330,7 +462,7 @@ function formatDate(iso) {
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;'); // also used inside value="..." and data-..="..."
 }
 
 // Shared row-action icons (pencil = rename, x = delete) - flat outline
@@ -373,10 +505,13 @@ function niceChartScale(min, max) {
 // Points carry .trend once this runs (used by chartChangeHtml()).
 function addTrendValues(points, days) {
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
-    points.forEach(p => {
-        const end = dayNum(p.date);
-        const win = points.filter(q => { const n = dayNum(q.date); return n <= end && n > end - days; });
-        p.trend = win.reduce((sum, q) => sum + q.value, 0) / win.length;
+    // Points are oldest first, one per day, so the window just slides along.
+    const nums = points.map(p => dayNum(p.date));
+    let from = 0, sum = 0;
+    points.forEach((p, i) => {
+        sum += p.value;
+        while (nums[from] <= nums[i] - days) sum -= points[from++].value;
+        p.trend = sum / (i - from + 1);
     });
     return points;
 }
@@ -1726,7 +1861,7 @@ function renderExerciseListManagerPanel(category) {
             <span>${escapeHtml(ex.name)}</span>
             <span class="exercise-row-actions">
                 <button class="icon-btn rename-ex-btn" data-id="${ex.id}" title="Rename" aria-label="Rename">${ICON_PENCIL}</button>
-                <select class="move-ex-select" data-id="${ex.id}">
+                <select class="move-ex-select" data-id="${ex.id}" aria-label="Move ${escapeHtml(ex.name)} to another category">
                     <option value="">Move to...</option>
                     ${otherCategories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
                 </select>
@@ -3810,17 +3945,42 @@ function initSessionControls() {
     initSessionNextUp();
 }
 
-function resumeSessionIfAny() {
+// A saved session, with what older ones lack filled in; null when there's none to show.
+function readSavedSession() {
     const saved = getActiveSession();
-    if (!saved) {
-        activeSession = null;
-        showWorkoutPane('log');
-        return;
-    }
+    if (!saved || !Array.isArray(saved.exerciseIds) || !saved.exerciseIds.length) return null;
     if (!Array.isArray(saved.completed)) saved.completed = saved.exerciseIds.map(() => false);
     if (!saved.date) saved.date = todayStr();
-    activeSession = saved;
-    enterSessionMode();
+    saved.currentIndex = Math.min(Math.max(saved.currentIndex || 0, 0), saved.exerciseIds.length - 1);
+    return saved;
+}
+
+function resumeSessionIfAny() {
+    activeSession = readSavedSession();
+    if (activeSession) enterSessionMode();
+    else showWorkoutPane('log');
+}
+
+// The workout in progress was changed on another device: follow it, so a
+// workout finished there doesn't come back to life from this one. Our own
+// saves land here too, but then nothing differs.
+function followRemoteSession() {
+    const remote = getActiveSession();
+    if (itemText(remote ?? null) === itemText(activeSession ?? null)) return;
+    const had = activeSession;
+    const wasShowing = !document.getElementById('log-session-view').classList.contains('hidden');
+    const openExercise = had ? had.exerciseIds[had.currentIndex] : null;
+    activeSession = readSavedSession();
+    if (!wasShowing) return;
+    if (!activeSession) {
+        showWorkoutPane(had && had.program ? 'program' : 'plan');
+        showToast('Workout ended on another device');
+        return;
+    }
+    renderSessionStrip();
+    // Leave the set form alone while it's still on the same exercise.
+    const nowOpen = activeSession.exerciseIds[activeSession.currentIndex];
+    if (nowOpen !== openExercise) populateDetailView(nowOpen);
 }
 
 // ============ PLAN WORKOUT TAB ============
@@ -4963,6 +5123,7 @@ function tooltipDeleteRowHtml(label, id) {
 function syncChartRangeChip(key) {
     const btn = document.getElementById(key === 'exercise' ? 'log-history-range' : `${key}-range`);
     btn.textContent = CHART_RANGE_LABELS[chartRanges[key]];
+    btn.setAttribute('aria-label', `Time range: ${CHART_RANGE_LABELS[chartRanges[key]]}`);
     btn.classList.toggle('selected', chartRanges[key] !== 'all');
 }
 
@@ -5021,11 +5182,9 @@ function deleteBodyweightOnDate(date) {
     if (!entry) return;
     saveBodyweight(before.filter(e => e !== entry));
     renderBodyweightChart();
-    showToast(`Deleted ${entry.weight} lb <button type="button" class="toast-undo-btn">Undo</button>`, 6000);
-    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+    showUndoToast(`Deleted ${entry.weight} lb`, () => {
         const current = getBodyweight();
         if (!current.some(e => e.id === entry.id)) saveBodyweight([...current, entry]);
-        document.getElementById('toast').classList.add('hidden');
         if (isBodyHistoryVisible()) renderBodyweightChart();
     });
 }
@@ -5188,7 +5347,13 @@ function renderNutritionToday() {
 }
 
 function commitNutritionGoalEdit(key, rawValue) {
-    const goals = { ...getNutritionGoals(), [key]: parseFloat(rawValue) || 0 };
+    const typed = parseFloat(rawValue);
+    // Emptied or negative: keep the goal as it was.
+    if (!(typed >= 0)) {
+        if (editingGoalKey === key) { editingGoalKey = null; renderNutritionToday(); }
+        return;
+    }
+    const goals = { ...getNutritionGoals(), [key]: typed };
     // Typed by hand (even if it's the default 2200): never replace it with an estimate.
     if (key === 'calorieTarget') goals.calorieTargetSet = true;
     saveNutritionGoals(goals);
@@ -5901,7 +6066,8 @@ function unlockRestTimerAudio() {
             if (!Ctx) return;
             restTimerAudio = new Ctx();
         }
-        if (restTimerAudio.state === 'suspended') restTimerAudio.resume();
+        // iPhones also use 'interrupted' (after a call or locking the phone).
+        if (restTimerAudio.state !== 'running') restTimerAudio.resume();
     } catch (e) { /* no audio - the visual alert still shows */ }
 }
 
@@ -6155,7 +6321,7 @@ function renderCornerTimer() {
     const showClock = !running && !done && !cornerTimerOpen;
     let html = '';
     if (cornerTimerOpen && !done) html += '<button type="button" class="ct-chip ct-icon ct-pm" data-ct="minus" aria-label="15 seconds less">&minus;</button>';
-    html += `<button type="button" class="ct-chip ct-time${timeCls}" data-ct="time" aria-label="Rest timer">${showClock ? CORNER_TIMER_CLOCK : ''}<span>${formatRestTimer(remaining)}</span>`
+    html += `<button type="button" class="ct-chip ct-time${timeCls}" data-ct="time" aria-label="Rest timer, ${formatRestTimer(remaining)}">${showClock ? CORNER_TIMER_CLOCK : ''}<span>${formatRestTimer(remaining)}</span>`
         + (running ? `<i class="ct-bar" style="width:${Math.round(100 * remaining / total)}%"></i>` : '') + '</button>';
     if (cornerTimerOpen && !done) html += '<button type="button" class="ct-chip ct-icon ct-pm" data-ct="plus" aria-label="15 seconds more">+</button>';
     if (cornerTimerOpen && paused) html += `<button type="button" class="ct-chip ct-icon" data-ct="reset" aria-label="Reset">${CORNER_TIMER_RESET}</button>`;
@@ -6592,9 +6758,8 @@ function recentBestOneRmSet(exerciseId) {
     const sets = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps > 0);
     if (sets.length === 0) return null;
     const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
-    const cutoff = new Date(lastDate);
-    cutoff.setDate(cutoff.getDate() - 30);
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    // Worked out in UTC: local time drifts a day across a clock change.
+    const cutoffStr = new Date(Date.parse(lastDate) - 30 * 86400000).toISOString().slice(0, 10);
     const recent = sets.filter(l => l.date >= cutoffStr);
     // Prefer sets of 10 reps or fewer, where the estimate is trustworthy -
     // a 20-rep set inflates it. Fall back to any set if that's all there is.
@@ -6917,6 +7082,8 @@ function initDatePickerButtons() {
         wrap.append(btn, input);
         input.classList.add('date-overlay-input');
         btn.tabIndex = -1;
+        btn.setAttribute('aria-hidden', 'true'); // the input on top is the real control
+        input.setAttribute('aria-label', 'Date');
         input.addEventListener('click', () => {
             // Desktop Chrome only opens the picker from its own icon, so
             // ask for it explicitly; harmless where the tap already opened it.
@@ -7035,6 +7202,8 @@ document.addEventListener('DOMContentLoaded', () => {
         setupWizardShown = false;
         planEditorActive = false;
         planEditorOnDone = null;
+        activeSession = null; // the last account's workout
+        if (typeof importState !== 'undefined' && importState) closeImportFlow();
         oneRmTyped = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         setLogForDate(null);
@@ -7042,6 +7211,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bootSettled = true;
         if (user) {
             currentUser = user;
+            document.getElementById('auth-password').value = ''; // not left filled in for after a sign-out
             setBootScreen(true);
             showApp(user);
             try {
@@ -7054,6 +7224,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } else {
             currentUser = null;
+            // Sign Out is on Tools > Data: the next sign-in starts on Workout
+            // (where a new account's setup is), like opening the app.
+            accountDeleteOpen = false;
+            switchTab('log');
             showAuthScreen();
         }
     });
