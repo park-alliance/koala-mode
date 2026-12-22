@@ -32,10 +32,13 @@ Read before changing anything visual.
   leaf), fox, wombat, echidna and the bird. Joseph approved the characters,
   the year-end cards and four workout complete splashes: the pile, weight
   counted in koalas, high five, and New best with a sunburst (the favorite).
+  New best comes in yellow and navy. Also approved: a taped-on photo frame
+  for the user's own gym photo, with a koala drawing when there is none, and
+  a clear-background sticker.
   Grainy crayon is the material, on a navy background too (keep the
   characters clean, no dark-paper specks); loose strokes, oil pastel, cut paper and colored pencil were turned down. Reference images
   only, same rule as above. Files and marks: project files,
-  koala-art/crew-and-splash/README.md
+  koala-art/crew-and-splash (approved ones in keepers/)
 
 ## Style details
 
