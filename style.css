@@ -1947,10 +1947,6 @@ input, select {
 }
 
 /* ============ TOOLS TAB ============ */
-.tool-card {
-    margin-bottom: 20px;
-}
-
 /* Sub-page switcher used under every tab's header (Log Directly / Start/Plan
    Workout, Log / History, 1RM / Plates): plain underline tabs across the
    full width - selected label in the accent with an accent underline, a
@@ -1998,57 +1994,135 @@ input, select {
     margin: 0;
 }
 
-.onerm-result {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    margin-top: 12px;
+/* 1RM: the exercise, its number, then the percent rows. The name sits under a
+   see-through <select>, so a tap opens the phone's own picker. */
+.onerm-pick {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 40px;
+    margin-top: 6px;
+    border-radius: var(--radius-compact);
+    font-size: 19px;
+    font-weight: 700;
 }
 
-.onerm-result-label {
-    font-size: 14px;
-    color: var(--muted);
+.onerm-pick-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.onerm-pick svg {
+    flex-shrink: 0;
+}
+
+.onerm-pick select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.onerm-pick:has(select:focus-visible) {
+    outline: 2px solid var(--accent);
+}
+
+.onerm-answer,
+.onerm-from {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.onerm-answer .chart-change {
+    margin: 0;
+    text-align: right;
 }
 
 .onerm-result-value {
-    font-size: 44px;
+    flex-shrink: 0;
+    font-size: 46px;
     line-height: 1.1;
     font-weight: bold;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
 }
 
-.onerm-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 16px;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
+.onerm-result-value small {
+    margin-left: 4px;
+    font-size: 20px;
 }
 
-.onerm-table th {
-    text-align: left;
-    font-size: 12px;
-    font-weight: normal;
+.onerm-from {
     color: var(--muted);
-    padding: 4px 6px;
+    font-size: 15px;
 }
 
-.onerm-table td {
-    padding: 8px 6px;
-    border-top: 1px solid var(--border);
-}
-
-.onerm-table tr[data-load] {
+.onerm-link {
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
     cursor: pointer;
 }
 
-.onerm-table tr[data-load]:active {
+#onerm-inputs {
+    margin: 8px 0 4px;
+}
+
+.onerm-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+}
+
+button.onerm-row {
+    cursor: pointer;
+}
+
+button.onerm-row:active {
     background: var(--accent-tint);
 }
 
-.onerm-table td.onerm-weight {
-    font-weight: bold;
+.onerm-pct {
+    width: 58px;
+    color: var(--muted);
+}
+
+.onerm-weight {
+    flex: 1;
+    font-weight: 600;
+}
+
+.onerm-reps {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#onerm-trend-chart {
+    margin-top: 16px;
 }
 
 /* Plate loader */

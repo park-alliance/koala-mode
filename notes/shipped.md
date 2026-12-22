@@ -101,3 +101,6 @@ What was built when, and which options were picked. Only needed when asking
   charts, clock-change date errors
 - Automatic checks (Dec 22): about 40 checks of logging, programs, sync, import
   and export run on every pull request. See `tests/README.md`
+- Tools > 1RM, answer first (Dec 22): your 1RM on top, "Try another set" opens
+  the boxes, Other starts on your latest other lift. Option A of 3,
+  previews/weight-tools

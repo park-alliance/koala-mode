@@ -1478,7 +1478,7 @@ function switchTab(tab) {
     if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
     moveCornerTimer(tab);
     // Tools reads live log data - refresh it on open (keeps typed weight/reps).
-    if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool(false);
+    if (tab === 'tools' && activeTool === 'onerm') renderOneRmTool();
     if (tab === 'calendar') renderCalendar(); // picks up a new day after midnight
 }
 
@@ -6431,7 +6431,7 @@ function showTool(tool) {
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
     document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
     document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
-    if (tool === 'onerm') renderOneRmTool(false);
+    if (tool === 'onerm') renderOneRmTool();
     else if (tool === 'plates') renderPlateLoader();
     else if (tool === 'data') renderExportTool();
 }
@@ -6713,6 +6713,7 @@ let oneRmLift = 'bench';
 const oneRmExerciseByLift = {};
 const oneRmPicked = {};  // lifts whose exercise was chosen by hand
 let oneRmTyped = false;  // weight / reps typed by hand: keep them on a redraw
+let oneRmOpen = false;   // "Try another set" was tapped: the two boxes show
 
 function roundToPlate(weight) {
     return Math.round(weight / 5) * 5;
@@ -6752,57 +6753,69 @@ function recentBestOneRmSet(exerciseId) {
         .reduce((best, l) => (!best || estimateOneRepMax(l.weight, l.reps) > estimateOneRepMax(best.weight, best.reps) ? l : best), null);
 }
 
-// prefill=true pulls weight/reps from the selected exercise's log
-// (when the lift or exercise changes); false just redraws.
-function renderOneRmTool(prefill) {
+// What a chip opens on until you pick an exercise yourself: the lift's main
+// exercise or, for Other, the heaviest of the rest on the last day you did any.
+function defaultOneRmExercise(lift) {
+    const withData = oneRmCandidateExercises(lift).filter(e => recentBestOneRmSet(e.id));
+    if (lift !== 'other') return withData.find(e => ONERM_LIFTS[lift].preferred.test(e.name)) || withData[0] || null;
+    const onOtherChips = ['bench', 'squat', 'deadlift'].map(l => (defaultOneRmExercise(l) || {}).id);
+    const rest = withData.filter(e => !onOtherChips.includes(e.id));
+    const lastDay = {};
+    getLogs().forEach(l => {
+        if (l.weight > 0 && l.reps > 0 && countsTowardStats(l) && !(lastDay[l.exerciseId] >= l.date)) lastDay[l.exerciseId] = l.date;
+    });
+    const oneRm = e => { const best = recentBestOneRmSet(e.id); return estimateOneRepMax(best.weight, best.reps); };
+    return (rest.length ? rest : withData).reduce((pick, e) => {
+        if (!pick || (lastDay[e.id] || '') > (lastDay[pick.id] || '')) return e;
+        return lastDay[e.id] === lastDay[pick.id] && oneRm(e) > oneRm(pick) ? e : pick;
+    }, null);
+}
+
+function renderOneRmTool() {
     document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.lift === oneRmLift));
 
-    const select = document.getElementById('onerm-exercise');
     const candidates = oneRmCandidateExercises(oneRmLift);
-    // Keeps looking while there's nothing logged for the lift yet, so its
-    // first sets show up here without a restart.
-    const first = !(oneRmLift in oneRmExerciseByLift);
-    if (first || (!oneRmExerciseByLift[oneRmLift] && !oneRmPicked[oneRmLift] && !oneRmTyped)) {
-        const pref = ONERM_LIFTS[oneRmLift].preferred;
-        const withData = candidates.filter(e => recentBestOneRmSet(e.id));
-        const pick = (pref && withData.find(e => pref.test(e.name))) || (oneRmLift !== 'other' && withData[0]) || null;
+    // Follows your log until you pick or type something, so a lift's first
+    // sets show up here without a restart.
+    if (!oneRmPicked[oneRmLift] && !oneRmTyped) {
+        const pick = defaultOneRmExercise(oneRmLift);
         oneRmExerciseByLift[oneRmLift] = pick ? pick.id : null;
-        if (first || pick) prefill = true;
     }
-    let selectedId = oneRmExerciseByLift[oneRmLift];
-    if (selectedId && !candidates.some(e => e.id === selectedId)) selectedId = oneRmExerciseByLift[oneRmLift] = null;
+    const exercise = candidates.find(e => e.id === oneRmExerciseByLift[oneRmLift]) || null;
+    if (!exercise) oneRmExerciseByLift[oneRmLift] = null; // deleted since
+    document.getElementById('onerm-exercise-name').textContent = exercise ? exercise.name : 'Enter manually';
+    document.getElementById('onerm-exercise').innerHTML = `<option value="">Enter manually</option>` + candidates.map(e =>
+        `<option value="${escapeHtml(e.id)}"${e === exercise ? ' selected' : ''}>${escapeHtml(e.name)}${oneRmLift === 'other' ? ` (${escapeHtml(e.category)})` : ''}</option>`).join('');
 
-    select.innerHTML = `<option value="">Enter manually</option>` + candidates.map(e =>
-        `<option value="${escapeHtml(e.id)}"${e.id === selectedId ? ' selected' : ''}>${escapeHtml(e.name)}${oneRmLift === 'other' ? ` (${escapeHtml(e.category)})` : ''}</option>`).join('');
-
-    const source = document.getElementById('onerm-source');
-    if (selectedId && !oneRmTyped) prefill = true; // sets logged since the last look
-    if (prefill) {
-        oneRmTyped = false;
-        const best = selectedId ? recentBestOneRmSet(selectedId) : null;
-        if (best) {
-            document.getElementById('onerm-weight').value = best.weight;
-            document.getElementById('onerm-reps').value = best.reps;
-            source.textContent = `Your best recent set: ${best.weight} x ${best.reps} on ${formatDate(best.date)}`;
-        } else {
-            document.getElementById('onerm-weight').value = '';
-            document.getElementById('onerm-reps').value = '';
-            source.textContent = selectedId ? 'No sets logged for this exercise yet.' : '';
-        }
+    const best = exercise ? recentBestOneRmSet(exercise.id) : null;
+    if (!oneRmTyped) {
+        document.getElementById('onerm-weight').value = best ? best.weight : '';
+        document.getElementById('onerm-reps').value = best ? best.reps : '';
+    }
+    // Nothing logged with a weight: there's no answer to lead with, so the
+    // boxes are open and there's nothing to go back to.
+    const open = oneRmOpen || oneRmTyped || !best;
+    document.getElementById('onerm-inputs').classList.toggle('hidden', !open);
+    document.getElementById('onerm-from').classList.toggle('hidden', open);
+    document.getElementById('onerm-back').classList.toggle('hidden', !open || !best);
+    document.getElementById('onerm-change').classList.toggle('hidden', open);
+    if (best) {
+        document.getElementById('onerm-source').textContent = `${best.weight} \u00d7 ${best.reps}, ${chartSinceDate(best.date)}`;
+        document.getElementById('onerm-back').textContent = `Back to ${best.weight} \u00d7 ${best.reps}`;
     }
 
     renderOneRmResult();
 
-    const trendSection = document.getElementById('onerm-trend-section');
-    const points = selectedId ? computeExerciseTrendPoints(selectedId, 'e1rm') : [];
-    trendSection.classList.toggle('hidden', points.length < 2);
+    const chartEl = document.getElementById('onerm-trend-chart');
+    const points = best ? computeExerciseTrendPoints(exercise.id, 'e1rm') : [];
+    chartEl.classList.toggle('hidden', points.length < 2);
+    document.getElementById('onerm-change').innerHTML = '';
     if (points.length >= 2) {
-        const chartEl = document.getElementById('onerm-trend-chart');
-        const chartHtml = buildTrendChartHTML(points, { trendDays: 21 });
-        chartEl.innerHTML = chartChangeHtml(points) + chartHtml;
+        chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 21 });
+        document.getElementById('onerm-change').innerHTML = chartChangeHtml(points); // the trend line's change, so after the chart
         // Tap a point: that day's sets for the exercise, same panel and mini
         // plot as the Workout tab's history chart.
-        const byDate = Object.fromEntries(computeExerciseDaySets(selectedId).map(d => [d.date, d]));
+        const byDate = Object.fromEntries(computeExerciseDaySets(exercise.id).map(d => [d.date, d]));
         wireTrendChart(chartEl, {
             tooltipHtml: (date, label) => byDate[date]
                 ? daySetsPanelHtml(byDate[date], (label || '').replace(/^[^:]*:\s*/, ''))
@@ -6815,54 +6828,61 @@ function renderOneRmResult() {
     const weight = parseFloat(document.getElementById('onerm-weight').value);
     const reps = parseInt(document.getElementById('onerm-reps').value, 10);
     const oneRm = weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
-    document.getElementById('onerm-result').textContent = oneRm ? `${Math.round(oneRm)} lb` : '-';
-
-    const table = document.getElementById('onerm-table');
-    if (!oneRm) {
-        table.innerHTML = '<tr><td class="no-data">Enter a weight and reps to see the chart.</td></tr>';
-        return;
-    }
-    table.innerHTML = `<tr><th>%</th><th>Weight</th><th>Reps</th></tr>` + ONERM_PERCENTS.map(pct => {
+    document.getElementById('onerm-result').innerHTML = oneRm ? `${Math.round(oneRm)}<small>lb</small>` : '-';
+    // With "Enter manually" there's no set log to open, so the rows are only text.
+    const canOpen = !!oneRmExerciseByLift[oneRmLift];
+    document.getElementById('onerm-rows').innerHTML = !oneRm ? '' : ONERM_PERCENTS.map(pct => {
         const w = roundToPlate(oneRm * pct / 100);
-        return `<tr data-load="${w}" data-pct="${pct}"><td>${pct}%</td><td class="onerm-weight">${w} lb</td><td>${pct === 100 ? '1' : `~${repsAtPercent(pct)}`}</td></tr>`;
+        const cells = `<span class="onerm-pct">${pct}%</span><span class="onerm-weight">${w} lb</span><span class="onerm-reps">${pct === 100 ? '1 rep' : `~${repsAtPercent(pct)} reps`}</span>`;
+        return canOpen ? `<button type="button" class="onerm-row" data-load="${w}" data-pct="${pct}">${cells}${ICON_CHEVRON}</button>` : `<div class="onerm-row">${cells}</div>`;
     }).join('');
 }
 
 function initOneRmTool() {
+    // Back to the logged set, with the boxes closed.
+    const reset = () => { oneRmTyped = oneRmOpen = false; };
     document.querySelectorAll('#onerm-lift-chips .bg-option').forEach(btn => {
         btn.addEventListener('click', () => {
             oneRmLift = btn.dataset.lift;
-            renderOneRmTool(true);
+            reset();
+            renderOneRmTool();
         });
     });
     document.getElementById('onerm-exercise').addEventListener('change', e => {
         oneRmExerciseByLift[oneRmLift] = e.target.value || null;
         oneRmPicked[oneRmLift] = true;
-        renderOneRmTool(true);
+        reset();
+        renderOneRmTool();
+    });
+    document.getElementById('onerm-try').addEventListener('click', () => {
+        oneRmOpen = true;
+        renderOneRmTool();
+        const input = document.getElementById('onerm-weight');
+        input.focus();
+        input.select();
+    });
+    document.getElementById('onerm-back').addEventListener('click', () => {
+        reset();
+        renderOneRmTool();
     });
     ['onerm-weight', 'onerm-reps'].forEach(id => {
         document.getElementById(id).addEventListener('input', () => {
             oneRmTyped = true;
-            document.getElementById('onerm-source').textContent = '';
             renderOneRmResult();
         });
     });
     // Tapping a percent row opens that exercise's set log on the Workout
     // tab with the weight filled in.
-    document.getElementById('onerm-table').addEventListener('click', e => {
-        const row = e.target.closest('tr[data-load]');
-        if (!row) return;
-        const weight = parseFloat(row.dataset.load);
-        const exercise = getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
-        // With "Enter manually" there's no exercise to open (the Plates tool
-        // this used to load is hidden for now), so the tap does nothing.
+    document.getElementById('onerm-rows').addEventListener('click', e => {
+        const row = e.target.closest('[data-load]');
+        const exercise = row && getExercises().find(x => x.id === oneRmExerciseByLift[oneRmLift]);
         if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
         selectLogCategory(exercise.category);
         selectLogExercise(exercise.id);
         const input = document.getElementById('log-weight');
-        input.value = weight;
+        input.value = parseFloat(row.dataset.load);
         setLogRepsSuggestion(presetRepsForPercent(parseInt(row.dataset.pct, 10)));
         input.dispatchEvent(new Event('input'));
         document.querySelector('main').scrollTop = 0;
@@ -7188,7 +7208,7 @@ document.addEventListener('DOMContentLoaded', () => {
         planEditorOnDone = null;
         activeSession = null; // the last account's workout
         if (typeof importState !== 'undefined' && importState) closeImportFlow();
-        oneRmTyped = false;
+        oneRmTyped = oneRmOpen = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         logForDate = null;
         calMonth = calSelectedDate = calCategory = null;
