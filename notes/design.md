@@ -4,6 +4,7 @@ Read before changing anything visual.
 
 ## Direction
 
+- Prompts and deletes work the way most iPhone apps do
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
   presets, % of Max, Effort, Filter/Plot, edit-set Warmup/Working/Max,

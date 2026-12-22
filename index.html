@@ -16,8 +16,17 @@
     <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
+    <!-- Koala screen while the app opens (setBootScreen() in app.js). -->
+    <div id="boot-screen">
+        <svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>
+        <div id="boot-error" class="hidden" role="alert">
+            <p>Couldn't load your data. Check your connection.</p>
+            <button type="button" id="boot-retry">Try again</button>
+        </div>
+    </div>
+
     <!-- AUTH GATE -->
-    <div id="auth-screen">
+    <div id="auth-screen" class="hidden">
         <div class="auth-snow" aria-hidden="true"></div>
         <div class="auth-box">
             <svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>

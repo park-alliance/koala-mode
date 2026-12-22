@@ -1,4 +1,4 @@
-# Shipped history (PRs 11-45, Dec 20-21, 2026)
+# Shipped history (PRs 11-47, Dec 20-21, 2026)
 
 What was built when, and which options were picked. Only needed when asking
 "when or why did we do that". Programs is in `plans.md`.
@@ -69,3 +69,7 @@ What was built when, and which options were picked. Only needed when asking
   files, previews/timer-corner. Opened, it lies over the end of the tab row
   when the Workout tab's three labels leave no room. Later: rest per exercise in plans, iOS Lock
   Screen / Dynamic Island timer in the native app
+- Less "vibe-coded" (Dec 21, PR 47): checked the app against designers' tips.
+  Built: koala opening screen instead of a sign-in flash, iPhone-style alerts /
+  action sheets / Undo toasts instead of browser pop-ups, one font on every
+  button. Screens in project files, previews/iphone-prompts

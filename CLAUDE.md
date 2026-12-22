@@ -13,7 +13,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/design.md` | Anything visual: colors, chips, icons, wording |
 | `notes/data.md` | Stored data, Firestore keys, save/load code |
 | `notes/todo.md` | Picking what to do next; tabled ideas |
-| `notes/app-shell.md` | Tab bar, sub-tabs, date pickers, the hidden Review tab |
+| `notes/app-shell.md` | Tab bar, sub-tabs, pop-ups and Undo, opening screen, date pickers, the hidden Review tab |
 | `notes/workout-log.md` | Exercise pickers, Add Exercise, logging sets, effort, PRs |
 | `notes/history-charts.md` | Exercise history list and every chart |
 | `notes/plans.md` | Plan Workout, planned sessions, summary, share image, Programs |
