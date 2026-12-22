@@ -1,0 +1,206 @@
+// Logging, editing and deleting sets.
+const { test, expect, makeAccount, openExercise, logSet, tab, undo, confirmDialog, ready, TODAY } = require('../helpers');
+const { demo, BENCH, SQUAT, RUN } = require('../demo-data');
+
+const DAY = '2026-12-14';
+const openDay = (page, date) => page.locator(`#log-history-list .history-day-head[data-date="${date}"]`).click();
+const editRow = page => page.locator('.history-set-editing');
+// Sets the account had before the check, exactly as they were.
+const untouched = (logs, except = []) => logs.filter(l => l.id < 100 && !except.includes(l.id));
+
+test('a set is saved with everything typed, and nothing else changes', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await expect(page.locator('#log-set-label')).toHaveText('Set 1');
+
+    await page.locator('#log-comment-toggle').click();
+    await page.locator('#log-comment').fill('felt "easy" & <quick>');
+    await page.locator('#log-rpe-row [data-rpe="4"]').click();
+    await logSet(page, 187.25, 6);
+    await expect(page.locator('#log-set-label')).toHaveText('Set 2');
+    await logSet(page, null, 5); // the weight carries over
+    await expect(page.locator('#log-set-label')).toHaveText('Set 3');
+
+    await expect.poll(async () => (await account.saved('logs')).length).toBe(9);
+    const logs = await account.saved('logs');
+    expect(untouched(logs)).toEqual(demo().logs);
+    const added = logs.filter(l => l.id > 100).sort((a, b) => a.set - b.set);
+    expect(added).toEqual([
+        { id: expect.any(Number), date: TODAY, exerciseId: BENCH, set: 1, weight: 187.25, reps: 6, comment: 'felt "easy" & <quick>', rpe: 4 },
+        { id: expect.any(Number), date: TODAY, exerciseId: BENCH, set: 2, weight: 187.25, reps: 5, comment: null },
+    ]);
+    expect(added[0].id).not.toBe(added[1].id);
+
+    // Still there after closing and opening the app.
+    await page.reload();
+    await ready(page);
+    await openExercise(page, 'Push', 'Bench Press');
+    await openDay(page, TODAY);
+    await expect(page.locator('.history-day.open')).toContainText('187.25 lb × 6 reps');
+    await expect(page.locator('.history-day.open')).toContainText('felt "easy" & <quick>');
+});
+
+test('a set without reps is not saved', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Overhead Press');
+    await logSet(page, 95, null);
+    await expect(page.locator('#toast')).toContainText('Enter your reps');
+    await logSet(page, 95, 8); // the same form still works
+    await expect.poll(async () => (await account.saved('logs')).length).toBe(8);
+});
+
+test('a failed set is kept but never counts as a record', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await page.locator('#log-failed-toggle').click();
+    await logSet(page, 225, 0);
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.weight === 225)).toMatchObject({ failed: true, reps: 0 });
+    await expect(page.locator('#toast')).not.toContainText('New PR');
+
+    await logSet(page, 195, 5); // heavier than any set that counted
+    await expect(page.locator('#toast')).toContainText('New PR - 195 lb × 5 reps');
+});
+
+test('editing a set changes that set only', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await openDay(page, '2026-12-07');
+    await page.locator('.history-edit-btn[data-id="2"]').click();
+    await expect(editRow(page).locator('[data-field="comment"]')).toHaveValue('slow');
+    await editRow(page).locator('[data-field="weight"]').fill('182.5');
+    await editRow(page).locator('[data-field="reps"]').fill('7');
+    await editRow(page).locator('[data-field="comment"]').fill('said "one more"');
+    await editRow(page).locator('[data-rpe="5"]').click();
+    await editRow(page).locator('.history-edit-save').click();
+
+    const edited = { id: 2, date: '2026-12-07', exerciseId: BENCH, set: 2, weight: 182.5, reps: 7, comment: 'said "one more"', rpe: 5 };
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id === 2)).toEqual([edited]);
+    expect(untouched(await account.saved('logs'), [2])).toEqual(demo().logs.filter(l => l.id !== 2));
+
+    // Opening it again and saving keeps the note whole.
+    await page.locator('.history-edit-btn[data-id="2"]').click();
+    await expect(editRow(page).locator('[data-field="comment"]')).toHaveValue('said "one more"');
+    await editRow(page).locator('[data-field="reps"]').fill('8');
+    await editRow(page).locator('.history-edit-save').click();
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id === 2)).toEqual([{ ...edited, reps: 8 }]);
+});
+
+test('editing an old set keeps its old effort tag', async ({ open }) => {
+    const data = demo();
+    data.logs[0].effort = 'warmup';
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await openDay(page, '2026-12-07');
+    await page.locator('.history-edit-btn[data-id="1"]').click();
+    await editRow(page).locator('[data-field="reps"]').fill('10');
+    await editRow(page).locator('.history-edit-save').click();
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.id === 1)).toEqual({ ...data.logs[0], reps: 10 });
+});
+
+test('deleting a set, or a whole day, can be undone', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const ids = async () => (await account.saved('logs')).map(l => l.id).sort((a, b) => a - b);
+    await openExercise(page, 'Push', 'Bench Press');
+    await openDay(page, DAY);
+
+    await page.locator('.history-delete-btn[data-id="6"]').click();
+    await expect.poll(ids).toEqual([1, 2, 3, 4, 5, 7]);
+    await undo(page);
+    await expect.poll(ids).toEqual([1, 2, 3, 4, 5, 6, 7]);
+
+    await page.locator(`.history-day-delete[data-date="${DAY}"]`).click();
+    await expect.poll(ids).toEqual([1, 2, 3, 4, 5]);
+    await undo(page);
+    await expect.poll(ids).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect((await account.saved('logs')).sort((a, b) => a.id - b.id)).toEqual(demo().logs);
+});
+
+test('a set logged between a delete and its Undo is kept', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await openDay(page, DAY);
+    await page.locator('.history-delete-btn[data-id="7"]').click();
+    // The toast is still up: log a set, then tap Undo.
+    await page.locator('#log-weight').fill('100');
+    await page.locator('#log-reps').fill('12');
+    await page.locator('#log-reps').press('Enter');
+    await undo(page);
+    await expect.poll(async () => (await account.saved('logs')).length).toBe(8);
+    const logs = await account.saved('logs');
+    expect(logs.filter(l => l.id === 7)).toHaveLength(1);
+    expect(logs.filter(l => l.weight === 100)).toHaveLength(1);
+});
+
+test('cardio saves time, distance and zones', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Cardio', 'Running');
+    await page.locator('#cardio-total-time').fill('32.5');
+    await page.locator('#cardio-distance').fill('4.25');
+    await page.locator('#cardio-add-segment-btn').click();
+    const rows = page.locator('#cardio-segments-list .segment-row');
+    await rows.nth(0).locator('.segment-time').fill('20');
+    await rows.nth(0).locator('.segment-zone').selectOption('Zone 2');
+    await rows.nth(1).locator('.segment-time').fill('12.5');
+    await rows.nth(1).locator('.segment-zone').selectOption('Zone 4');
+    await page.locator('#log-cardio-form button[type=submit]').click();
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.id > 100)).toEqual({
+        id: expect.any(Number), date: TODAY, exerciseId: RUN, totalTime: 32.5, distance: 4.25,
+        segments: [{ time: 20, zone: 'Zone 2' }, { time: 12.5, zone: 'Zone 4' }], comment: null,
+    });
+
+    await page.locator('#log-cardio-form button[type=submit]').click(); // now empty
+    await expect(page.locator('#toast')).toContainText('Enter a time or distance');
+    expect((await account.saved('logs')).length).toBe(8);
+});
+
+test('from a past Calendar day, every exercise saves to that day', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await tab(page, 'calendar');
+    await page.locator('#tab-calendar [data-date="2026-12-13"]').click();
+    await page.locator('.cal-log-link').click();
+    for (const [category, name] of [['Push', 'Bench Press'], ['Legs', 'Squat']]) {
+        await page.locator('#log-category-list .log-list-row', { hasText: category }).click();
+        await page.locator('#log-exercise-list .log-list-row', { hasText: name }).click();
+        await expect(page.locator('#log-date')).toHaveValue('2026-12-13');
+        await logSet(page, 100, 5);
+        await page.locator('#log-back-to-exercise').click();
+        await page.locator('#log-back-to-category').click();
+    }
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id > 100).map(l => [l.exerciseId, l.date]).sort())
+        .toEqual([[SQUAT, '2026-12-13'], [BENCH, '2026-12-13']]);
+
+    // Leaving the Log page ends it: the next set is today's again.
+    await tab(page, 'calendar');
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 105, 5);
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.weight === 105)?.date).toBe(TODAY);
+});
+
+test('renaming, moving and deleting an exercise treat its history right', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    page.evaluate(id => { renameExercise(id); }, BENCH);
+    await page.locator('.ios-dialog input').fill('Flat Bench');
+    await confirmDialog(page);
+    await page.evaluate(id => moveExercise(id, 'Legs'), BENCH);
+    await expect.poll(async () => (await account.saved('exercises')).find(e => e.id === BENCH)).toEqual({ id: BENCH, name: 'Flat Bench', category: 'Legs' });
+    expect(await account.saved('logs')).toEqual(demo().logs);
+
+    page.evaluate(id => { deleteExercise(id); }, BENCH);
+    await expect(page.locator('.ios-dialog')).toContainText('4 logged sets');
+    await page.locator('.ios-dialog-cancel').click(); // changed my mind: nothing goes
+    expect(await account.saved('logs')).toEqual(demo().logs);
+    page.evaluate(id => { deleteExercise(id); }, BENCH);
+    await confirmDialog(page);
+    await expect.poll(async () => (await account.saved('logs')).map(l => l.id)).toEqual([3, 4, 5]);
+    await expect.poll(async () => (await account.saved('plans')).map(p => p.exerciseIds)).toEqual([['push__overhead-press'], [SQUAT]]);
+});

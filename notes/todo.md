@@ -57,3 +57,10 @@ App Store and native iOS plans are in `app-store.md`.
 - Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
   Year when not selected, red Remove / Delete account text, green chart change
   (found Dec 22 with a scan; colors left alone)
+- Found while writing the checks (Dec 22), not fixed:
+  - `manifest.json` is empty, in the repo and live. It should hold the app name,
+    icons and full-screen setting. The check for it is marked as a known problem
+  - In a planned workout, tapping Next right after the last set (before that
+    save has come back) flips to the previous exercise and forward again, and
+    clears anything typed: `followRemoteSession()` treats this device's own
+    earlier save as a change from another one

@@ -1,0 +1,49 @@
+# Runs the checks in tests/ on every pull request and on master.
+# Uses made-up accounts on a local copy of Firebase, never the live project.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - uses: actions/setup-java@v6 # the local Firestore needs Java
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: tools-${{ runner.os }}-${{ hashFiles('tests/package-lock.json') }}
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v7 # screenshots of what failed
+        if: failure()
+        with:
+          name: failed-checks
+          path: tests/test-results
+          retention-days: 7

@@ -1,0 +1,150 @@
+// Tools > Data: export and spreadsheet import.
+const fs = require('fs');
+const { test, expect, makeAccount, tab, undo } = require('../helpers');
+const { demo, BENCH, SQUAT } = require('../demo-data');
+const makeXlsx = require('../make-xlsx');
+
+async function openData(page) {
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+}
+
+async function exportCsv(page) {
+    await page.evaluate(() => { navigator.canShare = undefined; }); // a download instead of the share sheet
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export-all-btn').click()]);
+    return { name: download.suggestedFilename(), text: fs.readFileSync(await download.path(), 'utf8') };
+}
+
+// Upload, then Next through Columns and Exercises to Review.
+async function toReview(page, name, buffer) {
+    await page.locator('#data-import-file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+    await page.locator('#import-next').click();
+    await expect(page.locator('.import-ex-list')).toBeVisible();
+    await page.locator('#import-next').click();
+    await expect(page.locator('.import-big')).toBeVisible();
+}
+const brief = logs => logs.map(l => [l.date, l.exerciseId, l.set, l.weight, l.reps]);
+const imported = async account => (await account.saved('logs')).filter(l => l.importId).sort((a, b) => a.id - b.id);
+
+test('export has every set, cardio entry, weigh-in and meal', async ({ open }) => {
+    const data = demo();
+    data.logs[1].comment = 'said "slow", then\nstopped';
+    const page = await open(await makeAccount(data));
+    await openData(page);
+    const { name, text } = await exportCsv(page);
+    expect(name).toBe('koala-mode-2026-12-16.csv');
+    const rows = await page.evaluate(t => parseCsvText(t), text);
+    const at = h => rows[0].indexOf(h);
+    const pick = (type, ...cols) => rows.slice(1).filter(r => r[0] === type).map(r => cols.map(c => r[at(c)]));
+    expect(rows).toHaveLength(1 + data.logs.length + data.bodyweight.length + data.nutrition.length);
+    expect(pick('Set', 'Date', 'Exercise', 'Set', 'Weight (lb)', 'Reps', 'RPE (1-5)', 'Failed', 'Note')).toEqual([
+        ['2026-12-07', 'Bench Press', '1', '185', '5', '', '', ''],
+        ['2026-12-07', 'Bench Press', '2', '185', '4', '', '', 'said "slow", then\nstopped'],
+        ['2026-12-09', 'Squat', '1', '250', '5', '3', '', ''],
+        ['2026-12-09', 'Squat', '2', '250', '5', '', '', ''],
+        ['2026-12-14', 'Bench Press', '1', '190', '5', '', '', ''],
+        ['2026-12-14', 'Bench Press', '2', '190', '3', '', 'yes', ''],
+    ]);
+    expect(pick('Cardio', 'Date', 'Exercise', 'Time (min)', 'Distance (mi)', 'Zones')).toEqual([['2026-12-10', 'Running', '25', '3.1', '25 min Zone 2']]);
+    expect(pick('Bodyweight', 'Date', 'Bodyweight (lb)')).toEqual([['2026-12-01', '182.4'], ['2026-12-08', '181.2']]);
+    expect(pick('Nutrition', 'Date', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)')).toEqual([['2026-12-08', '2300', '160', '70', '240']]);
+});
+
+test('importing a CSV adds the sets, leaves the rest alone, and can be undone', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    const csv = 'Date,Exercise,Weight,Reps,Notes\n'
+        + '12/07/2026,Bench Press,185,5,\n' // already logged
+        + '11/02/2026,Bench Press,175,"5, 5, 4","ok, good"\n'
+        + '11/02/2026,Barbell Squat,225,3x5,\n'
+        + '11/03/2026,Zercher Thing,95,8,\n';
+    await toReview(page, 'old.csv', csv);
+    await expect(page.locator('.import-big')).toHaveText('7 sets');
+    await expect(page.locator('.import-summary')).toContainText('1 set already logged');
+    await page.locator('#import-go').click();
+
+    await expect.poll(async () => (await imported(account)).length).toBe(7);
+    const added = await imported(account);
+    const zercher = (await account.saved('exercises')).find(e => e.name === 'Zercher Thing');
+    expect(brief(added)).toEqual([
+        ['2026-11-02', BENCH, 1, 175, 5], ['2026-11-02', BENCH, 2, 175, 5], ['2026-11-02', BENCH, 3, 175, 4],
+        ['2026-11-02', SQUAT, 1, 225, 5], ['2026-11-02', SQUAT, 2, 225, 5], ['2026-11-02', SQUAT, 3, 225, 5],
+        ['2026-11-03', zercher.id, 1, 95, 8],
+    ]);
+    expect(added[0].comment).toBe('ok, good');
+    expect(new Set(added.map(l => l.id)).size).toBe(7);
+    expect((await account.saved('logs')).filter(l => !l.importId)).toEqual(demo().logs);
+
+    await undo(page);
+    await expect.poll(() => account.saved('logs')).toEqual(demo().logs);
+    await expect.poll(() => account.saved('exercises')).toEqual(demo().exercises);
+    await expect.poll(() => account.saved('categories')).toEqual(demo().categories);
+});
+
+test('importing the same file twice adds nothing the second time', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    const csv = 'Date;Exercise;Weight;Reps\n2026-10-01;Squat;200;5\n2026-10-01;Squat;200;5\n';
+    await toReview(page, 'a.csv', csv);
+    await page.locator('#import-go').click();
+    await expect.poll(async () => (await imported(account)).length).toBe(2);
+    await toReview(page, 'a.csv', csv);
+    await expect(page.locator('.import-big')).toHaveText('Nothing new to add');
+    await expect(page.locator('#import-go')).toHaveCount(0);
+});
+
+test('rows that can\'t be read are listed, not dropped quietly', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    await toReview(page, 'typo.csv', 'Date,Exercise,Weight,Reps\n02/72/26,Squat,200,5\n02/12/26,Squat,205,5\n');
+    await expect(page.locator('.import-problems')).toContainText('02/72/26');
+    await page.locator('#import-go').click();
+    await expect(page.locator('#import-flow')).toContainText('1 set imported');
+    await page.locator('#import-keep').click();
+    await expect.poll(async () => brief(await imported(account))).toEqual([['2026-02-12', SQUAT, 1, 205, 5]]);
+});
+
+test('an Excel file with a sheet per category comes in, in kg', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    const header = ['Date', 'Exercise', 'Weight', 'Reps'];
+    const file = makeXlsx({
+        Legs: [header, [{ date: '2026-09-01' }, 'Squat', 100, 5], [null, null, 102.5, 5]], // date and exercise carried down
+        Back: [header, [{ date: '2026-09-02' }, 'Barbell Row', 60, 8]],
+    });
+    await page.locator('#data-import-file').setInputFiles({ name: 'log.xlsx', mimeType: 'application/octet-stream', buffer: file });
+    await page.locator('#import-unit-pills [data-unit="kg"]').click();
+    await page.locator('#import-next').click();
+    await expect(page.locator('.import-ex-list')).toBeVisible();
+    await page.locator('#import-next').click();
+    await page.locator('#import-go').click();
+    await expect.poll(async () => (await imported(account)).length).toBe(3);
+    const row = (await account.saved('exercises')).find(e => e.name === 'Barbell Row');
+    expect(row.category).toBe('Back');
+    expect(await account.saved('categories')).toEqual(['Push', 'Legs', 'Cardio', 'Back']);
+    expect(brief(await imported(account))).toEqual([
+        ['2026-09-01', SQUAT, 1, 220.5, 5], ['2026-09-01', SQUAT, 2, 226, 5], ['2026-09-02', row.id, 1, 132.3, 8],
+    ]);
+});
+
+test('an export can be imported into an empty account', async ({ open }) => {
+    const [from, to] = await Promise.all([makeAccount(demo()), makeAccount({ categories: ['Push', 'Legs', 'Cardio'], exercises: [], logs: [] })]);
+    const source = await open(from);
+    await openData(source);
+    const { text } = await exportCsv(source);
+    const page = await open(to);
+    await openData(page);
+    await toReview(page, 'koala-mode.csv', text);
+    await page.locator('#import-go').click();
+    await expect.poll(async () => (await imported(to)).length).toBe(6);
+    const names = Object.fromEntries((await to.saved('exercises')).map(e => [e.id, e.name]));
+    expect((await imported(to)).map(l => [l.date, names[l.exerciseId], l.set, l.weight, l.reps, l.comment])).toEqual([
+        ['2026-12-07', 'Bench Press', 1, 185, 5, null], ['2026-12-07', 'Bench Press', 2, 185, 4, 'slow'],
+        ['2026-12-09', 'Squat', 1, 250, 5, null], ['2026-12-09', 'Squat', 2, 250, 5, null],
+        ['2026-12-14', 'Bench Press', 1, 190, 5, null], ['2026-12-14', 'Bench Press', 2, 190, 3, null],
+    ]);
+});

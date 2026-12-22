@@ -99,3 +99,5 @@ What was built when, and which options were picked. Only needed when asking
   new accounts and right after an update, quotes in names and notes, decimals
   the forms refused, Calendar days logging to today, slow weight / nutrition
   charts, clock-change date errors
+- Automatic checks (Dec 22): about 40 checks of logging, programs, sync, import
+  and export run on every pull request. See `tests/README.md`

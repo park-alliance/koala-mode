@@ -22,6 +22,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/nutrition-calendar.md` | Weight & Nutrition, Calendar |
 | `notes/sign-in-setup.md` | Sign-in, Sign in with Apple, first-run setup |
 | `notes/app-store.md` | App Store launch, native iOS features |
+| `tests/README.md` | Any code change: the automatic checks that run on every pull request, and how to add one |
 | `notes/shipped.md` | Only to look up when or why something shipped |
 
 Keeping them useful: when a feature or decision changes, edit its topic file
@@ -61,6 +62,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console; keep the two in sync.
 - The original spreadsheet, its import script, and `data-seed.js` (the owner's real history) were removed from the repo since it's public - they're still in git history before that commit.
 - `privacy.html` / `support.html` - standalone public pages (privacy policy and help, linked from Tools > Data > Account and needed for the App Store listing); support goes through GitHub issues until there's a dedicated email
+- `tests/` + `.github/workflows/checks.yml` - automatic checks (made-up data, local Firebase); not loaded by the app
 - `.gitignore` ignores `server.log` (local dev server log, not committed)
 
 ## Data safety (full detail in `notes/data.md`)
