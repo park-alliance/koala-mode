@@ -741,6 +741,24 @@ function computeBodyweightTrendPoints() {
 // ============ SHARED EXERCISE PICKER ============
 // Used by the plan editor ("add exercise") and the active-session swap/add controls.
 
+const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"></div>`;
+
+// Your exercises matching every typed word, the given category's first;
+// null when nothing is typed.
+function searchExercises(query, exercises, category) {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const hits = exercises.filter(e => words.every(w => e.name.toLowerCase().includes(w)));
+    return [...hits.filter(e => e.category === category), ...hits.filter(e => e.category !== category)];
+}
+
+function wireExerciseSearch(container, onInput) {
+    const input = container.querySelector('.picker-search');
+    input.addEventListener('input', () => onInput(input.value));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    return input;
+}
+
 const pickerOpenCategory = {}; // containerId -> category name drilled into, or null for the category list
 
 // Exercise picker for the plan editor and a planned workout's Add / Swap:
@@ -750,58 +768,66 @@ const pickerOpenCategory = {}; // containerId -> category name drilled into, or 
 // collapsible category labels over a 2-column grid of big tile buttons.
 // The plan editor stays inside the category after a pick (the picked
 // exercise drops out of the list), so several can be added in a row.
+//
+// A search box on top finds any of your exercises (the open category's
+// first), and "+ New Exercise" under a category's list opens the Add
+// Exercise page, then comes back with what was added already picked.
 function resetExercisePicker(containerId) {
     pickerOpenCategory[containerId] = null;
 }
 
-// onClose (optional): shows a "<- Back" link above the category list that
-// closes the picker, so a picker with its own exit has one back link at a
-// time instead of two stacked.
-function renderExercisePickerButtons(containerId, excludeIds, onPick, onClose) {
+// opts.onClose: shows a "<- Back" link above the category list that closes
+// the picker, so a picker with its own exit has one back link at a time
+// instead of two stacked. opts.single: take just one new exercise (Swap).
+function renderExercisePickerButtons(containerId, excludeIds, onPick, opts = {}) {
     const container = document.getElementById(containerId);
     const categories = getCategories();
-    const exercises = getExercises();
-    const available = cat => exercises.filter(e => e.category === cat && !excludeIds.includes(e.id)).sort(byExerciseName);
-    const rerender = () => renderExercisePickerButtons(containerId, excludeIds, onPick, onClose);
+    const exercises = getExercises().filter(e => !excludeIds.includes(e.id)).sort(byExerciseName);
+    const rerender = () => renderExercisePickerButtons(containerId, excludeIds, onPick, opts);
 
     let openCat = pickerOpenCategory[containerId] || null;
-    // Back to the category list once a category is gone or fully picked.
-    if (openCat && (!categories.includes(openCat) || available(openCat).length === 0)) openCat = pickerOpenCategory[containerId] = null;
+    if (openCat && !categories.includes(openCat)) openCat = pickerOpenCategory[containerId] = null;
 
-    if (!openCat) {
-        const rows = categories.filter(cat => available(cat).length > 0);
-        const backRow = onClose ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-close">&larr; Back</button></div>` : '';
-        container.innerHTML = backRow + (rows.length
-            ? `<div class="log-list picker-list">` + rows.map(cat =>
-                `<button type="button" class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`
-            ).join('') + `</div>`
-            : '<p class="no-data">No more exercises available.</p>');
-        if (onClose) container.querySelector('.picker-close').addEventListener('click', onClose);
-        container.querySelectorAll('.log-list-row[data-cat]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                pickerOpenCategory[containerId] = btn.dataset.cat;
-                rerender();
-            });
-        });
-        return;
-    }
+    const exRow = (ex, showCat) => `<button type="button" class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}${showCat ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${ICON_PLUS_ROW}</button>`;
+    const rowsHtml = query => {
+        const hits = searchExercises(query, exercises, openCat);
+        if (hits) {
+            if (hits.length) return hits.map(e => exRow(e, e.category !== openCat)).join('');
+            return `<p class="no-data">${openCat ? 'No matches.' : 'No matches. Open a category to add it as a new exercise.'}</p>`;
+        }
+        if (!openCat) return categories.map(cat =>
+            `<button type="button" class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`).join('');
+        return exercises.filter(e => e.category === openCat).map(e => exRow(e)).join('')
+            || '<p class="no-data">Nothing left to add here.</p>';
+    };
 
-    const list = available(openCat);
-    container.innerHTML = `<div class="step-nav-row picker-nav-row">
-            <button type="button" class="back-btn picker-back">&larr; Categories</button>
-            <h2>${escapeHtml(openCat)}</h2>
-        </div>`
-        + `<div class="log-list picker-list">` + list.map(ex =>
-            `<button type="button" class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_PLUS_ROW}</button>`
-        ).join('') + `</div>`;
+    const nav = openCat
+        ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-back">&larr; Categories</button><h2>${escapeHtml(openCat)}</h2></div>`
+        : opts.onClose ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-close">&larr; Back</button></div>` : '';
+    container.innerHTML = nav
+        + EXERCISE_SEARCH_HTML()
+        + `<div class="log-list picker-list">${rowsHtml('')}</div>`
+        + (openCat ? `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip picker-new">+ New Exercise</button></div>` : '');
 
-    container.querySelector('.picker-back').addEventListener('click', () => {
-        pickerOpenCategory[containerId] = null;
+    const listEl = container.querySelector('.picker-list');
+    const input = wireExerciseSearch(container, q => { listEl.innerHTML = rowsHtml(q); });
+    listEl.addEventListener('click', e => {
+        const row = e.target.closest('.log-list-row');
+        if (!row) return;
+        if (row.dataset.id) { onPick(row.dataset.id); return; }
+        pickerOpenCategory[containerId] = row.dataset.cat;
         rerender();
     });
-    container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
-        btn.addEventListener('click', () => onPick(btn.dataset.id));
-    });
+    if (openCat) {
+        container.querySelector('.picker-back').addEventListener('click', () => {
+            pickerOpenCategory[containerId] = null;
+            rerender();
+        });
+        container.querySelector('.picker-new').addEventListener('click', () =>
+            openAddExercisePage(openCat, { query: input.value, single: opts.single, onDone: ids => ids.forEach(id => onPick(id)) }));
+    } else if (opts.onClose) {
+        container.querySelector('.picker-close').addEventListener('click', opts.onClose);
+    }
 }
 
 // ============ CALENDAR TAB ============
@@ -1208,15 +1234,23 @@ let addExCategory = null;
 let addExGroup = null;     // selected pill: null = the category's own groups, 'All', or a group name
 let addExAdded = new Map(); // name (lowercase) -> exercise id, added on this visit
 
-function openAddExercisePage(category) {
+let addExPicker = null; // set when an exercise picker opened the page: { single, onDone }
+let addExFrom = [];     // ids of the views to show again on close
+
+// picker (optional): query prefills the search. From an exercise picker,
+// single finishes on the first add, onDone gets the added ids.
+function openAddExercisePage(category, picker = null) {
+    addExPicker = picker;
+    addExFrom = ['log-step-exercise', 'log-session-view', 'log-step-detail', 'plan-editor']
+        .filter(id => !document.getElementById(id).classList.contains('hidden'));
     addExCategory = category;
     addExAdded = new Map();
     const own = presetGroupsForCategory(category, category === getCardioCategory());
     addExGroup = own.length ? null : 'All';
     document.getElementById('add-ex-title').textContent = `Add to ${category}`;
     const input = document.getElementById('add-ex-search');
-    input.value = '';
-    document.getElementById('log-step-exercise').classList.add('hidden');
+    input.value = picker && picker.query ? picker.query.trim() : '';
+    addExFrom.forEach(id => document.getElementById(id).classList.add('hidden'));
     document.getElementById('log-step-add').classList.remove('hidden');
     document.querySelector('main').scrollTop = 0;
     renderAddExerciseResults();
@@ -1232,9 +1266,13 @@ function closeAddExercisePage(undo) {
             refreshCategoryDependents();
         }
     }
+    const added = undo ? [] : [...addExAdded.values()];
+    const picker = addExPicker;
     addExAdded = new Map();
+    addExPicker = null;
     document.getElementById('log-step-add').classList.add('hidden');
-    document.getElementById('log-step-exercise').classList.remove('hidden');
+    addExFrom.forEach(id => document.getElementById(id).classList.remove('hidden'));
+    if (picker && picker.onDone && added.length) picker.onDone(added);
 }
 
 // "hatfield squat" -> "Hatfield Squat"; anything with a capital is kept as typed.
@@ -1366,6 +1404,7 @@ function initAddExercisePage() {
             const name = create.dataset.create;
             addExerciseFromAddPage(name);
             showToast(`Added ${escapeHtml(name)}`, 2000);
+            if (addExPicker && addExPicker.single) { closeAddExercisePage(false); return; }
             input.value = '';
             renderAddExerciseResults();
             return;
@@ -1374,6 +1413,7 @@ function initAddExercisePage() {
         if (!row) return;
         if (row.classList.contains('is-added')) removeExerciseFromAddPage(row.dataset.name);
         else addExerciseFromAddPage(row.dataset.name);
+        if (addExPicker && addExPicker.single && addExAdded.size) { closeAddExercisePage(false); return; }
         renderAddExerciseResults();
     });
     document.getElementById('add-ex-cancel').addEventListener('click', () => closeAddExercisePage(true));
@@ -1451,15 +1491,23 @@ function renderLogExerciseStepContent(category) {
     document.getElementById('log-exercise-category-title').textContent = category;
 
     const container = document.getElementById('log-exercise-list');
-    const exercises = getExercises().filter(e => e.category === category).sort(byExerciseName);
-    container.innerHTML = `<div class="log-list">` + exercises.map(ex =>
-        `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}</span>${ICON_CHEVRON}</button>`
-    ).join('') + `</div><div class="log-list-links">`
+    const all = [...getExercises()].sort(byExerciseName);
+    // The search box covers every category; others show theirs by the name.
+    const rowsHtml = query => {
+        const hits = searchExercises(query, all, category);
+        return (hits || all.filter(e => e.category === category)).map(ex =>
+            `<button class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}${ex.category !== category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${ICON_CHEVRON}</button>`
+        ).join('') || (hits ? '<p class="no-data">No matches.</p>' : '');
+    };
+    container.innerHTML = EXERCISE_SEARCH_HTML() + `<div class="log-list">${rowsHtml('')}</div><div class="log-list-links">`
         + `<button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New</button>`
         + `<button type="button" class="link-btn log-list-link" id="log-edit-exercises-btn">Edit</button></div>`;
 
-    container.querySelectorAll('.log-list-row[data-id]').forEach(btn => {
-        btn.addEventListener('click', () => selectLogExercise(btn.dataset.id));
+    const listEl = container.querySelector('.log-list');
+    const search = wireExerciseSearch(container, q => { listEl.innerHTML = rowsHtml(q); });
+    listEl.addEventListener('click', e => {
+        const row = e.target.closest('.log-list-row');
+        if (row) selectLogExercise(row.dataset.id);
     });
     // Opens this category's exercise manager (rename/move/delete); the
     // "Done" link in the row above (#exercise-list-gear-btn) closes it.
@@ -1467,7 +1515,7 @@ function renderLogExerciseStepContent(category) {
         document.getElementById('exercise-list-manager-panel').classList.remove('hidden');
         syncLogExerciseGridVisibility();
     });
-    document.getElementById('log-add-exercise-btn').addEventListener('click', () => openAddExercisePage(category));
+    document.getElementById('log-add-exercise-btn').addEventListener('click', () => openAddExercisePage(category, { query: search.value }));
 
     renderExerciseListManagerPanel(category);
     syncLogExerciseGridVisibility();
@@ -1490,7 +1538,7 @@ function renderExerciseListManagerPanel(category) {
             </span>
         </div>`).join('') || '<p class="no-data">No exercises yet.</p>';
 
-    panel.innerHTML = `<button type="button" class="small-btn gear-add-btn" id="add-exercise-btn">+ Add Exercise</button>${rowsHtml}<button type="button" class="link-btn sign-out-link" id="sign-out-btn-3">Sign Out</button>`;
+    panel.innerHTML = `<button type="button" class="small-btn gear-add-btn" id="add-exercise-btn">+ Add Exercise</button>${rowsHtml}`;
 
     document.getElementById('add-exercise-btn').addEventListener('click', async () => {
         const name = await askName('New exercise', '', 'Add');
@@ -1507,7 +1555,6 @@ function renderExerciseListManagerPanel(category) {
             if (select.value) moveExercise(select.dataset.id, select.value);
         });
     });
-    document.getElementById('sign-out-btn-3').addEventListener('click', () => auth.signOut());
 }
 
 function populateDetailView(exerciseId) {
@@ -3413,8 +3460,9 @@ function openSessionPicker(mode) {
     sessionPickerMode = mode;
     document.getElementById('session-picker-panel').classList.remove('hidden');
     resetExercisePicker('session-picker-list');
-    renderExercisePickerButtons('session-picker-list', activeSession.exerciseIds, onSessionPickerPick, () => {
-        document.getElementById('session-picker-panel').classList.add('hidden');
+    renderExercisePickerButtons('session-picker-list', activeSession.exerciseIds, onSessionPickerPick, {
+        single: mode === 'swap',
+        onClose: () => document.getElementById('session-picker-panel').classList.add('hidden'),
     });
 }
 
@@ -3456,7 +3504,35 @@ async function removeCurrentFromSession() {
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
 }
 
+// Rows that scroll sideways swipe on a phone but do nothing for a plain
+// mouse, so let a mouse drag them. A real drag doesn't also tap a pill.
+function initMouseDragScroll(el) {
+    let startX = null, startLeft = 0, dragged = false;
+    el.addEventListener('pointerdown', e => {
+        dragged = false;
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        startX = e.clientX;
+        startLeft = el.scrollLeft;
+    });
+    window.addEventListener('pointermove', e => {
+        if (startX === null) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 5) dragged = true;
+        if (dragged) el.scrollLeft = startLeft - dx;
+    });
+    ['pointerup', 'pointercancel'].forEach(type => window.addEventListener(type, () => { startX = null; }));
+    el.addEventListener('click', e => {
+        if (!dragged) return;
+        dragged = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+}
+
 function initSessionControls() {
+    initMouseDragScroll(document.getElementById('log-session-strip'));
+    initMouseDragScroll(document.getElementById('add-ex-pills'));
+
     document.querySelectorAll('#workout-subtabs .bg-option').forEach(btn => {
         btn.addEventListener('click', () => showWorkoutPane(btn.dataset.pane));
     });
@@ -5428,9 +5504,7 @@ function initAuthUI() {
         }
     });
 
-    // Sign Out lives inside each gear panel (Log Directly, exercise list, Daily
-    // Review settings) instead of its own dedicated header/gear - #sign-out-btn-3
-    // is re-rendered dynamically and wires itself in renderExerciseListManagerPanel().
+    // Sign Out lives in Tools > Data > Account, plus the hidden Review tab's settings.
     document.querySelectorAll('.sign-out-link').forEach(btn => {
         btn.addEventListener('click', () => auth.signOut());
     });

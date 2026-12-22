@@ -789,7 +789,7 @@ form {
 
 /* ---- First-run setup wizard (renderSetupWizard()) ----
    Shown alone: .setup-mode on #tab-log hides everything else on the
-   Workout tab (sub-tabs, Edit panel, Sign Out) while it's up. */
+   Workout tab (sub-tabs, Edit panel) while it's up. */
 #tab-log.setup-mode > :not(#setup-wizard) {
     display: none !important;
 }
@@ -3188,8 +3188,8 @@ main {
     flex-shrink: 0;
 }
 
-#add-ex-form input,
-#add-ex-form input:focus {
+.add-ex-search input[type="search"],
+.add-ex-search input[type="search"]:focus {
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -3206,7 +3206,7 @@ main {
     appearance: none;
 }
 
-#add-ex-form input::placeholder {
+.add-ex-search input[type="search"]::placeholder {
     color: #8a949e;
 }
 
