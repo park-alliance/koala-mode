@@ -641,20 +641,12 @@ function programCalendarMarks() {
     return { days, next };
 }
 
-// Program card at the top of the Calendar tab.
+// One line at the top of the Calendar tab; opens Programs. Up next is on Log.
 function programCalendarCardHtml() {
     const prog = activeProgram();
     if (!prog) return '';
-    const sched = programSchedule(prog);
-    const weeks = programWeeks(prog);
-    const next = programNext(sched);
-    const wk = next ? next.wk : weeks.length - 1;
-    const left = sched.filter(s => !s.status).length;
-    const t = PROGRAM_TYPES[weeks[wk].type];
-    return `<button type="button" class="prog-card prog-cal-card" data-prog-goto><div class="prog-card-kicker">${escapeHtml(prog.name)}</div>`
-        + `<div class="prog-card-title">Week ${wk + 1} of ${weeks.length} - <span style="color:${t.color}">${t.name}</span></div>`
-        + `<div class="prog-muted prog-small">${next ? `Next: ${escapeHtml(programPlanName(next.planId))} - ${left} workout${left === 1 ? '' : 's'} left - ends ~${escapeHtml(progShort(programEndDate(sched)))}` : 'All workouts done'}</div>`
-        + `<div class="prog-cal-legend"><span><i class="ring"></i>Next</span><span><i class="dot"></i>About when, at ${programPerWeek(prog)} a week</span></div></button>`;
+    const next = programNext(programSchedule(prog));
+    return `<button type="button" class="prog-cal-row" data-prog-goto><span><b>${escapeHtml(prog.name)}</b> - ${next ? `week ${next.wk + 1} of ${programWeeks(prog).length}` : 'all workouts done'}</span>${ICON_CHEVRON}</button>`;
 }
 
 // ---- stats + finish story ----

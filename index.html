@@ -556,8 +556,8 @@
         </section>
         <!-- CALENDAR TAB: month grid, each workout day filled in; tap a day for what was done (renderCalendar()). -->
         <section id="tab-calendar" class="tab-panel">
-            <!-- Top row only holds the corner rest timer; Month / 3 Mo / Year sit in the month row (Dec 2026). -->
-            <div class="view-toggle subtabs cal-timer-row"></div>
+            <!-- Top row holds Today (when another month is showing) and the corner rest timer. -->
+            <div class="view-toggle subtabs cal-timer-row"><button type="button" class="link-btn cal-today-link hidden" id="cal-today">Today</button></div>
             <div id="cal-program"></div>
             <div class="cal-month-row">
                 <h2 id="cal-month-label"></h2>
