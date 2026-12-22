@@ -83,3 +83,5 @@ What was built when, and which options were picked. Only needed when asking
 - Deleting logged sets made easy to find again (Dec 22): a tiny grey pencil on every
   history day, a red x on each set, "Delete all N sets" for the day, all
   with Undo. Screens in project files, previews/history-delete
+- One set of corners (Dec 22): action buttons are all 10px rounded rectangles,
+  chips stay pills, panels 14px. Option B of 3, previews/button-shapes

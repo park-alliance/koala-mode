@@ -9,6 +9,8 @@ Read before changing anything visual.
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
   presets, % of Max, Effort, Filter/Plot, edit-set Warmup/Working/Max,
   plan editor % Max, setup wizard)
+- Pills are only for chips you pick from. Every action button is a rounded
+  rectangle, sign-in included (option B of 3, Dec 22, previews/button-shapes)
 - Square chips for annotations/labels: set-log Attributes (Set, date, Note,
   Failed), history tags
 - Navy main color; hand-drawn icon style (black outline, red fill);
@@ -19,6 +21,11 @@ Read before changing anything visual.
 
 ## Style details
 
+- Corners come from three variables in `:root`: `--radius-control` (10px,
+  buttons and fields), `--radius-panel` (14px, cards and pop-ups),
+  `--radius-compact` (8px, square chips, icon buttons, small inline fields).
+  Use these, not new numbers; only tiny tags, bars and calendar cells keep
+  their own. Pills everywhere and softer 14px buttons were not picked.
 - Winter theme (Dec 2026): snow-white cool-grey base (`--bg #f3f6f8`),
   navy accent (`--accent #1e3a64`, also the theme color and icon
   background; an evergreen version was previewed first and swapped for navy) and cranberry (`--berry #c8364b`) used sparingly - the
