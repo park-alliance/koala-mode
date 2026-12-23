@@ -90,10 +90,9 @@
     several rows came first; the current pill used to go bold, which
     made pills resize) (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
     done = solid navy with a check and its minutes, others "2/4" sets;
-    "+ Add" is the last pill. Tapping another pill moves on and checks off
-    the one you leave if it has any sets logged that day
-    (`checkOffCurrentIfLogged()`; one with none stays unchecked), and Finish
-    does the same for the current one. Then the current exercise's own
+    "+ Add" is the last pill. Tapping another pill moves on;
+    the one you leave is checked off only when its sets are all in
+    (`checkOffCurrentIfLogged()`). Then the current exercise's own
     heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
     gear (a bottom sheet: Swap / Add / Remove Exercise, `chooseSheet()`), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
     per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
@@ -208,6 +207,27 @@
     and eucalyptus green backgrounds, the group looking at the camera, the
     see-through picture. Turned down: middle blues, gradient or brighter rays
     on dark blue. Six cards to swipe, one per color and drawing, was too many.
+
+- Bugs from the overnight audit (Dec 23):
+  - A workout counts its own sets (`logIds`), not the day's. Start takes along sets
+    already logged on the Log in the same go (`takeLoggedSets()`), and a second
+    workout the same day starts from nothing.
+  - An exercise is checked off only when all its sets are in, not by moving on
+    after one, so going back and forth between two works.
+  - Back in a workout asks: Finish and Count It / Finish Later / End Without
+    Counting It (`leaveSession()`). Finish Later leaves a Continue card at the top
+    of the Log. Finish with no sets asks before it counts for a program.
+  - Back in a new or edited saved workout offers to save it.
+  - Changing a saved workout that a running program uses asks whether to change
+    both; deleting one leaves the program its own copy (`programKeepWorkout()`).
+- Order (Dec 23, Joseph's ask): the three lines are always there on the Workouts
+  page, for the workouts and for the exercises of an open one. No Reorder button
+  anywhere.
+- "Do this again? Save" sits right under the numbers after Finish on the Log
+  (Dec 23, Joseph's ask); it was a link below all the sets.
+- A saved workout that's also this week's program day counts for the program by
+  itself; one from the Log is offered (`programMatchSession()`). The check on the
+  summary turns it on and off, also for one started from the program.
 
 ## Programs
 
@@ -331,6 +351,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   the recap" and "Run again" (a new copy starting today; a goal already
   reached goes up 8% from today's max).
 
+- A goal lift swapped during a workout is only swapped for that day (Dec 23):
+  its weights keep climbing and the Test week needs it. It used to come back next
+  to the new one.
 - Names and dragging in a program (Dec 22): a day's name goes along with its
   exercises until one is typed (`programDayName()`, `programAutoName()`). A
   saved workout picked for a week brings its name, "Squat Day" with Leg Press

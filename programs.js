@@ -24,9 +24,11 @@
 //   goals: { [exerciseId]: lb }, perWeek?: number,
 //   baseline: { [exerciseId]: lb est. 1RM } - set at start, replaced by the week 1 test,
 //   final?: { [exerciseId]: lb } - from the last test,
-//   done: [{ n, date, skipped?, sets?, prs?, tests?: { [exerciseId]: lb }, exerciseIds?, planId?, targets?, name? }]
+//   done: [{ n, date, skipped?, sets?, prs?, tests?: { [exerciseId]: lb }, exerciseIds?, next?, planId?, targets?, name?, logId? }]
 //     - n = workout number in order; tests = est. 1RMs from a Test-week workout;
-//     exerciseIds = what was done, only when it differs from what was suggested,
+//     exerciseIds = what was done, only when it differs from what was suggested;
+//     next = what the weeks after start from, when that isn't what was done;
+//     logId = its first set, on one that wasn't started from the program,
 //   pins?: { [n]: 'YYYY-MM-DD' } - a single workout moved to a day,
 //   missAck?: n, finishedAt?: 'YYYY-MM-DD'
 // }]
@@ -265,7 +267,8 @@ function programPick(prog, wk, slot, usual) {
         const set = programWeekPlan(prog, w, slot);
         if (w !== wk && set && set.only) continue;
         const rec = programDoneRecord(prog, w, slot);
-        const pick = rec && rec.exerciseIds ? rec : set;
+        // Changed just for that day: the weeks after start from `next` instead.
+        const pick = !rec || !rec.exerciseIds ? set : w !== wk && rec.next ? { ...rec, exerciseIds: rec.next, name: undefined } : rec;
         if (pick) return { wk: w, set: pick };
     }
     return null;
@@ -276,8 +279,9 @@ function programPick(prog, wk, slot, usual) {
 function programDay(prog, wk, slot, usual) {
     const pick = (programPick(prog, wk, slot, usual) || {}).set;
     const plan = programDayPlan(prog, slot);
+    const did = usual ? null : programDoneRecord(prog, wk, slot); // done already: exactly what was done
     for (const from of [pick, plan]) {
-        const exerciseIds = from ? programKeepGoals(prog, slot, from.exerciseIds) : [];
+        const exerciseIds = !from ? [] : from === did ? from.exerciseIds.filter(id => getExercises().some(e => e.id === id)) : programKeepGoals(prog, slot, from.exerciseIds);
         if (!exerciseIds.length) continue;
         const day = { exerciseIds, planId: (from === pick && pick.planId) || prog.pattern[slot] };
         if (from === pick && pick.targets) day.targets = pick.targets;
@@ -458,11 +462,16 @@ function programSessionFinished(session) {
     const summary = computeWorkoutSummary(session);
     prog.done = (prog.done || []).filter(d => d.n !== n);
     const record = { n, date: session.date || todayStr(), sets: summary.setCount, prs: summary.prs.length };
-    // Changed during the workout: next week starts from what was done.
-    const did = { exerciseIds: session.exerciseIds.slice(), planId: session.planId };
-    const asked = s && programDay(prog, s.wk, s.slot);
+    // Changed during the workout: next week starts from what was done, except
+    // for what was swapped just for today.
+    const outside = !!session.program.outside, asked = s && programDay(prog, s.wk, s.slot);
+    const did = { exerciseIds: session.exerciseIds.slice(), planId: outside && asked ? asked.planId : session.planId };
+    if (outside && session.logIds && session.logIds.length) record.logId = Math.min(...session.logIds);
     if (s && !programSameDay(did, asked)) {
+        const was = new Map((session.today || []).map(x => [x.id, x.was]));
+        const next = outside && asked ? asked.exerciseIds.slice() : [...new Set(did.exerciseIds.map(id => was.get(id) || id))];
         record.exerciseIds = did.exerciseIds;
+        if (next.join() !== did.exerciseIds.join()) record.next = next;
         if (did.planId !== s.planId) record.planId = did.planId;
         if (asked && asked.targets) record.targets = asked.targets;
         const name = asked && programAutoName(programDayName(prog, s.slot, s.wk), asked.exerciseIds, did.exerciseIds);
@@ -492,6 +501,123 @@ function programSessionFinished(session) {
         });
     }
     return programSaveProgress(prog);
+}
+
+// A swap during a program workout. A lift with a goal is only swapped for today
+// (true): its weights keep climbing and the Test week needs it.
+function programSwapGoal(session, was, now) {
+    const today = (session.today || []).filter(x => x.id !== was && x.was !== now), old = (session.today || []).find(x => x.id === was);
+    const prog = findProgram(session.program.id), s = prog && programSessions(prog)[session.program.n];
+    const goal = old ? old.was : s && programDayGoals(prog, s.slot).includes(was) ? was : null;
+    if (goal && goal !== now) today.push({ id: now, was: goal });
+    if (today.length) session.today = today; else delete session.today;
+    return !!goal && goal !== now;
+}
+
+// ---- workouts that weren't started from the program ----
+// The open day of this week a workout could count for: the one that starts from
+// the same saved workout (sure), else the one it shares most exercises with.
+function programMatchSession(session) {
+    const prog = activeProgram();
+    if (!prog || session.program || prog.startDate > session.date) return null;
+    const sched = programSchedule(prog), next = programNext(sched);
+    if (!next) return null;
+    const did = new Set(sessionLogs(session).map(l => l.exerciseId));
+    if (!did.size) return null;
+    const open = sched.filter(s => !s.status && s.wk === next.wk).map(s => ({ s, day: programDay(prog, s.wk, s.slot) })).filter(x => x.day)
+        .map(x => ({ ...x, share: x.day.exerciseIds.filter(id => did.has(id)).length / x.day.exerciseIds.length }));
+    const same = session.planId && open.find(x => x.day.planId === session.planId && x.share > 0);
+    const near = open.filter(x => x.share >= 0.5).sort((a, b) => b.share - a.share)[0];
+    const hit = same || near;
+    // Not by itself when it's the last one: that ends the program.
+    return hit ? { prog, s: hit.s, sure: !!same && sched.filter(s => !s.status).length > 1 } : null;
+}
+
+// A saved workout that's also this week's day counts by itself.
+function programCountSaved(session) {
+    const match = programMatchSession(session);
+    if (match && match.sure) programCountOutside(session, match);
+}
+
+function programCountOutside(session, { prog, s }) {
+    const ids = [...new Set(sessionLogs(session).map(l => l.exerciseId))];
+    programSessionFinished({ ...session, exerciseIds: ids, program: { id: prog.id, n: s.n, outside: true } });
+}
+
+// The finished workout's place in the running program: { program, day, counted },
+// or null when it has none.
+function programCountedRecord(session) {
+    const prog = activeProgram();
+    if (!prog) return null;
+    if (session.program) return session.program.id === prog.id ? (prog.done || []).find(d => d.n === session.program.n && !d.skipped) || null : null;
+    const ids = new Set(session.logIds || []);
+    return (prog.done || []).find(d => d.logId && ids.has(d.logId)) || null;
+}
+
+function programSessionCount(session) {
+    const prog = activeProgram(), rec = programCountedRecord(session);
+    const match = rec ? { prog, s: programSessions(prog)[rec.n] }
+        : session.program ? { prog, s: prog && prog.id === session.program.id ? programSessions(prog)[session.program.n] : null } : programMatchSession(session);
+    if (!match || !match.s) return null;
+    return { program: match.prog.name, day: `Week ${match.s.wk + 1}, ${programDayName(match.prog, match.s.slot, match.s.wk)}`, counted: !!rec };
+}
+
+// The check on the summary: count it, or don't after all.
+function programToggleCounted(session) {
+    const rec = programCountedRecord(session);
+    if (rec) programUncount(rec.n);
+    else if (session.program) programSessionFinished(session);
+    else {
+        const match = programMatchSession(session);
+        if (match) programCountOutside(session, match);
+    }
+    renderProgramUpNext();
+}
+
+// A counted workout is open again. The sets stay in the log. A starting max it
+// measured is kept, since nothing else says what it was before.
+function programUncount(n) {
+    const prog = activeProgram(), rec = prog && (prog.done || []).find(d => d.n === n);
+    if (!rec) return;
+    prog.done = prog.done.filter(d => d !== rec);
+    Object.keys(rec.tests || {}).forEach(id => {
+        if (!prog.final || prog.final[id] !== rec.tests[id]) return;
+        const rest = prog.done.filter(d => d.tests && d.tests[id] && d.n > 0 && programSessions(prog)[d.n].wk > 0).map(d => d.tests[id]);
+        if (rest.length) prog.final[id] = Math.max(...rest); else delete prog.final[id];
+    });
+    saveProgram(prog);
+}
+
+// ---- saved workouts a program is built on ----
+const programUsesWorkout = (prog, planId) => programSlots(prog).some(slot => prog.pattern[slot] === planId && !(prog.dayPlans && prog.dayPlans[slot]));
+
+// The running program that would change along with this saved workout, or null.
+function programUsingWorkout(plan) {
+    const prog = activeProgram();
+    return prog && programUsesWorkout(prog, plan.id) ? prog : null;
+}
+
+// Before a saved workout is changed or deleted: programs built on it (or just one)
+// keep it as it is now, as a day of their own. Returns how to take that back.
+function programKeepWorkout(plan, onlyId = null) {
+    const before = new Map(), copy = JSON.stringify(plan.targets ? { exerciseIds: plan.exerciseIds, targets: plan.targets } : { exerciseIds: plan.exerciseIds });
+    savePrograms(getPrograms().map(p => {
+        if ((onlyId && p.id !== onlyId) || !programUsesWorkout(p, plan.id)) return p;
+        const next = { ...p, dayPlans: p.dayPlans ? p.dayPlans.slice() : PROGRAM_DOW.map(() => null), dayNames: p.dayNames ? p.dayNames.slice() : PROGRAM_DOW.map(() => null) };
+        programSlots(p).filter(slot => p.pattern[slot] === plan.id && !next.dayPlans[slot]).forEach(slot => {
+            next.dayPlans[slot] = JSON.parse(copy);
+            if (!next.dayNames[slot]) next.dayNames[slot] = plan.name;
+        });
+        before.set(p.id, { was: [p.dayPlans, p.dayNames], now: JSON.stringify([next.dayPlans, next.dayNames]) });
+        return next;
+    }));
+    return () => savePrograms(getPrograms().map(p => {
+        const x = before.get(p.id);
+        if (!x || JSON.stringify([p.dayPlans, p.dayNames]) !== x.now) return p; // changed since
+        const back = { ...p };
+        ['dayPlans', 'dayNames'].forEach((key, i) => { if (x.was[i]) back[key] = x.was[i]; else delete back[key]; });
+        return back;
+    }));
 }
 
 // ---- views ----
@@ -531,9 +657,11 @@ function programUpNextCardHtml(prog, next, sched, withProgName) {
     const swaps = sched.filter(o => !o.status && o.wk === next.wk && o.n !== next.n && programDay(prog, o.wk, o.slot))
         .map(o => ({ n: o.n, name: programDayName(prog, o.slot, o.wk) }))
         .filter(o => (seen.has(o.name) ? false : seen.add(o.name)));
-    const same = day && programLastSame(prog, next.wk, next.slot, day);
+    // A deload or a test isn't the same as last time, even with the same exercises.
+    const special = next.type === 'off' ? 'An easy week, fewer sets' : next.type === 'test' && hasGoal ? 'Try for a new max' : '';
+    const same = !special && day && programLastSame(prog, next.wk, next.slot, day);
     const from = !day ? 'You deleted this one, so skip it or pick new exercises'
-        : (same ? (same.last ? `Same as last time, ${escapeHtml(progMonthDay(same.rec.date))}` : `Same as week ${same.wk + 1}`)
+        : (special ? special : same ? (same.last ? `Same as last time, ${escapeHtml(progMonthDay(same.rec.date))}` : `Same as week ${same.wk + 1}`)
             : "Whenever you're ready") + pct;
     return `<div class="prog-card"><div class="prog-card-kicker">Up next${withProgName ? ` - ${escapeHtml(prog.name)}` : ''} - week ${next.wk + 1} <span style="color:${programTypeInk(next.type)}">${PROGRAM_TYPES[next.type].name}</span></div>`
         + `<div class="prog-card-row"><div><div class="prog-card-title">${escapeHtml(name)}</div>`
@@ -550,9 +678,9 @@ function programUpNextCardHtml(prog, next, sched, withProgName) {
 function renderProgramUpNext() {
     const box = document.getElementById('program-up-next');
     if (!box) return;
+    if (activeSession) { box.innerHTML = sessionContinueCardHtml(); return; }
     const prog = activeProgram();
-    const session = getActiveSession();
-    if (!prog || (session && session.program)) { box.innerHTML = ''; return; }
+    if (!prog) { box.innerHTML = ''; return; }
     const next = programNext(programSchedule(prog));
     if (!next) { box.innerHTML = ''; return; }
     box.innerHTML = programUpNextCardHtml(prog, next, programSchedule(prog), true);
@@ -631,6 +759,15 @@ let programPastLift = null; // the exercise in its plot
 
 // Finished, or ended early with something done.
 function programIsPast(p) { return p.status === 'finished' || (p.status === 'ended' && (p.done || []).some(d => !d.skipped)); }
+
+// A running program as it's kept once ended. With nothing done and no saved copy
+// left it would be gone for good, so it goes back to being a saved one.
+function programEnded(p) {
+    const keep = (p.done || []).some(d => !d.skipped) || getPrograms().some(q => q.status === 'saved' && q.id === p.sourceId);
+    if (keep) return { ...p, status: 'ended' };
+    const { startDate, baseline, done, pins, sourceId, ...saved } = p;
+    return { ...saved, status: 'saved' };
+}
 function programLastDay(p) { return p.finishedAt || (p.done || []).filter(d => !d.skipped).reduce((m, d) => (d.date > m ? d.date : m), p.startDate); }
 
 // Its exercises with something to plot, goal lifts first, then the most done:
@@ -833,7 +970,7 @@ async function programConfirmEnd() {
     const running = activeProgram();
     if (!running || !await confirmSheet(`End ${running.name}?`, 'Sets you logged stay saved.', 'End Program')) return;
     const prog = activeProgram();
-    if (prog && prog.id === running.id) { prog.status = 'ended'; saveProgram(prog); }
+    if (prog && prog.id === running.id) saveProgram(programEnded(prog));
     programShowLibrary = true;
     renderProgramPane();
     renderProgramUpNext();
@@ -859,7 +996,7 @@ function programBegin(savedId) {
     Object.assign(prog, programDayFields(src));
     if (src.perWeek) prog.perWeek = src.perWeek;
     // Any other active program ends (one at a time).
-    const list = getPrograms().map(p => (p.status === 'active' ? Object.assign({}, p, { status: 'ended' }) : p));
+    const list = getPrograms().map(p => (p.status === 'active' ? programEnded(p) : p));
     list.push(prog);
     savePrograms(list);
     programShowLibrary = false;
@@ -1678,8 +1815,12 @@ function initPrograms() {
     const pane = document.getElementById('program-pane');
     const upNext = document.getElementById('program-up-next');
     if (upNext) upNext.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-start],[data-prog-swap],[data-prog-skip],[data-prog-day]');
+        const el = e.target.closest('[data-prog-start],[data-prog-swap],[data-prog-skip],[data-prog-day],[data-session-continue]');
         if (!el) return;
+        if ('sessionContinue' in el.dataset) {
+            if (activeSession) showWorkoutPane(activeSession.program ? 'program' : 'plan');
+            return;
+        }
         if (el.dataset.progDay) {
             const [wk, slot, mode] = el.dataset.progDay.split(',');
             programOpenDay(Number(wk), Number(slot), mode, true);

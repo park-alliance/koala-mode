@@ -1,5 +1,5 @@
 // Multi-week programs: building, running, finishing.
-const { test, expect, makeAccount, pane, logSet, confirmDialog, tab, ready, settled, TODAY } = require('../helpers');
+const { test, expect, makeAccount, pane, openExercise, logSet, confirmDialog, undo, tab, ready, settled, TODAY } = require('../helpers');
 const { demo, set, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 // A running two-week program (Work, then Test) of Push Day and Leg Day.
@@ -204,6 +204,103 @@ test('an exercise swapped during the workout comes back next week', async ({ ope
     await finishWorkout(page);
     await expect.poll(async () => (await program(account)).done).toEqual([{ n: 0, date: TODAY, sets: 1, prs: 0, exerciseIds: [BENCH, DIPS] }]);
     expect(await dayIds(page, 1)).toEqual([BENCH, DIPS]);
+});
+
+test('a goal lift swapped during the workout is back next week, in its place', async ({ open }) => {
+    const data = pushOnly();
+    data.programs[0].liftIds = [BENCH];
+    data.programs[0].baseline = { [BENCH]: 220 };
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await page.locator('#program-up-next [data-prog-start="0"]').click();
+    await settled(page);
+    await page.locator('#session-current-gear').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Swap Exercise' }).click();
+    await page.locator('#session-picker-panel .picker-search').fill('dips');
+    await page.locator('#session-picker-panel [data-id]').first().click();
+    await expect(page.locator('#toast')).toContainText('Just for today');
+    await logSet(page, 25, 8);
+    await finishWorkout(page);
+    await expect.poll(async () => (await program(account)).done[0]).toEqual({ n: 0, date: TODAY, sets: 1, prs: 0, exerciseIds: [DIPS, PRESS], next: [BENCH, PRESS] });
+    expect(await dayIds(page, 0)).toEqual([DIPS, PRESS]);
+    expect(await dayIds(page, 1)).toEqual([BENCH, PRESS]);
+});
+
+test('a saved workout counts for the program, and the summary can take that back', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('[data-start="plan-b"]').click();
+    await settled(page);
+    await logSet(page, 250, 5);
+    await finishWorkout(page);
+    await expect.poll(async () => (await program(account)).done).toEqual([{ n: 1, date: TODAY, sets: 1, prs: 0, logId: expect.any(Number) }]);
+    const check = page.locator('#summary-count-btn');
+    await expect(page.locator('#session-summary-body')).toContainText('Counts for Two weeks');
+    await check.click();
+    await expect(check).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(async () => (await program(account)).done).toEqual([]);
+    await check.click();
+    await expect.poll(async () => (await program(account)).done.length).toBe(1);
+});
+
+test('one logged on the Log is only counted when asked', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await openExercise(page, 'Legs', 'Squat');
+    await logSet(page, 250, 5);
+    await settled(page);
+    await page.locator('#log-step-detail .log-finish').click();
+    await page.locator('#splash-done').click();
+    await expect(page.locator('#session-summary-body')).toContainText('Count it for Two weeks');
+    expect((await program(account)).done).toEqual([]);
+    await page.locator('#summary-count-btn').click();
+    await expect.poll(async () => (await program(account)).done.map(d => d.n)).toEqual([1]);
+});
+
+test('a program workout with nothing logged only counts when you say so', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await page.locator('#program-up-next [data-prog-start="0"]').click();
+    await settled(page);
+    await page.locator('#session-finish-link').click();
+    await page.locator('.ios-dialog-action', { hasText: 'End Without Counting It' }).click();
+    await expect.poll(() => account.saved('activeSession')).toBeNull();
+    expect((await program(account)).done).toEqual([]);
+});
+
+test('ending a program with nothing done and no saved copy keeps it as a saved one', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-library="0"]').click();
+    await page.locator('[data-prog-end]').click();
+    await confirmDialog(page);
+    await expect(page.locator('[data-prog-open="prog-run"]')).toBeVisible();
+    const { startDate, baseline, done, ...kept } = running();
+    await expect.poll(() => program(account)).toEqual({ ...kept, status: 'saved' });
+});
+
+test('a running program keeps a saved workout that is deleted, or changed just there', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('[data-toggle="plan-a"]').click();
+    await page.locator('[data-edit="plan-a"]').click();
+    await page.locator('#plan-editor-exercise-list [data-open]').nth(1).click();
+    await page.locator('#plan-editor-exercise-list [data-remove]').click();
+    await page.locator('#plan-save-btn').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Just This Saved Workout' }).click();
+    const { exerciseIds, targets } = demo().plans[0];
+    await expect.poll(async () => (await program(account)).dayPlans?.[0]).toEqual({ exerciseIds, targets });
+    expect((await account.saved('plans'))[0].exerciseIds).toEqual([BENCH]);
+
+    await page.locator('[data-toggle="plan-b"]').click();
+    await page.locator('[data-delete="plan-b"]').click();
+    await expect.poll(async () => (await program(account)).dayPlans[1]).toEqual({ exerciseIds: [SQUAT] });
+    expect((await program(account)).dayNames).toEqual(['Push Day', 'Leg Day', null, null, null, null, null]);
+    await undo(page);
+    await expect.poll(async () => (await program(account)).dayPlans[1]).toBeNull();
 });
 
 test('a change for just one week is passed over by the next', async ({ open }) => {
