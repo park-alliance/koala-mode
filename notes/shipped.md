@@ -140,3 +140,5 @@ What was built when, and which options were picked. Only needed when asking
 - Part 4 (Dec 23): swap arrows on every workout, one workouts list in the builder that
   stays put from week to week, changed ones can go to the Workouts list, sets start as
   1 warmup + 3 working with suggestions for the week
+- Calendar (Dec 23): program weeks are bands of color in every view, green checks in
+  3 Months and Year too, workout totals and the per-month bars removed

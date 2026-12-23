@@ -68,8 +68,7 @@ The charts themselves are described in `history-charts.md`.
     count was tried first and dropped, since set counts aren't comparable
     across workout types. Past rest days are white, future days have no fill,
     today is bold + underlined, the tapped day gets a berry outline.
-    - Under the grid (`calMonthListHtml()`): "14 workouts - 4.7 a week", a
-      grey pill per category ever trained with its days this month, then the
+    - Under the grid (`calMonthListHtml()`): a grey pill per category ever trained with its days this month, then the
       month's workouts newest first, with a trophy and the number of
       exercises that hit a PR. Picking a pill (`calCategory`) leaves the check only on that
       category's days and shortens the list. In a month with none yet it
@@ -95,13 +94,11 @@ The charts themselves are described in `history-charts.md`.
       cut), planning workouts on future days, weight and food in the day.
       Report: https://claude.ai/artifact/AZp8wGGEU2S7TZ278o4FxC
   - **3 Months / Year**: small dot-grid months, 3 across (`calMiniMonthHtml()`),
-    each with its workout count; the current month's name is berry. Tap
-    one to open it in Month view. Year adds a "Workouts per month" bar
-    chart (`calPerMonthChartHtml()`), bars also open their month.
-  - 3 Months and Year end with a summary of their range (`calSummaryHtml()`):
-    workouts, average per week (counted from the first-ever workout if
-    that's later than the range start, so a part year isn't diluted), and
-    days per category. A longest-streak stat was tried and removed.
+    a green check on workout days, the program's weeks as bands of color; the
+    current month's name is berry. Tap one to open it in Month view.
+  - 3 Months and Year end with the days per category (`calSummaryHtml()`).
+    Joseph had the workout counts, the average per week and the "Workouts per
+    month" bars taken out of every view (Dec 23). Don't bring totals back.
   - **Running program** (Dec 2026): one line above the month row (name, week
     N of M, projected end; tap opens Workout > Programs; it was a card that repeated Up next),
     from `programCalendarMarks()` in programs.js. No single upcoming day is
@@ -110,10 +107,10 @@ The charts themselves are described in `history-charts.md`.
     hollow check). Future days do nothing when tapped,
     except the flagged last one, which says what the flag is. Under the days, a bar per program week in its type's color
     says "Week 6 Deload" (`programWeekBarHtml()`), and the projected last day has
-    a berry flag (`ICON_FLAG`); a tapped past day names its week too. 3 Months and
-    Year tint the days still ahead in the week's color, with the last day in
-    berry and a key above. Asked for Dec 22; the days' own squares stay
-    unshaded in Month. All of it is worked out on each draw, so it moves when
+    a berry flag (`ICON_FLAG`); a tapped past day names its week too. The days themselves
+    are tinted too (`.cal-program-day`), in every view, so the program stands out
+    more than the checks (Dec 23), with the last day in
+    berry and a key above. All of it is worked out on each draw, so it moves when
     a workout is done late or the program is edited.
   `renderCalendar()` does nothing while the tab is hidden; opening it draws it.
   Nothing is stored - computed from `logs` on each render.
