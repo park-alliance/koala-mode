@@ -8,13 +8,15 @@ direction is in `design.md`.
 - Crayon koala mockups (style reference: Bears Gratitude), then a set Joseph
   approved: "we will use them".
 - The finish screen, live (PRs 88, 89 and the Finish button's own): opens after
-  a workout or a whole program. A deck of two cards to shuffle, three color
+  a workout or a whole program. A deck of three cards to shuffle, three color
   buttons, one Share button.
+- Photo (Dec 23): a picture of yourself, taped onto the third card. A camera
+  icon sits in the frame until there is one, never a drawn stand-in person.
 - Finish at the top right of the Log, so a workout that wasn't planned gets the
   finish screen too.
 
 ## What Joseph decided
-- Two cards: "Workout complete" (high five) first, then your PRs with your own
+- The first two cards: "Workout complete" (high five) first, then your PRs with your own
   koala lifting. The girl for Female in the setup, and always smaller than the guy.
 - Colors: dark blue, light blue, pink. Buttons centered above Share.
 - One Share button that also copies the link, as Strava does. No header.
@@ -35,7 +37,7 @@ direction is in `design.md`.
 ## Still open
 - Joseph hand-draws the art; the drawings in the app are stand-ins. Save his
   over the files in `splash/` with the same names and sizes.
-- Not tried on a real iPhone: Share to Messages and Instagram, the copied
-  link, how smooth the shuffle feels.
+- Not tried on a real iPhone: Share to Messages and Instagram, taking a
+  photo, the copied link, how smooth the shuffle feels.
 - A website can't open Instagram Stories directly, only the iPhone's share
   menu. The App Store version could (`app-store.md`).

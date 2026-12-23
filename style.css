@@ -6064,5 +6064,9 @@ body:has(#splash:not(.hidden)) #toast { bottom: calc(126px + env(safe-area-inset
 .splash-color { width: 52px; height: 46px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .splash-color i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
 .splash-color.selected i { box-shadow: 0 0 0 3px var(--card-bg), 0 0 0 5.5px var(--accent); }
-.splash-bar .primary-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.splash-actions { display: flex; gap: 10px; width: 100%; }
+.splash-actions button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.splash-actions .primary-btn { flex: 1; }
+#splash-photo { flex: none; padding: 0 18px; border: 0; border-radius: var(--radius-control); background: var(--chip-grey); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+#splash-photo:active { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { #splash, .splash-card, .splash-card + .splash-card { animation: none; } }
