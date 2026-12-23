@@ -217,3 +217,46 @@ test('the cards are a deck: a swipe sends the front one behind the other, and ba
     await expect.poll(async () => (await deck())[0].x).toBe(0);
     expect(await page.evaluate(() => splashState.index)).toBe(0);
 });
+
+test('Photo adds a card with your picture, shared like the others and saved nowhere', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await legDay(page, 300);
+    // A plain green picture stands in for the photo.
+    const green = async (w, h) => Buffer.from((await page.evaluate(([w, h]) => {
+        const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d');
+        x.fillStyle = '#00a000';
+        x.fillRect(0, 0, w, h);
+        return c.toDataURL('image/png').split(',')[1];
+    }, [w, h])), 'base64');
+    const pick = async buffer => {
+        const chooser = page.waitForEvent('filechooser');
+        await page.locator('#splash-photo').click();
+        await (await chooser).setFiles({ name: 'me.png', mimeType: 'image/png', buffer });
+    };
+    const middle = () => page.locator('.splash-card').nth(2).locator('canvas').evaluate(c => [...c.getContext('2d').getImageData(540, 900, 1, 1).data.slice(0, 3)]);
+
+    await pick(Buffer.from('not a picture'));
+    await expect(page.locator('#toast')).toContainText("Couldn't open that photo");
+    expect(await cards(page)).toHaveLength(2);
+
+    await pick(await green(1500, 2000));
+    await expect.poll(() => cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting', 'Workout complete, your photo']);
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(3);
+    expect(await page.evaluate(() => splashState.index)).toBe(2); // on top right away
+    expect(await middle()).toEqual([0, 160, 0]);
+    const download = page.waitForEvent('download');
+    await page.locator('#splash-share').click();
+    expect(fs.readFileSync(await (await download).path()).length).toBe(await page.evaluate(() => splashState.blobs[2].size));
+
+    await page.locator('.splash-color[data-color="pink"]').click(); // the photo stays
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(3);
+    expect(await middle()).toEqual([0, 160, 0]);
+    await pick(await green(2000, 1000)); // another one takes its place
+    await expect.poll(() => page.evaluate(() => splashState.cards[2].photo.width)).toBe(1600);
+    expect(await cards(page)).toHaveLength(3);
+
+    await page.locator('#splash-done').click();
+    await page.locator('#session-summary-share').click();
+    await expect(page.locator('.splash-card')).toHaveCount(2); // gone after Done
+});

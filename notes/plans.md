@@ -189,6 +189,13 @@
     swipe slides the front one out and in behind it, like stacked photos in
     iMessage (Joseph's ask). It follows the finger (`syncSplashPage()`); with
     reduced motion on they just change places.
+  - Photo, next to Share (Dec 23, Joseph's ask): take or pick a photo of
+    yourself and it's dealt onto the deck as a third card, taped on like a print
+    with the high five under it and a round badge for the workout (the photo
+    frame he approved, see `design.md`). The frame follows the photo's shape,
+    from 4:5 to 6:5. It stays on the phone, isn't saved, and is gone after Done.
+    The phone's own menu offers the camera or the library (`accept="image/*"`,
+    no `capture`).
   - Colors centered above a full-width Share (Joseph's pick over colors on the
     left and Share on the right), Done at the top, no heading. One button, since the phone's own menu already has
     Instagram, Messages, Save Image and Copy.

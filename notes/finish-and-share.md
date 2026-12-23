@@ -10,6 +10,7 @@ direction is in `design.md`.
 - The finish screen, live (PRs 88, 89 and the Finish button's own): opens after
   a workout or a whole program. A deck of two cards to shuffle, three color
   buttons, one Share button.
+- Photo (Dec 23): a picture of yourself, taped onto a third card.
 - Finish at the top right of the Log, so a workout that wasn't planned gets the
   finish screen too.
 
@@ -35,7 +36,7 @@ direction is in `design.md`.
 ## Still open
 - Joseph hand-draws the art; the drawings in the app are stand-ins. Save his
   over the files in `splash/` with the same names and sizes.
-- Not tried on a real iPhone: Share to Messages and Instagram, the copied
-  link, how smooth the shuffle feels.
+- Not tried on a real iPhone: Share to Messages and Instagram, taking a
+  photo, the copied link, how smooth the shuffle feels.
 - A website can't open Instagram Stories directly, only the iPhone's share
   menu. The App Store version could (`app-store.md`).
