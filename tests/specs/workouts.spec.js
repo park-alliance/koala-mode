@@ -1,5 +1,5 @@
 // Saved workouts (called plans in the code) and doing one.
-const { test, expect, makeAccount, pane, logSet, confirmDialog, undo, ready, settled, TODAY } = require('../helpers');
+const { test, expect, makeAccount, pane, openExercise, logSet, confirmDialog, undo, ready, settled, TODAY } = require('../helpers');
 const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 async function start(page, id) {
@@ -124,9 +124,124 @@ test('starting a second workout asks first, and exiting keeps the sets', async (
     await expect.poll(async () => (await account.saved('activeSession'))?.planName).toBe('Leg Day');
 
     await page.locator('#log-session-exit').click();
-    await confirmDialog(page);
+    await page.locator('.ios-dialog-action', { hasText: 'Finish Workout' }).click();
     await expect.poll(() => account.saved('activeSession')).toBeNull();
     expect((await account.saved('logs')).filter(l => l.weight === 260)).toHaveLength(1);
+});
+
+const choose = (page, label) => page.locator('.ios-dialog-action', { hasText: label }).click();
+
+test('sets logged on the Log before Start are part of the workout', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 135, 5);
+    await logSet(page, 185, 5);
+    await settled(page);
+    await start(page, 'plan-a');
+    // Bench Press is done already, so it opens on the next one.
+    await expect(page.locator('.session-ex-pill.done')).toContainText('Bench Press');
+    await expect(page.locator('#session-ex-head')).toContainText('Overhead Press');
+    await logSet(page, 95, 8);
+    await settled(page);
+    await page.locator('#session-finish-link').click();
+    await expect(page.locator('#log-session-summary')).toBeVisible();
+    await expect(page.locator('.cal-stat', { hasText: 'sets' })).toContainText('3');
+    // A second one the same day starts from nothing.
+    await page.locator('#splash-done').click();
+    await page.locator('#session-summary-done').click();
+    await start(page, 'plan-a');
+    await expect(page.locator('#session-ex-head')).toContainText('set 1 of 2');
+    await expect(page.locator('#log-set-label')).toHaveText('Set 3');
+    await expect(page.locator('#log-weight')).toHaveValue('135'); // its first planned set
+});
+
+test('Finish Later keeps the workout, with a card for it on the Log', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await start(page, 'plan-a');
+    await logSet(page, null, null);
+    await settled(page);
+    await page.locator('#log-session-exit').click();
+    await expect(page.locator('.ios-dialog')).toContainText("Overhead Press isn't done.");
+    await choose(page, 'Finish Later');
+    const card = page.locator('#program-up-next');
+    await expect(card).toContainText('Push Day');
+    await expect(card).toContainText('Next: Bench Press, 185 \u00d7 5');
+    await card.locator('[data-session-continue]').click();
+    await expect(page.locator('#session-ex-head')).toContainText('set 2 of 2');
+    // Moving on halfway doesn't check it off.
+    await page.locator('.session-ex-pill', { hasText: 'Overhead Press' }).click();
+    await expect.poll(async () => (await account.saved('activeSession')).currentIndex).toBe(1);
+    expect((await account.saved('activeSession')).completed).toEqual([false, false]);
+});
+
+test('Back in a workout being built offers to save it', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('#new-plan-btn').click();
+    await page.locator('#plan-editor-back').click(); // nothing in it: nothing to ask
+    await expect(page.locator('#plan-list')).toBeVisible();
+    await page.locator('#new-plan-btn').click();
+    await page.locator('#plan-name-input').fill('Upper A');
+    await page.locator('#plan-editor-add').click();
+    await page.locator('#plan-editor-pick [data-cat="Push"]').click();
+    await page.locator('#plan-editor-pick [data-id]', { hasText: 'Bench Press' }).click();
+    await page.locator('#plan-editor-pick .pick-done').click();
+    await page.locator('#plan-editor-back').click();
+    await page.locator('.ios-dialog-cancel').click();
+    await expect(page.locator('#plan-name-input')).toHaveValue('Upper A');
+    await page.locator('#plan-editor-back').click();
+    await choose(page, 'Save Workout');
+    await expect.poll(async () => (await account.saved('plans')).map(p => p.name)).toEqual(['Push Day', 'Leg Day', 'Upper A']);
+});
+
+test('workouts and their exercises are dragged into your own order', async ({ open }) => {
+    const data = demo();
+    data.plans.push({ id: 'plan-c', name: 'Arms', exerciseIds: [PRESS] });
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await pane(page, 'plan');
+    const names = () => page.locator('.plan-item [data-start]').evaluateAll(els => els.map(el => el.dataset.start));
+    expect(await names()).toEqual(['plan-a', 'plan-b', 'plan-c']); // the star, then by category
+    const drag = async (from, to) => {
+        const a = await from.boundingBox(), b = await to.boundingBox();
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height - 4, { steps: 6 });
+        await page.mouse.up();
+    };
+    const handle = id => page.locator(`[data-plan-row="${id}"] .plan-item-head .drag-handle`);
+    await drag(handle('plan-a'), handle('plan-c'));
+    await expect.poll(names).toEqual(['plan-b', 'plan-c', 'plan-a']);
+    await expect.poll(async () => (await account.saved('plans')).map(p => [p.id, p.place])).toEqual([['plan-a', 2], ['plan-b', 0], ['plan-c', 1]]);
+    // A new star goes to the top.
+    await page.locator('[data-fav="plan-c"]').click();
+    await expect.poll(names).toEqual(['plan-c', 'plan-b', 'plan-a']);
+    // The exercises of an open one, with its sets kept.
+    await page.locator('[data-toggle="plan-a"]').click();
+    const row = name => page.locator('.plan-open-row', { hasText: name }).locator('.drag-handle');
+    await row('Bench Press').press('ArrowDown');
+    await expect(row('Bench Press')).toBeFocused();
+    await expect.poll(async () => (await account.saved('plans'))[0]).toEqual({ ...demo().plans[0], place: 2, exerciseIds: [PRESS, BENCH] });
+});
+
+test('a workout logged on the Log can be saved as a new one', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Legs', 'Squat');
+    await logSet(page, 255, 5);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 185, 5);
+    await settled(page);
+    await page.locator('#log-step-detail .log-finish').click();
+    await page.locator('#splash-done').click();
+    await page.locator('#summary-save-plan-btn').click();
+    await page.locator('.ios-dialog input').fill('Squat and Bench');
+    await confirmDialog(page);
+    await expect(page.locator('#session-summary-body')).toContainText('Saved to Workouts as "Squat and Bench"');
+    await expect.poll(async () => (await account.saved('plans'))[2]).toEqual({ id: expect.any(String), name: 'Squat and Bench', exerciseIds: [SQUAT, BENCH] });
 });
 
 test('tapping Next right after a set stays on the next exercise', async ({ open }) => {
