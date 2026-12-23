@@ -238,9 +238,9 @@
 
 - Swapping (Dec 23, my-pick in previews/workouts-programs-overnight): the two
   arrows beside an exercise's name open a sheet of likely swaps, so it's two taps
-  (`likelySwaps()`): same muscles and same movement (`exerciseGroups()`,
-  `exerciseMove()` in exercise-presets.js), done lately first, then up to two from
-  the library, then All Exercises. A message says how long it lasts. In a program
+  (`likelySwaps()`): up to four of your own from the same category, the same
+  movement first (`exerciseMove()` in exercise-presets.js), then done lately, then
+  All Exercises. Nothing from the library that isn't in your list (Joseph). A message says how long it lasts. In a program
   that's "from now on" with a Just Today button (`sayHowLong()`); from a saved
   workout it's just for today; a goal lift is always just for today.
 - New workout (Dec 23): "Use a day you already did" fills in a past day's
@@ -302,11 +302,15 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workouts in order and optional strength goals, in white cards
   (`.prog-form-card`, option B of round 2), and Save. There's one workouts list
   (Dec 23): it shows every week, a tapped week shows its own in the very same
-  spot, and "Every week" or tapping it again goes back. What a week has of its
+  spot, and tapping it again goes back (the "Every week" link was taken out, Joseph
+  didn't need it). Held and dragged, a week goes to another place
+  (`initHoldDrag()` in app.js, `programMoveWeek()`, no arrows or handle): its type
+  and its own changes go with it, every other week keeps its workouts, and
+  started or extended weeks of a running program stay put. What a week has of its
   own goes under the list ("+ Week after 6" and "Remove week"), so nothing above
   it moves. Over the weeks is what the colors mean
   (`programTypeKeyHtml()`); with a week open, the Work / Deload / Test buttons
-  are in that same spot, just as tall. Under the weeks is a row for each
+  are in that same spot, just as tall and across the whole width. Under the weeks is a row for each
   stretch, "Work - 5 wk +" (`programLengthsHtml()`, asked for back by Joseph):
   + adds a week at its end, - takes the last one off, with Undo, and at 0 the
   stretch is gone. Weeks can also be changed one by one (`programPhaseEdit()`, still stored as

@@ -5905,6 +5905,12 @@ html:not(.by-touch) .ios-dialog-btn:focus-visible { outline: 2px solid var(--acc
 .prog-week-strip button.light { color: var(--text); }
 .prog-week-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .prog-form-card .prog-week-strip { margin-top: 12px; }
+/* Held and dragged (initHoldDrag): no text selection or iPhone link preview. */
+[data-prog-week] { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.hold-list > button { transition: transform 0.16s ease-out; }
+.hold-list > .hold-held { z-index: 2; transition: none; box-shadow: 0 0 0 3px var(--card-bg), 0 6px 16px 3px rgba(20, 35, 55, 0.35); }
+.hold-list > .hold-held.hold-settling { transition: transform 0.14s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hold-list > button, .hold-list > .hold-held.hold-settling { transition: none; } }
 html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
 .prog-form-card > .prog-week-days { margin-top: 12px; border-top: 1px solid var(--border); }
 .prog-week-foot .prog-small { padding-top: 12px; }
@@ -5913,9 +5919,9 @@ html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visi
    so nothing under them moves. */
 .prog-sec-row:has(.prog-type-key) { align-items: center; min-height: 40px; }
 .prog-type-key { flex-wrap: nowrap; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.prog-type-pills.prog-type-key { gap: 6px; }
-.prog-type-key .link-btn { padding: 8px 4px; }
-@media (max-width: 350px) { .prog-type-pills.prog-type-key { gap: 4px; } .prog-type-key .bg-option { padding: 10px; } }
+.prog-type-pills.prog-type-key { flex: 1; gap: 8px; }
+.prog-type-key .bg-option { flex: 1; text-align: center; }
+.prog-type-key .link-btn { padding: 8px 4px 8px 8px; }
 /* How long each stretch of weeks is, one row each. */
 .prog-phase-list { margin-bottom: 14px; border-top: 1px solid var(--border); }
 .prog-phase-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 2px; border-bottom: 1px solid var(--border); }
