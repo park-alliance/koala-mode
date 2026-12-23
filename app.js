@@ -430,6 +430,7 @@ const setsMoved = key => [...listParts[key]].some(([n, part]) => n > 1 && part.t
 async function lookAfterParts(key) {
     const sizes = [...listParts[key].values()].map(partBytes); // the next doc may be there already, still empty
     if (!startNewParts || (!setsMoved(key) && !sizes.some(bytes => bytes >= PART_SIZES.prepareAt))) return;
+    if (setsMoved(key)) prepareNextPart(key); // only the first new doc waits for the backup
     if (lookingAfter.has(key)) { lookAgain.add(key); return; }
     lookingAfter.add(key);
     const user = currentUser;
@@ -439,7 +440,7 @@ async function lookAfterParts(key) {
         // With no backup the next doc waits, but never so long that logging stops.
         const kept = await keepBackup(key);
         if (currentUser !== user || !listParts[key]) return;
-        if (kept || setsMoved(key) || sizes.some(bytes => bytes >= PART_SIZES.editUpTo)) await prepareNextPart(key);
+        if (kept || sizes.some(bytes => bytes >= PART_SIZES.editUpTo)) await prepareNextPart(key);
         if (kept && currentUser === user && listParts[key] && setsMoved(key)) await checkAgainstBackup(key);
     } catch (err) {
         console.warn(`Couldn't look after ${key}:`, err.code || err);
