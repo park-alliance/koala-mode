@@ -4,8 +4,7 @@ const { test, expect, makeAccount, pane, logSet, settled, confirmDialog } = requ
 const { demo, BENCH, SQUAT } = require('../demo-data');
 
 const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(c => c.getAttribute('aria-label')));
-// Each color has the high five, then your koala lifting.
-const six = (lifting, title = 'Workout complete') => ['dark blue', 'light blue', 'pink'].flatMap(color => [`${title}, high five, ${color}`, `${lifting}, ${color}`]);
+const HIGH_FIVE = 'Workout complete, high five';
 
 // Does Leg Day with one set of this weight and finishes it.
 async function legDay(page, weight, reps = 5) {
@@ -21,34 +20,42 @@ async function legDay(page, weight, reps = 5) {
     await expect(page.locator('#splash')).toBeVisible();
 }
 
-test('no PR: six cards that say Workout complete, and Done shows the summary', async ({ open }) => {
+test('no PR: both cards say Workout complete, and Done shows the summary', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await legDay(page, 200);
-    expect(await cards(page)).toEqual(six('Workout complete, guy koala lifting'));
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Workout complete, guy koala lifting']);
     await page.locator('#splash-done').click();
     await expect(page.locator('#splash')).toBeHidden();
     await expect(page.locator('#session-summary-body')).toContainText('Leg Day');
     await page.locator('#session-summary-share').click(); // and back again
-    await expect(page.locator('.splash-card')).toHaveCount(6);
+    await expect(page.locator('.splash-card')).toHaveCount(2);
 });
 
-test('with a PR the lifting cards show it, and Share sends the card on screen', async ({ open }) => {
+test('with a PR the second card shows it, the color is remembered, and Share sends what is on screen', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
     await legDay(page, 300);
-    expect(await cards(page)).toEqual(six('Your PRs, guy koala lifting'));
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
     expect(await page.evaluate(() => splashState.cards[1].rows)).toEqual([{ big: '300 lb', small: 'Squat, 5 reps' }]);
 
-    await page.locator('.splash-card').nth(3).evaluate(c => c.scrollIntoView({ inline: 'center', behavior: 'instant' }));
-    await expect(page.locator('.splash-pages i').nth(3)).toHaveClass('on');
-    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(6);
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'darkBlue');
+    await page.locator('.splash-color[data-color="pink"]').click();
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
+    await page.locator('.splash-card').nth(1).evaluate(c => c.scrollIntoView({ inline: 'center', behavior: 'instant' }));
+    await expect(page.locator('.splash-pages i').nth(1)).toHaveClass('on');
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
     const download = page.waitForEvent('download'); // no share menu in this browser
     await page.locator('#splash-share').click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('koala-mode-leg-day-2026-12-16.png');
     const sent = fs.readFileSync(await file.path());
     expect([sent.readUInt32BE(16), sent.readUInt32BE(20)]).toEqual([1080, 1920]);
-    expect(sent.length).toBe(await page.evaluate(() => splashState.blobs[3].size));
+    expect(sent.length).toBe(await page.evaluate(() => splashState.blobs[1].size));
+    // The pink of the background, in the corner of the card.
+    expect(await page.locator('.splash-card canvas').nth(1).evaluate(c => c.getContext('2d').getImageData(1070, 10, 1, 1).data[0])).toBeGreaterThan(235);
+    await page.locator('#splash-done').click();
+    await page.locator('#session-summary-share').click();
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
     expect(await account.saved('profile')).toEqual(demo().profile);
 });
 
@@ -63,7 +70,7 @@ test('the drawings and the lettering load', async ({ open }) => {
 test('Female in the setup gets the girl koala lifting', async ({ open }) => {
     const page = await open(await makeAccount({ ...demo(), profile: { sex: 'female', heightIn: 65 } }));
     await legDay(page, 300);
-    expect(await cards(page)).toEqual(six('Your PRs, girl koala lifting'));
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, girl koala lifting']);
 });
 
 test('Copy link copies the website', async ({ open }) => {
@@ -88,7 +95,7 @@ test('the last workout of a program shows Program complete, then its story', asy
     await page.locator('#session-finish-link').click();
     if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
     await expect(page.locator('.splash-head h2')).toHaveText('Share program');
-    expect(await cards(page)).toEqual(six('Program complete, guy koala lifting', 'Program complete'));
+    expect(await cards(page)).toEqual(['Program complete, high five', 'Program complete, guy koala lifting']);
     expect(await page.evaluate(() => splashState.cards[0].stats)).toEqual([['2', 'weeks'], ['2', 'workouts'], ['1', 'PR']]); // today's set is a planned warmup
     await page.locator('#splash-done').click();
     await expect(page.locator('#program-story')).toBeVisible();

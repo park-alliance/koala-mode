@@ -13,7 +13,7 @@ blocked and fails the check.
 | `logging` | Log, edit, delete and undo sets, cardio, records, past days, renaming / deleting exercises |
 | `workouts` | Saved workouts, doing one, finishing, closing the app halfway |
 | `programs` | Building, starting, moving on, finishing, skipping, week weights |
-| `splash` | The share screen after a workout or program: which cards, the picture, the link |
+| `splash` | The share screen after a workout or program: which cards, colors, the picture, the link |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |
 | `account` | Sign-up and setup, weight and food, deleting an account |
 | `nutrition` | The day page, typed and spoken lines, the common foods, recipes and portions |

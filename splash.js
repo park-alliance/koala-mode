@@ -1,17 +1,17 @@
 // ============ SPLASH (WORKOUT COMPLETE / PROGRAM COMPLETE) ============
 // Full-screen share screen after a workout or a whole program is finished.
-// Six cards to swipe: each color with the high five and with your own koala
-// lifting (the girl for "Female" in the setup, else the guy). After a workout
-// with PRs the lifting cards list them.
+// Two cards to swipe: the high five, then your own koala lifting (the girl
+// for "Female" in the setup, else the guy), which lists the PRs when there
+// are any. Three buttons under them pick the color.
 // Every card is a 1080x1920 picture drawn on a canvas, and Share hands over
 // exactly what's on screen. The drawings in splash/ are stand-ins until the
 // owner's hand-drawn ones replace them (same file names, see-through).
-// Nothing is stored.
+// Nothing is stored in the account; the last color is remembered on the phone.
 
 const SPLASH_COLORS = {
-    darkBlue: { name: 'dark blue', bg: '#1b2c49', ray: '#26406a', ink: '#ffffff', pop: '#f6dc9a' },
-    lightBlue: { name: 'light blue', bg: '#cfdff0', ray: '#e2ecf7', ink: '#1e3a64', pop: '#b92c40' },
-    pink: { name: 'pink', bg: '#f3c5c6', ray: '#f9dcdc', ink: '#1e3a64', pop: '#b92c40' },
+    darkBlue: { name: 'Dark blue', bg: '#1b2c49', ray: '#26406a', ink: '#ffffff', pop: '#f6dc9a' },
+    lightBlue: { name: 'Light blue', bg: '#cfdff0', ray: '#e2ecf7', ink: '#1e3a64', pop: '#b92c40' },
+    pink: { name: 'Pink', bg: '#f3c5c6', ray: '#f9dcdc', ink: '#1e3a64', pop: '#b92c40' },
 };
 // bottom: gap under the drawing; raysY: where the sun rays start.
 const SPLASH_ART = {
@@ -21,15 +21,20 @@ const SPLASH_ART = {
     liftGirl: { src: 'splash/lift-girl.webp', bottom: 40, raysY: 1400 },
 };
 const SPLASH_FONT = '"Darumadrop One", "Marker Felt", sans-serif';
+const SPLASH_COLOR_KEY = 'koalaSplashColor'; // on this phone only
 const SPLASH_MAX_PRS = 3;
 
-let splashState = null; // { cards, index, onClose, fileName, blobs, returnFocus }
+let splashState = null; // { cards, color, index, onClose, fileName, blobs, returnFocus }
 
-// The six cards, the lifting one right after the high five in each color, so
-// PRs are one swipe away.
+function splashSavedColor() {
+    let color = null;
+    try { color = localStorage.getItem(SPLASH_COLOR_KEY); } catch (err) { /* private mode */ }
+    return SPLASH_COLORS[color] ? color : 'darkBlue';
+}
+
+// The high five, then your koala lifting.
 function splashCards(highFive, lifting) {
-    const lifter = getProfile().sex === 'female' ? 'girl' : 'koala';
-    return Object.keys(SPLASH_COLORS).flatMap(color => [{ ...highFive, color }, { ...lifting, color, lifter }]);
+    return [highFive, { ...lifting, lifter: getProfile().sex === 'female' ? 'girl' : 'koala' }];
 }
 
 // ---- what the cards say ----
@@ -210,13 +215,13 @@ function drawSplashWords(ctx, card, color) {
     });
 }
 
-function splashArtFor(card) {
+function splashArtFor(card, colorKey) {
     if (card.lifter) return card.lifter === 'girl' ? SPLASH_ART.liftGirl : SPLASH_ART.liftKoala;
-    return card.color === 'darkBlue' ? SPLASH_ART.highFiveDark : SPLASH_ART.highFive;
+    return colorKey === 'darkBlue' ? SPLASH_ART.highFiveDark : SPLASH_ART.highFive;
 }
 
-async function buildSplashCanvas(card) {
-    const color = SPLASH_COLORS[card.color], art = splashArtFor(card);
+async function buildSplashCanvas(card, colorKey) {
+    const color = SPLASH_COLORS[colorKey], art = splashArtFor(card, colorKey);
     const [img] = await Promise.all([splashImage(art.src), splashFont()]);
     const canvas = splashLayer(SHARE_W, SHARE_H), ctx = canvas.getContext('2d');
     ctx.fillStyle = color.bg;
@@ -230,17 +235,25 @@ async function buildSplashCanvas(card) {
 // ---- the screen ----
 
 function openSplash({ cards, title, fileName, onClose = null }) {
-    splashState = { cards, fileName, onClose, index: 0, blobs: [], returnFocus: document.activeElement };
+    splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, blobs: [], returnFocus: document.activeElement };
     const box = document.getElementById('splash');
-    const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}, ${SPLASH_COLORS[c.color].name}`;
+    const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}`;
     box.innerHTML = `<div class="splash-head"><h2>${escapeHtml(title)}</h2><button type="button" class="splash-done" id="splash-done">Done</button></div>`
-        + `<div class="splash-cards" id="splash-cards">${cards.map(c => `<div class="splash-card" style="background:${SPLASH_COLORS[c.color].bg}" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>`
+        + `<div class="splash-cards" id="splash-cards">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
+        + `<div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
         + `<div class="splash-actions"><button type="button" class="primary-btn" id="splash-share">Share</button><button type="button" class="link-btn" id="splash-copy">Copy link</button></div>`;
     box.classList.remove('hidden');
     document.getElementById('splash-done').addEventListener('click', closeSplash);
     document.getElementById('splash-share').addEventListener('click', shareSplash);
     document.getElementById('splash-copy').addEventListener('click', copySplashLink);
+    box.querySelector('.splash-colors').addEventListener('click', e => {
+        const btn = e.target.closest('[data-color]');
+        if (!btn || !splashState || btn.dataset.color === splashState.color) return;
+        splashState.color = btn.dataset.color;
+        try { localStorage.setItem(SPLASH_COLOR_KEY, btn.dataset.color); } catch (err) { /* just not remembered */ }
+        renderSplashCards();
+    });
     document.getElementById('splash-cards').addEventListener('scroll', syncSplashPage, { passive: true });
     document.getElementById('splash-cards').scrollLeft = 0;
     syncSplashPage();
@@ -257,24 +270,31 @@ function syncSplashPage() {
     document.querySelectorAll('.splash-pages i').forEach((dot, i) => dot.classList.toggle('on', i === splashState.index));
 }
 
-// Draws the cards, the one on screen first. The files are made ahead of time:
-// iPhones only open the share menu right after a tap.
+// Draws the cards in the chosen color, the one on screen first. The files are
+// made ahead of time: iPhones only open the share menu right after a tap.
 async function renderSplashCards() {
-    const state = splashState;
+    const state = splashState, { color, index } = state;
+    // Closed, or another color tapped meanwhile.
+    const stale = () => splashState !== state || state.color !== color;
+    document.querySelectorAll('.splash-color').forEach(b => {
+        b.classList.toggle('selected', b.dataset.color === color);
+        b.setAttribute('aria-pressed', String(b.dataset.color === color));
+    });
     const slots = [...document.querySelectorAll('.splash-card')];
-    const left = state.cards.map((_, i) => i);
-    while (left.length) {
-        left.sort((a, b) => Math.abs(a - state.index) - Math.abs(b - state.index));
-        const i = left.shift();
+    slots.forEach(el => { el.style.background = SPLASH_COLORS[color].bg; });
+    state.blobs = [];
+    const order = state.cards.map((_, i) => i).sort((a, b) => Math.abs(a - index) - Math.abs(b - index));
+    for (const i of order) {
         try {
-            const canvas = await buildSplashCanvas(state.cards[i]);
-            if (splashState !== state) return; // closed meanwhile
+            const canvas = await buildSplashCanvas(state.cards[i], color);
+            if (stale()) return;
             slots[i].replaceChildren(canvas);
-            state.blobs[i] = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (stale()) return;
+            state.blobs[i] = blob;
         } catch (err) {
             console.error('Splash card failed:', err);
         }
-        if (splashState !== state) return;
     }
 }
 
@@ -297,7 +317,7 @@ async function shareSplash() {
     try {
         let blob = state.blobs[state.index];
         if (!blob) {
-            const canvas = await buildSplashCanvas(state.cards[state.index]);
+            const canvas = await buildSplashCanvas(state.cards[state.index], state.color);
             blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         }
         await shareImageFile(blob, state.fileName);
