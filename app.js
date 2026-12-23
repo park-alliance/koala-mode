@@ -389,9 +389,15 @@ function partsHaveRoom(key, extra) {
 let roomTimeoutMs = 15000;
 async function makeRoomFor(key, extra) {
     const late = new Promise(resolve => setTimeout(() => resolve('late'), roomTimeoutMs));
+    let backedUp = false;
     while (!partsHaveRoom(key, extra)) {
         if (!startNewParts || Math.max(...listParts[key].keys()) >= MAX_PARTS) return 'full';
         if (navigator.onLine === false) return 'signal';
+        if (!backedUp) {
+            backedUp = true; // tried once; an import goes on without it
+            if (await Promise.race([keepBackup(key, true), late]) === 'late') return 'signal';
+            if (!listParts[key]) return 'full'; // signed out meanwhile
+        }
         const waiting = !!preparingPart[key]; // one already on its way may have been for something else
         const made = await Promise.race([prepareNextPart(key, true), late]);
         if (made === 'late') return 'signal';
@@ -401,9 +407,220 @@ async function makeRoomFor(key, extra) {
     return 'ok';
 }
 
+// ---- The automatic backup ----
+// Before a list carries on in its second doc, the account is copied to
+// `backup-<doc>`, and afterwards every set is checked against that copy. What it
+// found is only written down in the `backup` doc, for whoever runs the app; people
+// see something only when sets are missing. How it works: notes/storage-plan.md.
+let backups = null; // what the `backup` doc says, once read: { counts, logs?, nutrition? }
+let backupsStale = false;
+const backingUp = {}; // key -> the promise of one being made
+const backupFailedAt = {};
+const BACKUP_RETRY_MS = 10 * 60 * 1000;
+const lookingAfter = new Set(); // lists being looked at now
+const lookAgain = new Set(); // and those that changed meanwhile
+const checkedHere = new Set(); // lists checked since the app was opened
+const lastSaved = {}; // key -> the list as this device last saved it, once in parts
+
+function backupDoc(uid, id) {
+    return db.collection('users').doc(uid).collection('appData').doc(id ? `backup-${id}` : 'backup');
+}
+const setsMoved = key => [...listParts[key]].some(([n, part]) => n > 1 && part.texts.length);
+
+// On opening and after each sync from the server. An ordinary account stops at the first line.
+async function lookAfterParts(key) {
+    const sizes = [...listParts[key].values()].map(partBytes); // the next doc may be there already, still empty
+    if (!startNewParts || (!setsMoved(key) && !sizes.some(bytes => bytes >= PART_SIZES.prepareAt))) return;
+    if (setsMoved(key)) prepareNextPart(key); // only the first new doc waits for the backup
+    if (lookingAfter.has(key)) { lookAgain.add(key); return; }
+    lookingAfter.add(key);
+    const user = currentUser;
+    try {
+        await db.waitForPendingWrites(); // the copy is made from what the server has
+        if (currentUser !== user || !listParts[key]) return;
+        // With no backup the next doc waits, but never so long that logging stops.
+        const kept = await keepBackup(key);
+        if (currentUser !== user || !listParts[key]) return;
+        if (kept || sizes.some(bytes => bytes >= PART_SIZES.editUpTo)) await prepareNextPart(key);
+        if (kept && currentUser === user && listParts[key] && setsMoved(key)) await checkAgainstBackup(key);
+    } catch (err) {
+        console.warn(`Couldn't look after ${key}:`, err.code || err);
+    } finally {
+        lookingAfter.delete(key);
+        if (lookAgain.delete(key) && listParts[key]) lookAfterParts(key);
+    }
+}
+
+// Is there a backup from before this list went on in a second doc? Makes one if
+// not, and a fresh one each day until then. now: don't wait after a failed try.
+async function keepBackup(key, now = false) {
+    const user = currentUser;
+    try {
+        if (!backups || backupsStale) {
+            const snap = await backupDoc(user.uid).get({ source: 'server' });
+            if (currentUser !== user) return false;
+            backups = (snap.exists && snap.data().value) || {};
+            backupsStale = false;
+        }
+    } catch (err) { return !!(backups && backups[key]); }
+    const have = backups[key];
+    if (have && (have.day === todayStr() || have.checks || setsMoved(key))) return true;
+    if (!now && Date.now() - (backupFailedAt[key] || -Infinity) < BACKUP_RETRY_MS) return !!have;
+    if (!backingUp[key]) {
+        const making = backUp(key).finally(() => { if (backingUp[key] === making) delete backingUp[key]; });
+        backingUp[key] = making;
+    }
+    return (await backingUp[key]) || !!have;
+}
+
+// Copies from what the server holds, not from this device. Transactions only work
+// online and never wait in the queue, so an old copy can't arrive later on.
+async function backUp(key, tries = 3) {
+    const user = currentUser, info = backupDoc(user.uid);
+    const source = id => db.collection('users').doc(user.uid).collection('appData').doc(id);
+    const partIds = k => [...listParts[k].keys()].map(n => (n === 1 ? k : `${k}-${n}`));
+    // Checked already, or another device was first.
+    const done = info => info[key] && (info[key].checks || info[key].day === todayStr());
+    try {
+        // The other long list is left alone once it has a backup of its own.
+        const lists = SPLIT_LISTS.filter(k => k === key || !backups[k]);
+        for (const id of lists.flatMap(partIds)) { // one at a time: each can be 1 MB
+            await db.runTransaction(async t => {
+                const [was, doc] = await Promise.all([t.get(info), t.get(source(id))]);
+                const items = doc.exists && doc.data().value;
+                const before = (was.exists && was.data().value) || {};
+                if (!Array.isArray(items) || done(before)) return;
+                if (items.length < ((before.counts || {})[id] || 0)) return; // never a shorter one over a longer one
+                t.set(backupDoc(user.uid, id), { value: items });
+                t.set(info, { value: { counts: { [id]: items.length } } }, { merge: true });
+            });
+            if (currentUser !== user) return false;
+        }
+        const rest = DATA_KEYS.filter(k => !SPLIT_LISTS.includes(k) && k !== 'activeSession');
+        const saved = await db.runTransaction(async t => {
+            const [was, ...docs] = await Promise.all([info, ...rest.map(source)].map(ref => t.get(ref)));
+            const before = (was.exists && was.data().value) || {};
+            if (done(before)) return before;
+            docs.forEach((doc, i) => { if (doc.exists) t.set(backupDoc(user.uid, rest[i]), doc.data()); });
+            const docIds = partIds(key).filter(id => (before.counts || {})[id]);
+            const made = { day: todayStr(), at: new Date().toISOString(), docs: docIds, items: docIds.reduce((n, id) => n + before.counts[id], 0) };
+            t.set(info, { value: { [key]: made } }, { merge: true });
+            return { ...before, [key]: made };
+        });
+        if (currentUser !== user) return false;
+        backups = { ...saved, ...backups, counts: saved.counts, [key]: saved[key] }; // the other list may be further on
+        return true;
+    } catch (err) {
+        console.warn(`Couldn't back up ${key}:`, err.code || err);
+        if (currentUser !== user) return false;
+        // Two devices at once: Firestore turns one down. By then the other may have made it.
+        if (tries > 1 && ['already-exists', 'aborted', 'failed-precondition'].includes(err.code)) {
+            await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 700));
+            return currentUser === user ? backUp(key, tries - 1) : false;
+        }
+        backupFailedAt[key] = Date.now();
+        backupsStale = true; // another device may have just made it: ask again
+        return false;
+    }
+}
+
+// The items of one list that aren't in another. An edited set still has its id,
+// so it counts as there. Old sets can share an id: then the number has to match.
+function itemsNotIn(items, list) {
+    const name = item => itemKey(item) ?? savedText(item);
+    const count = new Map(), texts = new Set(list.map(savedText)), groups = new Map();
+    withoutCopies(list).forEach(item => count.set(name(item), (count.get(name(item)) || 0) + 1));
+    withoutCopies(items).forEach(item => groups.set(name(item), [...(groups.get(name(item)) || []), item]));
+    return [...groups].flatMap(([id, same]) => {
+        const gone = same.length - (count.get(id) || 0);
+        if (gone <= 0) return [];
+        return (itemKey(same[0]) == null ? same : same.filter(item => !texts.has(savedText(item)))).slice(0, gone);
+    });
+}
+
+// Reads all parts and the backup in a transaction: those reads always come from the
+// server. A plain get() can answer from the open listener, which may be behind.
+async function compareWithBackup(key) {
+    const uid = currentUser.uid, have = backups[key], mine = lastSaved[key] || [];
+    const partRefs = Array.from({ length: MAX_PARTS }, (_, i) => partDoc(key, i + 1));
+    const read = (t, refs) => Promise.all(refs.map(async ref => { const d = await t.get(ref); return (d.exists && d.data().value) || []; }));
+    const [saved, kept] = await db.runTransaction(async t =>
+        [(await read(t, partRefs)).flat(), (await read(t, have.docs.map(id => backupDoc(uid, id)))).flat()]);
+    const newer = [...(have.lost || []), ...mine];
+    const lost = itemsNotIn(newer, [...saved, ...kept]); // logged after the backup, so only known here
+    const once = withoutCopies(saved);
+    return { total: once.length, doubled: saved.length - once.length, lost, missing: [...itemsNotIn(kept, saved), ...lost] };
+}
+
+function writeCheck(key, result) {
+    const uid = currentUser.uid;
+    backups = { ...backups, [key]: { ...backups[key], ...result } };
+    return backupDoc(uid).set({ value: { [key]: result } }, { merge: true });
+}
+
+const itemWord = key => (key === 'logs' ? 'set' : 'food entry');
+
+// Right after the first sets went into the second doc, and once more the next time
+// the app is opened. Sets that are missing are never put back without asking.
+async function checkAgainstBackup(key) {
+    const have = backups[key], user = currentUser;
+    if (checkedHere.has(key) || (have.checks >= 2 && !have.missing)) return;
+    checkedHere.add(key);
+    try {
+        await db.waitForPendingWrites();
+        let found = await compareWithBackup(key);
+        if (found.missing.length) { // something may have been on its way
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            if (currentUser !== user) return;
+            await db.waitForPendingWrites();
+            found = await compareWithBackup(key);
+        }
+        if (currentUser !== user) return;
+        const { total, doubled, missing, lost } = found;
+        await writeCheck(key, {
+            checks: (have.checks || 0) + 1, checkedAt: new Date().toISOString(), total, doubled, missing: missing.length, lost,
+            result: missing.length ? `${plural(missing.length, itemWord(key))} missing` : `All ${plural(total, itemWord(key))} are there`,
+        });
+        if (missing.length && currentUser === user) {
+            showActionToast(`${plural(missing.length, itemWord(key))} may be missing.`, 'Look', () => askAboutMissing(key, missing.length), 15000);
+        }
+    } catch (err) {
+        checkedHere.delete(key);
+        throw err;
+    }
+}
+
+async function askAboutMissing(key, count) {
+    const user = currentUser, one = count === 1;
+    const choice = await chooseSheet(`${plural(count, itemWord(key))} may be missing`, [
+        { value: 'back', label: one ? 'Put it back' : 'Put them back' },
+        { value: 'deleted', label: one ? 'I deleted it' : 'I deleted them' },
+    ], `${one ? 'It is' : 'They are'} in your backup but not in your ${key === 'logs' ? 'workout history' : 'food log'}. Nothing else changes.`, 'Not now');
+    if (!choice || currentUser !== user) return;
+    try {
+        if (choice === 'deleted') {
+            await writeCheck(key, { checks: 2, missing: 0, lost: [], leftOut: count, result: `${plural(count, itemWord(key))} left out: deleted on purpose` });
+            return;
+        }
+        const { missing } = await compareWithBackup(key);
+        const room = missing.length ? await makeRoomFor(key, missing) : 'ok';
+        if (currentUser !== user) return;
+        if (room !== 'ok') throw new Error(room);
+        if (missing.length) (key === 'logs' ? saveLogs : saveNutrition)([...cloudData[key], ...missing]);
+        renderEverything();
+        showToast(`${plural(missing.length, itemWord(key))} put back`);
+        checkedHere.delete(key);
+        await checkAgainstBackup(key);
+    } catch (err) {
+        console.warn(`Couldn't put back ${key}:`, err.code || err);
+        if (currentUser === user) showAlert("Couldn't do that yet", 'Your backup is still there. Open the app again when you have signal.');
+    }
+}
+
 function syncWrite(key, value) {
     if (SPLIT_LISTS.includes(key) && Array.isArray(value)) {
         const saving = saveParts(key, value);
+        if (listParts[key].size > 1) lastSaved[key] = [...value];
         if (saving) reportFailedSave(key, saving);
         return;
     }
@@ -962,7 +1179,7 @@ async function initialLoadAndSync() {
             takeSyncedParts(key, snap);
             if (!snap.metadata.fromCache) {
                 noteMissingDoc(key, !listParts[key].has(1));
-                prepareNextPart(key);
+                lookAfterParts(key);
             }
             renderEverything();
         })
@@ -973,6 +1190,8 @@ async function initialLoadAndSync() {
             renderEverything();
         })
     ));
+    // The listeners stay quiet when nothing changed since the lists were loaded.
+    SPLIT_LISTS.forEach(key => lookAfterParts(key));
 }
 
 // Offline, Firestore can't say whether a doc doesn't exist or just isn't on
@@ -1024,7 +1243,11 @@ function stopSync() {
     cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
     Object.keys(syncedItems).forEach(key => delete syncedItems[key]);
     Object.keys(syncedOrder).forEach(key => delete syncedOrder[key]);
-    [listParts, preparingPart].forEach(o => Object.keys(o).forEach(key => delete o[key]));
+    [listParts, preparingPart, backingUp, backupFailedAt, lastSaved].forEach(o => Object.keys(o).forEach(key => delete o[key]));
+    backups = null;
+    lookingAfter.clear();
+    lookAgain.clear();
+    checkedHere.clear();
     savedVersions.clear();
     sessionSaves = [];
 }
@@ -2591,6 +2814,15 @@ function renderLogCategoryStep() {
     syncLogCategoryGridVisibility();
 }
 
+// Every sync redraws the lists. The button someone is on keeps the focus, or
+// a keyboard or screen reader would start over at the top of the page.
+function redrawKeepingFocus(container, html) {
+    const nameOf = btn => JSON.stringify([btn.id, { ...btn.dataset }, btn.getAttribute('aria-label'), btn.closest('[data-plan-row]')?.dataset.planRow]);
+    const focused = container.contains(document.activeElement) && document.activeElement.matches('button') ? nameOf(document.activeElement) : null;
+    container.innerHTML = html;
+    if (focused) [...container.querySelectorAll('button')].find(btn => nameOf(btn) === focused)?.focus({ preventScroll: true });
+}
+
 function renderLogListBody() {
     const body = document.getElementById('log-list-body');
     if (!body) return;
@@ -2621,7 +2853,7 @@ function renderLogListBody() {
             return row + `<div class="log-cat-open">${exercises.filter(ex => ex.category === cat).map(ex => exRow(ex)).join('')}${links('log-add-exercise-btn', 'log-edit-exercises-btn')}</div>`;
         }).join('') + `</div>` + (logOpenCategory ? '' : links('log-add-category-btn', 'log-edit-categories-btn'));
     }
-    body.innerHTML = html + todaysWorkoutRowHtml();
+    redrawKeepingFocus(body, html + todaysWorkoutRowHtml());
 }
 
 let logListScroll = 0; // where the Log page was when an exercise was opened from it
@@ -5391,7 +5623,7 @@ function renderPlanList() {
     }
 
     if (dragRowBusy) return;
-    container.innerHTML = plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join('');
+    redrawKeepingFocus(container, plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join(''));
     wirePlanListActions(container);
 }
 

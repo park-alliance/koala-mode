@@ -24,7 +24,8 @@ App Store and native iOS plans are in `app-store.md`.
         which only offer public GitHub issues for now
   - [ ] Joseph: try Sign in with Google from the Home Screen icon on an iPhone,
         and see if the reset and confirmation emails land in spam
-  - [ ] Tell testers it's a test with no backups, and to export now and then
+  - [ ] Tell testers it's a test, and to export now and then: the automatic backup only
+        starts at about 5,400 sets, and is in the same Firebase project
   Before posting the link publicly:
   - [x] Old workout history: Joseph chose to leave it (Dec 22). The original
         spreadsheet stays in this public repo's first commit. If that changes,

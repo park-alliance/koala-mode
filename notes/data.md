@@ -15,6 +15,10 @@ Each doc is just `{ value: <data> }` (four lists also have `order`, see below). 
 full (see `storage-plan.md`). The app joins them: always go
 through `getLogs()` / `saveLogs()`, never one doc.
 
+`backup` and `backup-<record>` are the automatic backup of a long account, made and checked by
+the app (see `storage-plan.md`). They aren't in `DATA_KEYS`. A new key is backed up by itself, but
+needs its `backup-` name in `firestore.rules` too.
+
 A new key also has to go in the list in `firestore.rules`: the checks run with that
 file, which refuses other names. The live rules (seen Dec 23, 2026) are older and
 looser: an account can save under any name in its own `appData`. Once the repo's
