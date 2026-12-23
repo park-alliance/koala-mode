@@ -5897,10 +5897,24 @@ button.prog-card { cursor: pointer; }
 .prog-form-card .prog-week-strip { margin-top: 12px; }
 .prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
 .prog-form-card > .prog-week-days { margin-top: 12px; border-top: 1px solid var(--border); }
-/* Every week's and one week's are as tall as each other, so what's below stays put. */
-.prog-week-foot { display: flex; flex-direction: column; justify-content: space-between; min-height: 128px; padding-top: 12px; }
-.prog-week-foot .prog-type-pills { margin-top: 0; }
+.prog-week-foot .prog-small { padding-top: 12px; }
 .prog-week-foot .log-list-links { display: flex; justify-content: space-between; }
+/* Over the weeks: what the colors mean, or a tapped week's type buttons. Both are as tall,
+   so nothing under them moves. */
+.prog-sec-row:has(.prog-type-key) { align-items: center; min-height: 40px; }
+.prog-type-key { flex-wrap: nowrap; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.prog-type-pills.prog-type-key { gap: 6px; }
+.prog-type-key .link-btn { padding: 8px 4px; }
+@media (max-width: 350px) { .prog-type-pills.prog-type-key { gap: 4px; } .prog-type-key .bg-option { padding: 10px; } }
+/* How long each stretch of weeks is, one row each. */
+.prog-phase-list { margin-bottom: 14px; border-top: 1px solid var(--border); }
+.prog-phase-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 2px; border-bottom: 1px solid var(--border); }
+.prog-phase-row.sel { background: var(--accent-tint); }
+.prog-phase-row .prog-row-title { flex: 1; }
+.prog-stepper { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--chip-grey); }
+.prog-stepper button { width: 38px; height: 40px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 18px; cursor: pointer; }
+.prog-stepper button:disabled { opacity: .3; cursor: default; }
+.prog-stepper b { min-width: 38px; text-align: center; font-size: 14px; }
 .prog-type-pills .link-btn { text-decoration: none; }
 .prog-draft-card { border-bottom: 1px solid var(--border); }
 .prog-draft-head { display: flex; align-items: center; }

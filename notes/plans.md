@@ -303,9 +303,13 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`.prog-form-card`, option B of round 2), and Save. There's one workouts list
   (Dec 23): it shows every week, a tapped week shows its own in the very same
   spot, and "Every week" or tapping it again goes back. What a week has of its
-  own goes under the list, so nothing above it moves. That's its type with
-  what that means in plain words, "+ Week after 6" and "Remove
-  week". Weeks are changed one by one (`programPhaseEdit()`, still stored as
+  own goes under the list ("+ Week after 6" and "Remove week"), so nothing above
+  it moves. Over the weeks is what the colors mean
+  (`programTypeKeyHtml()`); with a week open, the Work / Deload / Test buttons
+  are in that same spot, just as tall. Under the weeks is a row for each
+  stretch, "Work - 5 wk +" (`programLengthsHtml()`, asked for back by Joseph):
+  + adds a week at its end, - takes the last one off, with Undo, and at 0 the
+  stretch is gone. Weeks can also be changed one by one (`programPhaseEdit()`, still stored as
   blocks in `phases`), and what was planned for later weeks moves along
   (`programMoveWeeks()`). In a running program, started weeks keep their type.
   Changing a workout for every week asks about weeks that have their own

@@ -805,6 +805,36 @@ test('a week is added after any week, changed, and taken out again', async ({ op
     expect((await draft())[0]).toBe('work 5,test 1');
 });
 
+test('a stretch of weeks gets longer and shorter, and the workouts stay in place', async ({ open }) => {
+    const later = { exerciseIds: [DIPS], only: true };
+    const data = pushOnly({ phases: [{ type: 'work', weeks: 3 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 2 }, { type: 'test', weeks: 1 }], weekPlans: { '4-0': later }, liftIds: [], goals: {}, baseline: {},
+        done: [{ n: 0, date: '2026-12-10', sets: 3, prs: 0 }] });
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    const by = (pi, n) => page.locator(`[data-prog-len="${pi},${n}"]`);
+    const draft = () => page.evaluate(() => [programDraft.phases.map(p => `${p.type} ${p.weeks}`).join(), Object.keys(programDraft.weekPlans).join(), programEditWeek]);
+    const top = () => page.locator('.prog-week-days').evaluate(el => el.getBoundingClientRect().top);
+    const before = await top();
+    await page.locator('[data-prog-week="4"]').click();
+    expect(await top()).toBe(before);
+    await by(1, 1).click(); // a second Deload week: the open week and its change move along
+    expect(await draft()).toEqual(['work 3,off 2,work 2,test 1', '5-0', 5]);
+    await by(1, -1).click();
+    await by(1, -1).click(); // no Deload left: the work weeks are one stretch
+    expect(await draft()).toEqual(['work 5,test 1', '3-0', 3]);
+    await undo(page);
+    expect((await draft()).slice(0, 2)).toEqual(['work 3,off 1,work 2,test 1', '4-0']);
+    // Down to the week that already started, and no further.
+    await by(0, -1).click();
+    await by(0, -1).click();
+    await expect(by(0, -1)).toBeDisabled();
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).phases).toEqual([{ type: 'work', weeks: 1 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 2 }, { type: 'test', weeks: 1 }]);
+    expect((await program(account)).weekPlans).toEqual({ '2-0': later });
+});
+
 test('changing a workout for every week asks about weeks with their own', async ({ open }) => {
     const account = await makeAccount({ ...demo(), programs: [{ ...running({ phases: [{ type: 'work', weeks: 4 }], liftIds: [], goals: {}, baseline: {}, weekPlans: { '2-0': { exerciseIds: [SQUAT], only: true } } }), status: 'saved' }] });
     const page = await open(account);
