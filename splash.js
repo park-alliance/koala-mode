@@ -240,7 +240,8 @@ function openSplash({ cards, title, fileName, onClose = null }) {
     splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, front: 0, blobs: [], returnFocus: document.activeElement };
     const box = document.getElementById('splash');
     const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}`;
-    box.innerHTML = `<div class="splash-head"><h2>${escapeHtml(title)}</h2><button type="button" class="splash-done" id="splash-done">Done</button></div>`
+    box.setAttribute('aria-label', title); // for screen readers; nothing on screen needs a heading
+    box.innerHTML = `<button type="button" class="splash-done" id="splash-done">Done</button>`
         + `<div class="splash-cards" id="splash-cards"><div class="splash-track" style="width:${cards.length * 100}%"><div class="splash-deck">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>${cards.map(() => '<i class="splash-stop"></i>').join('')}</div></div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
         + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
@@ -272,7 +273,7 @@ function openSplash({ cards, title, fileName, onClose = null }) {
 // one slides out to the side and goes in behind while the next comes forward.
 // Everything follows the swipe (how far #splash-cards is scrolled), so it can
 // be stopped or turned around halfway.
-const DECK_TUCK = 11;  // % of a card the one behind sticks out
+const DECK_TUCK = 9;  // % of a card the one behind sticks out
 const DECK_TILT = 4;   // degrees it leans
 const DECK_THROW = 92; // % of a card the front one slides out, clear of the next
 

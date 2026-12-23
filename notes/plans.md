@@ -183,7 +183,7 @@
     iMessage (Joseph's ask). It follows the finger (`syncSplashPage()`); with
     reduced motion on they just change places.
   - Colors centered above a full-width Share (Joseph's pick over colors on the
-    left and Share on the right), Done at the top. One button, since the phone's own menu already has
+    left and Share on the right), Done at the top, no heading. One button, since the phone's own menu already has
     Instagram, Messages, Save Image and Copy.
   - A picture can't be tapped, so Share also copies the website's address to
     paste in a text or Instagram's link sticker, as Strava does.

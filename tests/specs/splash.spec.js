@@ -98,7 +98,7 @@ test('the last workout of a program shows Program complete, then its story', asy
     await settled(page);
     await page.locator('#session-finish-link').click();
     if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
-    await expect(page.locator('.splash-head h2')).toHaveText('Share program');
+    await expect(page.locator('#splash')).toHaveAttribute('aria-label', 'Share program');
     expect(await cards(page)).toEqual(['Program complete, high five', 'Program complete, guy koala lifting']);
     expect(await page.evaluate(() => splashState.cards[0].stats)).toEqual([['2', 'weeks'], ['2', 'workouts'], ['1', 'PR']]); // today's set is a planned warmup
     await page.locator('#splash-done').click();
