@@ -1966,6 +1966,7 @@ function programOverviewHtml(prog) {
 // extended to (`extended`: { [week]: last day }). Nothing here pins a workout
 // to a day. { wk, end, open: its workouts left, late: its days are up }
 function programWeekNow(prog) {
+    if (!prog.startDate) return null;
     const sched = programSchedule(prog), next = programNext(sched), marks = programCalendarMarks();
     const mark = next && marks && marks.weeks.find(w => w.wk === next.wk);
     if (!mark || prog.startDate > todayStr()) return null;
@@ -2023,7 +2024,7 @@ function programCalendarMarks() {
         const dates = sched.filter(s => s.wk === wk && s.status !== 'skipped' && s.date).map(s => s.date).sort();
         if (!dates.length) return;
         const last = weeks[weeks.length - 1];
-        const from = last ? (dates[0] > last.from ? dates[0] : progAddDays(last.from, 1)) : dates[0] < prog.startDate ? dates[0] : prog.startDate;
+        const from = last ? (dates[0] > last.from ? dates[0] : progAddDays(last.from, 1)) : prog.startDate && prog.startDate < dates[0] ? prog.startDate : dates[0];
         if (last) last.to = progAddDays(from, -1);
         const extended = (prog.extended || {})[wk];
         weeks.push({ wk, type: w.type, from, to: [from, dates[dates.length - 1], extended || ''].sort().pop(), extended });
