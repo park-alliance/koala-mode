@@ -128,3 +128,5 @@ What was built when, and which options were picked. Only needed when asking
   new workout
 - Part 2 (Dec 23): two-tap swaps that say how long they last, Programs opens on
   this week with everything changed in place, a workout from a past day
+- Part 3 (Dec 23): in the builder, tap a week to change it, add one after it or
+  take it out

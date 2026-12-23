@@ -36,12 +36,12 @@
 // Research behind the defaults: project notes / the program builder plan doc.
 
 const PROGRAM_TYPES = {
-    test: { name: 'Test', color: 'var(--accent)', desc: 'Baseline or retest your maxes' },
-    work: { name: 'Work', color: 'var(--accent-mid)', desc: '~70-85% of max, 3 \u00d7 5, +2.5% a week' },
-    build: { name: 'Build', color: 'var(--rep-teal)', desc: '~70-77% of max, 4 \u00d7 8, +2.5% a week' },
-    push: { name: 'Push', color: 'var(--rep-gold)', desc: '~80-87% of max, 4 \u00d7 4' },
-    peak: { name: 'Peak', color: 'var(--berry)', desc: '~90% of max, singles and doubles' },
-    off: { name: 'Deload', color: '#b9c4ce', desc: '~60% of max, half the sets' },
+    test: { name: 'Test', color: 'var(--accent)', desc: 'Try for a new max on your goal lifts.' },
+    work: { name: 'Work', color: 'var(--accent-mid)', desc: 'Goal lifts get a little heavier each week.' },
+    build: { name: 'Build', color: 'var(--rep-teal)', desc: 'Goal lifts for sets of 8, a little heavier each week.' },
+    push: { name: 'Push', color: 'var(--rep-gold)', desc: 'Heavier goal lifts, sets of 4.' },
+    peak: { name: 'Peak', color: 'var(--berry)', desc: 'Very heavy goal lifts, 1 or 2 reps.' },
+    off: { name: 'Deload', color: '#b9c4ce', desc: 'An easy week: lighter goal lifts and about half the sets.' },
 };
 // The type's color for words: Deload's grey is too pale to read.
 const programTypeInk = type => type === 'off' ? 'var(--muted)' : PROGRAM_TYPES[type].color;
@@ -343,12 +343,6 @@ function programSetWeekPlan(prog, wk, slot, day, only) {
 function programExName(id) { return (getExercises().find(e => e.id === id) || {}).name || '(removed)'; }
 function programExNames(ids, max) {
     return ids.slice(0, max).map(programExName).join(', ') + (ids.length > max ? `, ${ids.length - max} more` : '');
-}
-
-// This week's own plan for a day isn't what would come up anyway.
-function programDayDiffers(prog, wk, slot) {
-    const set = programWeekPlan(prog, wk, slot), day = programDay(prog, wk, slot);
-    return !!set && !!day && (!!set.name || !programSamePlan(prog, slot, day, programDay(prog, wk, slot, true)));
 }
 
 // Under a remove during a program workout (app.js): what happens next week.
@@ -656,14 +650,11 @@ function programKeepWorkout(plan, onlyId = null) {
 // ---- views ----
 let programView = 'home'; // 'home' | 'new' | 'why' | 'builder' | 'day' | 'past'
 let programDraft = null;
-let programWeeksOpen = false; // builder: the week details under the strip
+let programEditWeek = null; // builder: the week open under the strip, null = none
 let programMoreTypes = false; // builder: Build / Push / Peak shown
 let programLiftsOpen = false; // builder: the lifts to set a strength goal for
-let programSelPhase = 0;
-let programTappedWeek = 0; // builder: tapping this one again closes the week details
 let programRemoving = false; // builder: the days show an X each
 let programDraftStart = ''; // the draft as opened, to tell if leaving loses anything
-let programPlanWeek = null; // builder: the week whose days are shown, null = every week
 let programOpenWeek = null; // running program: the week being looked at, null = this one
 let programOpenDayKey = null; // its open workout, "wk,slot"; '' = none, null = the next to do
 let programDayEdit = null;  // the open day editor, see programOpenDay()
@@ -886,7 +877,7 @@ function programSavedRowHtml(p) {
     if (!open) return html;
     const start = programStartDates[p.id] || todayStr();
     html += `<div class="prog-saved-open">`
-        + programWeekButtons(weeks, k => `data-prog-editweek="${p.id},${k}"`)
+        + programWeekStrip(weeks, { says: 'Change ', attrs: k => `data-prog-editweek="${p.id},${k}"` })
         + `<div class="prog-saved-week">${programSlots(p).map((slot, k) => `<span><b>${k + 1}</b> ${escapeHtml(programDayName(p, slot))}</span>`).join('')}</div>`
         + `<div class="prog-start-row"><label for="prog-saved-start">Starts</label><input type="date" id="prog-saved-start" data-prog-startfor="${p.id}" value="${start}"><span class="prog-muted">ends ~${progShort(progAddDays(start, weeks.length * 7 - 1))}</span></div>`
         + `<div class="prog-saved-actions"><button type="button" class="primary-btn" data-prog-begin="${p.id}">Start</button>`
@@ -899,7 +890,7 @@ function programSavedRowHtml(p) {
 function programDraftFrom(p) {
     const draft = Object.assign({ editId: p.id, name: p.name, phases: p.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: p.pattern.slice(),
         liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals) }, programDayFields(p));
-    if (p.status === 'active') Object.assign(draft, { from: PROGRAM_DOW.map((_, x) => x), baseline: Object.assign({}, p.baseline), startDate: p.startDate, plansWere: JSON.stringify(p.weekPlans || {}), orderWere: JSON.stringify(p.weekOrder || {}) });
+    if (p.status === 'active') Object.assign(draft, { from: PROGRAM_DOW.map((_, x) => x), baseline: Object.assign({}, p.baseline), startDate: p.startDate, plansWere: JSON.stringify(p.weekPlans || {}), orderWere: JSON.stringify(p.weekOrder || {}), weekFrom: programWeeks(p).map((_, k) => k) });
     programDraftReorder(draft, programSlots(draft)); // packed at the front
     return draft;
 }
@@ -936,10 +927,10 @@ function programFromWeek(d, slot) {
 }
 
 // Weeks with a finished workout keep their type.
-function programStartedWeeksKept(d) {
-    const live = findProgram(d.editId), per = programSlots(live).length, was = programWeeks(live), now = programWeeks(d);
-    const started = (live.done || []).reduce((m, x) => Math.max(m, Math.floor(x.n / per) + 1), 0);
-    return was.slice(0, started).every((w, k) => now[k] && now[k].type === w.type);
+function programStartedWeeks(d) {
+    if (!d.from) return 0;
+    const live = findProgram(d.editId), per = programSlots(live).length;
+    return (live.done || []).reduce((m, x) => Math.max(m, Math.floor(x.n / per) + 1), 0);
 }
 
 function programEditDayFromNow(slot) {
@@ -947,12 +938,14 @@ function programEditDayFromNow(slot) {
     if (wk == null) { showToast('This one is done for every week.'); return; }
     const day = programDay(d, wk, slot) || { exerciseIds: [], planId: d.pattern[slot] }, targets = {};
     day.exerciseIds.forEach(id => { const t = programPlannedSets(d, slot, day, id); if (t) targets[id] = t; });
+    const changed = programDayChanged({ exerciseIds: day.exerciseIds, targets });
     document.getElementById('program-pane').classList.add('hidden');
     document.querySelector('main').scrollTop = 0;
     openPlanEditor(null, res => {
         if (res && programDraft === d) programSetWeekPlan(d, wk, slot, { exerciseIds: programKeepGoals(d, slot, res.exerciseIds), planId: day.planId, targets: res.targets || {}, name: res.name }, false);
         showWorkoutPane('program');
         document.querySelector('main').scrollTop = scrolled;
+        if (res && programDraft === d && changed(res)) programAskOwnWeeks(d, slot, wk);
     }, { name: programDayName(d, slot, wk), sub: `Week ${wk + 1} and after`, exerciseIds: day.exerciseIds, targets, notes: programGoalNotes(d), keep: programDayGoals(d, slot),
         nameFor: ids => programWeekName(d, wk, slot, { planId: day.planId, exerciseIds: ids }) });
 }
@@ -1093,11 +1086,9 @@ function programDraftLifts(draft) {
         .sort((a, b) => b.base - a.base);
 }
 
-function programOpenBuilder(draft, weeksOpen) {
+function programOpenBuilder(draft, week = null) {
     programDraft = draft;
-    programSelPhase = programTappedWeek = 0;
-    programWeeksOpen = weeksOpen;
-    programPlanWeek = null;
+    programEditWeek = week;
     programRemoving = false;
     programDraftStart = JSON.stringify(draft);
     programMoreTypes = programLiftsOpen = programAddOpen = false;
@@ -1115,10 +1106,13 @@ function programDraftLiftIds(d, cands) {
 const programPhaseOfWeek = phases => phases.flatMap((ph, pi) => Array(ph.weeks).fill(pi));
 
 // The row of colored weeks, each one a button.
-function programWeekButtons(weeks, attrs) {
-    return `<div class="prog-strip">${weeks.map((w, k) => `<button type="button" ${attrs(k)} style="background:${PROGRAM_TYPES[w.type].color}" aria-label="Change week ${k + 1}, ${PROGRAM_TYPES[w.type].name}">${PROGRAM_TYPES[w.type].name[0]}</button>`).join('')}</div>`;
+// Numbered weeks in one to three even rows. sel: the one open; now: this week, the ones
+// before it are pale; attrs(k): what a tap does.
+function programWeekStrip(weeks, { sel = null, now = 0, attrs, says = '' }) {
+    const cols = Math.ceil(weeks.length / Math.ceil(weeks.length / 10));
+    return `<div class="prog-week-strip" style="--cols:${cols}">` + weeks.map((w, k) =>
+        `<button type="button" class="${k === sel ? 'sel' : ''}${k < now ? ' past' : w.type === 'off' ? ' light' : ''}" ${attrs(k)} style="--c:${PROGRAM_TYPES[w.type].color}" aria-label="${says}${says ? 'week' : 'Week'} ${k + 1}, ${PROGRAM_TYPES[w.type].name}${now && k === now ? ', this week' : ''}">${k + 1}</button>`).join('') + `</div>`;
 }
-
 function programPhaseSummary(phases) {
     return phases.map(ph => PROGRAM_TYPES[ph.type].name + (ph.weeks > 1 ? ` ${ph.weeks}` : '')).join(', ');
 }
@@ -1151,49 +1145,39 @@ function programBuilderHtml() {
         + (d.from ? `<div class="prog-muted plan-editor-sub">Running now. What you finished stays as it was.</div>` : '');
 
     // Tap a week to change it; tap it again to close.
-    const phaseOfWeek = programPhaseOfWeek(d.phases), isSel = k => programWeeksOpen && phaseOfWeek[k] === programSelPhase;
-    let weeksHtml = programWeekButtons(weeks, k => `class="${isSel(k) ? 'sel' : ''}" data-prog-week="${k}" aria-expanded="${isSel(k)}"`);
-    if (programWeeksOpen) {
-        const sel = d.phases[programSelPhase];
-        const simple = ['work', 'off', 'test'], more = ['build', 'push', 'peak'];
-        const showMore = programMoreTypes || more.includes(sel.type);
-        weeksHtml += `<div class="prog-phase-list">` + d.phases.map((ph, pi) =>
-                `<div class="prog-phase-row${pi === programSelPhase ? ' sel' : ''}"><button type="button" class="prog-phase-main" data-prog-phase="${pi}"><span class="prog-dot" style="background:${PROGRAM_TYPES[ph.type].color}"></span><span class="prog-row-title">${PROGRAM_TYPES[ph.type].name}</span></button>`
-                + `<span class="prog-stepper"><button type="button" data-prog-weeks="${pi},-1" aria-label="Fewer weeks">-</button><b>${ph.weeks} wk</b><button type="button" data-prog-weeks="${pi},1" aria-label="More weeks">+</button></span></div>`).join('') + `</div>`
-            + `<div class="button-group prog-pills prog-type-pills">` + simple.concat(showMore ? more : []).map(t => `<button type="button" class="bg-option${sel.type === t ? ' selected' : ''}" data-prog-type="${t}">${PROGRAM_TYPES[t].name}</button>`).join('')
-            + (showMore ? '' : link('data-prog-moretypes', 'More')) + `</div>`
-            + `<div class="prog-muted prog-small">${PROGRAM_TYPES[sel.type].name}: ${PROGRAM_TYPES[sel.type].desc}</div>`
-            + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addphase>+ Add weeks</button></div>`;
+    const order = programSlots(d), live = d.from ? programLiveWeek(findProgram(d.editId)) : 0, started = programStartedWeeks(d);
+    if (programEditWeek != null && programEditWeek >= weeks.length) programEditWeek = null;
+    const wk = programEditWeek;
+    let weeksHtml = programWeekStrip(weeks, { sel: wk, now: live, says: 'Change ', attrs: k => `data-prog-week="${k}" aria-expanded="${k === wk}"` });
+    if (wk == null) {
+        weeksHtml += `<div class="prog-muted prog-small">${programPhaseSummary(d.phases)}. Tap a week to change it.</div>`
+            + `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-weekadd="${weeks.length - 1}">+ Add a week</button></div>`;
     } else {
-        weeksHtml += `<div class="prog-muted prog-small">${programPhaseSummary(d.phases)}. Tap a week to change it.</div>`;
+        const type = weeks[wk].type, fixed = wk < started;
+        const simple = ['work', 'off', 'test'], more = ['build', 'push', 'peak'], showMore = programMoreTypes || more.includes(type);
+        const says = type === 'test' && !programDraftLiftIds(d, programDraftLifts(d)).length ? 'With no strength goal below, this is a normal week.' : PROGRAM_TYPES[type].desc;
+        weeksHtml += `<div class="prog-week-head"><h3>Week ${wk + 1}</h3>${wk + 1 >= started ? link(`data-prog-weekadd="${wk}"`, `+ Week after ${wk + 1}`) : ''}</div>`
+            + (fixed ? `<div class="prog-muted prog-small">You already started this ${PROGRAM_TYPES[type].name} week, so its type stays.</div>`
+                : `<div class="button-group prog-pills prog-type-pills">` + simple.concat(showMore ? more : []).map(t => `<button type="button" class="bg-option${type === t ? ' selected' : ''}" data-prog-type="${t}" aria-pressed="${type === t}">${PROGRAM_TYPES[t].name}</button>`).join('')
+                    + (showMore ? '' : link('data-prog-moretypes', 'More')) + `</div><div class="prog-muted prog-small">${says}</div>`)
+            + (order.length ? `<div class="prog-week-days" data-prog-weekdays="${wk}">${programWeekDaysHtml(d, wk)}</div>` : '')
+            + (fixed || weeks.length < 2 ? '' : `<div class="log-list-links prog-week-gone"><button type="button" class="link-btn log-list-link danger-text" data-prog-weekgone="${wk}">Remove week</button></div>`);
     }
     html += section(`${weeks.length} week${weeks.length === 1 ? '' : 's'}`, '', weeksHtml);
 
-    // The days: every week's, or just one week's. Tap one to plan its workout.
-    const order = programSlots(d);
-    if (programPlanWeek != null && (programPlanWeek >= weeks.length || !order.length)) programPlanWeek = null;
+    // Every week's workouts, in order. Tap one to plan it.
     if (!order.length) programRemoving = false;
-    const chip = (wk, text, label) => `<button type="button" class="bg-option${programPlanWeek === wk ? ' selected' : ''}" data-prog-planwk="${wk ?? ''}" aria-pressed="${programPlanWeek === wk}" aria-label="${label}">${text}</button>`;
-    const now = d.from ? programLiveWeek(findProgram(d.editId)) : 0; // a running program: only what's ahead
-    const chips = order.length && !programRemoving ? `<div class="button-group prog-pills prog-week-chips">${d.from ? chip(null, 'From now on', 'Plan from now on') : chip(null, 'Every week', 'Plan every week')}${weeks.map((w, k) => (k < now ? '' : chip(k, k + 1, `Plan just week ${k + 1}`))).join('')}</div>` : '';
-    if (programPlanWeek != null) {
-        const type = weeks[programPlanWeek].type;
-        html += section(`Workouts, just week ${programPlanWeek + 1}${type === 'work' ? '' : ` (${PROGRAM_TYPES[type].name})`}`, '', chips + programWeekDaysHtml(d, programPlanWeek));
-    } else {
-        html += section('Workouts, in this order', order.length ? link('data-prog-removing', programRemoving ? 'Done' : 'Remove') : '', chips + `<div class="log-list">` + order.map(k => {
-            const from = d.from ? programFromWeek(d, k) ?? weeks.length - 1 : null;
-            const name = d.from ? programDayName(d, k, from) : programDayName(d, k), day = d.from ? programDay(d, from, k) : programDay(d, 0, k, true);
-            const changed = weeks.map((_, w) => w).filter(w => (from == null || w > from) && programDayDiffers(d, w, k)).map(w => w + 1);
-            const text = `<span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(name)}<span class="prog-muted prog-small">${escapeHtml(day ? programExNames(day.exerciseIds, 2) : 'You deleted this workout. Tap to plan it again.')}</span>`
-                + (changed.length ? `<span class="prog-small prog-changed">Week ${changed.join(', ')} differs</span>` : '') + `</span>`;
-            if (programRemoving) return `<div class="log-list-row prog-order-row">${text}<button type="button" class="icon-btn danger-btn prog-row-x" data-prog-dayx="${k}" aria-label="Remove ${escapeHtml(name)}">${ICON_X}</button></div>`;
-            return `<div class="prog-drag-row" data-drag-row><button type="button" class="log-list-row prog-order-row" data-prog-editday="${k}" aria-label="Plan ${escapeHtml(name)}">${text}${ICON_CHEVRON}</button>${order.length > 1 ? dragHandleHtml(name) : ''}</div>`;
-        }).join('') + `</div>`
+    html += section(d.from ? 'Workouts, from now on' : 'Workouts, every week', order.length ? link('data-prog-removing', programRemoving ? 'Done' : 'Remove') : '', `<div class="log-list">` + order.map(k => {
+        const from = d.from ? programFromWeek(d, k) ?? weeks.length - 1 : null;
+        const name = d.from ? programDayName(d, k, from) : programDayName(d, k), day = d.from ? programDay(d, from, k) : programDay(d, 0, k, true);
+        const text = `<span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(name)}<span class="prog-muted prog-small">${escapeHtml(day ? programExNames(day.exerciseIds, 2) : 'You deleted this workout. Tap to plan it again.')}</span></span>`;
+        if (programRemoving) return `<div class="log-list-row prog-order-row">${text}<button type="button" class="icon-btn danger-btn prog-row-x" data-prog-dayx="${k}" aria-label="Remove ${escapeHtml(name)}">${ICON_X}</button></div>`;
+        return `<div class="prog-drag-row" data-drag-row="every"><button type="button" class="log-list-row prog-order-row" data-prog-editday="${k}" aria-label="Plan ${escapeHtml(name)}">${text}${ICON_CHEVRON}</button>${order.length > 1 ? dragHandleHtml(name) : ''}</div>`;
+    }).join('') + `</div>`
         + (order.length >= 7 || programRemoving ? '' : programAddOpen
             ? pickList(getPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, calPlural(p.exerciseIds.length, 'exercise')]), 'data-prog-addwk',
                 '<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip" data-prog-newwk>+ New Workout</button></div>')
             : `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button></div>`));
-    }
 
     // Strength goals (optional): a row per lift with one, and + to add.
     const cands = programDraftLifts(d), ids = programDraftLiftIds(d, cands);
@@ -1232,9 +1216,16 @@ function programGoalNotes(prog) {
 
 // A day's workout for every week, in the normal workout editor. It's kept in
 // the program; the saved workout it started from doesn't change.
+// Tells whether the editor came back with other exercises or sets than it opened with.
+function programDayChanged(day) {
+    const say = (ids, targets) => JSON.stringify(ids.map(id => [id, (targets || {})[id] || null]));
+    const known = new Set(getExercises().map(e => e.id)), was = day ? say(day.exerciseIds.filter(id => known.has(id)), day.targets) : '';
+    return res => say(res.exerciseIds, res.targets) !== was;
+}
+
 function programEditDay(slot) {
     if (programDraft.from) { programEditDayFromNow(slot); return; }
-    const d = programDraft, plan = programDayPlan(d, slot), known = new Set(getExercises().map(e => e.id)), scrolled = document.querySelector('main').scrollTop;
+    const d = programDraft, plan = programDayPlan(d, slot), changed = programDayChanged(plan), known = new Set(getExercises().map(e => e.id)), scrolled = document.querySelector('main').scrollTop;
     document.getElementById('program-pane').classList.add('hidden');
     document.querySelector('main').scrollTop = 0;
     openPlanEditor(null, res => {
@@ -1252,6 +1243,7 @@ function programEditDay(slot) {
         }
         showWorkoutPane('program');
         document.querySelector('main').scrollTop = scrolled;
+        if (res && programDraft === d && changed(res)) programAskOwnWeeks(d, slot, -1);
     }, { name: plan ? programDayName(d, slot) : '', exerciseIds: plan ? plan.exerciseIds.filter(id => known.has(id)) : [], targets: plan && plan.targets,
         notes: programGoalNotes(d), sub: `Every week of ${d.name.trim() || 'this program'}`, nameFor: ids => (ids.length ? programUsualName(d, slot, ids) : '') });
 }
@@ -1321,7 +1313,8 @@ async function programCreateFromDraft() {
     if (d.from) {
         const were = JSON.parse(d.orderWere);
         Object.entries(prev.weekOrder || {}).forEach(([wk, order]) => {
-            if (JSON.stringify(were[wk]) !== JSON.stringify(order)) d.weekOrder = { ...d.weekOrder, [wk]: order.map(slot => d.from.indexOf(slot)).filter(x => x >= 0) };
+            const to = d.weekFrom.indexOf(Number(wk));
+            if (to >= 0 && JSON.stringify(were[wk]) !== JSON.stringify(order)) d.weekOrder = { ...d.weekOrder, [to]: order.map(slot => d.from.indexOf(slot)).filter(x => x >= 0) };
         });
     }
     const orders = Object.entries(d.weekOrder || {}).filter(([wk, order]) => Number(wk) < weekCount && order.join() !== programSlots(prog).join());
@@ -1336,8 +1329,8 @@ async function programCreateFromDraft() {
         // A week changed from Up next while this was open wins.
         const were = JSON.parse(d.plansWere);
         Object.entries(prev.weekPlans || {}).forEach(([key, set]) => {
-            const [wk, slot] = key.split('-').map(Number), to = d.from.indexOf(slot);
-            if (to >= 0 && JSON.stringify(were[key]) !== JSON.stringify(set)) plans[`${wk}-${to}`] = set;
+            const [wk, slot] = key.split('-').map(Number), to = d.from.indexOf(slot), at = d.weekFrom.indexOf(wk);
+            if (to >= 0 && at >= 0 && JSON.stringify(were[key]) !== JSON.stringify(set)) plans[`${at}-${to}`] = set;
         });
     }
     if (Object.keys(plans).length) prog.weekPlans = plans;
@@ -1596,8 +1589,8 @@ function programWeekDaysHtml(prog, wk) {
         const rec = (prog.done || []).find(d => d.n === wk * slots.length + k), day = programDay(prog, wk, slot), name = programDayName(prog, slot, wk);
         const text = rec && rec.skipped ? 'Skipped' : day ? programExNames(day.exerciseIds, rec ? Infinity : 2) : rec ? '' : 'You deleted this workout';
         const inner = `<span class="prog-order-num">${k + 1}</span><span class="prog-order-name">${escapeHtml(name)}<span class="prog-muted prog-small">${escapeHtml(text)}</span></span>`;
-        return rec ? `<div class="log-list-row prog-order-row" data-drag-row>${inner}</div>`
-            : `<div class="prog-drag-row" data-drag-row><button type="button" class="log-list-row prog-order-row" data-prog-day="${wk},${slot},draft">${inner}${ICON_CHEVRON}</button>${slots.length > 1 ? dragHandleHtml(name) : ''}</div>`;
+        return rec ? `<div class="log-list-row prog-order-row" data-drag-row="week">${inner}</div>`
+            : `<div class="prog-drag-row" data-drag-row="week"><button type="button" class="log-list-row prog-order-row" data-prog-day="${wk},${slot},draft">${inner}${ICON_CHEVRON}</button>${slots.length > 1 ? dragHandleHtml(name) : ''}</div>`;
     }).join('') + `</div>`;
 }
 
@@ -1673,10 +1666,7 @@ function programOverviewHtml(prog) {
     const { now, wk } = programShownWeek(prog);
     const done = sched.filter(s => s.status === 'done').length;
     let html = `<div class="prog-name-row"><button type="button" class="back-btn plan-editor-back" data-prog-library="1" aria-label="All programs">&larr;</button><h2 class="prog-name">${escapeHtml(prog.name)}</h2><button type="button" class="link-btn" data-prog-edit="${prog.id}">Edit</button></div>`;
-    // Two or three even rows when they don't fit in one.
-    const cols = Math.ceil(weeks.length / Math.ceil(weeks.length / 10));
-    html += `<div class="prog-week-strip" style="--cols:${cols}">` + weeks.map((w, k) =>
-        `<button type="button" class="${k === wk ? 'sel' : ''}${k < now ? ' past' : w.type === 'off' ? ' light' : ''}" data-prog-wk="${k}" style="--c:${PROGRAM_TYPES[w.type].color}" aria-pressed="${k === wk}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[w.type].name}${k === now ? ', this week' : ''}">${k + 1}</button>`).join('') + `</div>`;
+    html += programWeekStrip(weeks, { sel: wk, now, attrs: k => `data-prog-wk="${k}" aria-pressed="${k === wk}"` });
     const starts = prog.startDate > today && !done ? `Starts ${progShort(prog.startDate)}` : '', line = programWeekLine(prog, wk);
     html += `<div class="prog-week-head"><h3>Week ${wk + 1}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
         + (starts || line ? `<div class="prog-muted">${escapeHtml([starts, line].filter(Boolean).join('. '))}</div>` : '');
@@ -2044,11 +2034,11 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-planwk],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-phase],[data-prog-weeks],[data-prog-type],[data-prog-addphase],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
-        if (d.progTemplate) programOpenBuilder(programNewDraft(d.progTemplate), d.progTemplate === 'custom');
+        if (d.progTemplate) programOpenBuilder(programNewDraft(d.progTemplate));
         else if (d.progEditday) { programEditDay(Number(d.progEditday)); return; }
         else if (d.progDaysets) { programEditDaySets(d.progDaysets); return; }
         else if ('progRemoving' in d) { programRemoving = !programRemoving; programAddOpen = false; }
@@ -2112,22 +2102,14 @@ function initPrograms() {
         }
         else if (d.progAddto) {
             const p = findProgram(d.progAddto);
-            if (p) { programOpenBuilder(programDraftFrom(p), false); programAddOpen = true; }
+            if (p) { programOpenBuilder(programDraftFrom(p)); programAddOpen = true; }
         }
-        else if ('progPlanwk' in d) { programPlanWeek = d.progPlanwk === '' || Number(d.progPlanwk) === programPlanWeek ? null : Number(d.progPlanwk); programAddOpen = false; }
         else if ('progNew' in d) programView = 'new';
-        else if (d.progWeek) {
-            const week = Number(d.progWeek), phase = programPhaseOfWeek(programDraft.phases)[week];
-            programWeeksOpen = !(programWeeksOpen && week === programTappedWeek && phase === programSelPhase);
-            programTappedWeek = week;
-            programSelPhase = phase;
-        }
+        else if (d.progWeek) { programEditWeek = programEditWeek === Number(d.progWeek) ? null : Number(d.progWeek); programMoreTypes = false; }
         else if (d.progEditweek) { // a saved program's week: straight to changing it
             const cut = d.progEditweek.lastIndexOf(','), p = findProgram(d.progEditweek.slice(0, cut));
             if (p) {
-                programOpenBuilder(programDraftFrom(p), true);
-                programTappedWeek = Number(d.progEditweek.slice(cut + 1));
-                programSelPhase = programPhaseOfWeek(p.phases)[programTappedWeek];
+                programOpenBuilder(programDraftFrom(p), Number(d.progEditweek.slice(cut + 1)));
             }
         }
         else if ('progMoretypes' in d) programMoreTypes = true;
@@ -2142,21 +2124,24 @@ function initPrograms() {
             }
             leave();
         }
-        else if (d.progWeeks) {
-            const [pi, delta] = d.progWeeks.split(',').map(Number), before = JSON.stringify(programDraft.phases), sel = programSelPhase;
-            const ph = programDraft.phases[pi];
-            ph.weeks = Math.max(0, Math.min(12, ph.weeks + delta));
-            if (!ph.weeks && programDraft.phases.length > 1) { programDraft.phases.splice(pi, 1); programSelPhase = Math.min(programSelPhase, programDraft.phases.length - 1); }
-            else if (!ph.weeks) ph.weeks = 1;
-            programKeepStarted(before, sel);
+        else if (d.progType) programSetWeekType(programDraft, programEditWeek, d.progType);
+        else if (d.progWeekadd) {
+            if (programWeeks(programDraft).length >= 52) { showToast('A program can be up to 52 weeks.'); return; }
+            programAddWeek(programDraft, Number(d.progWeekadd));
+            programEditWeek = Number(d.progWeekadd) + 1;
         }
-        else if (d.progPhase != null && programView === 'builder') programSelPhase = Number(d.progPhase);
-        else if (d.progType) {
-            const before = JSON.stringify(programDraft.phases);
-            programDraft.phases[programSelPhase].type = d.progType;
-            programKeepStarted(before, programSelPhase);
+        else if (d.progWeekgone) {
+            const draft = programDraft, wk = Number(d.progWeekgone), parts = x => JSON.stringify([x.phases, x.weekPlans, x.weekOrder, x.weekFrom]), before = parts(draft);
+            programRemoveWeek(draft, wk);
+            programEditWeek = null;
+            const after = parts(draft);
+            showUndoToast(`Week ${wk + 1} removed`, () => {
+                if (programDraft !== draft || parts(draft) !== after) { showToast('The program has changed since.'); return; }
+                [draft.phases, draft.weekPlans, draft.weekOrder] = JSON.parse(before);
+                if (draft.weekFrom) draft.weekFrom = JSON.parse(before)[3];
+                if (programView === 'builder') renderProgramViews();
+            });
         }
-        else if ('progAddphase' in d) { programDraft.phases.push({ type: 'work', weeks: 2 }); programSelPhase = programDraft.phases.length - 1; }
         else if (d.progDayx) {
             const draft = programDraft, slot = Number(d.progDayx), before = JSON.stringify(programDayParts(draft)), name = programDayName(draft, slot);
             programDraftReorder(draft, programSlots(draft).filter(x => x !== slot));
@@ -2188,7 +2173,7 @@ function initPrograms() {
         else if (d.progPastlift) programPastLift = d.progPastlift;
         else if (d.progLibrary != null) { programShowLibrary = d.progLibrary === '1'; programView = 'home'; }
         else if (d.progOpen) { programOpenSavedId = programOpenSavedId === d.progOpen ? null : d.progOpen; }
-        else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) programOpenBuilder(programDraftFrom(p), false); }
+        else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) programOpenBuilder(programDraftFrom(p)); }
         else if (d.progDelete) {
             const gone = findProgram(d.progDelete);
             programOpenSavedId = null;
@@ -2208,7 +2193,7 @@ function initPrograms() {
         else if (programView === 'builder' && programDraft) {
             const d = programDraft;
             programSyncDraftInputs();
-            if (programPlanWeek != null) programSetWeekOrder(d, programPlanWeek, movedInList(programWeekSlots(d, programPlanWeek), from, to));
+            if (row.dataset.dragRow === 'week') programSetWeekOrder(d, programEditWeek, movedInList(programWeekSlots(d, programEditWeek), from, to));
             else programDraftReorder(d, movedInList(programSlots(d), from, to));
         } else if (programView === 'home' && row.dataset.dragRow === 'ex') {
             const [wk, slot] = row.closest('[data-prog-card]').dataset.progCard.split(',').map(Number);
@@ -2238,12 +2223,62 @@ function programMoveInWeek(wk, from, to) {
     renderProgramUpNext();
 }
 
-// Puts the draft's weeks back when a change reached one that has started.
-function programKeepStarted(phasesBefore, sel) {
-    if (!programDraft.from || programStartedWeeksKept(programDraft)) return;
-    programDraft.phases = JSON.parse(phasesBefore);
-    programSelPhase = sel;
-    showToast('Weeks you already started stay as they are. Use + Add weeks for more.');
+// ---- changing the draft's weeks ----
+// Weeks are kept as blocks ([{ type, weeks }]). One week is changed by splitting its block,
+// and a block next to one of the same type becomes one with it.
+function programPhaseEdit(d, wk, change) {
+    const at = programPhaseOfWeek(d.phases)[wk], ph = d.phases[at], k = wk - d.phases.slice(0, at).reduce((m, x) => m + x.weeks, 0);
+    const cut = [{ type: ph.type, weeks: k }, ...change(ph.type), { type: ph.type, weeks: ph.weeks - k - 1 }].filter(x => x.weeks);
+    const join = (list, x) => {
+        const last = list[list.length - 1];
+        if (last && last.type === x.type) last.weeks += x.weeks; else list.push({ ...x });
+        return list;
+    };
+    const around = [d.phases[at - 1], ...cut, d.phases[at + 1]].filter(Boolean).reduce(join, []);
+    d.phases.splice(Math.max(0, at - 1), (at ? 1 : 0) + 1 + (d.phases[at + 1] ? 1 : 0), ...around);
+}
+function programSetWeekType(d, wk, type) { programPhaseEdit(d, wk, () => [{ type, weeks: 1 }]); }
+
+// What belongs to a week moves along with it. to(wk) = its new place, null when it's gone.
+function programMoveWeeks(d, to) {
+    const plans = {}, orders = {};
+    Object.entries(d.weekPlans || {}).forEach(([key, set]) => { const [wk, slot] = key.split('-').map(Number); if (to(wk) != null) plans[`${to(wk)}-${slot}`] = set; });
+    Object.entries(d.weekOrder || {}).forEach(([wk, order]) => { if (to(Number(wk)) != null) orders[to(Number(wk))] = order; });
+    d.weekPlans = plans;
+    d.weekOrder = orders;
+}
+
+// A new week after this one: another of the same, but after a Deload or Test it's Work.
+function programAddWeek(d, wk) {
+    programPhaseEdit(d, wk, type => [{ type, weeks: 1 }, { type: type === 'off' || type === 'test' ? 'work' : type, weeks: 1 }]);
+    programMoveWeeks(d, w => (w > wk ? w + 1 : w));
+    if (d.weekFrom) d.weekFrom.splice(wk + 1, 0, null);
+}
+
+function programRemoveWeek(d, wk) {
+    // What was changed in it for the weeks after stays with them.
+    programSlots(d).forEach(slot => {
+        const set = programWeekPlan(d, wk, slot);
+        if (!set || set.only || wk + 1 >= programWeeks(d).length || programWeekPlan(d, wk + 1, slot)) return;
+        const { today, name, ...rest } = set;
+        d.weekPlans = { ...d.weekPlans, [`${wk + 1}-${slot}`]: { ...rest, exerciseIds: programCarry(set.exerciseIds, today) } };
+    });
+    programPhaseEdit(d, wk, () => []);
+    programMoveWeeks(d, w => (w === wk ? null : w > wk ? w - 1 : w));
+    if (d.weekFrom) d.weekFrom.splice(wk, 1);
+}
+
+// After a workout was changed for every week: the weeks with a change of their own don't
+// follow along, so ask. after: the first week it counts from.
+async function programAskOwnWeeks(d, slot, after) {
+    const own = Object.keys(d.weekPlans || {}).map(key => key.split('-').map(Number)).filter(([wk, x]) => x === slot && wk > after && !programDoneRecord(d, wk, slot)).map(([wk]) => wk).sort((a, b) => a - b);
+    if (!own.length) return;
+    const names = own.map(wk => wk + 1), list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0], one = own.length === 1;
+    const pick = await chooseSheet(`Change week ${list} too?`, [{ value: 'all', label: one ? 'Change It Too' : 'Change Them Too' }],
+        `You planned ${one ? 'that week' : 'those weeks'} differently before.`, one ? 'Leave It' : 'Leave Them');
+    if (pick !== 'all' || programDraft !== d) return;
+    own.forEach(wk => { delete d.weekPlans[`${wk}-${slot}`]; });
+    renderProgramViews();
 }
 
 // Typed values (name, goals) live in the inputs until a re-render.
