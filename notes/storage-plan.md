@@ -1,6 +1,31 @@
 # Getting past about 8,000 sets: the plan
 
-Written Dec 23, 2026, from an overnight look. A plan only: nothing here is built, and it is not to be built until Joseph says so.
+**Built Dec 23, 2026 (Release 1), switched off.** Joseph said yes. `app.js`, "Lists too
+long for one doc". What differs from the plan below:
+
+- **Up to 15 parts** (`logs-2` to `logs-15`), not 9: about 90,000 sets, 21 years at 80 a week.
+- **The next part's doc is made ahead of time** (at 800,000 bytes, while online), holding
+  only `part`. Sets go there only once the server has it. With no signal, or if the rules
+  aren't published yet, they stay in the part before, which still has room for about 1,000
+  more. So the switch can't cost anyone a set, whatever order things are published in.
+- **Undo** doesn't look for a set's old part: any part is right, since the app reads them all.
+- An import makes the parts it needs first, or says it doesn't fit.
+- The "full" check before saving (step 1) isn't built: the parts make it rare.
+
+To switch on (Release 2): `startNewParts = true` in `app.js`, after the rules in
+`firestore.rules` are published and every device has opened Release 1 once. Never go back to a
+version before Release 1 once a real `logs-2` exists.
+
+**How it was tested** (made-up accounts on the local copy): `tests/specs/parts.spec.js`; 77
+rounds of random adds, edits, deletes, Undos, lost signal and reloads on three devices
+(about 5,400 steps, in half of them one device on the version before this), checking that no
+set was lost, doubled or brought back; 9,000 sets saved for real, splitting at 6,040; 62,000
+sets across 11 parts opened in 4.7 s and logged in 0.6 s with the processor slowed 4 times.
+One gap from before is still there: a set is lost if the app is killed within about
+a tenth of a second of logging it, before the phone has written it down.
+Not tried: a real iPhone, or the live Firebase project.
+
+The rest is the plan as written before it was built.
 
 **Joseph, Dec 23:** no "almost full" warning in the app (mocked, turned down). The limit should be fixed before going live instead.
 

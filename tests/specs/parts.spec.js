@@ -184,7 +184,7 @@ test('offline: closed after a new record started, then opened and logged in with
         while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50));
     });
     await small(page);
-    await expect.poll(() => page.evaluate(() => listParts.logs.has(2))).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!listParts.logs.get(2)?.ready)).toBe(true);
     await add(page, many(100, 20));
     await sent(page);
     await page.context().setOffline(true);
