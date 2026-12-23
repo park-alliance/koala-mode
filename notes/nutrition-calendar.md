@@ -61,15 +61,17 @@ The charts themselves are described in `history-charts.md`.
   (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
   - **Month** (rebuilt Dec 22, 2026: option B of previews/calendar, with parts
     of A and C). Sunday-first grid of short 34px squares. Every day with
-    anything logged is solid navy - just worked out or not. Shading by set
+    anything logged has a tiny green check at its top right (`.cal-check`) -
+    just worked out or not. The squares were solid navy until Dec 23, when
+    Joseph asked for less clutter so the program's week bars lead. Shading by set
     count was tried first and dropped, since set counts aren't comparable
     across workout types. Past rest days are white, future days have no fill,
     today is bold + underlined, the tapped day gets a berry outline.
     - Under the grid (`calMonthListHtml()`): "14 workouts - 4.7 a week", a
       grey pill per category ever trained with its days this month, then the
       month's workouts newest first, with a trophy and the number of
-      exercises that hit a PR. Picking a pill (`calCategory`) leaves only that
-      category's days navy and shortens the list. In a month with none yet it
+      exercises that hit a PR. Picking a pill (`calCategory`) leaves the check only on that
+      category's days and shortens the list. In a month with none yet it
       shows the last date it was done.
     - Tapping a day or a row puts that day in the list's place
       (`calOpenDay()`, `renderCalendarDayPanel()`): each exercise with its
@@ -100,12 +102,13 @@ The charts themselves are described in `history-charts.md`.
     days per category. A longest-streak stat was tried and removed.
   - **Running program** (Dec 2026): one line above the month row (name, week
     N of M, projected end; tap opens Workout > Programs; it was a card that repeated Up next),
-    the next projected workout day outlined (`.cal-next`) and other projected
-    days with a pale dot (`.cal-plan`), from `programCalendarMarks()` in
-    programs.js. Tapping a projected day says "About here: Plan" (other future
-    days do nothing). Under the days, a bar per program week in its type's color
+    from `programCalendarMarks()` in programs.js. No single upcoming day is
+    marked: Joseph wants workout days flexible, not pinned to a date (Dec 23;
+    before that the next one was outlined and the rest had a dot, then a
+    hollow check). Future days do nothing when tapped,
+    except the flagged last one, which says what the flag is. Under the days, a bar per program week in its type's color
     says "Week 6 Deload" (`programWeekBarHtml()`), and the projected last day has
-    a berry flag (`ICON_FLAG`); a tapped day names its week too. 3 Months and
+    a berry flag (`ICON_FLAG`); a tapped past day names its week too. 3 Months and
     Year tint the days still ahead in the week's color, with the last day in
     berry and a key above. Asked for Dec 22; the days' own squares stay
     unshaded in Month. All of it is worked out on each draw, so it moves when
