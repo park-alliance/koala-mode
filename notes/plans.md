@@ -174,8 +174,8 @@
     (a title or text can hide iOS "Save Image"); download where sharing files
     isn't supported. The crayon look is done pixel by pixel
     (`splashCrayon()`), since Safari has no canvas filters.
-  - Laid out like Hevy: the look on the bottom left, Share on the bottom right,
-    Done at the top. One button, since the phone's own menu already has
+  - Colors centered above a full-width Share (Joseph's pick over colors on the
+    left and Share on the right), Done at the top. One button, since the phone's own menu already has
     Instagram, Messages, Save Image and Copy.
   - A picture can't be tapped, so Share also copies the website's address to
     paste in a text or Instagram's link sticker, as Strava does.
