@@ -118,4 +118,4 @@ What was built when, and which options were picked. Only needed when asking
 - Import (Dec 23): about 50 sample files, more layouts, Paste workouts, and dumbbell / machine
   versions from other apps kept apart from the barbell lift
 - Calendar Month (Dec 23): a tiny green check on workout days instead of navy
-  squares, so the program's week bars stand out
+  squares, so the program's week bars stand out; projected days a hollow grey one

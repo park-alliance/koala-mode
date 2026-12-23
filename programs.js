@@ -108,7 +108,7 @@ function programSessions(prog) {
 // Sessions with a status, in order. No fixed weekdays (Dec 2026): done /
 // skipped ones keep their logged date; the rest get a projected date only
 // (spread at the program's workouts-a-week from today), used for "ends ~"
-// and the Calendar's pale dots. Doing a workout on any day just moves on.
+// and the Calendar's hollow checks. Doing a workout on any day just moves on.
 function programPerWeek(prog) {
     const slots = prog.pattern.filter(Boolean).length || 1;
     return Math.max(1, Math.min(7, Number(prog.perWeek) || slots));
