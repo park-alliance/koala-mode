@@ -903,7 +903,7 @@ async function applySpreadsheetImport() {
         return;
     }
     if (room === 'full') {
-        showAlert('Too many sets', "That's more history than the app can store right now (about 8,000 sets in all). Import a file with fewer years in it.");
+        showAlert('Too many sets', "That's more history than the app can store right now. Import a file with fewer years in it.");
         return;
     }
     if (waited || getLogs() !== before) plan = planSpreadsheetImport(); // something arrived while waiting

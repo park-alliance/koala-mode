@@ -2,42 +2,20 @@
 
 App Store and native iOS plans are in `app-store.md`.
 
-- **IMPORTANT: room for more than about 8,000 sets** (Joseph, Dec 22: on the
-  list as important; Dec 23: fix it before going live. The first half
-  is built and switched off; what's left is publishing the rules and turning it on, see
-  the top of `storage-plan.md`). All sets are in one Firestore doc, `logs`,
-  which fills up at about 8,000 sets, roughly 2 years at 80 sets a week. Once
-  it is full the app says so and new sets don't save. To see how close an
-  account is: Tools > Data > Export and count the Set and Cardio rows.
-  **Read `storage-plan.md` first** (Dec 23): it measured the limit and found that
-  step 4 below isn't safe as written, since a version that only reads `logs-2`
-  copies those sets back into `logs`. The outline (it replaces an earlier idea to
-  split the history by year):
-  1. Old sets never move. When `logs` is nearly full, new sets go into a second
-     doc, `logs-2`, then `logs-3` and so on.
-  2. The app reads them all into the same `getLogs()` list, so no screen changes.
-  3. An edit or delete goes to the doc that set is already in. `MERGED_LISTS`
-     already works out what was added and removed, so this is mostly in
-     `syncWrite()`.
-  4. Ship the reading part a week or two before the writing part, because a
-     phone still on the old version would not show sets in `logs-2`.
-  5. Try it past 8,000 made-up sets on a second account, offline and with two
-     devices, before it goes near the owner's.
-  6. Add `logs-2` and so on to `firestore.rules` and publish them first.
 - Weight & Nutrition, next ideas (Dec 22; pictures in project files,
   previews/nutrition): your usual meals greyed in on the day, one tap to confirm
   (B3); a weekly check-in with the average day against the target and the weight
   trend (B5); looking foods up online and scanning barcodes (B6), which fits
-  better in the App Store version. An entry takes about 130 bytes, so
-  `nutrition` holds about 8,000 foods, 4 or 5 years at 5 a day; the plan above
-  for `logs` works for it too
+  better in the App Store version. An entry takes about 130 bytes, and
+  a long food list carries on in `nutrition-2` (see `storage-plan.md`)
 - **Before sharing the app as a public test** (safety check, Dec 22; details,
   console steps and test results in the "Is Koala Mode safe to share as a public
   test?" doc, https://claude.ai/artifact/3aD8pz49m8ee9HUjFVqNYK).
   Before inviting a small group:
   - [ ] Joseph: publish `firestore.rules` in the Firebase console. The copy in
-        the repo is tighter than what was there before, and the live ones have
-        not been looked at
+        the repo is tighter than the live ones, which are from July 2026 (seen Dec 23):
+        those keep accounts apart but don't limit what one can save. Nothing
+        else waits on this. Every key the app uses has to be in the list first
   - [ ] Joseph: check the Firebase plan. If it's Blaze, set a budget alert
   - [ ] Joseph: make a free email address just for the app (not a personal one:
         the pages are public), then add it to `support.html` and `privacy.html`,

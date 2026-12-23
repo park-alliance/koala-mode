@@ -12,11 +12,13 @@ Each doc is just `{ value: <data> }` (four lists also have `order`, see below). 
 `nutritionGoals`, `profile`, `programs`, `recipes`.
 
 `logs` and `nutrition` can carry on in `logs-2` to `logs-15` when one doc is nearly
-full (switched off so far, see `storage-plan.md`). The app joins them: always go
+full (see `storage-plan.md`). The app joins them: always go
 through `getLogs()` / `saveLogs()`, never one doc.
 
-A new key also has to go in the list in `firestore.rules`, and be published in
-the Firebase console, before the app saves to it: other names are refused.
+A new key also has to go in the list in `firestore.rules`: the checks run with that
+file, which refuses other names. The live rules (seen Dec 23, 2026) are older and
+looser: an account can save under any name in its own `appData`. Once the repo's
+version is published (see `todo.md`), a new key has to be published there first.
 
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet?, estimated? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
@@ -139,11 +141,10 @@ Important behaviors:
   - `getCategories()` also lists a category that's gone but still has exercises
     (renamed on one device while another added to it).
   - Everything else is a whole-doc overwrite, not a merge.
-- Size limit: Firestore holds 1 MiB per doc, so `logs` fills up at about 8,000
-  sets (measured: 8,900 plain sets, fewer with RPE, notes or long exercise
-  ids). After that saves are turned down and the app says so
-  (`saveErrorText()`); an import that wouldn't fit is refused up front
-  (`docIsNearlyFull()`). Plan for lifting it: `todo.md`.
+- Size limit: Firestore holds 1 MiB per doc, about 8,000 sets. `logs` and `nutrition`
+  carry on in the next doc before that, up to 15 (about 90,000 sets). Any other
+  full doc: the save is turned down and the app says so (`saveErrorText()`). An import that
+  doesn't fit, or can't make the docs it needs, is refused up front (`makeRoomFor()`).
 - Opening offline needs every doc in Firestore's local copy. Docs that don't
   exist yet (`programs`, `activeSession`) can't be told apart from "not on this
   device", so the ones the server said are missing are kept in localStorage
