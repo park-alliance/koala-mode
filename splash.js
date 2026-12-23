@@ -340,10 +340,11 @@ function openSplash({ cards, title, fileName, onClose = null }) {
         + `<div class="splash-cards" id="splash-cards"><div class="splash-track" style="width:${cards.length * 100}%"><div class="splash-deck">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(splashCardLabel(c))}"></div>`).join('')}</div>${cards.map(() => '<i class="splash-stop"></i>').join('')}</div></div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
         + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
-        + `<div class="splash-actions"><button type="button" id="splash-photo">${ICON_CAMERA}Photo</button>`
+        + `<div class="splash-actions"><button type="button" id="splash-photo" class="hidden">${ICON_CAMERA}Photo</button>`
         + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`
         // No "capture": the iPhone then offers both Take Photo and Photo Library.
-        + `<input type="file" id="splash-photo-file" accept="image/*" hidden></div>`;
+        // Chrome on Android 14+ leaves the camera out unless the list has a type it doesn't know.
+        + `<input type="file" id="splash-photo-file" accept="image/*${/Android/i.test(navigator.userAgent) ? ',android/allowCamera' : ''}" hidden></div>`;
     box.classList.remove('hidden');
     const file = document.getElementById('splash-photo-file');
     document.getElementById('splash-done').addEventListener('click', closeSplash);
@@ -429,13 +430,14 @@ function syncSplashPage() {
         card.style.zIndex = splashState.cards.length - Math.abs(i - splashState.index);
     });
     document.querySelectorAll('.splash-pages i').forEach((dot, i) => dot.classList.toggle('on', i === splashState.index));
-    // On the empty frame the main button adds the photo instead.
+    // The camera only shows on the photo card. On its empty frame the main button
+    // adds the photo; after that, Photo next to Share picks another.
     const empty = splashNeedsPhoto(), share = document.getElementById('splash-share');
     if (share.dataset.adds !== String(empty)) {
         share.dataset.adds = empty;
         share.innerHTML = empty ? `${ICON_CAMERA}Add photo` : `${ICON_SHARE}Share`;
-        document.getElementById('splash-photo').classList.toggle('hidden', empty);
     }
+    document.getElementById('splash-photo').classList.toggle('hidden', !splashState.cards[splashState.index].photo);
 }
 
 // Draws the cards in the chosen color, the one on screen first. The files are
