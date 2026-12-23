@@ -108,7 +108,7 @@ function programSessions(prog) {
 // Sessions with a status, in order. No fixed weekdays (Dec 2026): done /
 // skipped ones keep their logged date; the rest get a projected date only
 // (spread at the program's workouts-a-week from today), used for "ends ~"
-// and the Calendar's hollow checks. Doing a workout on any day just moves on.
+// and the Calendar's week bars. Doing a workout on any day just moves on.
 function programPerWeek(prog) {
     const slots = prog.pattern.filter(Boolean).length || 1;
     return Math.max(1, Math.min(7, Number(prog.perWeek) || slots));
@@ -1337,14 +1337,8 @@ function programOverviewHtml(prog) {
 function programCalendarMarks() {
     const prog = activeProgram();
     if (!prog) return null;
-    const days = {};
-    let next = null;
     const sched = programSchedule(prog);
-    sched.forEach(s => {
-        if (s.status || !s.date) return;
-        if (!next) next = s.date;
-        if (!days[s.date]) days[s.date] = programDayName(prog, s.slot, s.wk);
-    });
+    const ahead = sched.some(s => !s.status && s.date);
     // A week runs from its first workout to the day before the next one's.
     const weeks = [];
     programWeeks(prog).forEach((w, wk) => {
@@ -1355,7 +1349,7 @@ function programCalendarMarks() {
         if (last) last.to = progAddDays(from, -1);
         weeks.push({ wk, type: w.type, from, to: dates[dates.length - 1] > from ? dates[dates.length - 1] : from });
     });
-    return { days, next, weeks, end: next ? programEndDate(sched) : null };
+    return { weeks, end: ahead ? programEndDate(sched) : null };
 }
 
 // Under the calendar's days: a bar per program week, named where it starts.

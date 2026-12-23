@@ -102,13 +102,13 @@ The charts themselves are described in `history-charts.md`.
     days per category. A longest-streak stat was tried and removed.
   - **Running program** (Dec 2026): one line above the month row (name, week
     N of M, projected end; tap opens Workout > Programs; it was a card that repeated Up next),
-    the next projected workout day outlined (`.cal-next`) and every projected
-    day with a hollow grey check where the green one
-    will go (`.cal-check-plan`, a pale dot until Dec 23), from
-    `programCalendarMarks()` in programs.js. Tapping a projected day says "About here: Plan" (other future
-    days do nothing). Under the days, a bar per program week in its type's color
+    from `programCalendarMarks()` in programs.js. No single upcoming day is
+    marked: Joseph wants workout days flexible, not pinned to a date (Dec 23;
+    before that the next one was outlined and the rest had a dot, then a
+    hollow check). Future days do nothing when tapped,
+    except the flagged last one, which says what the flag is. Under the days, a bar per program week in its type's color
     says "Week 6 Deload" (`programWeekBarHtml()`), and the projected last day has
-    a berry flag (`ICON_FLAG`); a tapped day names its week too. 3 Months and
+    a berry flag (`ICON_FLAG`); a tapped past day names its week too. 3 Months and
     Year tint the days still ahead in the week's color, with the last day in
     berry and a key above. Asked for Dec 22; the days' own squares stay
     unshaded in Month. All of it is worked out on each draw, so it moves when

@@ -5839,13 +5839,6 @@ button.prog-card { cursor: pointer; }
 }
 .prog-cal-row span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; } /* wraps, so the finish date always shows */
 .prog-cal-row b { color: var(--text); font-weight: 600; }
-.cal-cell.cal-next { box-shadow: inset 0 0 0 2px var(--accent); }
-.cal-cell.cal-next.cal-selected { box-shadow: 0 0 0 1.5px var(--berry); }
-.cal-cell.cal-plan { position: relative; }
-.cal-check.cal-check-plan { color: #8d99a5; }
-.cal-next .cal-check { top: 4px; right: 4px; } /* inside the outline */
-.cal-next .cal-flag + .cal-check { top: auto; bottom: 4px; }
-@media (max-width: 370px) { .cal-next .cal-check { top: 3px; right: 2px; } }
 /* The running program's weeks, as a bar under the days they cover. */
 .cal-has-weeks { row-gap: 22px; padding-bottom: 20px; }
 .cal-has-weeks .cal-weekday { margin-bottom: -18px; }
