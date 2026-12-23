@@ -5614,8 +5614,14 @@ function renderPlanList() {
     }
 
     if (dragRowBusy) return;
+    // A sync redraws this list right after a row was moved with the keyboard: stay on that row.
+    const handles = () => [...container.querySelectorAll('[data-drag-handle]')];
+    const nameOf = h => `${h.closest('[data-plan-row]').dataset.planRow} ${h.getAttribute('aria-label')}`;
+    const focused = handles().find(h => h === document.activeElement);
+    const name = focused && nameOf(focused);
     container.innerHTML = plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join('');
     wirePlanListActions(container);
+    if (name) handles().find(h => nameOf(h) === name)?.focus({ preventScroll: true });
 }
 
 // One flat list - no group headers. Each plan's category label ("Push", "Push +
