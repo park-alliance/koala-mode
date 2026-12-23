@@ -20,9 +20,8 @@ the app (see `storage-plan.md`). They aren't in `DATA_KEYS`. A new key is backed
 needs its `backup-` name in `firestore.rules` too.
 
 A new key also has to go in the list in `firestore.rules`: the checks run with that
-file, which refuses other names. The live rules (seen Dec 23, 2026) are older and
-looser: an account can save under any name in its own `appData`. Once the repo's
-version is published (see `todo.md`), a new key has to be published there first.
+file, which refuses other names. So do the live rules since Dec 23, 2026, so Joseph
+has to publish the new list before a change with a new key is merged.
 
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet?, estimated? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline

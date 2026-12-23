@@ -16,9 +16,8 @@ long for one doc". What differs from the plan below:
 **Two releases.** Release 1 (Dec 23, 2026, v127) could use more parts but never started one.
 Release 2 (v129) starts them: `startNewParts = true` in `app.js`. It needs every device
 opened once on Release 1 or later: an older version doesn't show sets in `logs-2`, though it
-can't erase them. No rules change is needed: the live rules (seen Dec 23, 2026) are looser
-than `firestore.rules` and let an account write any of its own records. Where the plan below
-says to publish first, that no longer applies. To stop it, set
+can't erase them. The live rules (published Dec 23, 2026) allow parts 2 to 15 and the backup
+names. Raising `MAX_PARTS` or splitting another list needs new rules published first. To stop it, set
 `startNewParts` to false; never go back to a version before Release 1.
 
 **The automatic backup** (Dec 23, 2026, v137; Joseph: nobody should have to export by hand, and the
