@@ -525,6 +525,7 @@ test('the Calendar names each program week and flags the projected finish', asyn
     await tab(page, 'calendar');
     await expect(page.locator('#cal-program')).toContainText('week 2 of 3 - ends ~');
     await expect(page.locator('.cal-week-bar').first()).toBeVisible();
+    await expect(page.locator('.cal-future .cal-check')).toHaveCount(0); // no upcoming day is marked
     const end = await page.evaluate(() => programCalendarMarks().end);
     await page.evaluate(iso => { calMonth = iso.slice(0, 7); renderCalendar(); }, end);
     const last = page.locator(`.cal-cell[data-date="${end}"]`);

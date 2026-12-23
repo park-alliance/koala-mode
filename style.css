@@ -3709,8 +3709,20 @@ main {
 }
 
 .cal-cell.cal-worked {
-    background: var(--accent);
-    color: #fff;
+    position: relative;
+}
+
+.cal-check {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    color: #2e7d32;
+}
+
+/* Projected finish and a workout on the same day: the flag has the top corner. */
+.cal-flag + .cal-check {
+    top: auto;
+    bottom: 3px;
 }
 
 .cal-cell.cal-today .cal-day-num {
@@ -5508,6 +5520,7 @@ label.data-row {
     .bodyweight-log-card .header-weight-log { gap: 4px; }
     .header-weight-input { width: 72px; }
     .primary-btn.header-weight-btn { padding: 7px 10px; }
+    .cal-check { top: 2px; right: 1px; width: 8px; height: 8px; }
     .cal-month-row { gap: 2px; }
     .cal-month-row h2 { font-size: 15px; }
     .cal-range-toggle .bg-option { padding: 0 6px; font-size: 12px; }
@@ -5830,11 +5843,6 @@ button.prog-card { cursor: pointer; }
 }
 .prog-cal-row span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; } /* wraps, so the finish date always shows */
 .prog-cal-row b { color: var(--text); font-weight: 600; }
-.cal-cell.cal-next { box-shadow: inset 0 0 0 2px var(--accent); }
-.cal-cell.cal-next.cal-selected { box-shadow: 0 0 0 1.5px var(--berry); }
-.cal-cell.cal-plan { position: relative; }
-.cal-cell.cal-plan::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent-light); }
-.cal-cell.cal-next::after { display: none; }
 /* The running program's weeks, as a bar under the days they cover. */
 .cal-has-weeks { row-gap: 22px; padding-bottom: 20px; }
 .cal-has-weeks .cal-weekday { margin-bottom: -18px; }

@@ -1342,11 +1342,11 @@ function initPickPage(panelId) {
 
 // ============ CALENDAR TAB ============
 // Three views, switched by underline sub-tabs like the other tabs:
-// - Month: a Sunday-first grid; every day with anything logged is filled
-//   one navy color - just "worked out or not". (Shading by set count was
+// - Month: a Sunday-first grid; every day with anything logged gets a
+//   tiny green check - just "worked out or not". (Shading by set count was
 //   tried first and dropped: set counts aren't comparable across workout
 //   types.) Under it: totals, a pill per category (pick one and only its
-//   days stay navy), then the month's workouts, newest first. Tap a day or
+//   days keep the check), then the month's workouts, newest first. Tap a day or
 //   a row and that day takes the list's place; tap an exercise name to open
 //   its set log on that day, or "Log a workout" on an empty past day.
 // - 3 Months / Year: small month grids (3 side by side; the year as 4 rows
@@ -1472,6 +1472,7 @@ function calExercisesById() {
     return Object.fromEntries(getExercises().map(e => [e.id, e]));
 }
 
+const ICON_CAL_CHECK = '<svg class="cal-check" width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l6 6L21 5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_FLAG = '<svg class="cal-flag" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M6 3h13l-3.6 5 3.6 5H6z" fill="currentColor"/></svg>';
 
 function calMonthGridHtml(ym, days) {
@@ -1480,8 +1481,8 @@ function calMonthGridHtml(ym, days) {
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
     const exById = calExercisesById();
-    // Running program (programs.js): pale dots on projected days, outline on the
-    // next one, a bar under each of its weeks and a flag on the projected last day.
+    // Running program (programs.js): a bar under each of its weeks and a flag on
+    // the projected last day. No single day is marked as planned: days are flexible.
     const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
     let html = CAL_WEEKDAYS.map(d => `<div class="cal-weekday">${d}</div>`).join('');
     for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell cal-blank"></div>';
@@ -1490,18 +1491,17 @@ function calMonthGridHtml(ym, days) {
         const info = days[iso];
         const cats = info ? calDayCategories(info.logs, exById) : [];
         const cls = ['cal-cell'];
-        // With a pill picked, only that category's days stay navy.
-        if (info && (!calCategory || cats.includes(calCategory))) cls.push('cal-worked');
+        // With a pill picked, only that category's days keep their check mark.
+        const worked = info && (!calCategory || cats.includes(calCategory));
+        if (worked) cls.push('cal-worked');
         if (iso === today) cls.push('cal-today');
         if (iso === calSelectedDate) cls.push('cal-selected');
         if (iso > today) cls.push('cal-future');
-        if (prog && !info && prog.days[iso]) cls.push('cal-plan');
-        if (prog && prog.next === iso) cls.push('cal-next');
         const dow = (firstDow + d - 1) % 7, week = prog ? programWeekOnDay(prog, iso) : '';
-        const label = (info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso))
+        const label = (info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : calDayTitle(iso))
             + (week ? `, ${week}` : '') + (prog && prog.end === iso ? ', projected finish' : '');
         const bar = prog ? programWeekBarHtml(prog, iso, Math.min(7 - dow, daysInMonth - d + 1), d === 1 || dow === 0) : '';
-        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span>${prog && prog.end === iso ? ICON_FLAG : ''}${bar}</button>`;
+        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span>${prog && prog.end === iso ? ICON_FLAG : ''}${worked ? ICON_CAL_CHECK : ''}${bar}</button>`;
     }
     return html;
 }
@@ -1685,10 +1685,9 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
     if (!info) {
         const today = todayStr();
         const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
-        const planned = prog && prog.days[date];
         const week = prog ? programWeekOnDay(prog, date) : '';
         if (week) html += `<p class="cal-rest cal-day-week">${week}${prog.end === date ? ' - projected finish' : ''}</p>`;
-        html += `<p class="cal-rest">${planned ? `About here: ${escapeHtml(planned)}. No set days, so do it whenever suits you.` : date === today ? 'Nothing logged yet' : 'Rest day'}</p>`;
+        if (date <= today) html += `<p class="cal-rest">${date === today ? 'Nothing logged yet' : 'Rest day'}</p>`;
         if (date <= today) html += '<button type="button" class="link-btn cal-log-link">Log a workout</button>';
         panel.innerHTML = html;
         return;
@@ -1779,8 +1778,8 @@ function initCalendarTab() {
     grid.addEventListener('click', e => {
         const cell = e.target.closest('.cal-cell[data-date]');
         if (!cell) return;
-        // A future day has nothing to show unless the running program lands on it.
-        if (cell.dataset.date > todayStr() && calSelectedDate !== cell.dataset.date && !cell.classList.contains('cal-plan')) return;
+        // A future day has nothing to show, except what the finish flag means.
+        if (cell.dataset.date > todayStr() && !cell.querySelector('.cal-flag')) return;
         calOpenDay(calSelectedDate === cell.dataset.date ? null : cell.dataset.date); // tap again to close
     });
     // Swipe left/right on the grid to change month.
