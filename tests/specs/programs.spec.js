@@ -26,6 +26,8 @@ test('building a program saves it, and starting it keeps the saved one', async (
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program'); // none yet: the starting points show right away
+    // Its length as bars, a number on the longer ones.
+    await expect(page.locator('[data-prog-template="weeks12"] .prog-phase-bars i')).toHaveText(['5', '', '5', '']);
     await page.locator('[data-prog-template="weeks12"]').click();
     await page.locator('#prog-name').fill('My "twelve" weeks');
     await page.locator('[data-prog-create]').click();

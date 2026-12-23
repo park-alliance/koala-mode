@@ -302,6 +302,11 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   day, which read as broken), arrows always showing, a "Plan week by week"
   link and tapping the W / D / T strip.
 
+- Starting points show their length as small bars under the name: one per
+  block, as wide as its weeks, with the count on it, and a color key above
+  (`programPhaseBarsHtml()`, Dec 22). The words ("Work 5, Test") are now only
+  read by screen readers. Turned down: one block per week in a row, a six-week
+  grid, a koala branch with a leaf per week (previews/program-length-icons).
 - Editing a running program (Dec 22): "Edit" beside its name opens the same
   builder on a draft (`programDraftFrom()`). Finished workouts stay as they
   were: `from` on the draft remembers which slot each day came from, and
