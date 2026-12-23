@@ -146,6 +146,8 @@ What was built when, and which options were picked. Only needed when asking
 - Bigger set history, first half (Dec 23): the app can read and save sets and food across up
   to 15 records, but doesn't start a second one yet. See `storage-plan.md`
 - Bigger set history switched on: a second record starts by itself when one is nearly full
+- Automatic backup before the second record starts, and a check of every set after (Dec 23).
+  See `storage-plan.md`
 - Add Food takes several foods on one line, and a logged food's amount can be changed
 - Saved foods, favorites and recipes as tabs on Add Food, and picking how much before logging (Dec 23,
   PR 110). Checked by a code reviewer and a design reviewer before it went live
