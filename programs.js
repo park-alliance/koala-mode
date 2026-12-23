@@ -393,7 +393,7 @@ function programSessionFinished(session) {
         (prog.liftIds || []).forEach(id => {
             const sets = logs.filter(l => l.exerciseId === id);
             if (!sets.length) return;
-            const today = Math.round(Math.max(...sets.map(l => estimateOneRepMax(l.weight, l.reps))));
+            const today = Math.round(Math.max(...sets.map(l => setOneRepMax(l))));
             record.tests[id] = today;
             const best = Math.max(today, ...sameWeek.map(d => d.tests[id] || 0));
             if (firstTest) { prog.baseline = prog.baseline || {}; prog.baseline[id] = best; }
@@ -1091,7 +1091,7 @@ function programStats(prog) {
         getLogs().forEach(l => {
             if (l.exerciseId !== id || l.date < prog.startDate || l.date > to || !countsTowardStats(l) || l.weight == null || !(l.reps > 0) || l.reps > 10) return;
             const wk = Math.floor(progDaysBetween(prog.startDate, l.date) / 7);
-            byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(estimateOneRepMax(l.weight, l.reps)));
+            byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(setOneRepMax(l)));
         });
         const pts = Object.keys(byWeek).map(Number).sort((x, y) => x - y).map(wk => ({ wk, value: byWeek[wk] }));
         return { id, name: ex.name, before, after, pts };

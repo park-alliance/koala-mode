@@ -563,13 +563,28 @@ function niceChartScale(min, max) {
 }
 
 // opts.trendDays: draw each point as a small pale dot and a navy line
-// through the average of the points in the trailing N days (weight: 7,
-// Est. 1RM: 21), so day-to-day noise doesn't hide the direction.
+// through the average of the points in the trailing N days (weight and
+// calories: 7), so day-to-day noise doesn't hide the direction.
+// opts.trendSpread (the exercise charts) averages the days on both sides
+// instead, near ones counting most (a bell curve this many days wide), so one
+// odd day bends the line instead of putting a spike in it.
 // Points carry .trend once this runs (used by chartChangeHtml()).
-function addTrendValues(points, days) {
+function addTrendValues(points, days, spread = 0) {
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     // Points are oldest first, one per day, so the window just slides along.
     const nums = points.map(p => dayNum(p.date));
+    if (spread) {
+        points.forEach((p, i) => {
+            let sum = 0, total = 0;
+            points.forEach((q, j) => {
+                const w = Math.exp(-0.5 * ((nums[j] - nums[i]) / spread) ** 2);
+                sum += w * q.value;
+                total += w;
+            });
+            p.trend = sum / total;
+        });
+        return points;
+    }
     let from = 0, sum = 0;
     points.forEach((p, i) => {
         sum += p.value;
@@ -577,6 +592,31 @@ function addTrendValues(points, days) {
         p.trend = sum / (i - from + 1);
     });
     return points;
+}
+
+// SVG path through [x, y] points as a curve instead of straight pieces. It
+// never swings above or below the points on either side (monotone cubic, the
+// Fritsch-Carlson slopes), so it can't invent a peak.
+function smoothPath(pts) {
+    const n = pts.length;
+    const at = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
+    if (n < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${at(x, y)}`).join('');
+    const slope = [];
+    for (let i = 0; i < n - 1; i++) slope.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+    const tan = pts.map((p, i) => {
+        if (i === 0) return slope[0];
+        if (i === n - 1) return slope[n - 2];
+        const a = slope[i - 1], b = slope[i];
+        if (a * b <= 0) return 0;
+        const before = p[0] - pts[i - 1][0], after = pts[i + 1][0] - p[0];
+        return 3 * (before + after) / ((2 * after + before) / a + (after + 2 * before) / b);
+    });
+    let d = `M${at(...pts[0])}`;
+    for (let i = 0; i < n - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], third = (x1 - x0) / 3;
+        d += `C${at(x0 + third, y0 + tan[i] * third)} ${at(x1 - third, y1 - tan[i + 1] * third)} ${at(x1, y1)}`;
+    }
+    return d;
 }
 
 // "Oct 12", with the year when it isn't this year.
@@ -599,6 +639,9 @@ function chartChangeHtml(points, unit = 'lb') {
     return `<div class="chart-change">${rounded === 0 ? 'No change' : `${arrow}<b>${rounded} ${unit}</b>`} since ${since}</div>`;
 }
 
+// Days, for the exercise charts' trendSpread.
+const LIFT_TREND_SPREAD = 21;
+
 function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
@@ -607,12 +650,12 @@ function buildTrendChartHTML(points, opts = {}) {
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
-    const trend = !!opts.trendDays;
+    const trend = !!(opts.trendDays || opts.trendSpread);
     // opts.quietTrend: the dots stay the strong mark (Heaviest, Most reps)
     // and the trend line goes light grey behind them.
     const quiet = trend && !!opts.quietTrend;
     const paleDots = trend && !quiet;
-    if (trend) addTrendValues(points, opts.trendDays);
+    if (trend) addTrendValues(points, opts.trendDays, opts.trendSpread);
     const values = points.map(p => p.value);
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
@@ -698,11 +741,11 @@ function buildTrendChartHTML(points, opts = {}) {
     // dots stay tappable), ending in a solid dot at the latest value.
     let trendLineHtml = '';
     if (trend) {
-        const tp = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.trend).toFixed(1)}`).join(' ');
+        const tp = smoothPath(points.map((p, i) => [xFor(i), yFor(p.trend)]));
         const last = points.length - 1;
         trendLineHtml = quiet
-            ? `<polyline pointer-events="none" points="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
-            : `<g pointer-events="none"><polyline points="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+            ? `<path pointer-events="none" d="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            : `<g pointer-events="none"><path d="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
               + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
     }
 
@@ -820,6 +863,11 @@ function wireTrendChart(containerEl, opts = {}) {
         });
     });
     svg.addEventListener('click', hide);
+    // The day panel's own plot: tap a set for its RPE.
+    tooltip.addEventListener('click', e => {
+        const hit = e.target.closest('.mini-set-hit');
+        if (hit) toggleMiniSetTag(hit);
+    });
     if (opts.onTooltipClick) {
         tooltip.addEventListener('click', e => opts.onTooltipClick(e, tooltip));
     }
@@ -840,6 +888,22 @@ function estimateOneRepMax(weight, reps) {
     if (weight == null || reps == null || reps <= 0) return null;
     if (reps === 1) return weight;
     return weight * (1 + reps / 30);
+}
+
+// Reps left in the tank at each RPE, on the app's 1-5 scale: 5 = nothing left,
+// 4 = 1 or 2 more, 3 = about 3, 2 = 4 or more (counted as 4, since guesses that
+// far from failure are loose). RPE 1 is a warmup, so it adds nothing.
+const RPE_REPS_LEFT = { 5: 0, 4: 1.5, 3: 3, 2: 4 };
+// Added reps stop here: the formula runs high past about 10-12.
+const RPE_MAX_REPS = 12;
+
+// A logged set's estimated 1RM. Reps you had left count as if you'd done
+// them: 185 x 5 at RPE 3 is read as 185 x 8. No RPE (every set from before
+// Dec 2026, and the old Warmup / Working / Max tags) = the plain formula.
+function setOneRepMax(l) {
+    const left = RPE_REPS_LEFT[setRpe(l)] || 0;
+    if (!left || !(l.reps > 0)) return estimateOneRepMax(l.weight, l.reps);
+    return estimateOneRepMax(l.weight, Math.max(l.reps, Math.min(l.reps + left, RPE_MAX_REPS)));
 }
 
 const HISTORY_METRICS = {
@@ -936,14 +1000,14 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
         const pool = metric === 'e1rm' && sets.some(l => l.reps <= 10) ? sets.filter(l => l.reps <= 10) : sets;
-        const score = l => metric === 'e1rm' ? (estimateOneRepMax(l.weight, l.reps) ?? -1)
+        const score = l => metric === 'e1rm' ? (setOneRepMax(l) ?? -1)
             : metric === 'heaviest' ? (l.weight ?? -1) * 10000 + l.reps   // ties broken by reps
             : l.reps * 10000 + (l.weight ?? 0);                          // ties broken by weight
         best = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
         if (metric === 'e1rm') {
-            value = estimateOneRepMax(best.weight, best.reps);
+            value = setOneRepMax(best);
             if (value == null) return null;
-            label = `${formatHistoryDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
+            label = `${formatHistoryDate(date)}: ${setText(best)}${setRpe(best) ? `, RPE ${setRpe(best)}` : ''} (est. 1RM ${Math.round(value)})`;
             // No rep labels on the Est. 1RM line, not even on tap - it's one
             // estimate per day, not a set.
         } else if (metric === 'heaviest') {
@@ -2208,7 +2272,7 @@ function triggerPRBurst() {
 function renderLogPercentRow(exerciseId) {
     const row = document.getElementById('log-percent-row');
     const best = exerciseId ? recentBestOneRmSet(exerciseId) : null;
-    const oneRm = best ? estimateOneRepMax(best.weight, best.reps) : null;
+    const oneRm = best ? setOneRepMax(best) : null;
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
     // Same percents as the Tools 1RM table (ONERM_PERCENTS), lightest first
@@ -2521,7 +2585,31 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
         svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
         svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
     });
+    // Tap a set for its RPE. The tap areas split the plot into one column per
+    // set, and the tag sits under the dot, or over its rep count when the dot
+    // is too low for that.
+    const colW = sets.length === 1 ? innerW : innerW / (sets.length - 1);
+    let hits = '';
+    sets.forEach((l, i) => {
+        const x = xFor(i), y = yFor(l.weight);
+        const rpe = setRpe(l), effort = setEffort(l);
+        const text = rpe ? `RPE ${rpe}` : effort ? EFFORT_LABELS[effort] : 'No RPE';
+        const w = text.length * 6 + 14, h = 17;
+        const left = Math.max(2, Math.min(width - w - 2, x - w / 2));
+        const top = y + 9 + h <= height - pad.bottom + 4 ? y + 9 : y - 21 - h;
+        svg += `<g class="mini-set-tag" data-set-i="${i}"><rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}" rx="${h / 2}"/>`
+            + `<text x="${(left + w / 2).toFixed(1)}" y="${(top + 12.2).toFixed(1)}" text-anchor="middle">${text}</text></g>`;
+        const from = Math.max(0, x - colW / 2), to = Math.min(width, x + colW / 2);
+        hits += `<rect class="mini-set-hit" data-set-i="${i}" x="${from.toFixed(1)}" y="0" width="${(to - from).toFixed(1)}" height="${height}" fill="transparent"/>`;
+    });
+    svg += hits;
     return `<svg class="day-mini-plot" viewBox="0 0 ${width} ${height}">${svg}</svg>`;
+}
+
+// One set's tag at a time; tapping the same set again hides it.
+function toggleMiniSetTag(hit) {
+    hit.closest('svg').querySelectorAll('.mini-set-tag').forEach(tag =>
+        tag.classList.toggle('visible', tag.dataset.setI === hit.dataset.setI && !tag.classList.contains('visible')));
 }
 
 // Panel body for a tapped day on an exercise chart: date, an optional
@@ -2644,10 +2732,10 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    // Every line chart gets a 3-week trend line (about once-a-week lifts,
-    // so a 7-day average would just retrace the dots); Heaviest keeps its
+    // Every line chart gets a trend line spread over the weeks around each day
+    // (about once-a-week lifts, so 7 days would just retrace the dots); Heaviest keeps its
     // rep-band dot colors under it. All sets is a scatter, no trend.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: historyMetric !== 'e1rm' });
+    const chartHtml = buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD, quietTrend: historyMetric !== 'e1rm' });
     chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
@@ -4303,7 +4391,7 @@ function planTargetFor(plan, exerciseId) {
 
 function exerciseOneRm(exerciseId) {
     const best = recentBestOneRmSet(exerciseId);
-    return best ? estimateOneRepMax(best.weight, best.reps) : null;
+    return best ? setOneRepMax(best) : null;
 }
 
 // lb for a planned set: fixed weight as-is, % of Max resolved against the
@@ -7062,7 +7150,7 @@ function recentBestOneRmSet(exerciseId) {
     // a 20-rep set inflates it. Fall back to any set if that's all there is.
     const reliable = recent.filter(l => l.reps <= 10);
     return (reliable.length ? reliable : recent)
-        .reduce((best, l) => (!best || estimateOneRepMax(l.weight, l.reps) > estimateOneRepMax(best.weight, best.reps) ? l : best), null);
+        .reduce((best, l) => (!best || setOneRepMax(l) > setOneRepMax(best) ? l : best), null);
 }
 
 // What a chip opens on until you pick an exercise yourself: the lift's main
@@ -7076,7 +7164,7 @@ function defaultOneRmExercise(lift) {
     getLogs().forEach(l => {
         if (l.weight > 0 && l.reps > 0 && countsTowardStats(l) && !(lastDay[l.exerciseId] >= l.date)) lastDay[l.exerciseId] = l.date;
     });
-    const oneRm = e => { const best = recentBestOneRmSet(e.id); return estimateOneRepMax(best.weight, best.reps); };
+    const oneRm = e => setOneRepMax(recentBestOneRmSet(e.id));
     return (rest.length ? rest : withData).reduce((pick, e) => {
         if (!pick || (lastDay[e.id] || '') > (lastDay[pick.id] || '')) return e;
         return lastDay[e.id] === lastDay[pick.id] && oneRm(e) > oneRm(pick) ? e : pick;
@@ -7112,7 +7200,7 @@ function renderOneRmTool() {
     document.getElementById('onerm-back').classList.toggle('hidden', !open || !best);
     document.getElementById('onerm-change').classList.toggle('hidden', open);
     if (best) {
-        document.getElementById('onerm-source').textContent = `${best.weight} \u00d7 ${best.reps} on ${formatHistoryDate(best.date)}`;
+        document.getElementById('onerm-source').textContent = `${best.weight} \u00d7 ${best.reps}${setRpe(best) ? `, RPE ${setRpe(best)}` : ''} on ${formatHistoryDate(best.date)}`;
         document.getElementById('onerm-back').textContent = `Back to ${best.weight} \u00d7 ${best.reps}`;
     }
 
@@ -7123,7 +7211,7 @@ function renderOneRmTool() {
     chartEl.classList.toggle('hidden', points.length < 2);
     document.getElementById('onerm-change').innerHTML = '';
     if (points.length >= 2) {
-        chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 21 });
+        chartEl.innerHTML = buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD });
         document.getElementById('onerm-change').innerHTML = chartChangeHtml(points); // the trend line's change, so after the chart
         // Tap a point: that day's sets for the exercise, same panel and mini
         // plot as the Workout tab's history chart.
@@ -7139,7 +7227,9 @@ function renderOneRmTool() {
 function renderOneRmResult() {
     const weight = parseFloat(document.getElementById('onerm-weight').value);
     const reps = parseInt(document.getElementById('onerm-reps').value, 10);
-    const oneRm = weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
+    // Numbers typed by hand have no RPE; the set from your log keeps its own.
+    const best = oneRmTyped ? null : recentBestOneRmSet(oneRmExerciseByLift[oneRmLift]);
+    const oneRm = best ? setOneRepMax(best) : weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
     document.getElementById('onerm-result').innerHTML = oneRm ? `${Math.round(oneRm)}<small>lb</small>` : '-';
     // With "Enter manually" there's no set log to open, so the rows are only text.
     const canOpen = !!oneRmExerciseByLift[oneRmLift];
