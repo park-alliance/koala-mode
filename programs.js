@@ -1676,7 +1676,7 @@ function programOverviewHtml(prog) {
     // Two or three even rows when they don't fit in one.
     const cols = Math.ceil(weeks.length / Math.ceil(weeks.length / 10));
     html += `<div class="prog-week-strip" style="--cols:${cols}">` + weeks.map((w, k) =>
-        `<button type="button" class="${k === wk ? 'sel' : ''}${k < now ? ' past' : ''}" data-prog-wk="${k}" style="--c:${PROGRAM_TYPES[w.type].color}" aria-pressed="${k === wk}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[w.type].name}${k === now ? ', this week' : ''}">${k + 1}</button>`).join('') + `</div>`;
+        `<button type="button" class="${k === wk ? 'sel' : ''}${k < now ? ' past' : w.type === 'off' ? ' light' : ''}" data-prog-wk="${k}" style="--c:${PROGRAM_TYPES[w.type].color}" aria-pressed="${k === wk}" aria-label="Week ${k + 1}, ${PROGRAM_TYPES[w.type].name}${k === now ? ', this week' : ''}">${k + 1}</button>`).join('') + `</div>`;
     const starts = prog.startDate > today && !done ? `Starts ${progShort(prog.startDate)}` : '', line = programWeekLine(prog, wk);
     html += `<div class="prog-week-head"><h3>Week ${wk + 1}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
         + (starts || line ? `<div class="prog-muted">${escapeHtml([starts, line].filter(Boolean).join('. '))}</div>` : '');

@@ -5887,10 +5887,11 @@ button.prog-card { cursor: pointer; }
 .prog-week-strip button { position: relative; min-width: 0; height: 36px; padding: 0; border: 0; border-radius: 6px; background: var(--c); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .prog-week-strip button::after { content: ''; position: absolute; inset: -4px -2px; }
 .prog-week-strip button.past { background: color-mix(in srgb, var(--c) 22%, var(--card-bg)); color: var(--muted); }
+.prog-week-strip button.light { color: var(--text); }
 .prog-week-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .prog-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .prog-week-head h3 { margin: 0; font-size: 19px; color: var(--text); }
-.prog-week-head .link-btn { padding: 10px 0; margin: -10px 0; font-size: 14px; }
+.prog-week-head .link-btn { text-decoration: none; padding: 10px 0; margin: -10px 0; font-size: 14px; }
 .prog-day-cards { margin-top: 12px; }
 .prog-day-card { margin-bottom: 10px; padding: 0 12px; background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .prog-day-cards .drag-held { border-radius: var(--radius-panel); }
