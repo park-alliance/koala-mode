@@ -13,8 +13,9 @@ App Store and native iOS plans are in `app-store.md`.
   test?" doc, https://claude.ai/artifact/3aD8pz49m8ee9HUjFVqNYK).
   Before inviting a small group:
   - [ ] Joseph: publish `firestore.rules` in the Firebase console. The copy in
-        the repo is tighter than what was there before, and the live ones have
-        not been looked at
+        the repo is tighter than the live ones, which are from July 2026 (seen Dec 23):
+        those keep accounts apart but don't limit what one can save. Nothing
+        else waits on this. Every key the app uses has to be in the list first
   - [ ] Joseph: check the Firebase plan. If it's Blaze, set a budget alert
   - [ ] Joseph: make a free email address just for the app (not a personal one:
         the pages are public), then add it to `support.html` and `privacy.html`,

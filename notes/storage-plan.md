@@ -14,9 +14,11 @@ long for one doc". What differs from the plan below:
 - The "full" check before saving (step 1) isn't built: the parts make it rare.
 
 **Two releases.** Release 1 (Dec 23, 2026, v127) could use more parts but never started one.
-Release 2 (v129) starts them: `startNewParts = true` in `app.js`. It needs the rules in
-`firestore.rules` published and every device opened once on Release 1 or later: an older
-version doesn't show sets in `logs-2`, though it can't erase them. To stop it, set
+Release 2 (v129) starts them: `startNewParts = true` in `app.js`. It needs every device
+opened once on Release 1 or later: an older version doesn't show sets in `logs-2`, though it
+can't erase them. No rules change is needed: the live rules (seen Dec 23, 2026) are looser
+than `firestore.rules` and let an account write any of its own records. Where the plan below
+says to publish first, that no longer applies. To stop it, set
 `startNewParts` to false; never go back to a version before Release 1.
 
 **How it was tested** (made-up accounts on the local copy): `tests/specs/parts.spec.js`; 77

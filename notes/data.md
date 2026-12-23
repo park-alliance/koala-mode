@@ -15,8 +15,10 @@ Each doc is just `{ value: <data> }` (four lists also have `order`, see below). 
 full (see `storage-plan.md`). The app joins them: always go
 through `getLogs()` / `saveLogs()`, never one doc.
 
-A new key also has to go in the list in `firestore.rules`, and be published in
-the Firebase console, before the app saves to it: other names are refused.
+A new key also has to go in the list in `firestore.rules`: the checks run with that
+file, which refuses other names. The live rules (seen Dec 23, 2026) are older and
+looser: an account can save under any name in its own `appData`. Once the repo's
+version is published (see `todo.md`), a new key has to be published there first.
 
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet?, estimated? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
