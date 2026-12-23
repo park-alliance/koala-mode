@@ -154,3 +154,5 @@ The charts and set list under the log form are in `history-charts.md`.
   motion under reduced motion), so you can tell it saved with the keypad
   covering History. A confirm line + Undo under the form was mocked and
   not picked (project files, previews/ux-research).
+- A note that stays on an exercise ("Seat 4, feet high") was mocked and turned down
+  (Dec 23, previews/overnight-improve/4-kept-note): Joseph likes notes on single sets as they are.
