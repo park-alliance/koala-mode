@@ -29,7 +29,8 @@
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
   - **Expanding rows** (`planCardHtml()`, `planListOpenId`): the list is
-    plain rows (star, name, category label, chevron, and a bold "Start" at the
+    plain rows (star, name, and under it the category, unless the
+    name says it, with when it was last done (`planLastDone()`, Dec 23), chevron, and a bold "Start" at the
     right, `.plan-start-link`; it was a button inside the opened row until
     Dec 2026, previews/streamline 4). Tapping the name opens it
     in place - each exercise with its planned sets ("2w + 3 x 5 @ 225",
@@ -94,7 +95,7 @@
     the one you leave is checked off only when its sets are all in
     (`checkOffCurrentIfLogged()`). Then the current exercise's own
     heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
-    gear (a bottom sheet: Swap / Add / Remove Exercise, `chooseSheet()`), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
+    the swap arrows, gear (a bottom sheet: Add / Remove Exercise, `chooseSheet()`), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
     per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
     that exercise's logs on the workout date, same count as Set N). The
     log form fills the planned set matching Set N
@@ -114,7 +115,7 @@
     Workout". Once everything is checked and the form is showing, "Finish
     Workout" sits under the form, above History (`syncSessionFinishRow()`);
     it used to squeeze in above the exercise name and push the boxes down.
-    "+ Add" and Swap open a page of their own (`openPickPage()`: Cancel,
+    "+ Add" and Swap's All Exercises open a page of their own (`openPickPage()`: Cancel,
     search, the categories opening in place, + rows; see `workout-log.md`); adding stays
     on the current exercise and says "X added". Any time during a
     planned workout, tapping another exercise's pill moves on, however
@@ -229,6 +230,16 @@
   itself; one from the Log is offered (`programMatchSession()`). The check on the
   summary turns it on and off, also for one started from the program.
 
+- Swapping (Dec 23, my-pick in previews/workouts-programs-overnight): the two
+  arrows beside an exercise's name open a sheet of likely swaps, so it's two taps
+  (`likelySwaps()`): same muscles and same movement (`exerciseGroups()`,
+  `exerciseMove()` in exercise-presets.js), done lately first, then up to two from
+  the library, then All Exercises. A message says how long it lasts. In a program
+  that's "from now on" with a Just Today button (`sayHowLong()`); from a saved
+  workout it's just for today; a goal lift is always just for today.
+- New workout (Dec 23): "Use a day you already did" fills in a past day's
+  exercises (`pastWorkoutDays()`). It's also on the page before there are any.
+
 ## Programs
 
 The stored shape and scheduling rules are in `data.md`; the code is `programs.js`.
@@ -268,9 +279,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   of workouts plus "N workouts a week". Up next is available any day; a
   program week ends once its workouts are done, so nothing is ever missed.
   Builder step 2 "Your workouts" (reorder / remove / + Add a workout, and a
-  workouts-a-week stepper). Running view: Up next card (Start, "Do X
-  instead" for another open workout of the same week), "This week" list,
-  "Weeks" rows of dots, goals. Dropped: the weekday schedule grid, Change
+  workouts-a-week stepper). Running view: one week at a time, see below. Dropped: the weekday schedule grid, Change
   workout days, moving one workout, the missed-day banner. Storage is
   unchanged: the order lives packed at the front of `pattern`; old
   programs with weekday slots (and `days` / `pins`) still read, those two
@@ -314,8 +323,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`programDayEditorHtml()`): start from last time, an earlier week or a saved
   workout, add / remove, then "Week 4 and after" (default on the day) or
   "Just week 4" (default when planning ahead). The same screen plans any
-  week ahead: tap a week in the builder's strip or "Plan week by week", or a
-  row under Weeks on the running program. Saved workouts are never changed by
+  week ahead: tap a week in the builder's strip or "Plan week by week". Saved workouts are never changed by
   it. Lifts with a strength goal stay in their day every week, so the Test
   week has them. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
@@ -351,6 +359,15 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   the recap" and "Run again" (a new copy starting today; a goal already
   reached goes up 8% from today's max).
 
+- The running program's page is one week at a time (Dec 23, my-pick, B's week page
+  in A's look; `programOverviewHtml()`), and Programs opens on it; the arrow goes to all
+  programs. Numbered weeks on top (done ones pale, tap one to look at it), then a
+  card per workout. The next one is open: tap an exercise for its sets, the arrows
+  to swap or remove it, the three lines to move it, + Add. Changes go on in the
+  weeks after, unless you tap Just Week 4 (`programSayWeek()`, `today`). "Edit
+  workout" is the full day page. The circle marks a workout done, skips it, or
+  brings it back (`programMark()`). It took the place of the Up next card, This
+  week and Weeks, which showed the same week three times.
 - A goal lift swapped during a workout is only swapped for that day (Dec 23):
   its weights keep climbing and the Test week needs it. It used to come back next
   to the new one.
@@ -365,7 +382,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   alike (`initDragRows()` in app.js, arrow keys on the handle too), in place of
   up / down arrows. A finger is followed with touch events, not pointer events,
   which iPhone Safari can lose (Dec 23). One week's workouts can be dragged
-  too, in the builder and under Weeks on the running program; only that week
+  too, in the builder and on the running program's page; only that week
   changes (`weekOrder`). A changed day just shows its exercises, no "Changed:
   + Deadlift, no Squat" or "New" tag (Joseph, Dec 23). "Save to my workouts" on a day saves a copy under Workouts
   with a name of its own; the day takes that name. Back on a changed day asks

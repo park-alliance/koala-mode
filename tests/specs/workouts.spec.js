@@ -1,6 +1,6 @@
 // Saved workouts (called plans in the code) and doing one.
 const { test, expect, makeAccount, pane, openExercise, logSet, confirmDialog, undo, ready, settled, TODAY } = require('../helpers');
-const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
+const { demo, set, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 async function start(page, id) {
     await pane(page, 'plan');
@@ -307,10 +307,11 @@ test('adding, swapping and removing during a workout only change that workout', 
     await page.locator('#session-add-btn').click();
     await page.locator('#session-picker-panel [data-cat="Push"]').click();
     await page.locator('#session-picker-panel [data-id]', { hasText: 'Bench Press' }).click();
-    await expect(page.locator('#toast')).toContainText('Bench Press added');
+    await expect(page.locator('#toast')).toContainText('Bench Press, just for today');
     await expect(page.locator('#session-ex-head')).toContainText('Squat');
     await expect.poll(ids).toEqual([SQUAT, BENCH]);
-    await sheet('Swap Exercise');
+    await page.locator('#session-current-swap').click();
+    await page.locator('[data-choice="all"]').click();
     await page.locator('#session-picker-panel .picker-search').fill('over');
     await page.locator('#session-picker-panel [data-id]').click();
     await expect.poll(ids).toEqual([PRESS, BENCH]);
@@ -374,4 +375,24 @@ test('a search with no match offers to add it, right where you are', async ({ op
     await expect.poll(async () => (await account.saved('exercises')).at(-1)).toMatchObject({ name: 'Zorp Lift', category: 'Legs' });
     const made = (await account.saved('exercises')).at(-1).id;
     await expect.poll(async () => (await account.saved('plans')).at(-1).exerciseIds).toEqual([made]);
+});
+
+test('a new workout can start from a day you already did', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), plans: [], logs: [
+        ...[[1, SQUAT], [2, BENCH], [3, SQUAT]].map(([id, ex]) => set(id, '2026-12-14', ex, 1, 100, 5)),
+        set(4, '2026-12-16', BENCH, 1, 100, 5), set(5, '2026-12-16', PRESS, 1, 60, 5),
+    ] });
+    const page = await open(account);
+    await pane(page, 'plan');
+    await expect(page.locator('[data-past-day]')).toHaveCount(2);
+    await page.locator('[data-past-day="2026-12-14"]').click();
+    await expect(page.locator('#plan-name-input')).toHaveValue('Legs + Push');
+    await page.locator('#plan-name-input').fill('Monday');
+    await page.locator('#plan-save-btn').click();
+    await expect.poll(() => account.saved('plans')).toEqual([{ id: expect.any(String), name: 'Monday', exerciseIds: [SQUAT, BENCH] }]);
+    await expect(page.locator('[data-plan-row]')).toContainText('Legs + Push - Last done Dec 14');
+    // The same list is there when making another.
+    await page.locator('#new-plan-btn').click();
+    await page.locator('#plan-editor-past [data-past-day="2026-12-16"]').click();
+    await expect(page.locator('#plan-editor-exercise-list [data-open]')).toHaveCount(2);
 });
