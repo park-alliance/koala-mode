@@ -3598,6 +3598,8 @@ async function shareImageFile(blob, name) {
             return;
         } catch (err) {
             if (err.name === 'AbortError') return;
+            // The picture took too long after the tap. It's ready by now.
+            if (err.name === 'NotAllowedError') { showToast('Tap Share again.'); return; }
             console.warn('Share failed, falling back to download:', err);
         }
     }

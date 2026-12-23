@@ -133,3 +133,25 @@ test('a finished planned workout is not offered to finish again on the Log tab',
     await expect(page.locator('#log-today-workout')).toBeVisible();
     await expect(page.locator('#log-finish-workout')).toHaveCount(0);
 });
+
+test('on a phone, Share hands the picture itself to the share menu', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await page.evaluate(() => { // this browser has no share menu, so stand in for the phone's
+        window.shared = [];
+        navigator.canShare = data => data.files.every(f => f.type === 'image/png');
+        navigator.share = async data => {
+            const f = data.files[0];
+            window.shared.push({ keys: Object.keys(data), name: f.name, type: f.type, size: f.size, tapped: navigator.userActivation.isActive });
+            if (window.shared.length === 2) throw new DOMException('too late', 'NotAllowedError');
+        };
+    });
+    await legDay(page, 300);
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
+    await page.locator('#splash-share').click();
+    // Only the file: a title or text can hide "Save Image" on an iPhone.
+    await expect.poll(() => page.evaluate(() => window.shared)).toEqual([
+        { keys: ['files'], name: 'koala-mode-leg-day-2026-12-16.png', type: 'image/png', size: await page.evaluate(() => splashState.blobs[0].size), tapped: true },
+    ]);
+    await page.locator('#splash-share').click();
+    await expect(page.locator('#toast')).toHaveText('Tap Share again.');
+});
