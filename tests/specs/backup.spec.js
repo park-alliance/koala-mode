@@ -243,7 +243,7 @@ test('the rules allow the backup names only, and only your own', async ({ open }
     const page = await open(account);
     const attempt = (uid, names) => page.evaluate(([uid, names]) => Promise.all(names.map(n =>
         db.collection('users').doc(uid).collection('appData').doc(n).set({ value: 1 }).then(() => 'allowed', e => e.code))), [uid, names]);
-    const good = ['backup', 'backup-logs', 'backup-logs-15', 'backup-nutrition-2', 'backup-plans', 'backup-nutritionGoals'];
+    const good = ['backup', 'backup-logs', 'backup-logs-15', 'backup-nutrition-2', 'backup-plans', 'backup-nutritionGoals', 'foods', 'backup-foods'];
     expect(new Set(await attempt(account.uid, good))).toEqual(new Set(['allowed']));
     expect(new Set(await attempt(account.uid, ['backup-', 'backup-logs-16', 'backup-plans-2', 'backup-x', 'backups']))).toEqual(new Set(['permission-denied']));
     expect(new Set(await attempt(other.uid, good))).toEqual(new Set(['permission-denied']));
