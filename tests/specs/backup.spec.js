@@ -189,6 +189,8 @@ test('two devices reach it at once, one with no signal', async ({ open }) => {
     const [phone, tablet] = [await open(account), await open(account)];
     await Promise.all([small(phone), small(tablet)]);
     await expect.poll(async () => (await info(account)).logs?.items).toBe(24);
+    // Each makes it or finds the other's; neither is turned down for good.
+    for (const page of [phone, tablet]) await expect.poll(() => page.evaluate(() => !!listParts.logs.get(2)?.ready)).toBe(true);
     await phone.context().setOffline(true);
     await add(phone, many(1000, 10));
     for (let i = 0; i < 20; i += 4) { await add(tablet, many(2000 + i, 4)); await sent(tablet); }

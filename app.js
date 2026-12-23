@@ -474,7 +474,7 @@ async function keepBackup(key, now = false) {
 
 // Copies from what the server holds, not from this device. Transactions only work
 // online and never wait in the queue, so an old copy can't arrive later on.
-async function backUp(key) {
+async function backUp(key, tries = 3) {
     const user = currentUser, info = backupDoc(user.uid);
     const source = id => db.collection('users').doc(user.uid).collection('appData').doc(id);
     const partIds = k => [...listParts[k].keys()].map(n => (n === 1 ? k : `${k}-${n}`));
@@ -512,6 +512,11 @@ async function backUp(key) {
     } catch (err) {
         console.warn(`Couldn't back up ${key}:`, err.code || err);
         if (currentUser !== user) return false;
+        // Two devices at once: Firestore turns one down. By then the other may have made it.
+        if (tries > 1 && ['already-exists', 'aborted', 'failed-precondition'].includes(err.code)) {
+            await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 700));
+            return currentUser === user ? backUp(key, tries - 1) : false;
+        }
         backupFailedAt[key] = Date.now();
         backupsStale = true; // another device may have just made it: ask again
         return false;
@@ -532,13 +537,14 @@ function itemsNotIn(items, list) {
     });
 }
 
-// Reads all parts and the backup from the server.
+// Reads all parts and the backup in a transaction: those reads always come from the
+// server. A plain get() can answer from the open listener, which may be behind.
 async function compareWithBackup(key) {
     const uid = currentUser.uid, have = backups[key], mine = lastSaved[key] || [];
-    const [snap, ...copies] = await Promise.all([partsQuery(key).get({ source: 'server' }),
-        ...have.docs.map(id => backupDoc(uid, id).get({ source: 'server' }))]);
-    const saved = snap.docs.filter(d => partNumber(key, d.id)).flatMap(d => d.data().value || []);
-    const kept = copies.flatMap(d => (d.exists && d.data().value) || []);
+    const partRefs = Array.from({ length: MAX_PARTS }, (_, i) => partDoc(key, i + 1));
+    const read = (t, refs) => Promise.all(refs.map(async ref => { const d = await t.get(ref); return (d.exists && d.data().value) || []; }));
+    const [saved, kept] = await db.runTransaction(async t =>
+        [(await read(t, partRefs)).flat(), (await read(t, have.docs.map(id => backupDoc(uid, id)))).flat()]);
     const newer = [...(have.lost || []), ...mine];
     const lost = itemsNotIn(newer, [...saved, ...kept]); // logged after the backup, so only known here
     const once = withoutCopies(saved);
