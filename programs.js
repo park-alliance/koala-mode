@@ -1450,7 +1450,7 @@ async function buildProgramShareBlob(prog, st) {
 async function shareProgramImage(prog) {
     try {
         const blob = storyShareBlob || await buildProgramShareBlob(prog, programStats(prog));
-        await shareImageFile(blob, shareFileName(prog.name));
+        if (await shareImageFile(blob, shareFileName(prog.name)) === false) showToast('Tap Share again.');
     } catch (err) {
         console.error('Share image failed:', err);
         showToast("Couldn't make the share image.");
