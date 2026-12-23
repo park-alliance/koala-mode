@@ -62,11 +62,15 @@
     sets that still match its old value, so straight sets are typed once.
     Numbers are optional (Dec 2026, previews/streamline 5): an exercise
     with none reads "same as last time" and does last time's sets on the
-    day. Opening it shows those sets with last time's numbers in grey
-    (`editorTarget()`, `auto`); nothing is saved for it until one is
-    changed. A blank next to a typed number also fills from last time.
-    Cardio has no sets to plan. (A new exercise used to open a table of 1
-    blank warmup + 3 blank sets each time.) Remove (with Undo) lives
+    day. Opening it always starts from 1 blank warmup + 3 blank working sets
+    (Dec 23; it was last time's number of sets), with suggested numbers in
+    grey (`editorTarget()`, `suggestedSets()`): a share of the estimated max
+    that fits the week when it's opened from a program (lighter in a Deload, up
+    to a single at the max in a Test week, `programSuggestSets()`), 75% x 5
+    otherwise, last time's numbers when there's no max yet. Nothing is saved
+    until one is changed, and what's left blank fills from last time on the
+    day. Sets typed for one Deload week are done as typed, the usual ones
+    halved. Cardio has no sets to plan. Remove (with Undo) lives
     in the opened exercise; the order is dragged by the three lines on each row. Grouped warmup/working blocks and tappable set
     tiles with a bottom panel were previewed and not picked.
   - **Editor header** (`.plan-editor-header`): one row - back arrow, the
@@ -292,10 +296,12 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   goal after the one at the starting max, so the test can beat it. Research
   and the refine / organize plan (shorter builder, who sets each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
 - One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
-  workouts in order and optional strength goals, each in a white card
-  (`.prog-form-card`, option B of round 2), and Save. Tapping a
-  week opens it, tapping it again closes (no "Change" button, Dec 23): its type with
-  what that means in plain words, its own workouts, "+ Week after 6" and "Remove
+  workouts in order and optional strength goals, in white cards
+  (`.prog-form-card`, option B of round 2), and Save. There's one workouts list
+  (Dec 23): it shows every week, a tapped week shows its own in the very same
+  spot, and "Every week" or tapping it again goes back. What a week has of its
+  own goes under the list, so nothing above it moves. That's its type with
+  what that means in plain words, "+ Week after 6" and "Remove
   week". Weeks are changed one by one (`programPhaseEdit()`, still stored as
   blocks in `phases`), and what was planned for later weeks moves along
   (`programMoveWeeks()`). In a running program, started weeks keep their type.
@@ -312,6 +318,15 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   Deload just halves the sets. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
+- Swap arrows in the builder (Dec 23): each workout (`programDraftCardHtml()`)
+  has them, for a saved or new workout in its place; tap the workout and its
+  exercises have them too. In a week they change just that week. The running
+  program's page has them on its workouts as well (`programSwapWorkoutInWeek()`:
+  that week, with "From Week 3 On" in the message).
+- Saving a program asks "Add ... to your workouts?" (`programOfferWorkouts()`)
+  for a workout that was renamed or has other exercises than the saved one,
+  in every week or in one. Order and sets alone don't ask, nor does one that
+  was already like that when the program was opened.
 - Programs page (`programHomeHtml()`): with no program yet, one line on what a
   program is and the starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
   running program's own page, your saved programs, "+ New Program" (the
