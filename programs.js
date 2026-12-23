@@ -680,9 +680,15 @@ function programNewHtml() {
         + programTemplatesHtml();
 }
 
+// A program's length and shape at a glance: one tiny block per week. The line
+// under it says the same in words.
+function programTinyWeeksHtml(weeks) {
+    return `<span class="prog-tiny-weeks" aria-hidden="true">${weeks.map(w => `<i style="background:${PROGRAM_TYPES[w.type].color}"></i>`).join('')}</span>`;
+}
+
 function programTemplatesHtml() {
     return `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
-            `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
+            `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}${t.id === 'custom' ? '' : programTinyWeeksHtml(programWeeks(programNewDraft(t.id)))}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('') + `</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
 }
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
