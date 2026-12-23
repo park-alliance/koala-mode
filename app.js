@@ -2814,6 +2814,15 @@ function renderLogCategoryStep() {
     syncLogCategoryGridVisibility();
 }
 
+// Every sync redraws the lists. The button someone is on keeps the focus, or
+// a keyboard or screen reader would start over at the top of the page.
+function redrawKeepingFocus(container, html) {
+    const nameOf = btn => JSON.stringify([btn.id, { ...btn.dataset }, btn.getAttribute('aria-label'), btn.closest('[data-plan-row]')?.dataset.planRow]);
+    const focused = container.contains(document.activeElement) && document.activeElement.matches('button') ? nameOf(document.activeElement) : null;
+    container.innerHTML = html;
+    if (focused) [...container.querySelectorAll('button')].find(btn => nameOf(btn) === focused)?.focus({ preventScroll: true });
+}
+
 function renderLogListBody() {
     const body = document.getElementById('log-list-body');
     if (!body) return;
@@ -2844,7 +2853,7 @@ function renderLogListBody() {
             return row + `<div class="log-cat-open">${exercises.filter(ex => ex.category === cat).map(ex => exRow(ex)).join('')}${links('log-add-exercise-btn', 'log-edit-exercises-btn')}</div>`;
         }).join('') + `</div>` + (logOpenCategory ? '' : links('log-add-category-btn', 'log-edit-categories-btn'));
     }
-    body.innerHTML = html + todaysWorkoutRowHtml();
+    redrawKeepingFocus(body, html + todaysWorkoutRowHtml());
 }
 
 let logListScroll = 0; // where the Log page was when an exercise was opened from it
@@ -5614,14 +5623,8 @@ function renderPlanList() {
     }
 
     if (dragRowBusy) return;
-    // A sync redraws this list right after a row was moved with the keyboard: stay on that row.
-    const handles = () => [...container.querySelectorAll('[data-drag-handle]')];
-    const nameOf = h => `${h.closest('[data-plan-row]').dataset.planRow} ${h.getAttribute('aria-label')}`;
-    const focused = handles().find(h => h === document.activeElement);
-    const name = focused && nameOf(focused);
-    container.innerHTML = plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join('');
+    redrawKeepingFocus(container, plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join(''));
     wirePlanListActions(container);
-    if (name) handles().find(h => nameOf(h) === name)?.focus({ preventScroll: true });
 }
 
 // One flat list - no group headers. Each plan's category label ("Push", "Push +
