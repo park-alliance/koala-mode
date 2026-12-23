@@ -1,0 +1,350 @@
+// ============ SPLASH (WORKOUT COMPLETE / PROGRAM COMPLETE) ============
+// Full-screen share screen after a workout or a whole program is finished.
+// Two cards to swipe: the high five, then your own koala lifting (the girl
+// for "Female" in the setup, else the guy), which lists the PRs when there
+// are any. Three buttons under them pick the color.
+// Every card is a 1080x1920 picture drawn on a canvas, and Share hands over
+// exactly what's on screen. The drawings in splash/ are stand-ins until the
+// owner's hand-drawn ones replace them (same file names, see-through).
+// Nothing is stored in the account; the last color is remembered on the phone.
+
+const SPLASH_COLORS = {
+    darkBlue: { name: 'Dark blue', bg: '#1b2c49', ray: '#26406a', ink: '#ffffff', pop: '#f6dc9a' },
+    lightBlue: { name: 'Light blue', bg: '#cfdff0', ray: '#e2ecf7', ink: '#1e3a64', pop: '#b92c40' },
+    pink: { name: 'Pink', bg: '#f3c5c6', ray: '#f9dcdc', ink: '#1e3a64', pop: '#b92c40' },
+};
+// bottom: gap under the drawing; raysY: where the sun rays start.
+const SPLASH_ART = {
+    highFive: { src: 'splash/high-five.webp', bottom: 170, raysY: 1290 },
+    highFiveDark: { src: 'splash/high-five-dark.webp', bottom: 170, raysY: 1290 },
+    liftKoala: { src: 'splash/lift-koala.webp', bottom: 40, raysY: 1400 },
+    liftGirl: { src: 'splash/lift-girl.webp', bottom: 40, raysY: 1400 },
+};
+const SPLASH_FONT = '"Darumadrop One", "Marker Felt", sans-serif';
+const SPLASH_COLOR_KEY = 'koalaSplashColor'; // on this phone only
+const SPLASH_MAX_PRS = 3;
+
+let splashState = null; // { cards, color, index, onClose, fileName, blobs, returnFocus }
+
+function splashSavedColor() {
+    let color = null;
+    try { color = localStorage.getItem(SPLASH_COLOR_KEY); } catch (err) { /* private mode */ }
+    return SPLASH_COLORS[color] ? color : 'darkBlue';
+}
+
+// The high five, then your koala lifting.
+function splashCards(highFive, lifting) {
+    return [highFive, { ...lifting, lifter: getProfile().sex === 'female' ? 'girl' : 'koala' }];
+}
+
+// ---- what the cards say ----
+
+function splashWorkoutStats(summary) {
+    const m = summary.minutes;
+    const stats = [];
+    if (m) stats.push(m < 60 ? [String(m), 'min'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, m < 120 ? 'hour' : 'hours']);
+    if (summary.setCount) stats.push([String(summary.setCount), summary.setCount === 1 ? 'set' : 'sets']);
+    if (summary.prs.length) stats.push([String(summary.prs.length), summary.prs.length === 1 ? 'PR' : 'PRs']);
+    return stats;
+}
+
+// One line per exercise with a PR: its heaviest PR set.
+function splashPrRows(summary) {
+    return summary.exercises.filter(e => e.prs.length).map(e => {
+        const best = sharePrSet(e);
+        const reps = best.reps != null ? calPlural(best.reps, 'rep') : '';
+        const name = e.ex ? e.ex.name : 'Deleted exercise';
+        return best.weight != null
+            ? { big: `${formatLb(best.weight)} lb`, small: reps ? `${name}, ${reps}` : name }
+            : { big: reps, small: name };
+    });
+}
+
+function openWorkoutSplash(session, summary) {
+    const name = session.planName || 'Workout';
+    const done = { title: ['Workout', 'complete'], name, stats: splashWorkoutStats(summary) };
+    const rows = splashPrRows(summary);
+    openSplash({ cards: splashCards(done, rows.length ? { rows } : done), title: 'Share workout', fileName: shareFileName(name, session.date || todayStr()) });
+}
+
+function openProgramSplash(prog, onClose) {
+    const st = programStats(prog);
+    const stats = [[String(st.weeks), st.weeks === 1 ? 'week' : 'weeks'], [String(st.done), st.done === 1 ? 'workout' : 'workouts']];
+    if (st.prs) stats.push([String(st.prs), st.prs === 1 ? 'PR' : 'PRs']);
+    const card = { title: ['Program', 'complete'], name: prog.name, stats };
+    openSplash({ cards: splashCards(card, card), title: 'Share program', fileName: shareFileName(prog.name), onClose });
+}
+
+// ---- drawing ----
+
+const splashImages = {};
+function splashImage(src) {
+    if (!splashImages[src]) {
+        splashImages[src] = new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            // Without its drawing a card still has its words. Try again next time.
+            img.onerror = () => { delete splashImages[src]; resolve(null); };
+            img.src = src;
+        });
+    }
+    return splashImages[src];
+}
+
+let splashFontLoad = null;
+function splashFont() {
+    if (!splashFontLoad) {
+        splashFontLoad = document.fonts ? document.fonts.load(`100px ${SPLASH_FONT}`, 'Workout 0123').catch(() => {}) : Promise.resolve();
+    }
+    return splashFontLoad;
+}
+
+// Smooth noise from -1 to 1, always the same, so edges don't jump on redraw.
+function splashNoise(seed) {
+    const N = 64, grid = new Float32Array(N * N);
+    let s = seed;
+    for (let i = 0; i < grid.length; i++) { s = (s * 16807) % 2147483647; grid[i] = (s / 2147483647) * 2 - 1; }
+    return (x, y) => {
+        const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+        const x0 = xi & 63, x1 = (xi + 1) & 63, y0 = (yi & 63) * N, y1 = ((yi + 1) & 63) * N;
+        return (grid[y0 + x0] * (1 - fx) + grid[y0 + x1] * fx) * (1 - fy) + (grid[y1 + x0] * (1 - fx) + grid[y1 + x1] * fx) * fy;
+    };
+}
+const splashWobbleX = splashNoise(11), splashWobbleY = splashNoise(29), splashGrain = splashNoise(47);
+
+// Makes flat shapes look like crayon: wobbly edges and small gaps. (Canvas
+// filters would do this, but Safari doesn't have them.)
+function splashCrayon(canvas, grain, wobble = 5) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const from = ctx.getImageData(0, 0, w, h), to = ctx.createImageData(w, h);
+    const a = new Uint32Array(from.data.buffer), b = new Uint32Array(to.data.buffer), out = to.data;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const sx = Math.min(w - 1, Math.max(0, Math.round(x + wobble * splashWobbleX(x / 24, y / 24))));
+            const sy = Math.min(h - 1, Math.max(0, Math.round(y + wobble * splashWobbleY(x / 24, y / 24))));
+            const i = y * w + x;
+            b[i] = a[sy * w + sx];
+            if (b[i] && splashGrain(x / 2.6, y / 3.6) > 0.42) out[i * 4 + 3] *= 1 - grain;
+        }
+    }
+    ctx.putImageData(to, 0, 0);
+}
+
+function splashLayer(w, h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    return canvas;
+}
+
+function drawSplashRays(ctx, color, cy) {
+    // Drawn at half size: soft edges, and quick on older phones.
+    const layer = splashLayer(SHARE_W / 2, SHARE_H / 2), c = layer.getContext('2d');
+    c.scale(0.5, 0.5);
+    c.fillStyle = color;
+    for (let i = 0; i < 18; i++) {
+        const from = i * 20 * Math.PI / 180, to = from + 0.17;
+        c.beginPath();
+        c.moveTo(SHARE_W / 2, cy);
+        c.lineTo(SHARE_W / 2 + 2200 * Math.cos(from), cy + 2200 * Math.sin(from));
+        c.lineTo(SHARE_W / 2 + 2200 * Math.cos(to), cy + 2200 * Math.sin(to));
+        c.fill();
+    }
+    splashCrayon(layer, 0.25, 2.5);
+    ctx.drawImage(layer, 0, 0, SHARE_W, SHARE_H);
+}
+
+// One centered line of crayon lettering; y is the baseline.
+function drawSplashLettering(ctx, text, x, y, size, color, maxWidth = SHARE_W - 120) {
+    ctx.font = `${size}px ${SPLASH_FONT}`;
+    const wide = ctx.measureText(text).width;
+    if (wide > maxWidth) size = Math.floor(size * maxWidth / wide);
+    ctx.font = `${size}px ${SPLASH_FONT}`;
+    const w = Math.ceil(ctx.measureText(text).width) + 40, h = Math.ceil(size * 1.5);
+    const layer = splashLayer(w, h), c = layer.getContext('2d');
+    c.font = ctx.font;
+    c.textAlign = 'center';
+    c.fillStyle = color;
+    c.fillText(text, w / 2, size * 1.1);
+    splashCrayon(layer, 0.35);
+    ctx.drawImage(layer, Math.round(x - w / 2), Math.round(y - size * 1.1));
+}
+
+function drawSplashText(ctx, text, x, y, size, color) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    fitFont(ctx, text, 600, size, SHARE_W - 160, 32);
+    ctx.fillText(clipText(ctx, text, SHARE_W - 160), x, y);
+}
+
+function drawSplashWords(ctx, card, color) {
+    const mid = SHARE_W / 2, { ink, pop } = color;
+    drawSplashLettering(ctx, 'Koala Mode', mid, 280, 46, ink);
+    if (card.rows) {
+        const rows = card.rows;
+        if (rows.length === 1) {
+            drawSplashLettering(ctx, 'New best', mid, 446, 150, ink);
+            drawSplashLettering(ctx, rows[0].big, mid, 728, 290, pop);
+            drawSplashText(ctx, rows[0].small, mid, 846, 48, ink);
+            return;
+        }
+        drawSplashLettering(ctx, `${rows.length} new bests`, mid, 446, 150, ink);
+        const two = rows.length === 2, step = two ? 230 : 172;
+        rows.slice(0, SPLASH_MAX_PRS).forEach((row, i) => {
+            const y = (two ? 612 : 582) + i * step;
+            drawSplashLettering(ctx, row.big, mid, y, two ? 140 : 108, pop);
+            drawSplashText(ctx, row.small, mid, y + (two ? 66 : 52), two ? 42 : 38, ink);
+        });
+        const more = rows.length - SPLASH_MAX_PRS;
+        if (more > 0) drawSplashText(ctx, `+ ${more} more`, mid, 1036, 38, ink);
+        return;
+    }
+    card.title.forEach((line, i) => drawSplashLettering(ctx, line, mid, 462 + i * 190, 186, pop));
+    drawSplashText(ctx, card.name, mid, 776, 46, ink);
+    const gap = 84;
+    ctx.font = `96px ${SPLASH_FONT}`;
+    const widths = card.stats.map(([v]) => ctx.measureText(v).width);
+    ctx.font = `600 34px ${SHARE_FONT}`;
+    card.stats.forEach(([, l], i) => { widths[i] = Math.max(widths[i], ctx.measureText(l).width); });
+    let x = mid - (widths.reduce((n, w) => n + w, 0) + gap * (widths.length - 1)) / 2;
+    card.stats.forEach(([v, l], i) => {
+        drawSplashLettering(ctx, v, x + widths[i] / 2, 902, 96, ink);
+        drawSplashText(ctx, l, x + widths[i] / 2, 950, 34, ink);
+        x += widths[i] + gap;
+    });
+}
+
+function splashArtFor(card, colorKey) {
+    if (card.lifter) return card.lifter === 'girl' ? SPLASH_ART.liftGirl : SPLASH_ART.liftKoala;
+    return colorKey === 'darkBlue' ? SPLASH_ART.highFiveDark : SPLASH_ART.highFive;
+}
+
+async function buildSplashCanvas(card, colorKey) {
+    const color = SPLASH_COLORS[colorKey], art = splashArtFor(card, colorKey);
+    const [img] = await Promise.all([splashImage(art.src), splashFont()]);
+    const canvas = splashLayer(SHARE_W, SHARE_H), ctx = canvas.getContext('2d');
+    ctx.fillStyle = color.bg;
+    ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+    drawSplashRays(ctx, color.ray, art.raysY);
+    if (img) ctx.drawImage(img, Math.round((SHARE_W - img.naturalWidth) / 2), SHARE_H - art.bottom - img.naturalHeight);
+    drawSplashWords(ctx, card, color);
+    return canvas;
+}
+
+// ---- the screen ----
+
+const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-2"/><path d="M12 15V3"/><path d="M8 6.5 12 2.8l4 3.7"/></svg>';
+
+function openSplash({ cards, title, fileName, onClose = null }) {
+    splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, blobs: [], returnFocus: document.activeElement };
+    const box = document.getElementById('splash');
+    const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}`;
+    box.innerHTML = `<div class="splash-head"><h2>${escapeHtml(title)}</h2><button type="button" class="splash-done" id="splash-done">Done</button></div>`
+        + `<div class="splash-cards" id="splash-cards">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>`
+        + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
+        + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
+        + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`;
+    box.classList.remove('hidden');
+    document.getElementById('splash-done').addEventListener('click', closeSplash);
+    document.getElementById('splash-share').addEventListener('click', shareSplash);
+    box.querySelector('.splash-colors').addEventListener('click', e => {
+        const btn = e.target.closest('[data-color]');
+        if (!btn || !splashState || btn.dataset.color === splashState.color) return;
+        splashState.color = btn.dataset.color;
+        try { localStorage.setItem(SPLASH_COLOR_KEY, btn.dataset.color); } catch (err) { /* just not remembered */ }
+        renderSplashCards();
+    });
+    document.getElementById('splash-cards').addEventListener('scroll', syncSplashPage, { passive: true });
+    // Tapping the card peeking in at the side brings it over, like a swipe.
+    document.getElementById('splash-cards').addEventListener('click', e => {
+        const card = e.target.closest('.splash-card');
+        if (card) card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    document.getElementById('splash-cards').scrollLeft = 0;
+    syncSplashPage();
+    renderSplashCards();
+    box.focus({ preventScroll: true });
+}
+
+function syncSplashPage() {
+    if (!splashState) return;
+    const row = document.getElementById('splash-cards');
+    const cards = [...row.children], mid = row.scrollLeft + row.clientWidth / 2;
+    const away = c => Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+    splashState.index = cards.reduce((best, c, i) => away(c) < away(cards[best]) ? i : best, 0);
+    document.querySelectorAll('.splash-pages i').forEach((dot, i) => dot.classList.toggle('on', i === splashState.index));
+}
+
+// Draws the cards in the chosen color, the one on screen first. The files are
+// made ahead of time: iPhones only open the share menu right after a tap.
+async function renderSplashCards() {
+    const state = splashState, { color, index } = state;
+    // Closed, or another color tapped meanwhile.
+    const stale = () => splashState !== state || state.color !== color;
+    document.querySelectorAll('.splash-color').forEach(b => {
+        b.classList.toggle('selected', b.dataset.color === color);
+        b.setAttribute('aria-pressed', String(b.dataset.color === color));
+    });
+    const slots = [...document.querySelectorAll('.splash-card')];
+    slots.forEach(el => { el.style.background = SPLASH_COLORS[color].bg; });
+    state.blobs = [];
+    const order = state.cards.map((_, i) => i).sort((a, b) => Math.abs(a - index) - Math.abs(b - index));
+    for (const i of order) {
+        try {
+            const canvas = await buildSplashCanvas(state.cards[i], color);
+            if (stale()) return;
+            slots[i].replaceChildren(canvas);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (stale()) return;
+            state.blobs[i] = blob;
+        } catch (err) {
+            console.error('Splash card failed:', err);
+        }
+    }
+}
+
+function closeSplash() {
+    if (!splashState) return;
+    const { onClose, returnFocus } = splashState;
+    splashState = null;
+    const box = document.getElementById('splash');
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
+    if (onClose) onClose();
+}
+
+async function shareSplash() {
+    const state = splashState;
+    if (!state) return;
+    const btn = document.getElementById('splash-share');
+    btn.disabled = true;
+    copySplashLink();
+    try {
+        let blob = state.blobs[state.index];
+        if (!blob) {
+            const canvas = await buildSplashCanvas(state.cards[state.index], state.color);
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        }
+        await shareImageFile(blob, state.fileName);
+    } catch (err) {
+        console.error('Share image failed:', err);
+        showToast("Couldn't make the share image.");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// Share also copies the website's address, as Strava does, to paste next to
+// the picture (Instagram's link sticker, a text): a picture can't carry a link.
+// Not waited for: the share menu only opens right after the tap.
+function copySplashLink() {
+    if (!navigator.clipboard) return;
+    const url = document.querySelector('meta[property="og:url"]').content;
+    navigator.clipboard.writeText(url).then(() => showToast('Link copied too'), () => { /* the picture still goes */ });
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && splashState && !document.querySelector('.ios-dialog')) closeSplash();
+});

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v107';
+const CACHE_NAME = 'koala-mode-v108';
 // Loaded by index.html from Google's CDN; without them the app can't start,
 // so they're cached up front too (keep the version in step with index.html).
 const FIREBASE_FILES = ['app', 'auth', 'firestore']
@@ -14,12 +14,18 @@ const CORE_FILES = [
     './import-layouts.js',
     './spreadsheet-import.js',
     './programs.js',
+    './splash.js',
     './tour.js',
     './firebase-init.js',
     './manifest.json',
     './icon-192.png',
     './icon-512.png',
     './icon-toolbox.png',
+    './splash/darumadrop-one.woff2',
+    './splash/high-five.webp',
+    './splash/high-five-dark.webp',
+    './splash/lift-koala.webp',
+    './splash/lift-girl.webp',
     ...FIREBASE_FILES,
 ];
 // How long opening the app waits for a weak connection before using the saved copy.

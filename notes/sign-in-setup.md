@@ -38,7 +38,8 @@ The Account section and Delete account are in `tools.md`.
   and its count; tap one for its exercises as check-circle rows A to Z
   (all on to start) plus a "More exercises" row that lists the rest of the
   preset library for it, unchecked; (3) optional "About you" - sex, height,
-  bodyweight - then Done. Sex/height save to `profile` as they change; the
+  bodyweight - then Done. Sex also picks which koala lifts on the
+  splash (`splash.js`). Sex/height save to `profile` as they change; the
   bodyweight becomes today's weigh-in on Done, so the calorie goal seeds
   from it. Nothing else is written until Done; state is in memory
   (`setupLists` / `setupChecked`), and a re-render only resets it when the

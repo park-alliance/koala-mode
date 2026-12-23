@@ -25,7 +25,10 @@ Read before changing anything visual.
   backgrounds, a different koala for each moment (finish, PR, rest day,
   opening, empty lists...). Joseph is keeping the reference set and will
   hand-draw the same images; use his drawings in the app, not the reference
-  ones. Don't build it in until he says so. Gallery:
+  ones. Don't build it in until he says so. One exception: the splash after a
+  workout or program uses reference drawings as stand-ins until his are ready
+  (Dec 22), in light blue, dark blue and pink; the girl
+  koala is always smaller than the guy. Gallery:
   https://claude.ai/artifact/Ky2ogwJaewhQvJZg9vBcDN, files in project files,
   koala-art. Replaces the earlier mascot redesign, which was dropped
 - Koala's crew (Dec 22): girl koala (smaller, big ears, teal bandana, gum

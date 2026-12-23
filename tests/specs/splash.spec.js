@@ -1,0 +1,157 @@
+// The share screen after a workout or a whole program (splash.js).
+const fs = require('fs');
+const { test, expect, makeAccount, pane, logSet, settled, confirmDialog, openExercise } = require('../helpers');
+const { demo, BENCH, SQUAT } = require('../demo-data');
+
+const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(c => c.getAttribute('aria-label')));
+const HIGH_FIVE = 'Workout complete, high five';
+
+// Does Leg Day with one set of this weight and finishes it.
+async function legDay(page, weight, reps = 5) {
+    await pane(page, 'plan');
+    await page.locator('[data-toggle="plan-b"]').click();
+    await page.locator('[data-start="plan-b"]').click();
+    await settled(page);
+    await logSet(page, weight, reps);
+    await settled(page);
+    await page.locator('#session-finish-link').click();
+    await expect(page.locator('.ios-dialog-action, #splash:not(.hidden)').first()).toBeVisible();
+    if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
+    await expect(page.locator('#splash')).toBeVisible();
+}
+
+test('no PR: both cards say Workout complete, and Done shows the summary', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 200);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Workout complete, guy koala lifting']);
+    await page.locator('#splash-done').click();
+    await expect(page.locator('#splash')).toBeHidden();
+    await expect(page.locator('#session-summary-body')).toContainText('Leg Day');
+    await page.locator('#session-summary-share').click(); // and back again
+    await expect(page.locator('.splash-card')).toHaveCount(2);
+});
+
+test('with a PR the second card shows it, the color is remembered, and Share sends what is on screen', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await legDay(page, 300);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
+    expect(await page.evaluate(() => splashState.cards[1].rows)).toEqual([{ big: '300 lb', small: 'Squat, 5 reps' }]);
+
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'darkBlue');
+    await page.locator('.splash-color[data-color="pink"]').click();
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
+    await page.locator('.splash-card').nth(1).click({ position: { x: 4, y: 200 } }); // the edge peeking in
+    await expect(page.locator('.splash-pages i').nth(1)).toHaveClass('on');
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
+    const download = page.waitForEvent('download'); // no share menu in this browser
+    await page.locator('#splash-share').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('koala-mode-leg-day-2026-12-16.png');
+    const sent = fs.readFileSync(await file.path());
+    expect([sent.readUInt32BE(16), sent.readUInt32BE(20)]).toEqual([1080, 1920]);
+    expect(sent.length).toBe(await page.evaluate(() => splashState.blobs[1].size));
+    // The pink of the background, in the corner of the card.
+    expect(await page.locator('.splash-card canvas').nth(1).evaluate(c => c.getContext('2d').getImageData(1070, 10, 1, 1).data[0])).toBeGreaterThan(235);
+    await page.locator('#splash-done').click();
+    await page.locator('#session-summary-share').click();
+    await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
+    expect(await account.saved('profile')).toEqual(demo().profile);
+});
+
+test('the drawings and the lettering load', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 300);
+    const art = await page.evaluate(async () => Promise.all(Object.values(SPLASH_ART).map(async a => !!(await splashImage(a.src)))));
+    expect(art).toEqual([true, true, true, true]);
+    await expect.poll(() => page.evaluate(() => document.fonts.check('100px "Darumadrop One"'))).toBe(true);
+});
+
+test('Female in the setup gets the girl koala lifting', async ({ open }) => {
+    const page = await open(await makeAccount({ ...demo(), profile: { sex: 'female', heightIn: 65 } }));
+    await legDay(page, 300);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, girl koala lifting']);
+});
+
+test('Share also copies the website link', async ({ open }) => {
+    const page = await open(await makeAccount(demo()), { permissions: ['clipboard-read', 'clipboard-write'] });
+    await legDay(page, 200);
+    const download = page.waitForEvent('download');
+    await page.locator('#splash-share').click();
+    await download; // the picture still goes out
+    await expect(page.locator('#toast')).toHaveText('Link copied too');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://park-alliance.github.io/koala-mode/');
+});
+
+test('the last workout of a program shows Program complete, then its story', async ({ open }) => {
+    const program = {
+        id: 'prog-run', name: 'Two weeks', startDate: '2026-12-10', status: 'active', perWeek: 1,
+        phases: [{ type: 'work', weeks: 2 }], pattern: ['plan-b', null, null, null, null, null, null],
+        liftIds: [SQUAT, BENCH], goals: {}, baseline: { [SQUAT]: 290 }, done: [{ n: 0, date: '2026-12-11', sets: 3, prs: 1 }],
+    };
+    const page = await open(await makeAccount({ ...demo(), programs: [program] }));
+    await page.locator('#program-up-next [data-prog-start="1"]').click();
+    await settled(page);
+    await logSet(page, 300, 5);
+    await settled(page);
+    await page.locator('#session-finish-link').click();
+    if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
+    await expect(page.locator('.splash-head h2')).toHaveText('Share program');
+    expect(await cards(page)).toEqual(['Program complete, high five', 'Program complete, guy koala lifting']);
+    expect(await page.evaluate(() => splashState.cards[0].stats)).toEqual([['2', 'weeks'], ['2', 'workouts'], ['1', 'PR']]); // today's set is a planned warmup
+    await page.locator('#splash-done').click();
+    await expect(page.locator('#program-story')).toBeVisible();
+});
+
+test('Finish workout on the Log tab opens it too, once per batch of sets', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const finish = page.locator('#log-finish-workout');
+    const bench = async () => {
+        await openExercise(page, 'Push', 'Bench Press');
+        await logSet(page, 300, 5);
+        await settled(page);
+        await page.locator('#log-back-to-exercise').click();
+    };
+    await expect(finish).toHaveCount(0); // nothing logged yet
+    await bench();
+    await finish.click();
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
+    await page.locator('#splash-done').click();
+    await expect(page.locator('#session-summary-body')).toContainText('Bench Press');
+    await page.locator('#session-summary-done').click();
+    await expect(page.locator('#log-today-workout')).toBeVisible();
+    await expect(finish).toHaveCount(0);
+    await bench();
+    await expect(finish).toBeVisible();
+});
+
+test('a finished planned workout is not offered to finish again on the Log tab', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 200);
+    await page.locator('#splash-done').click();
+    await pane(page, 'log');
+    await expect(page.locator('#log-today-workout')).toBeVisible();
+    await expect(page.locator('#log-finish-workout')).toHaveCount(0);
+});
+
+test('on a phone, Share hands the picture itself to the share menu', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await page.evaluate(() => { // this browser has no share menu, so stand in for the phone's
+        window.shared = [];
+        navigator.canShare = data => data.files.every(f => f.type === 'image/png');
+        navigator.share = async data => {
+            const f = data.files[0];
+            window.shared.push({ keys: Object.keys(data), name: f.name, type: f.type, size: f.size, tapped: navigator.userActivation.isActive });
+            if (window.shared.length === 2) throw new DOMException('too late', 'NotAllowedError');
+        };
+    });
+    await legDay(page, 300);
+    await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
+    await page.locator('#splash-share').click();
+    // Only the file: a title or text can hide "Save Image" on an iPhone.
+    await expect.poll(() => page.evaluate(() => window.shared)).toEqual([
+        { keys: ['files'], name: 'koala-mode-leg-day-2026-12-16.png', type: 'image/png', size: await page.evaluate(() => splashState.blobs[0].size), tapped: true },
+    ]);
+    await page.locator('#splash-share').click();
+    await expect(page.locator('#toast')).toHaveText('Tap Share again.');
+});
