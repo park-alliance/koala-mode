@@ -70,7 +70,9 @@ goals, perWeek - no startDate / baseline / done). `skipped: true` in `done`
 is a day passed over because its workout was deleted (see plans.md). Start on a saved one
 (`programBegin()`) adds a new `'active'` copy with its own id, the chosen
 start date, baseline from today's maxes and `sourceId` = the saved one's id;
-the saved program stays for next time. Saved ones live in "Your programs"
+the saved program stays for next time. Editing a running one rewrites its
+`pattern`, `phases`, `weekPlans` and the `n` of each `done` entry together; no
+new fields. Saved ones live in "Your programs"
 on the Program home (open in place: weeks strip, week, start date, Start /
 Edit / Delete); while one is running, "Your programs" under its overview
 shows the same list, and starting another takes a second tap.

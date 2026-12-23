@@ -1432,6 +1432,7 @@ function renderCalendar() {
     multi.className = `cal-multi cal-multi-${calView}${isMonth ? ' hidden' : ''}`;
     if (isMonth) {
         grid.innerHTML = calMonthGridHtml(months[0], days);
+        grid.classList.toggle('cal-has-weeks', !!grid.querySelector('.cal-week-bar'));
     } else {
         multi.innerHTML = months.map(ym => calMiniMonthHtml(ym, days)).join('')
             + (calView === 'year' ? calPerMonthChartHtml(months, days) : '');
@@ -1466,13 +1467,16 @@ function calExercisesById() {
     return Object.fromEntries(getExercises().map(e => [e.id, e]));
 }
 
+const ICON_FLAG = '<svg class="cal-flag" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M6 3h13l-3.6 5 3.6 5H6z" fill="currentColor"/></svg>';
+
 function calMonthGridHtml(ym, days) {
     const today = todayStr();
     const [y, m] = ym.split('-').map(Number);
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
     const exById = calExercisesById();
-    // Running program (programs.js): pale dots on projected days, outline on the next one.
+    // Running program (programs.js): pale dots on projected days, outline on the
+    // next one, a bar under each of its weeks and a flag on the projected last day.
     const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
     let html = CAL_WEEKDAYS.map(d => `<div class="cal-weekday">${d}</div>`).join('');
     for (let i = 0; i < firstDow; i++) html += '<div class="cal-cell cal-blank"></div>';
@@ -1488,8 +1492,11 @@ function calMonthGridHtml(ym, days) {
         if (iso > today) cls.push('cal-future');
         if (prog && !info && prog.days[iso]) cls.push('cal-plan');
         if (prog && prog.next === iso) cls.push('cal-next');
-        const label = info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso);
-        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span></button>`;
+        const dow = (firstDow + d - 1) % 7, week = prog ? programWeekOnDay(prog, iso) : '';
+        const label = (info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : prog && prog.days[iso] ? `${calDayTitle(iso)}: ${prog.days[iso]} (projected)` : calDayTitle(iso))
+            + (week ? `, ${week}` : '') + (prog && prog.end === iso ? ', projected finish' : '');
+        const bar = prog ? programWeekBarHtml(prog, iso, Math.min(7 - dow, daysInMonth - d + 1), d === 1 || dow === 0) : '';
+        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span>${prog && prog.end === iso ? ICON_FLAG : ''}${bar}</button>`;
     }
     return html;
 }
@@ -1551,6 +1558,7 @@ function calMiniMonthHtml(ym, days) {
     const [y, m] = ym.split('-').map(Number);
     const firstDow = new Date(y, m - 1, 1).getDay();
     const daysInMonth = new Date(y, m, 0).getDate();
+    const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
     let count = 0, cells = '';
     for (let i = 0; i < firstDow; i++) cells += '<span></span>';
     for (let d = 1; d <= daysInMonth; d++) {
@@ -1559,7 +1567,11 @@ function calMiniMonthHtml(ym, days) {
         if (days[iso]) { cls.push('w'); count++; }
         if (iso === today) cls.push('t');
         if (iso > today) cls.push('f');
-        cells += `<span class="${cls.join(' ')}"></span>`;
+        // Weeks of the running program still ahead, in their color.
+        const week = prog && iso >= today && !days[iso] ? prog.weeks.find(x => iso >= x.from && iso <= x.to) : null;
+        if (week) cls.push('p');
+        if (prog && prog.end === iso) cls.push('e');
+        cells += `<span class="${cls.join(' ')}"${week ? ` style="--c:${PROGRAM_TYPES[week.type].color}"` : ''}></span>`;
     }
     const isThisMonth = ym === today.slice(0, 7);
     return `<button type="button" class="cal-mini" data-month="${ym}" aria-label="${CAL_MONTHS[m - 1]} ${y}: ${calPlural(count, 'workout')}">
@@ -1669,6 +1681,8 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
         const today = todayStr();
         const prog = typeof programCalendarMarks === 'function' ? programCalendarMarks() : null;
         const planned = prog && prog.days[date];
+        const week = prog ? programWeekOnDay(prog, date) : '';
+        if (week) html += `<p class="cal-rest cal-day-week">${week}${prog.end === date ? ' - projected finish' : ''}</p>`;
         html += `<p class="cal-rest">${planned ? `About here: ${escapeHtml(planned)}. No set days, so do it whenever suits you.` : date === today ? 'Nothing logged yet' : 'Rest day'}</p>`;
         if (date <= today) html += '<button type="button" class="link-btn cal-log-link">Log a workout</button>';
         panel.innerHTML = html;

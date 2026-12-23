@@ -456,3 +456,79 @@ test('two test weeks in a row are one test: the better one counts', async ({ ope
     expect(p.done[2].tests).toEqual({ [SQUAT]: 305 });
     expect(p.final).toEqual({ [SQUAT]: 330 });
 });
+
+// Week 1 done (Push Day, Leg Day), week 2 of 3 up next.
+const midway = () => running({
+    phases: [{ type: 'work', weeks: 2 }, { type: 'test', weeks: 1 }],
+    done: [{ n: 0, date: '2026-12-10', sets: 3, prs: 0 }, { n: 1, date: '2026-12-12', sets: 4, prs: 0 }],
+});
+
+test('editing a running program keeps what was done, on the right day', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [midway()] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('#program-pane [data-prog-library="0"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+
+    // A week that already started keeps its type.
+    await page.locator('[data-prog-weeksopen]').click();
+    await page.locator('[data-prog-weeks="0,-1"]').click();
+    await page.locator('[data-prog-weeks="0,-1"]').click(); // would take week 1 away
+    await expect(page.locator('#toast')).toContainText('stay as they are');
+    await page.locator('[data-prog-weeks="0,1"]').click();
+
+    // A changed workout counts from the next week on.
+    await page.locator('[data-prog-editday="0"]').click();
+    await dragRow(page, '#plan-editor-exercise-list', 1, 0);
+    await page.locator('#plan-save-btn').click();
+    await page.locator('[data-prog-addwk]').click();
+    await page.locator('[data-prog-addpick="plan-a"]').click();
+    await page.locator('[data-prog-create]').click();
+    await expect(page.locator('[data-prog-edit="prog-run"]')).toBeVisible();
+
+    await expect.poll(async () => (await program(account)).perWeek).toBe(3);
+    const p = await program(account);
+    expect(p).toMatchObject({ status: 'active', startDate: '2026-12-10', phases: midway().phases, baseline: { [SQUAT]: 290 } });
+    expect(p.pattern.slice(0, 3)).toEqual(['plan-a', 'plan-b', 'plan-a']);
+    expect(p.done.find(d => d.n === 0)).toMatchObject({ date: '2026-12-10', sets: 3 });
+    expect(p.done.find(d => d.n === 1)).toMatchObject({ date: '2026-12-12', sets: 4 });
+    expect(p.done.find(d => d.n === 2)).toMatchObject({ skipped: true }); // added after week 1
+    const order = await page.evaluate(() => [0, 1].map(wk => programDay(findProgram('prog-run'), wk, 0).exerciseIds));
+    expect(order).toEqual([[BENCH, PRESS], [PRESS, BENCH]]);
+    expect(await account.saved('plans')).toEqual(demo().plans);
+});
+
+test('a completed program shows how it went and can be run again', async ({ open }) => {
+    const old = running({
+        status: 'finished', startDate: '2026-11-01', finishedAt: '2026-12-12', final: { [SQUAT]: 320 },
+        done: [0, 1, 2, 3].map(n => ({ n, date: '2026-12-12', sets: 3, prs: n ? 0 : 1 })),
+    });
+    const account = await makeAccount({ ...demo(), programs: [old] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-past="prog-run"]').click();
+    const shown = page.locator('#program-pane');
+    await expect(shown).toContainText('4 of 4');
+    await expect(shown).toContainText('290 to 320 lb');
+    await page.locator('[data-prog-begin="prog-run"]').click();
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    const [first, again] = await account.saved('programs');
+    expect(first).toEqual(old);
+    expect(again).toMatchObject({ status: 'active', startDate: TODAY, done: [], pattern: old.pattern, phases: old.phases });
+    expect(again.final).toBeUndefined();
+    expect(again.goals[SQUAT]).toBeGreaterThan(again.baseline[SQUAT]); // the old goal was reached
+});
+
+test('the Calendar names each program week and flags the projected finish', async ({ open }) => {
+    const page = await open(await makeAccount({ ...demo(), programs: [midway()] }));
+    await tab(page, 'calendar');
+    await expect(page.locator('#cal-program')).toContainText('week 2 of 3 - ends ~');
+    await expect(page.locator('.cal-week-bar').first()).toBeVisible();
+    const end = await page.evaluate(() => programCalendarMarks().end);
+    await page.evaluate(iso => { calMonth = iso.slice(0, 7); renderCalendar(); }, end);
+    const last = page.locator(`.cal-cell[data-date="${end}"]`);
+    await expect(last.locator('.cal-flag')).toBeVisible();
+    await expect(last).toHaveAttribute('aria-label', /Week 3 of 3 \(Test\), projected finish/);
+    await last.click();
+    await expect(page.locator('.cal-day-week')).toHaveText('Week 3 of 3 (Test) - projected finish');
+});

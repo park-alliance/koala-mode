@@ -265,7 +265,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   program is and the starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
   running program's own page, your saved programs, "+ New Program" (the
   starting points; the "How it's laid out" page is hidden for now, `programNewHtml()`), then
-  finished ones. The "A program is a run of weeks..." note was removed. Plans and
+  Completed ones. The "A program is a run of weeks..." note was removed. Plans and
   programs stay on two pages: one shared Plans page was mocked and turned
   down. So were program cards with their own Start, and climbing bars for
   the weeks (round2-B / round2-C). The Workout tabs now read Log / Workouts / Programs.
@@ -294,6 +294,21 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   unsaved changes. Replaced names typed in the row (a tap only renamed the
   day, which read as broken), arrows always showing, a "Plan week by week"
   link and tapping the W / D / T strip.
+
+- Editing a running program (Dec 22): "Edit" beside its name opens the same
+  builder on a draft (`programDraftFrom()`). Finished workouts stay as they
+  were: `from` on the draft remembers which slot each day came from, and
+  `programDraftDone()` renumbers `done` when days are moved, added or removed
+  (an added day counts as skipped in the weeks already past). A changed day
+  counts "From now on"; weeks that started keep their type
+  (`programKeepStarted()`). Removing a day with finished workouts asks first,
+  since they leave the program's count (the logs stay). Not while one of its
+  workouts is under way.
+- Completed (Dec 22, `programPastHtml()`): finished programs, and ones ended
+  early with something done. Workouts, sets, PRs, estimated max over the
+  program's dates per exercise, tested max before and after, the weeks, "Watch
+  the recap" and "Run again" (a new copy starting today; a goal already
+  reached goes up 8% from today's max).
 
 - Names and dragging in a program (Dec 22): a day's name goes along with its
   exercises until one is typed (`programDayName()`, `programAutoName()`). A

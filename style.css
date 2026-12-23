@@ -5817,13 +5817,24 @@ button.prog-card { cursor: pointer; }
     text-align: left;
     cursor: pointer;
 }
-.prog-cal-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-cal-row span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; } /* wraps, so the finish date always shows */
 .prog-cal-row b { color: var(--text); font-weight: 600; }
 .cal-cell.cal-next { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal-cell.cal-next.cal-selected { box-shadow: 0 0 0 1.5px var(--berry); }
 .cal-cell.cal-plan { position: relative; }
 .cal-cell.cal-plan::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent-light); }
 .cal-cell.cal-next::after { display: none; }
+/* The running program's weeks, as a bar under the days they cover. */
+.cal-has-weeks { row-gap: 22px; padding-bottom: 20px; }
+.cal-has-weeks .cal-weekday { margin-bottom: -18px; }
+.cal-has-weeks .cal-cell { position: relative; }
+.cal-week-bar { position: absolute; z-index: 1; top: calc(100% + 3px); left: -1px; width: calc(var(--days) * (100% + 6px) - 4px); height: 15px; padding: 0 5px; box-sizing: border-box; border-radius: 4px; overflow: hidden; color: #fff; font-size: 11px; font-weight: 600; line-height: 15px; text-align: left; white-space: nowrap; pointer-events: none; }
+.cal-flag { position: absolute; top: 1px; right: 2px; color: var(--berry); }
+.cal-day-week { font-weight: 600; }
+.cal-mini-grid span.p { background: color-mix(in srgb, var(--c) 45%, transparent); box-shadow: none; }
+.cal-mini-grid span.e { background: var(--berry); }
+.prog-cal-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; color: var(--muted); font-size: 12px; }
+.prog-cal-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 
 /* Program: This week list + Weeks dots. */
 .prog-week-list { margin-top: 4px; }
@@ -5859,6 +5870,16 @@ button.prog-wk-row { border: 0; }
 .prog-week-chips .bg-option { min-width: 34px; min-height: 34px; padding: 0 11px; font-size: 14px; }
 .prog-day-sets { flex: none; margin: 0; padding: 10px 0; font-size: 14px; }
 .prog-changed { color: var(--accent); font-weight: 600; }
+/* A running or completed program's page */
+.prog-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.prog-name-row .link-btn { flex: none; min-width: 44px; padding: 12px 0; text-align: right; }
+.prog-past-stats { grid-template-columns: repeat(3, auto); margin: 16px 0; }
+.prog-past-stats small { color: var(--muted); font-size: 14px; font-weight: 400; }
+.prog-past-actions { display: flex; align-items: center; gap: 20px; }
+.prog-past-lifts { margin-bottom: 10px; }
+.prog-past-max { cursor: default; }
+.prog-past-max:active { background: none; }
+.prog-past-max b { color: var(--text); }
 /* One day of one week */
 .plan-editor-sub { margin: 0 0 8px 28px; font-size: 13px; }
 

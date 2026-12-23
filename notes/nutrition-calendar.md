@@ -99,10 +99,16 @@ The charts themselves are described in `history-charts.md`.
     that's later than the range start, so a part year isn't diluted), and
     days per category. A longest-streak stat was tried and removed.
   - **Running program** (Dec 2026): one line above the month row (name, week
-    N of M; tap opens Workout > Programs; it was a card that repeated Up next),
+    N of M, projected end; tap opens Workout > Programs; it was a card that repeated Up next),
     the next projected workout day outlined (`.cal-next`) and other projected
     days with a pale dot (`.cal-plan`), from `programCalendarMarks()` in
     programs.js. Tapping a projected day says "About here: Plan" (other future
-    days do nothing). No week strip (it was mocked and crossed out).
+    days do nothing). Under the days, a bar per program week in its type's color
+    says "Week 6 Deload" (`programWeekBarHtml()`), and the projected last day has
+    a berry flag (`ICON_FLAG`); a tapped day names its week too. 3 Months and
+    Year tint the days still ahead in the week's color, with the last day in
+    berry and a key above. Asked for Dec 22; the days' own squares stay
+    unshaded in Month. All of it is worked out on each draw, so it moves when
+    a workout is done late or the program is edited.
   `renderCalendar()` does nothing while the tab is hidden; opening it draws it.
   Nothing is stored - computed from `logs` on each render.
