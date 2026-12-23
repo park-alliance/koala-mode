@@ -42,12 +42,15 @@ Tools > Data > About you recalculates them. Typing any goal removes it. Accounts
 goals were set before Dec 23, 2026 don't have it and are left alone.
 
 `nutrition` = `[{ id, date, meal, calories, protein, fat, carbs, name?, portions?,
-recipeId? }]`. `meal` is null for a whole day; each number may be null (not
+amount?, recipeId? }]`. `meal` is null for a whole day; each number may be null (not
 entered). The numbers are always what was eaten: for a recipe that's all the
-`portions` together. The last three are only there since Dec 22, 2026, when known.
+`portions` together. The last four are only there since Dec 22, 2026, when known. `amount`
+is the words for `portions` when they aren't just "2 portions": "2 bars", "250 g"
+(`portionsAs()`); a weight in it is what Edit Food changes.
 
 `recipes` = `[{ id, name, portions, ingredients: [{ name, amount, calories,
-protein, fat, carbs }] }]` - numbers are for the `amount` that went in ("2 lb",
+protein, fat, carbs }], cookedWeight? }]` - `cookedWeight` is as typed ("1850 g", "4 lb",
+`readWeight()`), for logging it in grams; numbers are for the `amount` that went in ("2 lb",
 only a label; may be empty). `recipeId` on a nutrition entry is just for the
 list on Add Food; the recipe may be changed or gone. `favorite: true` only when starred. The common foods list is
 not stored.

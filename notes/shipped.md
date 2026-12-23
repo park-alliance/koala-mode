@@ -151,3 +151,6 @@ What was built when, and which options were picked. Only needed when asking
 - Add Food takes several foods on one line, and a logged food's amount can be changed
 - Saved foods, favorites and recipes as tabs on Add Food, and picking how much before logging (Dec 23,
   PR 110). Checked by a code reviewer and a design reviewer before it went live
+- Copy a meal from yesterday or another day in 2 taps, recipes weighed after cooking and logged in
+  grams, the last amount offered again, Add Food always in reach (Dec 23, pictures in
+  previews/nutrition/round-4)

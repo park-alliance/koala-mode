@@ -8,8 +8,6 @@ App Store and native iOS plans are in `app-store.md`.
   trend (B5); looking foods up online and scanning barcodes (B6), which fits
   better in the App Store version. An entry takes about 130 bytes, and
   a long food list carries on in `nutrition-2` (see `storage-plan.md`)
-- Food logging, from the Dec 23 design review: copy yesterday's breakfast in one
-  tap (three foods take 6 taps now); a recipe's cooked weight, to log it in grams
 - **Before sharing the app as a public test** (safety check, Dec 22; details,
   console steps and test results in the "Is Koala Mode safe to share as a public
   test?" doc, https://claude.ai/artifact/3aD8pz49m8ee9HUjFVqNYK).
