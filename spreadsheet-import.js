@@ -884,14 +884,21 @@ function planSpreadsheetImport() {
     };
 }
 
-function applySpreadsheetImport() {
-    const plan = planSpreadsheetImport();
+let importSaving = false;
+async function applySpreadsheetImport() {
+    if (importSaving) return;
+    let plan = planSpreadsheetImport();
     if (!plan.added.length) return;
     // Better to say so now than to have the whole save turned down.
-    if (docIsNearlyFull('logs', plan.added)) {
+    const user = currentUser, before = getLogs();
+    importSaving = true;
+    const fits = await makeRoomFor('logs', plan.added).finally(() => { importSaving = false; });
+    if (currentUser !== user || !importState) return;
+    if (!fits) {
         showAlert('Too many sets', "That's more history than the app can store right now (about 8,000 sets in all). Import a file with fewer years in it.");
         return;
     }
+    if (getLogs() !== before) plan = planSpreadsheetImport(); // something arrived while waiting
     if (plan.newCategories.length) saveCategories(plan.categories);
     if (plan.newExercises.length) saveExercises(plan.exercises);
     saveLogs([...getLogs(), ...plan.added]);

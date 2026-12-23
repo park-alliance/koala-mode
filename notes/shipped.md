@@ -143,3 +143,5 @@ What was built when, and which options were picked. Only needed when asking
 - Calendar (Dec 23): program weeks are bands of color in every view, green checks in
   3 Months and Year too, workout totals and the per-month bars removed
 - Skip or extend a program week that runs over, and delete programs from their lists (Dec 23)
+- Bigger set history, first half (Dec 23): the app can read and save sets and food across up
+  to 15 records, but doesn't start a second one yet. See `storage-plan.md`

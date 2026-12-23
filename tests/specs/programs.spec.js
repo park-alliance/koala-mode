@@ -408,7 +408,7 @@ test('a running program keeps a saved workout that is deleted, or changed just t
     await page.locator('.ios-dialog-action', { hasText: 'Just This Saved Workout' }).click();
     const { exerciseIds, targets } = demo().plans[0];
     await expect.poll(async () => (await program(account)).dayPlans?.[0]).toEqual({ exerciseIds, targets });
-    expect((await account.saved('plans'))[0].exerciseIds).toEqual([BENCH]);
+    await expect.poll(async () => (await account.saved('plans'))[0].exerciseIds).toEqual([BENCH]);
 
     await page.locator('[data-toggle="plan-b"]').click();
     await page.locator('[data-delete="plan-b"]').click();

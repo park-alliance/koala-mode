@@ -11,6 +11,10 @@ Each doc is just `{ value: <data> }` (four lists also have `order`, see below). 
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
 `nutritionGoals`, `profile`, `programs`, `recipes`.
 
+`logs` and `nutrition` can carry on in `logs-2` to `logs-15` when one doc is nearly
+full (switched off so far, see `storage-plan.md`). The app joins them: always go
+through `getLogs()` / `saveLogs()`, never one doc.
+
 A new key also has to go in the list in `firestore.rules`, and be published in
 the Firebase console, before the app saves to it: other names are refused.
 
