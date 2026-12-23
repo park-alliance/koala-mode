@@ -338,23 +338,26 @@ test('only the numbers you type into a workout are saved', async ({ open }) => {
     await page.locator('[data-edit="plan-b"]').click();
     const row = page.locator(`#plan-editor-exercise-list [data-open="${SQUAT}"]`);
     await expect(row).toContainText('same as last time');
-    // Opening it shows last time in grey; that alone saves nothing.
+    // Opening it suggests 1 warmup and 3 working sets in grey; that alone saves nothing.
     await row.click();
     const weights = page.locator('.plan-set-input[data-field="weight"]');
-    await expect(weights).toHaveCount(2);
-    await expect(weights.first()).toHaveAttribute('placeholder', '250');
+    await expect(weights).toHaveCount(4);
+    expect(await weights.evaluateAll(els => els.map(el => el.value + el.placeholder))).toEqual(await page.evaluate(id =>
+        [50, 75, 75, 75].map(pct => String(roundToPlate(exerciseOneRm(id) * pct / 100))), SQUAT));
     await page.locator('#plan-save-btn').click();
     await settled(page);
     expect(await account.saved('plans')).toEqual(demo().plans);
 
     await page.locator('[data-edit="plan-b"]').click();
     await row.click();
-    await weights.first().fill('255');
+    await weights.nth(1).fill('255');
     await page.locator('#plan-save-btn').click();
     await expect.poll(async () => (await account.saved('plans'))[1].targets)
-        .toEqual({ [SQUAT]: { unit: 'lb', sets: [{ weight: 255, reps: null }, { weight: 255, reps: null }] } });
-    // On the day: the planned weight, and last time's reps.
+        .toEqual({ [SQUAT]: { unit: 'lb', sets: [{ weight: null, reps: null, warmup: true }, ...Array(3).fill({ weight: 255, reps: null })] } });
+    // On the day: a blank warmup, then the planned weight with last time's reps.
     await start(page, 'plan-b');
+    await expect(page.locator('#log-weight')).toHaveValue('');
+    await logSet(page, 135, 5);
     await expect(page.locator('#log-weight')).toHaveValue('255');
     await expect(page.locator('#log-reps')).toHaveAttribute('placeholder', '5');
 });
