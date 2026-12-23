@@ -19,6 +19,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/workout-log.md` | Exercise pickers, Add Exercise, logging sets, effort, PRs |
 | `notes/history-charts.md` | Exercise history list and every chart |
 | `notes/plans.md` | Plan Workout, planned sessions, summary, share image, Programs |
+| `notes/finish-and-share.md` | The koala art and finish screen: what was decided, turned down, and is still open |
 | `notes/tools.md` | 1RM, Plates, export, import, account, rest timer |
 | `notes/nutrition-calendar.md` | Weight & Nutrition, Calendar |
 | `notes/sign-in-setup.md` | Sign-in, Sign in with Apple, first-run setup |

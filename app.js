@@ -419,7 +419,7 @@ function byExerciseName(a, b) {
 function saveExercises(v) { cloudData.exercises = v; syncWrite('exercises', v); }
 
 function getLogs() { return cloudData.logs; }
-function saveLogs(v) { cloudData.logs = v; syncWrite('logs', v); }
+function saveLogs(v) { cloudData.logs = v; syncWrite('logs', v); syncLogFinish(); }
 
 function getBodyweight() { return cloudData.bodyweight; }
 function saveBodyweight(v) { cloudData.bodyweight = v; syncWrite('bodyweight', v); }
@@ -1969,10 +1969,11 @@ function renderLogCategoryStep() {
     }
     if (logOpenCategory && !categories.includes(logOpenCategory)) logOpenCategory = null;
     if (!document.getElementById('log-list-body')) {
-        container.innerHTML = EXERCISE_SEARCH_HTML() + '<div id="log-list-body"></div>';
+        container.innerHTML = `<div class="log-search-row">${EXERCISE_SEARCH_HTML()}<button type="button" class="link-btn session-finish-link log-finish hidden">Finish</button></div><div id="log-list-body"></div>`;
         wireExerciseSearch(container, renderLogListBody);
     }
     renderLogListBody();
+    syncLogFinish();
     syncLogCategoryGridVisibility();
 }
 
@@ -2031,8 +2032,6 @@ function initLogList() {
             main.scrollTop = 0;
         } else if (btn.id === 'log-today-workout') {
             openDirectWorkoutSummary();
-        } else if (btn.id === 'log-finish-workout') {
-            finishDirectWorkout();
         } else if (btn.id === 'log-add-category-btn') {
             showInlineNewField(btn.parentElement, 'Category name', name => addCategoryFromPrompt(name));
         } else if (btn.id === 'log-edit-categories-btn') {
@@ -2059,16 +2058,13 @@ function initLogList() {
 }
 
 // Shown under the category list once anything has been logged today
-// outside a planned workout; opens that workout's summary. "Finish workout"
-// shows until these sets are finished, and again once more are logged. Not
-// during a planned workout: that one has its own Finish.
+// outside a planned workout; opens that workout's summary.
 function todaysWorkoutRowHtml() {
     const logs = directWorkoutLogs();
     if (!logs.length) return '';
     const exCount = new Set(logs.map(l => l.exerciseId)).size;
     return `<div class="log-list log-today-list"><button type="button" class="log-list-row" id="log-today-workout">`
-        + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`
-        + (!activeSession && hasUnfinishedSets(logs) ? '<button type="button" class="primary-btn" id="log-finish-workout">Finish workout</button>' : '');
+        + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
 }
 
 // "Edit" under an open category: rename, move or delete its exercises.
@@ -2160,6 +2156,7 @@ function populateDetailView(exerciseId, date = null) {
     }
 
     syncSessionFinishRow();
+    syncLogFinish();
 
     // No list/plot toggle until there's a set to show (renderHistoryControls
     // hides it too, but this runs after it).
@@ -3621,34 +3618,56 @@ function directWorkoutLogs(date = todayStr()) {
     return getLogs().filter(l => l.date === date && !inSession.has(l.id));
 }
 
-// Today's sets that were already finished, so the Log tab stops offering
-// Finish workout. On this phone only: at worst the button shows once more.
+// The workout being logged straight from the Log tab: sets less than 4 hours
+// apart, up to now. A longer break starts a new workout, so a morning and an
+// evening one stay apart, and one that runs past midnight stays whole. A set's
+// id is when it was logged; sets typed in for another day don't belong to it.
+const WORKOUT_GAP_MS = 4 * 3600 * 1000;
+
+function currentWorkoutLogs() {
+    const inSession = new Set(activeSession ? sessionLogs(activeSession).map(l => l.id) : []);
+    const loggedOn = l => { const d = new Date(l.id); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+    const sets = [];
+    let after = Date.now();
+    for (const l of [...getLogs()].sort((a, b) => b.id - a.id)) {
+        if (after - l.id >= WORKOUT_GAP_MS) break;
+        if (inSession.has(l.id) || l.date !== loggedOn(l)) continue;
+        sets.unshift(l);
+        after = l.id;
+    }
+    return sets;
+}
+
+// Sets that were already finished, so the Log tab stops offering Finish. On
+// this phone only: at worst the button shows once more.
 const FINISHED_SETS_KEY = 'koala-mode-finished-sets';
 
 function finishedSetIds() {
-    try {
-        const saved = JSON.parse(localStorage.getItem(FINISHED_SETS_KEY));
-        return new Set(saved && saved.date === todayStr() ? saved.ids : []);
-    } catch (e) { return new Set(); }
+    try { return new Set(JSON.parse(localStorage.getItem(FINISHED_SETS_KEY)).ids); } catch (e) { return new Set(); }
 }
 
 function markSetsFinished(logs) {
-    try { localStorage.setItem(FINISHED_SETS_KEY, JSON.stringify({ date: todayStr(), ids: [...finishedSetIds(), ...logs.map(l => l.id)] })); } catch (e) { /* private mode */ }
+    const recent = [...finishedSetIds()].filter(id => Date.now() - id < 24 * 3600 * 1000);
+    try { localStorage.setItem(FINISHED_SETS_KEY, JSON.stringify({ ids: [...recent, ...logs.map(l => l.id)] })); } catch (e) { /* private mode */ }
 }
 
-function hasUnfinishedSets(logs) {
+// Finish, top right of the Log list and of an exercise opened from it. Stays
+// from the first set until it's tapped, and comes back with the next set. A
+// planned workout has its own.
+function syncLogFinish() {
     const done = finishedSetIds();
-    return logs.some(l => !done.has(l.id));
+    const show = !activeSession && currentWorkoutLogs().some(l => !done.has(l.id));
+    document.querySelectorAll('.log-finish').forEach(b => b.classList.toggle('hidden', !show));
 }
 
-// "Today" row on the Log tab: the summary for sets logged without a plan.
-// The row stays for the rest of the day and always reflects the latest sets.
-function openDirectWorkoutSummary() {
-    const logs = directWorkoutLogs().slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+// The summary for sets logged without a plan: the "Today" row on the Log tab
+// shows the whole day, and stays for the rest of it.
+function openDirectWorkoutSummary(sets = directWorkoutLogs()) {
+    const logs = sets.slice().sort((a, b) => (a.id || 0) - (b.id || 0));
     if (!logs.length) return;
     const exerciseIds = [...new Set(logs.map(l => l.exerciseId))];
     const label = planCategoryLabel({ exerciseIds }, getExercises());
-    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: todayStr(), exerciseIds, logIds: logs.map(l => l.id) };
+    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: logs[0].date, exerciseIds, logIds: logs.map(l => l.id) };
     summaryReturnPane = 'log';
     ['log-step-category', 'log-step-exercise', 'log-step-detail'].forEach(id => document.getElementById(id).classList.add('hidden'));
     renderWorkoutSummary(session);
@@ -3656,12 +3675,12 @@ function openDirectWorkoutSummary() {
     document.querySelector('main').scrollTop = 0;
 }
 
-// Finish workout on the Log tab: the same share screen as a planned workout.
+// Finish on the Log tab: the same share screen as a planned workout.
 function finishDirectWorkout() {
-    const logs = directWorkoutLogs();
-    if (!logs.length) return;
+    const logs = currentWorkoutLogs();
+    if (!logs.length) { syncLogFinish(); return; } // left open for hours
     markSetsFinished(logs);
-    openDirectWorkoutSummary();
+    openDirectWorkoutSummary(logs);
     openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
 }
 
@@ -4140,6 +4159,9 @@ function initSessionControls() {
     });
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
+    document.getElementById('tab-log').addEventListener('click', e => {
+        if (e.target.closest('.log-finish')) finishDirectWorkout();
+    });
     document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
     document.getElementById('session-summary-share').addEventListener('click', () => {
         if (lastShareSummary) openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
@@ -7436,6 +7458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') return;
         handleDayRollover();
+        syncLogFinish();
         if (restTimerInterval) tickRestTimer();
         else if (restTimerRemaining <= 0) resetRestTimer(); // finished while away - back to the default, not 0:00
     });

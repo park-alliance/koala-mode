@@ -1,7 +1,7 @@
 // The share screen after a workout or a whole program (splash.js).
 const fs = require('fs');
-const { test, expect, makeAccount, pane, logSet, settled, confirmDialog, openExercise } = require('../helpers');
-const { demo, BENCH, SQUAT } = require('../demo-data');
+const { test, expect, makeAccount, pane, logSet, settled, confirmDialog, openExercise, ready, TODAY } = require('../helpers');
+const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(c => c.getAttribute('aria-label')));
 const HIGH_FIVE = 'Workout complete, high five';
@@ -105,17 +105,22 @@ test('the last workout of a program shows Program complete, then its story', asy
     await expect(page.locator('#program-story')).toBeVisible();
 });
 
-test('Finish workout on the Log tab opens it too, once per batch of sets', async ({ open }) => {
+const finishLink = page => page.locator('.log-finish:visible');
+
+test('Finish on the Log opens it too: from the first set, until tapped', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
-    const finish = page.locator('#log-finish-workout');
-    const bench = async () => {
-        await openExercise(page, 'Push', 'Bench Press');
-        await logSet(page, 300, 5);
-        await settled(page);
-        await page.locator('#log-back-to-exercise').click();
-    };
+    const finish = finishLink(page);
+    await expect(page.locator('#log-category-list .picker-search')).toBeVisible();
     await expect(finish).toHaveCount(0); // nothing logged yet
-    await bench();
+    await openExercise(page, 'Push', 'Bench Press');
+    await expect(finish).toHaveCount(0);
+    await logSet(page, 300, 5);
+    await expect(finish).toHaveText('Finish'); // right there, on the exercise
+    await settled(page);
+    await page.locator('#log-back-to-exercise').click();
+    await expect(finish).toHaveText('Finish'); // and on the list
+    await page.reload();
+    await ready(page);
     await finish.click();
     expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
     await page.locator('#splash-done').click();
@@ -123,17 +128,48 @@ test('Finish workout on the Log tab opens it too, once per batch of sets', async
     await page.locator('#session-summary-done').click();
     await expect(page.locator('#log-today-workout')).toBeVisible();
     await expect(finish).toHaveCount(0);
-    await bench();
-    await expect(finish).toBeVisible();
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 305, 5);
+    await expect(finish).toHaveCount(1);
 });
 
-test('a finished planned workout is not offered to finish again on the Log tab', async ({ open }) => {
+test('Finish on the Log collects one workout, not the whole day', async ({ open }) => {
+    const at = time => new Date(`${TODAY}T${time}:00-05:00`).getTime(); // it is 5:30 PM
+    const set = (id, exerciseId, date = TODAY) => ({ id, date, exerciseId, set: 1, weight: 50, reps: 5, comment: null });
+    const data = demo();
+    data.logs.push(set(at('09:00'), SQUAT)); // this morning's workout
+    data.logs.push(set(at('14:00'), PRESS)); // 3.5 hours ago: still this one
+    data.logs.push(set(at('16:00'), SQUAT, '2026-12-15')); // typed in for yesterday
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 200, 5);
+    await settled(page);
+    await finishLink(page).click();
+    expect(await page.evaluate(() => splashState.cards[0].stats.find(s => s[1].startsWith('set')))).toEqual(['2', 'sets']);
+    await page.locator('#splash-done').click();
+    const summary = page.locator('#session-summary-body');
+    await expect(summary).toContainText('Bench Press');
+    await expect(summary).toContainText('Overhead Press');
+    await expect(summary).not.toContainText('Squat');
+    expect((await account.saved('logs')).length).toBe(data.logs.length + 1); // finishing changes no sets
+});
+
+test('Finish on the Log is gone hours after the last set', async ({ open }) => {
+    const data = demo();
+    data.logs.push({ id: new Date(`${TODAY}T13:00:00-05:00`).getTime(), date: TODAY, exerciseId: BENCH, set: 1, weight: 50, reps: 5, comment: null });
+    const page = await open(await makeAccount(data));
+    await expect(page.locator('#log-today-workout')).toBeVisible();
+    await expect(finishLink(page)).toHaveCount(0);
+});
+
+test('a finished planned workout is not offered to finish again on the Log', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await legDay(page, 200);
     await page.locator('#splash-done').click();
     await pane(page, 'log');
     await expect(page.locator('#log-today-workout')).toBeVisible();
-    await expect(page.locator('#log-finish-workout')).toHaveCount(0);
+    await expect(finishLink(page)).toHaveCount(0);
 });
 
 test('on a phone, Share hands the picture itself to the share menu', async ({ open }) => {
