@@ -283,7 +283,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - No fixed days (Dec 2026, option A of previews/refine/6-flexible-program-days;
   a "flexible week" option B was turned down): a program is an ordered list
   of workouts plus "N workouts a week". Up next is available any day; a
-  program week ends once its workouts are done, so nothing is ever missed.
+  program week ends once its workouts are done, so nothing is ever missed
+  (since Dec 23 it asks about one that takes over 7 days, see below).
   Builder step 2 "Your workouts" (reorder / remove / + Add a workout, and a
   workouts-a-week stepper). Running view: one week at a time, see below. Dropped: the weekday schedule grid, Change
   workout days, moving one workout, the missed-day banner. Storage is
@@ -329,6 +330,16 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   for a workout that was renamed or has other exercises than the saved one,
   in every week or in one. Order and sets alone don't ask, nor does one that
   was already like that when the program was opened.
+- A week that runs over (Dec 23, `programWeekNow()`): 7 days after a week's
+  first workout, with some left, Up next and the program's page ask to skip
+  what's left (`programSkipLate()`, with Undo) or extend the week 7 days
+  (`programExtendWeek()`, `extended` in data.md). "Extend week" is also always
+  there under this week's workouts. The next week then starts after it, the
+  Calendar's bar says "Week 4 Work, extended", and so does a completed
+  program's week list. Weeks nobody touched never ask: they just move along,
+  since workouts have no set days.
+- "Remove" by Your programs and Completed puts an X on each row (Dec 23); a
+  completed one's page has Delete too. Only the program goes, its sets stay.
 - Programs page (`programHomeHtml()`): with no program yet, one line on what a
   program is and the starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
   running program's own page, your saved programs, "+ New Program" (the
