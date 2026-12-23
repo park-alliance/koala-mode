@@ -758,10 +758,15 @@ let programPastId = null;   // the completed program that's open
 let programPastLift = null; // the exercise in its plot
 
 // Finished, or ended early with something done.
-// So is one ended with nothing done when there's no saved copy of it left.
-function programIsPast(p) {
-    return p.status === 'finished' || (p.status === 'ended' && ((p.done || []).some(d => !d.skipped)
-        || !getPrograms().some(q => q.status === 'saved' && q.id === p.sourceId)));
+function programIsPast(p) { return p.status === 'finished' || (p.status === 'ended' && (p.done || []).some(d => !d.skipped)); }
+
+// A running program as it's kept once ended. With nothing done and no saved copy
+// left it would be gone for good, so it goes back to being a saved one.
+function programEnded(p) {
+    const keep = (p.done || []).some(d => !d.skipped) || getPrograms().some(q => q.status === 'saved' && q.id === p.sourceId);
+    if (keep) return { ...p, status: 'ended' };
+    const { startDate, baseline, done, pins, sourceId, ...saved } = p;
+    return { ...saved, status: 'saved' };
 }
 function programLastDay(p) { return p.finishedAt || (p.done || []).filter(d => !d.skipped).reduce((m, d) => (d.date > m ? d.date : m), p.startDate); }
 
@@ -965,7 +970,7 @@ async function programConfirmEnd() {
     const running = activeProgram();
     if (!running || !await confirmSheet(`End ${running.name}?`, 'Sets you logged stay saved.', 'End Program')) return;
     const prog = activeProgram();
-    if (prog && prog.id === running.id) { prog.status = 'ended'; saveProgram(prog); }
+    if (prog && prog.id === running.id) saveProgram(programEnded(prog));
     programShowLibrary = true;
     renderProgramPane();
     renderProgramUpNext();
@@ -991,7 +996,7 @@ function programBegin(savedId) {
     Object.assign(prog, programDayFields(src));
     if (src.perWeek) prog.perWeek = src.perWeek;
     // Any other active program ends (one at a time).
-    const list = getPrograms().map(p => (p.status === 'active' ? Object.assign({}, p, { status: 'ended' }) : p));
+    const list = getPrograms().map(p => (p.status === 'active' ? programEnded(p) : p));
     list.push(prog);
     savePrograms(list);
     programShowLibrary = false;

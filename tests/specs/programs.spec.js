@@ -269,6 +269,18 @@ test('a program workout with nothing logged only counts when you say so', async 
     expect((await program(account)).done).toEqual([]);
 });
 
+test('ending a program with nothing done and no saved copy keeps it as a saved one', async ({ open }) => {
+    const account = await makeAccount(withProgram());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-library="0"]').click();
+    await page.locator('[data-prog-end]').click();
+    await confirmDialog(page);
+    await expect(page.locator('[data-prog-open="prog-run"]')).toBeVisible();
+    const { startDate, baseline, done, ...kept } = running();
+    await expect.poll(() => program(account)).toEqual({ ...kept, status: 'saved' });
+});
+
 test('a running program keeps a saved workout that is deleted, or changed just there', async ({ open }) => {
     const account = await makeAccount(withProgram());
     const page = await open(account);
