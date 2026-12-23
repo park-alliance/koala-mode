@@ -898,7 +898,7 @@ function initDragRows(container, onMove) {
 // moment first, or moves sideways right away; up or down still scrolls the page. A quick tap stays a
 // tap. Blocks with data-hold-fixed stay where they are, and nothing goes before them.
 // onMove(from, to) saves the new order and redraws; onFixed says why one doesn't move.
-const HOLD_DRAG_MS = 220;
+const HOLD_DRAG_MS = 140; // 220 felt a moment too long
 function initHoldDrag(container, selector, onMove, onFixed) {
     let press = null; // a finger or button is down: { item, id, x0, y0, timer }
     let drag = null;
@@ -976,7 +976,7 @@ function initHoldDrag(container, selector, onMove, onFixed) {
         if (!t) return;
         if (!drag) {
             const dx = Math.abs(t.clientX - press.x0), dy = Math.abs(t.clientY - press.y0);
-            if (dx < 8 && dy < 8) return;
+            if (dx < 5 && dy < 5) return;
             if (dy >= dx || !e.cancelable) { drop(); return; } // scrolling the page
             start();
             if (!drag) return;
