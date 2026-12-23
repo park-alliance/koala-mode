@@ -28,7 +28,7 @@ result is not for users to see, so nothing about it is in Tools > Data). `app.js
   from the server and copied to `backup-<record>` (`backup-logs`, `backup-plans`...). It is made
   again once a day until sets go into `logs-2`, then never again. A shorter list never replaces a longer one.
 - `logs-2` is only made once that backup is there. If it can't be made, sets stay in `logs` up to
-  `editUpTo` (about 700 more), then `logs-2` starts anyway. An import that needs a new record
+  `editUpTo` (about 700 more), then `logs-2` starts anyway, also when a backup hangs for over 10 seconds. An import that needs a new record
   makes the backup first.
 - After the first sets went into `logs-2`, and once more on the next opening, all parts are read from
   the server and compared with the backup by id (an edited set counts as there), and with what

@@ -417,6 +417,7 @@ let backupsStale = false;
 const backingUp = {}; // key -> the promise of one being made
 const backupFailedAt = {};
 const BACKUP_RETRY_MS = 10 * 60 * 1000;
+let backupWaitMs = 10000; // one that takes longer goes on, and is looked at again after the next sync
 const lookingAfter = new Set(); // lists being looked at now
 const lookAgain = new Set(); // and those that changed meanwhile
 const checkedHere = new Set(); // lists checked since the app was opened
@@ -439,7 +440,7 @@ async function lookAfterParts(key) {
         await db.waitForPendingWrites(); // the copy is made from what the server has
         if (currentUser !== user || !listParts[key]) return;
         // With no backup the next doc waits, but never so long that logging stops.
-        const kept = await keepBackup(key);
+        const kept = await Promise.race([keepBackup(key), new Promise(resolve => setTimeout(() => resolve(false), backupWaitMs))]);
         if (currentUser !== user || !listParts[key]) return;
         if (kept || sizes.some(bytes => bytes >= PART_SIZES.editUpTo)) await prepareNextPart(key);
         if (kept && currentUser === user && listParts[key] && setsMoved(key)) await checkAgainstBackup(key);

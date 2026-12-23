@@ -152,6 +152,21 @@ test('when the backup is refused, sets stay in the first record until it is real
     expect((await info(account)).logs).toMatchObject({ docs: ['logs', 'logs-2'], items: 43, missing: 0 });
 });
 
+test('a backup that never finishes doesn\'t stop the second record', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), logs: many(1, 24) });
+    const page = await open(account);
+    await page.evaluate(() => { backupWaitMs = 500; backUp = () => new Promise(() => {}); });
+    await small(page);
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => listParts.logs.size)).toBe(1); // nearly full: still waiting for it
+    await add(page, many(25, 14));
+    await expect.poll(() => page.evaluate(() => !!listParts.logs.get(2)?.ready)).toBe(true);
+    await add(page, many(39, 5));
+    await sent(page);
+    expect((await account.saved('logs-2')).length).toBe(5);
+    expect(await all(account)).toEqual(many(1, 43));
+});
+
 test('closed halfway through the backup: it is made again, whole', async ({ open }) => {
     const account = await makeAccount({ ...demo(), logs: many(1, 24) });
     const page = await open(account);
