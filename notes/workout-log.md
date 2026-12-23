@@ -54,7 +54,8 @@ The charts and set list under the log form are in `history-charts.md`.
   "Edit" links are for whatever is open: that category's exercises, or the
   categories when none is. An exercise done today shows "3 sets" (cardio
   "Done"). Going back from a set log keeps the category open and the scroll
-  place. While searching, "New in Push" carries the text to the Add Exercise
+  place. A small grey x in the search box clears it (every exercise search
+  has it). While searching, "New in Push" carries the text to the Add Exercise
   page. This replaced a second page per category; categories as pills (2B),
   a 2-column tile grid, a grouped card list, stacked row cards and a list
   with last-set detail were previewed and not picked.

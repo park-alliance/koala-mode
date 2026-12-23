@@ -1042,7 +1042,7 @@ function computeBodyweightTrendPoints() {
 // The program day editor's picker. A workout in progress and the workout
 // builder have the pick page below.
 
-const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"></div>`;
+const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"><button type="button" class="add-ex-clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 
 // Your exercises matching every typed word, the given category's first;
 // null when nothing is typed.
@@ -1057,6 +1057,11 @@ function wireExerciseSearch(container, onInput) {
     const input = container.querySelector('.picker-search');
     input.addEventListener('input', () => onInput(input.value));
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    container.querySelector('.add-ex-clear').addEventListener('click', () => {
+        input.value = '';
+        onInput('');
+        input.focus();
+    });
     return input;
 }
 

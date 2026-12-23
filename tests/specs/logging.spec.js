@@ -277,6 +277,20 @@ test('the search on the Log page finds any exercise and survives a save coming b
     await expect(page.locator('#log-detail-exercise-name')).toHaveText('Squat');
 });
 
+test('the x in the Log search clears it, and only shows while something is typed', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const search = page.locator('#log-category-list .picker-search');
+    const clear = page.locator('#log-category-list .add-ex-clear');
+    await expect(clear).toBeHidden();
+    await search.fill('squ');
+    await clear.click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(clear).toBeHidden();
+    await expect(page.locator('#log-category-list .log-cat-row').first()).toBeVisible();
+});
+
 test('a half-typed name does not become a new exercise when the library has it', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
