@@ -14,7 +14,7 @@ Each doc is just `{ value: <data> }` (four lists also have `order`, see below). 
 A new key also has to go in the list in `firestore.rules`, and be published in
 the Firebase console, before the app saves to it: other names are refused.
 
-`nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet? }` (g targets for the
+`nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet?, estimated? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
 on the Weight & Nutrition tab). `profile` = `{ sex, heightIn }`, captured
 (optionally) in the first-run setup wizard - `heightIn` is total inches
@@ -26,6 +26,10 @@ for `nutritionGoals.calorieTarget` the first time enough data exists - a
 separate visible "maintenance/exercise burned" bar was tried and scrapped
 as too confusing, see git history if revisiting this. `calorieTargetSet:
 true` means the target was typed by hand, so the estimate never replaces it.
+`estimated: true` means all four goals are still the app's estimate (macros scaled to
+add up to the calories, `estimatedGoals()`): the Log page says so, and a change on
+Tools > Data > About you recalculates them. Typing any goal removes it. Accounts whose
+goals were set before Dec 23, 2026 don't have it and are left alone.
 
 `nutrition` = `[{ id, date, meal, calories, protein, fat, carbs, name?, portions?,
 recipeId? }]`. `meal` is null for a whole day; each number may be null (not

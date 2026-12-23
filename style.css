@@ -103,6 +103,7 @@ body {
 #auth-screen {
     min-height: 100vh;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -831,7 +832,8 @@ form {
     border-color: #b9c3cc;
 }
 
-#setup-step-about .setup-profile-question-label {
+#setup-step-about .setup-profile-question-label,
+.about-you .setup-profile-question-label {
     font-size: 14px;
     margin: 16px 0 6px;
 }
@@ -4918,6 +4920,7 @@ label.data-row {
 .history-edit-chip:not(.history-edit-failed-chip),
 .plan-unit-chips .bg-option,
 #setup-profile-sex-picker .bg-option,
+#about-sex-picker .bg-option,
 #log-history-common-chips .weight-chip,
 #log-history-metrics .bg-option,
 .chart-range-chip {
@@ -4933,6 +4936,7 @@ label.data-row {
 .history-edit-chip.selected:not(.history-edit-failed-chip),
 .plan-unit-chips .bg-option.selected,
 #setup-profile-sex-picker .bg-option.selected,
+#about-sex-picker .bg-option.selected,
 #log-history-common-chips .weight-chip.selected,
 #log-history-metrics .bg-option.selected,
 .chart-range-chip.selected {
@@ -5011,6 +5015,50 @@ label.data-row {
     padding: 0 2px 6px;
     border-bottom: 1px solid var(--border);
     overflow-wrap: anywhere;
+}
+
+.account-waiting {
+    margin-top: 2px;
+    color: var(--text);
+}
+
+.about-you,
+#tool-data.about-open > :not(.about-you) {
+    display: none;
+}
+
+#tool-data.about-open > .about-you {
+    display: block;
+}
+
+.goal-estimate-note {
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+/* Sign-in page, iPhone browsers: above the sign-in box */
+.home-screen-tip {
+    position: relative;
+    width: 100%;
+    max-width: 340px;
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border-radius: var(--radius-panel);
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.home-screen-tip strong {
+    display: block;
+    font-size: 16px;
+}
+
+.home-screen-tip svg {
+    vertical-align: -3px;
 }
 
 .account-section a.log-list-row {

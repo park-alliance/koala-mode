@@ -2,6 +2,8 @@
 
 Written Dec 23, 2026, from an overnight look. A plan only: nothing here is built, and it is not to be built until Joseph says so.
 
+**Joseph, Dec 23:** no "almost full" warning in the app (mocked, turned down). The limit should be fixed before going live instead.
+
 **Summary.** All sets live in one record that can hold 1 MiB. In the local test copy that is 8,961 typical sets, a bit over 2 years at 80 sets a week. At the limit the app is mostly honest: the set disappears within seconds, a message says why, and nothing already saved is harmed. Two things are worse than the notes say. First, sets logged with no signal on a full account vanish without any message if the app was closed before the signal came back. Second, Google's size rules can be read two ways, and under the stricter reading the real limit is about 7,000 typical sets, not 9,000. The to-do list's idea (old sets stay put, new ones go into a second record) is still the best of three designs, but its order of work has a trap: a version that only *reads* the second record would copy those sets back into the first one. So the first release must also know how to save, edit and delete in both. I recommend a small safe step first (settle the size question, add an early warning, end the silent loss), then two releases about two weeks apart. Joseph has one required job in the Firebase console: publishing the new rules before the second release.
 
 ## In plain words
@@ -40,7 +42,7 @@ Food: 120 bytes with a short name (8,737 fit, and that count was saved in the te
 
 ### What I recommend, in order
 
-1. **Now, small:** settle the 32-byte question, add the early warning, and make a full account refuse a set *before* it looks saved. No change to how data is stored.
+1. **Now, small:** settle the 32-byte question and make a full account refuse a set *before* it looks saved. No change to how data is stored.
 2. **Release 1:** the app can read, edit and delete in extra records but never starts one.
 3. **About two weeks later, Release 2:** switch on starting a new one.
 

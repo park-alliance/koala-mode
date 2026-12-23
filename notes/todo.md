@@ -3,7 +3,7 @@
 App Store and native iOS plans are in `app-store.md`.
 
 - **IMPORTANT: room for more than about 8,000 sets** (Joseph, Dec 22: on the
-  list as important, not started). All sets are in one Firestore doc, `logs`,
+  list as important; Dec 23: fix it before going live. Not started). All sets are in one Firestore doc, `logs`,
   which fills up at about 8,000 sets, roughly 2 years at 80 sets a week. Once
   it is full the app says so and new sets don't save. To see how close an
   account is: Tools > Data > Export and count the Set and Cardio rows.
@@ -102,6 +102,4 @@ App Store and native iOS plans are in `app-store.md`.
     tried on the local copy. In `allow create, update`, also require `key ==
     'seeded' || resource != null || existsAfter(.../appData/seeded)`
   - Importing before the setup wizard is done puts every lift in "Imported"
-  - A set can't be moved to another day; bodyweight lifts never get a PR; sex and
-    height can't be changed after setup; protein, fat and carb goals don't follow
-    the calorie goal; 1RM drops the RPE once you change a number
+  - A set can't be moved to another day; bodyweight lifts never get a PR; 1RM drops the RPE once you change a number

@@ -41,6 +41,11 @@
     <!-- AUTH GATE -->
     <div id="auth-screen" class="hidden">
         <div class="auth-snow" aria-hidden="true"></div>
+        <!-- iPhone browsers only (showHomeScreenTip() in app.js) -->
+        <div id="home-screen-tip" class="home-screen-tip hidden">
+            <strong>Add it to your Home Screen first</strong>
+            <span>Tap <span id="home-screen-tip-more" class="hidden"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="the three dots"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg> then </span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Share"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg> then Add to Home Screen.</span>
+        </div>
         <div class="auth-box">
             <svg class="koala-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="13" cy="34" r="11" fill="#aab4bd"/><circle cx="51" cy="34" r="11" fill="#aab4bd"/><circle cx="13" cy="34" r="6" fill="#e6ebef"/><circle cx="51" cy="34" r="6" fill="#e6ebef"/><ellipse cx="32" cy="40" rx="17" ry="15.5" fill="#aab4bd"/><circle cx="26" cy="38" r="1.8" fill="#26303a"/><circle cx="38" cy="38" r="1.8" fill="#26303a"/><rect x="26.5" y="42" width="11" height="8" rx="4" fill="#26303a"/><path d="M18 28C19 15 30 7 42 9C50 10.5 55 16 56 23L46 28Z" fill="var(--berry)"/><rect x="15.5" y="25" width="33" height="7" rx="3.5" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/><circle cx="56" cy="24" r="4" fill="#fff" stroke="#dfe6eb" stroke-width="0.6"/></svg>
             <h1>Koala Mode</h1>
@@ -605,6 +610,26 @@
                 <!-- Account: who's signed in, privacy/support links, Sign Out and
                      Delete account (renderAccountSection() in app.js). -->
                 <div id="account-section" class="account-section"></div>
+                <!-- About you: its own page, the rest of Data hides (showAboutYou()) -->
+                <div id="about-you" class="about-you">
+                    <div class="step-nav-row">
+                        <button type="button" class="back-btn" id="about-back">&larr; Data</button>
+                        <h2>About you</h2>
+                    </div>
+                    <p class="setup-intro">Used for your starting calorie goal, and which koala lifts when you finish a workout.</p>
+                    <label class="setup-profile-question-label" id="about-sex-label">Sex</label>
+                    <div class="button-group" id="about-sex-picker" role="group" aria-labelledby="about-sex-label">
+                        <button type="button" class="bg-option" data-sex="female">Female</button>
+                        <button type="button" class="bg-option" data-sex="male">Male</button>
+                    </div>
+                    <label class="setup-profile-question-label">Height</label>
+                    <div class="height-ft-in-row">
+                        <input type="number" id="about-height-ft" class="height-ft-input" inputmode="numeric" step="1" min="0" placeholder="-" aria-label="Height, feet">
+                        <span class="height-ft-in-unit">ft</span>
+                        <input type="number" id="about-height-in" class="height-in-input" inputmode="numeric" step="1" min="0" max="11" placeholder="-" aria-label="Height, inches">
+                        <span class="height-ft-in-unit">in</span>
+                    </div>
+                </div>
             </div>
 
             <div id="tool-plates" class="hidden">

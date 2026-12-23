@@ -29,6 +29,10 @@ The Account section and Delete account are in `tools.md`.
   enabled in the Firebase console. Required next to Google sign-in by App
   Review 4.8. In the native app it'll need a native sign-in plugin like
   Google does.
+- Home Screen card (Dec 23, 2026): above the sign-in box, in iPhone browsers only
+  (`showHomeScreenTip()`), since the Home Screen app needs its own sign-in. Joseph
+  moved it from the bottom to the top and cut it to two lines, no "Not Now". From
+  iOS 26 it adds the "..." button that Safari puts Share behind.
 - First-run setup wizard (Dec 2026, `#setup-wizard`, `renderSetupWizard()`):
   shown on its own while a user has zero categories - `.setup-mode` on
   `#tab-log` hides the sub-tabs and Edit panel around it. Three

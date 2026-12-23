@@ -5428,6 +5428,7 @@ function initExerciseManagerPanels() {
     });
 
     initSetupWizard();
+    initAboutYou();
 }
 
 // ============ FIRST-RUN SETUP WIZARD ============
@@ -5594,23 +5595,44 @@ function confirmSetupWizard() {
 }
 
 // Sex/height feed computeMaintenanceCalories() on the Weight & Nutrition tab
-// - asked on the wizard's optional last step; saved as each field changes.
-function initSetupProfileQuestion() {
-    document.querySelectorAll('#setup-profile-sex-picker .bg-option').forEach(btn => {
+// - asked on the wizard's optional last step (ids start with "setup-profile")
+// and on Tools > Data > About you ("about"); saved as each field changes.
+function initProfileFields(prefix) {
+    document.querySelectorAll(`#${prefix}-sex-picker .bg-option`).forEach(btn => {
         btn.addEventListener('click', () => {
             const wasOn = btn.classList.contains('selected');
-            document.querySelectorAll('#setup-profile-sex-picker .bg-option').forEach(b => b.classList.remove('selected'));
-            if (!wasOn) btn.classList.add('selected');
-            saveProfile({ ...getProfile(), sex: wasOn ? null : btn.dataset.sex });
+            showPickedSex(prefix, wasOn ? null : btn.dataset.sex);
+            saveAboutYou({ sex: wasOn ? null : btn.dataset.sex });
         });
     });
     const saveHeight = () => {
-        const ft = document.getElementById('setup-profile-height-ft').value;
-        const inches = document.getElementById('setup-profile-height-in').value;
-        saveProfile({ ...getProfile(), heightIn: (ft || inches) ? feetInchesToTotalInches(ft, inches) : null });
+        const ft = document.getElementById(`${prefix}-height-ft`).value;
+        const inches = document.getElementById(`${prefix}-height-in`).value;
+        saveAboutYou({ heightIn: (ft || inches) ? feetInchesToTotalInches(ft, inches) : null });
     };
-    document.getElementById('setup-profile-height-ft').addEventListener('blur', saveHeight);
-    document.getElementById('setup-profile-height-in').addEventListener('blur', saveHeight);
+    document.getElementById(`${prefix}-height-ft`).addEventListener('blur', saveHeight);
+    document.getElementById(`${prefix}-height-in`).addEventListener('blur', saveHeight);
+}
+
+function showPickedSex(prefix, sex) {
+    document.querySelectorAll(`#${prefix}-sex-picker .bg-option`).forEach(b => {
+        b.classList.toggle('selected', b.dataset.sex === sex);
+        b.setAttribute('aria-pressed', b.dataset.sex === sex);
+    });
+}
+
+// Goals that are still the app's own estimate follow the change; numbers
+// typed by hand stay.
+function saveAboutYou(changes) {
+    const old = getProfile();
+    const profile = { ...old, ...changes };
+    if ((profile.sex ?? null) === (old.sex ?? null) && (profile.heightIn ?? null) === (old.heightIn ?? null)) return;
+    saveProfile(profile);
+    const goals = getNutritionGoals();
+    const calories = goals.estimated ? computeMaintenanceCalories() : null;
+    if (calories == null || calories === goals.calorieTarget) return;
+    saveNutritionGoals({ ...goals, ...estimatedGoals(calories) });
+    showToast(`Calorie goal is now ${calories.toLocaleString()}`);
 }
 
 function initSetupWizard() {
@@ -5660,7 +5682,7 @@ function initSetupWizard() {
         document.activeElement?.blur?.(); // saves a height still being typed
         confirmSetupWizard();
     });
-    initSetupProfileQuestion();
+    initProfileFields('setup-profile');
 }
 
 // ============ WEIGHT & NUTRITION TAB ============
@@ -5862,6 +5884,17 @@ function computeMaintenanceCalories() {
     return Math.round(bmr * MAINTENANCE_ACTIVITY_MULTIPLIER);
 }
 
+// The starting protein, fat and carbs in the same proportions, scaled so they
+// add up to the calorie goal. `estimated` lasts until a goal is typed by hand.
+function estimatedGoals(calories) {
+    const { protein, fat, carbs } = DEFAULT_NUTRITION_GOALS;
+    const scale = calories / (protein * 4 + fat * 9 + carbs * 4);
+    return {
+        calorieTarget: calories, protein: Math.round(protein * scale), fat: Math.round(fat * scale),
+        carbs: Math.round(carbs * scale), estimated: true,
+    };
+}
+
 let editingGoalKey = null;
 // Guards the one-time calorieTarget auto-baseline (below) against redundant
 // Firestore writes if renderNutritionToday fires again before the write's
@@ -5898,7 +5931,7 @@ function renderNutritionToday() {
     // A goal is being typed in: a background refresh (the last save syncing)
     // would close the box mid-edit. Saving the goal redraws the rows anyway.
     if (editingGoalKey && document.getElementById('nutrition-goal-edit-input')?.dataset.key === editingGoalKey) return;
-    const goals = getNutritionGoals();
+    let goals = getNutritionGoals();
     const day = shownFoodDay();
     const foods = getNutrition().filter(e => e.date === day);
     const sum = key => foods.reduce((s, e) => s + (e[key] || 0), 0);
@@ -5913,7 +5946,9 @@ function renderNutritionToday() {
         if (maintenance != null) {
             calorieTargetAutoBaselined = true;
             calorieTarget = maintenance;
-            saveNutritionGoals({ ...goals, calorieTarget: maintenance });
+            const macrosUntouched = ['protein', 'fat', 'carbs'].every(k => goals[k] === DEFAULT_NUTRITION_GOALS[k]);
+            goals = { ...goals, ...(macrosUntouched ? estimatedGoals(maintenance) : { calorieTarget: maintenance }) };
+            saveNutritionGoals(goals);
         }
     }
 
@@ -5922,6 +5957,7 @@ function renderNutritionToday() {
         ${nutritionGoalBarHtml('protein', 'Protein', consumed.protein, goals.protein, goals.protein, 'g')}
         ${nutritionGoalBarHtml('fat', 'Fat', consumed.fat, goals.fat, goals.fat, 'g')}
         ${nutritionGoalBarHtml('carbs', 'Carbs', consumed.carbs, goals.carbs, goals.carbs, 'g')}
+        ${goals.estimated ? '<p class="goal-estimate-note">A starting guess from your height and weight. Tap a number to change it.</p>' : ''}
     `;
 
     if (editingGoalKey) {
@@ -5938,7 +5974,13 @@ function commitNutritionGoalEdit(key, rawValue) {
         if (editingGoalKey === key) { editingGoalKey = null; renderNutritionToday(); }
         return;
     }
-    const goals = { ...getNutritionGoals(), [key]: typed };
+    const old = getNutritionGoals();
+    // Opened and left as it was: still the estimate.
+    if (old.estimated && typed === old[key]) {
+        if (editingGoalKey === key) { editingGoalKey = null; renderNutritionToday(); }
+        return;
+    }
+    const { estimated, ...goals } = { ...old, [key]: typed };
     // Typed by hand (even if it's the default 2200): never replace it with an estimate.
     if (key === 'calorieTarget') goals.calorieTargetSet = true;
     saveNutritionGoals(goals);
@@ -6349,8 +6391,21 @@ function setBootScreen(show, failed = false) {
 setTimeout(() => { if (!bootSettled) setBootScreen(true, true); }, 15000);
 document.getElementById('boot-retry').addEventListener('click', () => location.reload());
 
+// Sign-in page, in an iPhone browser only: the Home Screen app keeps its own
+// sign-in, so say it before anyone signs in here. Browsers inside other apps
+// (no "Safari" in their name) can't add to the Home Screen.
+function showHomeScreenTip() {
+    const ua = navigator.userAgent;
+    const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    document.getElementById('home-screen-tip').classList.toggle('hidden', !/iPhone/.test(ua) || !/Safari\//.test(ua) || !!installed);
+    // From iOS 26, Safari keeps Share behind its "..." button.
+    const safari = ua.match(/Version\/(\d+)/);
+    document.getElementById('home-screen-tip-more').classList.toggle('hidden', !safari || Number(safari[1]) < 26);
+}
+
 function showAuthScreen() {
     setBootScreen(false);
+    showHomeScreenTip();
     document.getElementById('auth-screen').classList.remove('hidden');
     document.getElementById('app-shell').classList.add('hidden');
 }
@@ -6989,6 +7044,7 @@ function initToolsTab() {
 
 function showTool(tool) {
     activeTool = tool;
+    showAboutYou(false);
     document.querySelectorAll('#tools-subtabs .bg-option').forEach(b => b.classList.toggle('selected', b.dataset.tool === tool));
     document.getElementById('tool-onerm').classList.toggle('hidden', tool !== 'onerm');
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
@@ -7014,10 +7070,8 @@ function plural(n, word) {
 }
 
 function renderExportTool() {
-    const counts = [plural(getLogs().length, 'set'), plural(getBodyweight().length, 'weigh-in'),
-        plural(getNutrition().length, 'nutrition entry')].join(', ');
     const list = document.getElementById('data-export-list');
-    list.innerHTML = `<button type="button" class="log-list-row data-row" id="export-all-btn"><span class="data-row-text"><span>Export all data</span><span class="card-sub">CSV - ${counts}</span></span>${ICON_DOWNLOAD}</button>`;
+    list.innerHTML = `<button type="button" class="log-list-row data-row" id="export-all-btn"><span class="data-row-text"><span>Export sets, weigh-ins and food</span><span class="card-sub">CSV - your saved workouts and programs aren't in it</span></span>${ICON_DOWNLOAD}</button>`;
     document.getElementById('export-all-btn').addEventListener('click', () => {
         saveFile(`koala-mode-${todayStr()}.csv`, buildExportCsv(), 'text/csv');
     });
@@ -7039,13 +7093,56 @@ function signInMethod() {
     return 'password';
 }
 
+// "Changes waiting for signal", when something saved here hasn't reached the
+// server. Firestore keeps that list across restarts; it can't say how many.
+let changesWaiting = false;
+let waitingCheck = 0;
+
+function checkWaitingChanges() {
+    const check = ++waitingCheck;
+    const show = waiting => {
+        if (check !== waitingCheck) return;
+        changesWaiting = waiting;
+        document.getElementById('account-waiting')?.classList.toggle('hidden', !waiting);
+    };
+    // A normal save takes a moment too, so give it one before saying anything.
+    const timer = setTimeout(() => show(true), navigator.onLine === false ? 100 : 2000);
+    db.waitForPendingWrites().then(() => { clearTimeout(timer); show(false); }, () => clearTimeout(timer));
+}
+
+function showAboutYou(open) {
+    document.getElementById('tool-data').classList.toggle('about-open', open);
+    if (!open) return;
+    const { sex, heightIn } = getProfile();
+    showPickedSex('about', sex);
+    document.getElementById('about-height-ft').value = heightIn ? Math.floor(heightIn / 12) : '';
+    document.getElementById('about-height-in').value = heightIn ? heightIn % 12 : '';
+    document.querySelector('main').scrollTop = 0;
+}
+
+function initAboutYou() {
+    initProfileFields('about');
+    document.getElementById('about-back').addEventListener('click', () => {
+        document.activeElement?.blur?.(); // saves a height still being typed
+        showAboutYou(false);
+        renderAccountSection();
+    });
+}
+
+function aboutYouSummary() {
+    const { sex, heightIn } = getProfile();
+    return [sex === 'female' ? 'Female' : sex === 'male' ? 'Male' : '',
+        heightIn ? `${Math.floor(heightIn / 12)} ft ${heightIn % 12} in` : ''].filter(Boolean).join(', ') || 'Sex and height';
+}
+
 function renderAccountSection() {
     const el = document.getElementById('account-section');
     if (!el || !currentUser) return;
     const who = currentUser.email ? escapeHtml(currentUser.email) : 'your account';
     const linkRow = (href, label) => `<a class="log-list-row" href="${href}" target="_blank" rel="noopener"><span>${label}</span>${ICON_CHEVRON}</a>`;
-    let html = `<div class="account-who">Signed in as ${who}</div>
+    let html = `<div class="account-who">Signed in as ${who}<div id="account-waiting" class="account-waiting${changesWaiting ? '' : ' hidden'}" role="status">Changes waiting for signal</div></div>
         <div class="log-list">
+            <button type="button" class="log-list-row data-row" id="account-about-btn"><span class="data-row-text"><span>About you</span><span class="card-sub">${aboutYouSummary()}</span></span>${ICON_CHEVRON}</button>
             ${linkRow('privacy.html', 'Privacy policy')}
             ${linkRow('support.html', 'Help and support')}
             <button type="button" class="log-list-row" id="account-sign-out">Sign out</button>
@@ -7059,6 +7156,8 @@ function renderAccountSection() {
     const newPw = document.getElementById('account-delete-password');
     if (newPw && typed) newPw.value = typed;
 
+    checkWaitingChanges();
+    document.getElementById('account-about-btn').addEventListener('click', () => showAboutYou(true));
     document.getElementById('account-sign-out').addEventListener('click', () => auth.signOut());
     document.getElementById('account-delete-btn').addEventListener('click', () => {
         accountDeleteOpen = !accountDeleteOpen;
@@ -7080,7 +7179,7 @@ function accountDeletePanelHtml() {
         : `<p class="account-delete-note">You'll sign in with ${method === 'google' ? 'Google' : 'Apple'} once more to confirm.</p>`;
     return `<div class="account-delete-panel" id="account-delete-panel">
         <p class="account-delete-title">Delete your account?</p>
-        <p class="account-delete-note">This removes your sign-in and everything saved with it: ${escapeHtml(counts)}, exercises and settings. It can't be undone. To keep a copy of your sets, weigh-ins and food, use Export all data above first.</p>
+        <p class="account-delete-note">This removes your sign-in and everything saved with it: ${escapeHtml(counts)}, exercises and settings. It can't be undone. To keep a copy of your sets, weigh-ins and food, use Export above first.</p>
         ${confirmLine}
         <div class="account-delete-error hidden" id="account-delete-error"></div>
         <div class="account-delete-actions">
