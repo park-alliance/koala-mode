@@ -152,6 +152,42 @@ test('an import bigger than one record is split, found again, and undone', async
     expect(await all(account)).toEqual(many(1, 10));
 });
 
+test('an import that needs a new record says so when there is no signal, and works on the next try', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), logs: many(1, 10) });
+    const page = await open(account);
+    // Full, but the next record isn't made yet.
+    await page.evaluate(() => { startNewParts = true; roomTimeoutMs = 2500; Object.assign(PART_SIZES, { prepareAt: 9e9, startAt: 4000, editUpTo: 5000 }); });
+    const rows = Array.from({ length: 60 }, (_, i) => `2026-0${1 + (i % 9)}-1${i % 7},Bench Press,${100 + i},5`);
+    await tab(page, 'tools');
+    await page.locator('[data-tool="data"]').click();
+    await page.locator('#data-import-file').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.from(['Date,Exercise,Weight,Reps', ...rows].join('\n')) });
+    await page.waitForFunction(() => importState);
+    const importIt = () => page.evaluate(() => { applySpreadsheetImport(); });
+    const noSignal = async () => {
+        await expect(page.locator('.ios-dialog')).toContainText('No signal');
+        await page.locator('.ios-dialog-action').click();
+        await expect(page.locator('.ios-dialog')).toHaveCount(0);
+        expect(await page.evaluate(() => getLogs().length)).toBe(10);
+    };
+    await page.context().setOffline(true);
+    await importIt();
+    await noSignal();
+    await page.context().setOffline(false);
+    // Wi-Fi that goes nowhere: the phone still says it's online.
+    await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }));
+    await page.context().setOffline(true);
+    await importIt();
+    await expect(page.locator('#toast')).toContainText('Making room');
+    await noSignal();
+    await expect(page.locator('#toast')).toBeHidden();
+    // Nothing is imported later by itself.
+    await page.context().setOffline(false);
+    await expect.poll(() => page.evaluate(() => !!listParts.logs.get(2)?.ready), { timeout: 20000 }).toBe(true);
+    expect((await all(account)).length).toBe(10);
+    await importIt();
+    await expect.poll(async () => (await all(account)).length, { timeout: 15000 }).toBe(70);
+});
+
 test('export, deleting an exercise, food and sign-out all cover every record', async ({ open }) => {
     const food = (id, name) => ({ id, date: '2026-12-16', meal: 'Lunch', name, calories: 100, protein: 1, fat: 1, carbs: 1 });
     const account = await makeAccount({

@@ -890,15 +890,23 @@ async function applySpreadsheetImport() {
     let plan = planSpreadsheetImport();
     if (!plan.added.length) return;
     // Better to say so now than to have the whole save turned down.
-    const user = currentUser, before = getLogs();
+    const user = currentUser, before = getLogs(), state = importState, step = state.step;
+    let waited = false;
     importSaving = true;
-    const fits = await makeRoomFor('logs', plan.added).finally(() => { importSaving = false; });
-    if (currentUser !== user || !importState) return;
-    if (!fits) {
+    const slow = setTimeout(() => { waited = true; showToast('Making room for your sets...', roomTimeoutMs); }, 1000);
+    const room = await makeRoomFor('logs', plan.added).finally(() => { importSaving = false; clearTimeout(slow); });
+    if (waited) document.getElementById('toast').classList.add('hidden');
+    // Signed out, closed, or gone back to change something meanwhile.
+    if (currentUser !== user || importState !== state || state.step !== step) return;
+    if (room === 'signal') {
+        showAlert('No signal', 'An import this big needs a connection. Nothing was imported. Try again when you have signal.');
+        return;
+    }
+    if (room === 'full') {
         showAlert('Too many sets', "That's more history than the app can store right now (about 8,000 sets in all). Import a file with fewer years in it.");
         return;
     }
-    if (getLogs() !== before) plan = planSpreadsheetImport(); // something arrived while waiting
+    if (waited || getLogs() !== before) plan = planSpreadsheetImport(); // something arrived while waiting
     if (plan.newCategories.length) saveCategories(plan.categories);
     if (plan.newExercises.length) saveExercises(plan.exercises);
     saveLogs([...getLogs(), ...plan.added]);
