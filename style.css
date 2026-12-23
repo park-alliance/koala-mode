@@ -4020,11 +4020,6 @@ main {
     color: var(--berry);
 }
 
-.cal-mini-count {
-    font-size: 12px;
-    color: var(--muted);
-}
-
 .cal-mini-grid {
     width: 100%;
     display: grid;
@@ -4033,84 +4028,22 @@ main {
 }
 
 .cal-mini-grid span {
+    display: grid;
+    place-items: center;
     aspect-ratio: 1;
     border-radius: 2px;
 }
 
-.cal-mini-grid span:not(:empty),
 .cal-mini-grid span[class] {
     background: var(--card-bg);
 }
 
-.cal-mini-grid span.w { background: var(--accent); }
 .cal-mini-grid span.f { background: none; box-shadow: inset 0 0 0 1px var(--border); }
 .cal-mini-grid span.t { box-shadow: 0 0 0 1.5px var(--berry); }
 
-.cal-multi-quarter .cal-mini-grid { gap: 3px; }
+.cal-multi-quarter .cal-mini-grid { gap: 2px; }
 
-/* Year view: workouts per month bars under the small months. */
-.cal-per-month {
-    grid-column: 1 / -1;
-    margin-top: 6px;
-}
-
-.cal-per-month h3 {
-    font-size: 14px;
-    margin: 0 0 8px;
-}
-
-.cal-bars {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 4px;
-}
-
-.cal-bar-col {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.cal-bar-val {
-    font-size: 11px;
-    color: var(--text);
-    height: 14px;
-}
-
-.cal-bar-track {
-    height: 80px;
-    width: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    border-bottom: 1px solid var(--border);
-}
-
-.cal-bar {
-    width: 70%;
-    max-width: 16px;
-    background: var(--accent);
-    border-radius: 4px 4px 0 0;
-}
-
-.cal-bar-label {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 3px;
-}
-
-.cal-bar-label.current {
-    color: var(--berry);
-    font-weight: 600;
-}
-
-/* Summary under every view: two numbers, then days per category. */
+/* Under 3 Months / Year: days per category. */
 .cal-summary {
     margin-top: 20px;
     padding-top: 14px;
@@ -5934,7 +5867,14 @@ button.prog-card { cursor: pointer; }
 .cal-week-bar { position: absolute; z-index: 1; top: calc(100% + 3px); left: -1px; width: calc(var(--days) * (100% + 6px) - 4px); height: 15px; padding: 0 5px; box-sizing: border-box; border-radius: 4px; overflow: hidden; color: #fff; font-size: 11px; font-weight: 600; line-height: 15px; text-align: left; white-space: nowrap; pointer-events: none; }
 .cal-flag { position: absolute; top: 1px; right: 2px; color: var(--berry); }
 .cal-day-week { font-weight: 600; }
-.cal-mini-grid span.p { background: color-mix(in srgb, var(--c) 45%, transparent); box-shadow: none; }
+.cal-program-day, .cal-mini-grid span.p { --band: color-mix(in srgb, var(--c) 24%, var(--bg)); }
+.cal-has-weeks .cal-cell.cal-program-day { border-radius: 0; background: var(--band); }
+.cal-has-weeks .cal-cell.cal-program-day:not(.cal-selected) { box-shadow: 2px 0 var(--band), -2px 0 var(--band); }
+.cal-cell.cal-program-day.cal-future { color: var(--text); }
+.cal-mini-grid span.p { --band: color-mix(in srgb, var(--c) 50%, var(--bg)); border-radius: 0; background: var(--band); box-shadow: 1px 0 var(--band), -1px 0 var(--band); }
+.cal-mini-grid span.p.t { position: relative; box-shadow: 0 0 0 1.5px var(--berry); }
+.cal-mini-grid .cal-check { position: static; width: 80%; height: 80%; }
+.prog-cal-key .cal-check { position: static; margin-right: 4px; }
 .cal-mini-grid span.e { background: var(--berry); }
 .prog-cal-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; color: var(--muted); font-size: 12px; }
 .prog-cal-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }

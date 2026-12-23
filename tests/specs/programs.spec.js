@@ -1018,3 +1018,19 @@ test('a workout of a running program is swapped for a week, or from then on', as
     await expect.poll(week).toEqual({ '0-0': { exerciseIds: [SQUAT], planId: 'plan-b' } });
     expect((await program(account)).pattern.slice(0, 2)).toEqual(['plan-a', 'plan-b']);
 });
+
+test('every Calendar view has the program as a band and checks on workout days, with no totals', async ({ open }) => {
+    const page = await open(await makeAccount({ ...demo(), programs: [midway()] }));
+    await tab(page, 'calendar');
+    const month = page.locator('#cal-grid'), small = page.locator('#cal-multi'), worked = await page.evaluate(() => Object.keys(calDaySummaries()).filter(d => d.startsWith('2026-12')).length);
+    await expect(month.locator('.cal-check')).toHaveCount(worked);
+    await expect(month.locator('[data-date="2026-12-10"]')).toHaveClass(/cal-program-day/);
+    await expect(month.locator('[data-date="2026-12-09"]')).not.toHaveClass(/cal-program-day/);
+    for (const view of ['quarter', 'year']) {
+        await page.locator(`[data-cal-view="${view}"]`).click();
+        const december = small.locator('[data-month="2026-12"]');
+        await expect(december.locator('.cal-check')).toHaveCount(worked);
+        await expect(december.locator('.p').first()).toBeVisible();
+        await expect(page.locator('#tab-calendar')).not.toContainText(/per week|per month|a week/);
+    }
+});

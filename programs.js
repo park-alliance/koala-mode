@@ -1976,7 +1976,7 @@ function programCalendarCardHtml() {
     const sched = programSchedule(prog), next = programNext(sched);
     const types = [...new Set(prog.phases.filter(ph => ph.weeks > 0).map(ph => ph.type))];
     // The small months have no room for names, so the colors are named here.
-    const key = calView === 'month' ? '' : `<div class="prog-cal-key">${types.map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`;
+    const key = calView === 'month' ? '' : `<div class="prog-cal-key">${types.map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}<span>${ICON_CAL_CHECK}Workout</span></div>`;
     return `<button type="button" class="prog-cal-row" data-prog-goto><span><b>${escapeHtml(prog.name)}</b> - ${next ? `week ${next.wk + 1} of ${programWeeks(prog).length} - ends ~${escapeHtml(progMonthDay(programEndDate(sched)))}` : 'all workouts done'}</span>${ICON_CHEVRON}</button>${key}`;
 }
 
