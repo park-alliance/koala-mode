@@ -40,6 +40,7 @@ async function call(url, options = {}) {
 
 // A saved list as the app shows it: `order`, when there is one, says how (see notes/data.md).
 function savedValue({ value, order }) {
+    if (!value) return undefined; // a next part made ahead of time, still empty
     const list = decode(value);
     if (!order) return list;
     const keys = decode(order);

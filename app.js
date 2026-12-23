@@ -76,6 +76,21 @@ function itemText(v) {
     return JSON.stringify(v ?? null);
 }
 
+// itemText(), remembered per item: a long history is compared on every save. An
+// item changed in place since is noticed and read again.
+const knownTexts = new WeakMap(); // item -> { copy, text }
+function savedText(item) {
+    if (!item || typeof item !== 'object') return itemText(item);
+    const known = knownTexts.get(item);
+    if (known) {
+        const keys = Object.keys(item);
+        if (keys.length === known.size && keys.every(k => item[k] === known.copy[k] && (typeof item[k] !== 'object' || item[k] === null))) return known.text;
+    }
+    const text = itemText(item);
+    knownTexts.set(item, { copy: { ...item }, size: Object.keys(item).length, text });
+    return text;
+}
+
 const itemKey = item => (item && typeof item === 'object' ? item.id : item);
 
 // The items in their saved order; any not in it (added on another device) go last.
@@ -104,7 +119,7 @@ function takeSynced(key, data) {
 // arrayRemove can't tell copies apart, so each save sent the whole list and
 // could wipe out sets logged on the other device. Items with no id all stay.
 function withoutCopies(items) {
-    const texts = items.map(itemText);
+    const texts = items.map(savedText);
     if (new Set(texts).size === texts.length) return items;
     const seen = new Set();
     return items.filter((item, i) => itemKey(item) == null || (!seen.has(texts[i]) && seen.add(texts[i])));
@@ -141,7 +156,247 @@ function listChanges(key, before, after) {
     return { added, removed, order };
 }
 
+// ---- Lists too long for one doc ----
+// A Firestore doc holds 1 MiB, about 8,000 sets. When one is nearly full the list
+// carries on in `logs-2`, `logs-3`... up to `logs-15` (its "parts"; `logs` is
+// part 1). The rest of the app only ever sees one joined list. Old items never
+// move by themselves. How it works and why: notes/storage-plan.md.
+const SPLIT_LISTS = ['logs', 'nutrition'];
+const MAX_PARTS = 15; // about 90,000 sets; also in firestore.rules
+// Off: parts that exist are read and saved to, but no new one is ever made.
+let startNewParts = false;
+// Bytes, counted with 32 extra per item (Google may add that to each one).
+// startAt leaves room in a part for sets still waiting on an offline phone.
+const PART_SIZES = { prepareAt: 800000, startAt: 900000, editUpTo: 1000000 };
+
+// key -> Map(part number -> { items, texts, bytes, ready, stale }). texts: the
+// items as saved. ready: the server has this doc, so a set sent there can't be
+// refused for a missing rule. stale: changed here, so read it again next sync.
+const listParts = {};
+
+function partDoc(key, n) { return userDoc(n === 1 ? key : `${key}-${n}`); }
+function partNumber(key, docId) {
+    if (docId === key) return 1;
+    const n = Number(docId.slice(key.length + 1));
+    return docId.startsWith(`${key}-`) && n >= 2 && n <= MAX_PARTS && docId === `${key}-${n}` ? n : 0;
+}
+// One listener for all parts, so a set moving between two is never seen twice.
+// Names sort as text, so -10 to -15 come before -2 and fall inside this range too.
+function partsQuery(key) {
+    const name = firebase.firestore.FieldPath.documentId();
+    return db.collection('users').doc(currentUser.uid).collection('appData')
+        .where(name, '>=', key).where(name, '<=', `${key}-9`);
+}
+
+const itemBytes = item => storedBytes(item) + 32;
+function partBytes(part) {
+    if (part.bytes == null) part.bytes = part.items.reduce((n, item) => n + itemBytes(item), 0);
+    return part.bytes;
+}
+
+// Takes in the parts as saved, and joins them into the one list the app uses.
+function takeSyncedParts(key, snap) {
+    const before = listParts[key] || new Map();
+    const changed = new Set(snap.docChanges().map(c => c.doc.id));
+    const parts = new Map();
+    snap.docs.forEach(doc => {
+        const n = partNumber(key, doc.id);
+        if (!n) return;
+        const old = before.get(n);
+        const ready = n === 1 || !!(old && old.ready) || !doc.metadata.hasPendingWrites;
+        if (old && !old.stale && !changed.has(doc.id)) { parts.set(n, { ...old, ready }); return; }
+        const value = doc.data().value;
+        const items = Array.isArray(value) ? value : [];
+        parts.set(n, { items, texts: items.map(savedText), bytes: null, ready, stale: false });
+    });
+    // The phone's own copy not having a part doesn't mean it's gone.
+    if (snap.metadata.fromCache) before.forEach((old, n) => { if (!parts.has(n)) parts.set(n, old); });
+    listParts[key] = new Map([...parts].sort((a, b) => a[0] - b[0]));
+
+    const list = [], seen = new Set();
+    listParts[key].forEach(part => part.items.forEach((item, i) => {
+        if (itemKey(item) != null) { // exact copies once, see withoutCopies()
+            if (seen.has(part.texts[i])) return;
+            seen.add(part.texts[i]);
+        }
+        list.push(item);
+    }));
+    cloudData[key] = list;
+}
+
+// Makes the next part's doc ahead of time, while online. Sets only go there once
+// the server has it: until then (no signal, or its rule isn't published) they
+// stay in the part before, which still has room. Never writes `value`, so two
+// devices doing this at once can't clear each other's sets.
+const preparingPart = {}; // key -> the promise of one being made
+function prepareNextPart(key, force = false) {
+    if (!preparingPart[key]) {
+        const making = makeNextPart(key, force).finally(() => { if (preparingPart[key] === making) delete preparingPart[key]; });
+        preparingPart[key] = making;
+    }
+    return preparingPart[key];
+}
+async function makeNextPart(key, force) {
+    const parts = listParts[key];
+    if (!startNewParts || !parts || !parts.size) return false;
+    const last = Math.max(...parts.keys());
+    if (last >= MAX_PARTS) return false;
+    if (!force && partBytes(parts.get(last)) < PART_SIZES.prepareAt) return false;
+    const user = currentUser;
+    try {
+        await partDoc(key, last + 1).set({ part: last + 1 }, { merge: true });
+        if (currentUser !== user || !listParts[key]) return false;
+        const made = listParts[key].get(last + 1) || { items: [], texts: [], bytes: 0, stale: true };
+        listParts[key].set(last + 1, { ...made, ready: true });
+        return true;
+    } catch (err) {
+        console.warn(`Couldn't make ${key}-${last + 1}:`, err.code);
+        return false;
+    }
+}
+
+// Where new items go: the last part in use, or the next one when that is full
+// enough. With nowhere better they stay in the last one.
+// size(n): a part's bytes, with the items placed so far.
+function choosePart(parts, placed, size, bytes) {
+    const usable = [...parts.keys()].filter(n => parts.get(n).ready || parts.get(n).texts.length);
+    let at = Math.max(1, ...usable.filter(n => parts.get(n).texts.length || placed.has(n)));
+    const fits = n => size(n) + bytes <= PART_SIZES.startAt;
+    if (!fits(at)) at = usable.find(n => n > at && fits(n)) ?? at;
+    if (size(at) + bytes > PART_SIZES.editUpTo) at = usable.find(fits) ?? at; // room made by deletes
+    return at;
+}
+
+// What saving this list means for each part: Map(part number -> { remove, add,
+// whole }), all texts. Every text that's gone is taken out of every part that has
+// it, and every new one goes into exactly one, so nothing is lost or doubled
+// wherever it lands.
+function partChanges(key, value) {
+    const parts = listParts[key];
+    const plan = new Map();
+    const change = n => { if (!plan.has(n)) plan.set(n, { remove: new Set(), add: [], whole: false }); return plan.get(n); };
+    const list = withoutCopies(value), texts = list.map(savedText);
+    const want = new Map(), have = new Map();
+    texts.forEach(t => want.set(t, (want.get(t) || 0) + 1));
+    parts.forEach(part => part.texts.forEach(t => have.set(t, (have.get(t) || 0) + 1)));
+
+    const homes = new Map(); // id -> parts its old versions are taken out of
+    parts.forEach((part, n) => part.texts.forEach(t => {
+        if (want.has(t) || change(n).remove.has(t)) return;
+        change(n).remove.add(t);
+        const id = itemKey(JSON.parse(t));
+        if (id != null) homes.set(id, [...(homes.get(id) || []), n]);
+    }));
+    const added = [];
+    const counted = new Set();
+    list.forEach((item, i) => {
+        const t = texts[i], count = want.get(t), had = have.get(t) || 0;
+        if (itemKey(item) != null) { if (!had) added.push({ t, item }); return; }
+        if (counted.has(t)) return;
+        counted.add(t);
+        // Items with no id: arrayUnion / arrayRemove can't count identical ones,
+        // so a part where their number changes is written whole.
+        for (let i = had; i < count; i++) added.push({ t, item, whole: count > 1 });
+        let extra = had - count;
+        [...parts.keys()].reverse().forEach(n => {
+            const here = parts.get(n).texts.filter(x => x === t).length;
+            const drop = Math.max(0, Math.min(extra, here));
+            if (!drop) return;
+            extra -= drop;
+            const c = change(n);
+            c.whole = true;
+            c.drop = new Map([...(c.drop || []), [t, drop]]);
+        });
+    });
+
+    const several = parts.size > 1;
+    const placed = new Map(); // part number -> bytes added
+    const size = n => { // only worked out for the parts that are looked at
+        const out = plan.has(n) ? plan.get(n) : { remove: [] };
+        if (out.out == null) { out.out = 0; out.remove.forEach(t => { out.out += itemBytes(JSON.parse(t)); }); }
+        return partBytes(parts.get(n)) - out.out + (placed.get(n) || 0);
+    };
+    added.forEach(({ t, item, whole }) => {
+        let n = 1;
+        if (several) {
+            const bytes = itemBytes(item);
+            const home = (homes.get(itemKey(item)) || []).shift(); // an edit stays where it was
+            n = home && size(home) + bytes <= PART_SIZES.editUpTo ? home : choosePart(parts, placed, size, bytes);
+            placed.set(n, (placed.get(n) || 0) + bytes);
+        }
+        const c = change(n);
+        c.add.push(t);
+        if (whole) c.whole = true;
+    });
+
+    // Older versions of these items that this device saved, see savedVersions.
+    plan.forEach((c, n) => [...c.remove, ...c.add].forEach(t => {
+        const id = itemKey(JSON.parse(t));
+        const versions = id != null && savedVersions.get(`${key}/${id}`);
+        if (versions) versions.forEach((at, old) => { if (!want.has(old)) change(at).remove.add(old); });
+    }));
+    return { plan, size };
+}
+
+function saveParts(key, value) {
+    if (!listParts[key]) listParts[key] = new Map();
+    const parts = listParts[key];
+    if (!parts.has(1)) parts.set(1, { items: [], texts: [], bytes: null, ready: true, stale: true });
+    const { plan } = partChanges(key, value);
+    if (!plan.size) return null;
+    const { arrayUnion, arrayRemove } = firebase.firestore.FieldValue;
+    const batch = db.batch();
+    plan.forEach((c, n) => {
+        const ref = partDoc(key, n), part = parts.get(n) || { texts: [], ready: false };
+        const drop = new Map(c.drop || []);
+        const next = part.texts.filter(t => {
+            if (c.remove.has(t)) return false;
+            if (!drop.get(t)) return true;
+            drop.set(t, drop.get(t) - 1);
+            return false;
+        }).concat(c.add);
+        if (c.whole) batch.set(ref, { value: next.map(t => JSON.parse(t)) }, { merge: true });
+        else {
+            if (c.remove.size) batch.set(ref, { value: arrayRemove(...[...c.remove].map(t => JSON.parse(t))) }, { merge: true });
+            if (c.add.length) batch.set(ref, { value: arrayUnion(...c.add.map(t => JSON.parse(t))) }, { merge: true });
+        }
+        c.add.forEach(t => {
+            const id = itemKey(JSON.parse(t));
+            if (id == null) return;
+            const versions = savedVersions.get(`${key}/${id}`) || new Map();
+            savedVersions.set(`${key}/${id}`, versions.set(t, n));
+        });
+        parts.set(n, { ...part, items: next.map(t => JSON.parse(t)), texts: next, bytes: null, stale: true });
+    });
+    return batch.commit();
+}
+
+// Can these be added without a part going over its limit?
+function partsHaveRoom(key, extra) {
+    const { plan, size } = partChanges(key, [...cloudData[key], ...extra]);
+    if (listParts[key].size === 1) {
+        if (!startNewParts) return storedBytes(cloudData[key]) + storedBytes(extra) <= DOC_LIMIT_BYTES * 0.95;
+        return partBytes(listParts[key].get(1)) + extra.reduce((n, item) => n + itemBytes(item), 0) <= PART_SIZES.editUpTo;
+    }
+    return [...plan].every(([n, c]) => !c.add.length || size(n) <= PART_SIZES.editUpTo);
+}
+
+// For an import: makes as many new parts as it needs first. False when it
+// doesn't fit (or there's no signal to make them).
+async function makeRoomFor(key, extra) {
+    while (!partsHaveRoom(key, extra)) {
+        if (preparingPart[key]) { await preparingPart[key]; if (partsHaveRoom(key, extra)) return true; }
+        if (navigator.onLine === false || !await prepareNextPart(key, true)) return false;
+    }
+    return true;
+}
+
 function syncWrite(key, value) {
+    if (SPLIT_LISTS.includes(key) && Array.isArray(value)) {
+        const saving = saveParts(key, value);
+        if (saving) reportFailedSave(key, saving);
+        return;
+    }
     const ref = userDoc(key);
     const before = syncedItems[key];
     let changes = null;
@@ -173,6 +428,10 @@ function syncWrite(key, value) {
     } else {
         saving = ref.set({ value });
     }
+    reportFailedSave(key, saving);
+}
+
+function reportFailedSave(key, saving) {
     saving.catch(err => {
         console.error(`Failed to save ${key}:`, err);
         showToast(saveErrorText(key, err), 8000);
@@ -189,16 +448,18 @@ function saveErrorText(key, err) {
 }
 
 const DOC_LIMIT_BYTES = 1048576;
+const textEncoder = new TextEncoder();
 // Firestore's own size rules: text + 1, numbers 8, true / false / null 1, field names + 1.
 function storedBytes(v) {
     if (v === null || v === undefined || typeof v === 'boolean') return 1;
     if (typeof v === 'number') return 8;
-    if (typeof v === 'string') return new TextEncoder().encode(v).length + 1;
+    if (typeof v === 'string') return textEncoder.encode(v).length + 1;
     if (Array.isArray(v)) return v.reduce((n, x) => n + storedBytes(x), 0);
     return Object.keys(v).reduce((n, k) => n + k.length + 1 + storedBytes(v[k]), 0);
 }
-function docIsNearlyFull(key, extra = []) {
-    return storedBytes(cloudData[key]) + storedBytes(extra) > DOC_LIMIT_BYTES * 0.95;
+function docIsNearlyFull(key) {
+    const lists = listParts[key] ? [...listParts[key].values()].map(p => p.items) : [cloudData[key]];
+    return lists.some(list => storedBytes(list) > DOC_LIMIT_BYTES * 0.95);
 }
 
 // Takes HTML (not text) so callers can include an inline icon (e.g. the PR
@@ -513,21 +774,29 @@ async function ensureSeeded() {
 
 async function initialLoadAndSync() {
     const user = currentUser;
-    const docs = await Promise.all(DATA_KEYS.map(loadDoc));
+    const docs = await Promise.all(DATA_KEYS.map(key => (SPLIT_LISTS.includes(key) ? loadParts(key) : loadDoc(key))));
     if (currentUser !== user) return; // signed out while loading
-    DATA_KEYS.forEach((key, i) => takeSynced(key, docs[i]));
+    DATA_KEYS.forEach((key, i) => (SPLIT_LISTS.includes(key) ? takeSyncedParts : takeSynced)(key, docs[i]));
     renderEverything();
     renderReviewFormFields();
     resumeSessionIfAny();
 
-    dataUnsubscribers = DATA_KEYS.map(key =>
-        userDoc(key).onSnapshot(snap => {
+    dataUnsubscribers = DATA_KEYS.map(key => (SPLIT_LISTS.includes(key)
+        ? partsQuery(key).onSnapshot(snap => {
+            takeSyncedParts(key, snap);
+            if (!snap.metadata.fromCache) {
+                noteMissingDoc(key, !listParts[key].has(1));
+                prepareNextPart(key);
+            }
+            renderEverything();
+        })
+        : userDoc(key).onSnapshot(snap => {
             takeSynced(key, snap.exists ? snap.data() : null);
             if (!snap.metadata.fromCache) noteMissingDoc(key, !snap.exists);
             if (key === 'activeSession') followRemoteSession();
             renderEverything();
         })
-    );
+    ));
 }
 
 // Offline, Firestore can't say whether a doc doesn't exist or just isn't on
@@ -562,12 +831,24 @@ async function loadDoc(key) {
     return snap.exists ? snap.data() : null;
 }
 
+// The same for a list with parts. Asking for a range never fails offline, it
+// just finds nothing, so the first part has to be there (or known not to exist).
+async function loadParts(key) {
+    const snap = await partsQuery(key).get();
+    if (!currentUser) return snap;
+    const missing = !snap.docs.some(d => d.id === key);
+    if (!snap.metadata.fromCache) noteMissingDoc(key, missing);
+    else if (missing && !missingDocs().includes(key)) throw Object.assign(new Error(`${key} isn't on this device`), { code: 'unavailable' });
+    return snap;
+}
+
 function stopSync() {
     dataUnsubscribers.forEach(unsub => unsub());
     dataUnsubscribers = [];
     cloudData = JSON.parse(JSON.stringify(DATA_DEFAULTS));
     Object.keys(syncedItems).forEach(key => delete syncedItems[key]);
     Object.keys(syncedOrder).forEach(key => delete syncedOrder[key]);
+    [listParts, preparingPart].forEach(o => Object.keys(o).forEach(key => delete o[key]));
     savedVersions.clear();
     sessionSaves = [];
 }
