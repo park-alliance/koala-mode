@@ -682,6 +682,14 @@ function movedInList(list, from, to) {
     return out;
 }
 
+// ============ FOCUS RING ============
+// Lists drawn again after a tap put the focus back on the tapped row, for
+// VoiceOver and keyboards. Safari doesn't focus a button on a tap, so it takes
+// that for keyboard use and draws its blue ring until a text box has been used.
+// The ring is only for keys: a tap or click turns it off, a key brings it back.
+document.addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
+document.addEventListener('keydown', () => document.documentElement.classList.remove('by-touch'), true);
+
 // ============ DIALOGS (iPhone style) ============
 // In-app versions of alert() / confirm() / prompt(). Two looks, like iOS:
 // a centered alert (a message, or a name field) and an action sheet that
