@@ -30,7 +30,12 @@ test('a full history carries on in a second record, and nothing is lost or doubl
     for (let id = 6; id <= 120; id++) {
         await add(page, [set(id)]);
         expected.push(set(id));
-        if (id % 5 === 0) { await sent(page); await page.waitForTimeout(30); }
+        if (id % 5 === 0) {
+            await sent(page);
+            // Real sets are minutes apart: the next record is there (and the backup
+            // before the first one is made) long before the last one is full.
+            await page.waitForFunction(() => partBytes([...listParts.logs.values()].pop()) < PART_SIZES.prepareAt, null, { timeout: 15000 });
+        }
     }
     await sent(page);
     expect(await all(account)).toEqual(expected);
