@@ -680,17 +680,18 @@ function programNewHtml() {
         + programTemplatesHtml();
 }
 
-// A starting point's length and shape at a glance: a tiny block per week, six
-// to a row, so 12 and 18 weeks read as the 6 repeated. Empty blocks for "from
-// scratch". The line beside it says the same in words.
-function programTinyWeeksHtml(t) {
-    const weeks = t.id === 'custom' ? Array(6).fill(null) : t.phases.flatMap(([type, n]) => Array(n).fill(type));
-    return `<span class="prog-tiny-weeks" aria-hidden="true">${weeks.map(type => type ? `<i style="background:${PROGRAM_TYPES[type].color}"></i>` : '<i class="empty"></i>').join('')}</span>`;
+// A starting point's length and shape at a glance: a bar per block, as wide as
+// its weeks, with the count on it. The key above the list names the colors.
+function programPhaseBarsHtml(phases) {
+    return `<span class="prog-phase-bars" aria-hidden="true">${phases.map(([type, n]) => `<i style="background:${PROGRAM_TYPES[type].color};width:${n * 16 - 2}px">${n > 1 ? n : ''}</i>`).join('')}</span>`;
 }
 
 function programTemplatesHtml() {
-    return `<div class="log-list">` + PROGRAM_TEMPLATES.map(t =>
-            `<div class="prog-row"><button type="button" class="prog-row-main prog-template" data-prog-template="${t.id}">${programTinyWeeksHtml(t)}<span><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></span></button></div>`).join('') + `</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
+    return `<div class="prog-type-key" aria-hidden="true">${['work', 'off', 'test'].map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
+        + `<div class="log-list">` + PROGRAM_TEMPLATES.map(t => {
+            const custom = t.id === 'custom';
+            return `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"${custom ? '' : ` aria-label="${escapeHtml(`${t.name}: ${t.sub}`)}"`}><span class="prog-row-title">${escapeHtml(t.name)}</span>${custom ? `<span class="prog-muted">${escapeHtml(t.sub)}</span>` : programPhaseBarsHtml(t.phases)}</button></div>`;
+        }).join('') + `</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
 }
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
