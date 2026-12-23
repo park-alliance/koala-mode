@@ -1,12 +1,14 @@
 // ============ SPLASH (WORKOUT COMPLETE / PROGRAM COMPLETE) ============
 // Full-screen share screen after a workout or a whole program is finished.
-// Two cards to swipe: the high five, then your own koala lifting (the girl
+// Three cards to swipe: the high five, then your own koala lifting (the girl
 // for "Female" in the setup, else the guy), which lists the PRs when there
-// are any. Three buttons under them pick the color.
+// are any. Three buttons under them pick the color. The third card has a print
+// taped to it for a photo of you, with a camera in it until there is one.
 // Every card is a 1080x1920 picture drawn on a canvas, and Share hands over
 // exactly what's on screen. The drawings in splash/ are stand-ins until the
 // owner's hand-drawn ones replace them (same file names, see-through).
 // Nothing is stored in the account; the last color is remembered on the phone.
+// Your photo never leaves the phone unless you share it, and is gone after Done.
 
 const SPLASH_COLORS = {
     darkBlue: { name: 'Dark blue', bg: '#1b2c49', ray: '#26406a', ink: '#ffffff', pop: '#f6dc9a' },
@@ -220,6 +222,82 @@ function splashArtFor(card, colorKey) {
     return colorKey === 'darkBlue' ? SPLASH_ART.highFiveDark : SPLASH_ART.highFive;
 }
 
+// The photo taped to the card like a print, "Workout complete" above it, the
+// high five below and a round badge with the workout on its corner.
+const SPLASH_PHOTO_MAX = 1600; // px on the long side, plenty for the print
+
+// The camera shown in the frame until a photo is added.
+function splashEmptyPhoto() {
+    const layer = splashLayer(720, 900), ctx = layer.getContext('2d');
+    ctx.fillStyle = '#e9edf1';
+    ctx.fillRect(0, 0, 720, 900);
+    const camera = splashLayer(320, 260), c = camera.getContext('2d');
+    const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+    const dot = (r, color) => { c.fillStyle = color; c.beginPath(); c.arc(160, 146, r, 0, Math.PI * 2); c.fill(); };
+    c.fillStyle = '#1e3a64';
+    box(100, 14, 120, 80, 20);
+    box(16, 52, 288, 192, 32);
+    dot(66, '#e9edf1');
+    dot(40, '#5f86bd');
+    splashCrayon(camera, 0.3, 4);
+    ctx.drawImage(camera, 200, 270);
+    drawSplashText(ctx, 'Add your photo', 360, 622, 52, '#1e3a64');
+    return layer;
+}
+
+function drawSplashPhoto(ctx, card, color, dark, img) {
+    const mid = SHARE_W / 2, { ink, pop } = color, photo = card.photo || splashEmptyPhoto();
+    drawSplashLettering(ctx, 'Koala Mode', mid, 250, 46, ink);
+    drawSplashLettering(ctx, card.title.join(' '), mid, 400, 124, pop);
+    // Upright or wide like the photo itself, so little gets cut off.
+    const ratio = Math.min(1.2, Math.max(0.8, photo.width / photo.height));
+    const h = Math.min(900, 780 / ratio), w = h * ratio, border = 28, foot = 70;
+    ctx.save();
+    ctx.translate(mid, 480 + 450);
+    ctx.rotate(-0.045);
+    ctx.shadowColor = 'rgba(15, 25, 45, 0.35)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = '#fffdf6';
+    ctx.fillRect(-w / 2 - border, -h / 2 - border, w + border * 2, h + border + foot);
+    ctx.shadowColor = 'transparent';
+    const scale = Math.max(w / photo.width, h / photo.height), sw = w / scale, sh = h / scale;
+    ctx.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, -w / 2, -h / 2, w, h);
+    const tape = splashLayer(260, 76), t = tape.getContext('2d');
+    t.fillStyle = '#f3d58c';
+    t.fillRect(8, 8, 244, 60);
+    splashCrayon(tape, 0.3, 4);
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(tape, -130, -h / 2 - border - 40);
+    ctx.restore();
+    if (img) {
+        const k = 0.62, iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+        ctx.drawImage(img, mid - iw / 2 - 90, SHARE_H - 130 - ih, iw, ih);
+    }
+    drawSplashBadge(ctx, card, 868, 1440, pop, dark ? '#1b2c49' : '#ffffff');
+}
+
+function drawSplashBadge(ctx, card, x, y, fill, ink) {
+    const r = 158, layer = splashLayer(r * 2 + 40, r * 2 + 40), c = layer.getContext('2d');
+    c.fillStyle = fill;
+    c.arc(r + 20, r + 20, r, 0, Math.PI * 2);
+    c.fill();
+    splashCrayon(layer, 0.3, 6);
+    ctx.drawImage(layer, x - r - 20, y - r - 20);
+    // "52 min" on its own line, the counts together.
+    const [first, ...rest] = card.stats.map(s => s.join(' '));
+    const lines = card.stats.length > 2 ? [first, rest.join(', ')] : [first, ...rest].filter(Boolean);
+    const top = y - lines.length * 21;
+    ctx.font = `64px ${SPLASH_FONT}`;
+    // A long name ("Push + Legs + Cardio") is cut rather than tiny.
+    ctx.font = `${Math.max(38, Math.min(64, 64 * 260 / ctx.measureText(card.name).width))}px ${SPLASH_FONT}`;
+    drawSplashLettering(ctx, clipText(ctx, card.name, 262), x, top + 18, parseFloat(ctx.font), ink, 270);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    ctx.font = `600 36px ${SHARE_FONT}`;
+    lines.forEach((line, i) => ctx.fillText(line, x, top + 72 + i * 44));
+}
+
 async function buildSplashCanvas(card, colorKey) {
     const color = SPLASH_COLORS[colorKey], art = splashArtFor(card, colorKey);
     const [img] = await Promise.all([splashImage(art.src), splashFont()]);
@@ -227,6 +305,10 @@ async function buildSplashCanvas(card, colorKey) {
     ctx.fillStyle = color.bg;
     ctx.fillRect(0, 0, SHARE_W, SHARE_H);
     drawSplashRays(ctx, color.ray, art.raysY);
+    if (card.forPhoto) {
+        drawSplashPhoto(ctx, card, color, colorKey === 'darkBlue', img);
+        return canvas;
+    }
     if (img) ctx.drawImage(img, Math.round((SHARE_W - img.naturalWidth) / 2), SHARE_H - art.bottom - img.naturalHeight);
     drawSplashWords(ctx, card, color);
     return canvas;
@@ -236,19 +318,41 @@ async function buildSplashCanvas(card, colorKey) {
 
 const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-2"/><path d="M12 15V3"/><path d="M8 6.5 12 2.8l4 3.7"/></svg>';
 
+const ICON_CAMERA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7.5h3l1.6-2.6h5.8l1.6 2.6h3A1.5 1.5 0 0 1 21 9v9.2a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.2V9a1.5 1.5 0 0 1 1.5-1.5Z"/><circle cx="12" cy="13.2" r="3.6"/></svg>';
+
+function splashCardLabel(c) {
+    const art = c.forPhoto ? (c.photo ? 'your photo' : 'add your photo') : c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five';
+    return `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${art}`;
+}
+
+// The card on top still has its empty frame: nothing to share yet.
+function splashNeedsPhoto() {
+    const card = splashState.cards[splashState.index];
+    return !!card.forPhoto && !card.photo;
+}
+
 function openSplash({ cards, title, fileName, onClose = null }) {
+    cards = [...cards, { ...cards[0], forPhoto: true, photo: null }];
     splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, front: 0, blobs: [], returnFocus: document.activeElement };
     const box = document.getElementById('splash');
-    const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}`;
     box.setAttribute('aria-label', title); // for screen readers; nothing on screen needs a heading
     box.innerHTML = `<button type="button" class="splash-done" id="splash-done">Done</button>`
-        + `<div class="splash-cards" id="splash-cards"><div class="splash-track" style="width:${cards.length * 100}%"><div class="splash-deck">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>${cards.map(() => '<i class="splash-stop"></i>').join('')}</div></div>`
+        + `<div class="splash-cards" id="splash-cards"><div class="splash-track" style="width:${cards.length * 100}%"><div class="splash-deck">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(splashCardLabel(c))}"></div>`).join('')}</div>${cards.map(() => '<i class="splash-stop"></i>').join('')}</div></div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
         + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
-        + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`;
+        + `<div class="splash-actions"><button type="button" id="splash-photo">${ICON_CAMERA}Photo</button>`
+        + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`
+        // No "capture": the iPhone then offers both Take Photo and Photo Library.
+        + `<input type="file" id="splash-photo-file" accept="image/*" hidden></div>`;
     box.classList.remove('hidden');
+    const file = document.getElementById('splash-photo-file');
     document.getElementById('splash-done').addEventListener('click', closeSplash);
-    document.getElementById('splash-share').addEventListener('click', shareSplash);
+    document.getElementById('splash-share').addEventListener('click', () => splashNeedsPhoto() ? file.click() : shareSplash());
+    document.getElementById('splash-photo').addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+        if (file.files[0]) addSplashPhoto(file.files[0]);
+        file.value = ''; // so the same photo can be picked again
+    });
     box.querySelector('.splash-colors').addEventListener('click', e => {
         const btn = e.target.closest('[data-color]');
         if (!btn || !splashState || btn.dataset.color === splashState.color) return;
@@ -257,16 +361,49 @@ function openSplash({ cards, title, fileName, onClose = null }) {
         renderSplashCards();
     });
     document.getElementById('splash-cards').addEventListener('scroll', syncSplashPage, { passive: true });
-    // Tapping the card sticking out behind shuffles it to the front, like a swipe.
+    // Tapping the card sticking out behind shuffles it to the front, like a swipe;
+    // tapping the empty frame picks a photo.
     document.getElementById('splash-cards').addEventListener('click', e => {
         const card = e.target.closest('.splash-card');
         const row = document.getElementById('splash-cards');
-        if (card) row.scrollTo({ left: [...card.parentElement.children].indexOf(card) * row.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        if (!card) return;
+        const i = [...card.parentElement.children].indexOf(card);
+        if (i === splashState.index && splashNeedsPhoto()) file.click();
+        else row.scrollTo({ left: i * row.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
     document.getElementById('splash-cards').scrollLeft = 0;
     syncSplashPage();
     renderSplashCards();
     box.focus({ preventScroll: true });
+}
+
+// Reads the photo at a sensible size (phones take huge ones), then puts it in
+// the frame, on top of the deck. Another photo replaces it.
+async function addSplashPhoto(file) {
+    const state = splashState, url = URL.createObjectURL(file);
+    let photo;
+    try {
+        const img = new Image();
+        img.src = url;
+        await img.decode(); // turned the right way up by the browser
+        const k = Math.min(1, SPLASH_PHOTO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        photo = splashLayer(Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
+        photo.getContext('2d').drawImage(img, 0, 0, photo.width, photo.height);
+    } catch (err) {
+        console.warn('Photo not readable:', err);
+        if (splashState === state) showToast("Couldn't open that photo. Try another.");
+        return;
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+    if (!state || splashState !== state) return; // closed meanwhile
+    const at = state.cards.findIndex(c => c.forPhoto), row = document.getElementById('splash-cards');
+    state.cards[at] = { ...state.cards[at], photo };
+    const card = row.querySelectorAll('.splash-card')[at];
+    card.setAttribute('aria-label', splashCardLabel(state.cards[at]));
+    row.scrollTo({ left: at * row.clientWidth, behavior: 'instant' });
+    syncSplashPage();
+    renderSplashCards();
 }
 
 // The cards are a deck, shuffled like a stack of photos in iMessage: the front
@@ -289,21 +426,29 @@ function syncSplashPage() {
         const d = Math.max(-1, Math.min(1, i - at)), away = Math.abs(d), side = Math.sign(d);
         const out = i === splashState.front && !still ? Math.sin(Math.PI * away) : 0;
         card.style.transform = `translateX(${side * (DECK_TUCK * away + DECK_THROW * out)}%) rotate(${side * (DECK_TILT * away + 5 * out)}deg) scale(${1 - 0.05 * away})`;
-        card.style.zIndex = i === splashState.index ? 2 : 1;
+        card.style.zIndex = splashState.cards.length - Math.abs(i - splashState.index);
     });
     document.querySelectorAll('.splash-pages i').forEach((dot, i) => dot.classList.toggle('on', i === splashState.index));
+    // On the empty frame the main button adds the photo instead.
+    const empty = splashNeedsPhoto(), share = document.getElementById('splash-share');
+    if (share.dataset.adds !== String(empty)) {
+        share.dataset.adds = empty;
+        share.innerHTML = empty ? `${ICON_CAMERA}Add photo` : `${ICON_SHARE}Share`;
+        document.getElementById('splash-photo').classList.toggle('hidden', empty);
+    }
 }
 
 // Draws the cards in the chosen color, the one on screen first. The files are
 // made ahead of time: iPhones only open the share menu right after a tap.
 async function renderSplashCards() {
     const state = splashState, { color, index } = state;
-    // Closed, or another color tapped meanwhile.
-    const stale = () => splashState !== state || state.color !== color;
+    // Closed, or another color or photo picked meanwhile.
+    const stale = () => splashState !== state || state.run !== run;
     document.querySelectorAll('.splash-color').forEach(b => {
         b.classList.toggle('selected', b.dataset.color === color);
         b.setAttribute('aria-pressed', String(b.dataset.color === color));
     });
+    const run = state.run = (state.run || 0) + 1;
     const slots = [...document.querySelectorAll('.splash-card')];
     slots.forEach(el => { el.style.background = SPLASH_COLORS[color].bg; });
     state.blobs = [];
@@ -313,6 +458,7 @@ async function renderSplashCards() {
             const canvas = await buildSplashCanvas(state.cards[i], color);
             if (stale()) return;
             slots[i].replaceChildren(canvas);
+            if (state.cards[i].forPhoto && !state.cards[i].photo) continue; // never shared empty
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             if (stale()) return;
             state.blobs[i] = blob;
