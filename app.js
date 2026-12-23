@@ -200,16 +200,21 @@ function showToast(html, ms = 4000) {
     toastTimeout = setTimeout(() => toast.classList.add('hidden'), ms);
 }
 
+// Toast with one button, for the less likely choice after something was done.
+function showActionToast(message, label, onTap, ms = 6000) {
+    const uid = currentUser && currentUser.uid;
+    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">${escapeHtml(label)}</button>`, ms);
+    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+        document.getElementById('toast').classList.add('hidden');
+        if (currentUser && currentUser.uid === uid) onTap();
+    });
+}
+
 // Toast with an Undo button: deletes happen right away, iPhone style,
 // instead of asking first. message is plain text. Undo is ignored if a
 // different account has signed in since.
 function showUndoToast(message, onUndo, ms = 6000) {
-    const uid = currentUser && currentUser.uid;
-    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">Undo</button>`, ms);
-    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
-        document.getElementById('toast').classList.add('hidden');
-        if (currentUser && currentUser.uid === uid) onUndo();
-    });
+    showActionToast(message, 'Undo', onUndo, ms);
 }
 
 // Removes the item with this id (or several, with ids) from a stored list
@@ -401,7 +406,7 @@ function movedInList(list, from, to) {
 // slides up from the bottom to confirm something that can't be undone.
 // Promise-based; opened synchronously so iOS shows the keyboard for a
 // name field. Resolves null on Cancel. A sheet can offer several choices
-// instead of one action: [{ value, label, danger }], resolves the value.
+// instead of one action: [{ value, label, sub, danger }], resolves the value.
 let closeOpenDialog = null;
 function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null, choices = null }) {
     if (closeOpenDialog) closeOpenDialog(null);
@@ -411,7 +416,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
         el.className = `ios-dialog ${sheet ? 'ios-sheet' : 'ios-alert'}${input !== null ? ' has-input' : ''}`;
         const cancelBtn = cancel ? `<button type="button" class="ios-dialog-btn ios-dialog-cancel">${escapeHtml(cancel)}</button>` : '';
         const actionBtn = choices
-            ? choices.map(c => `<button type="button" class="ios-dialog-btn ios-dialog-action${c.danger ? ' danger' : ''}" data-choice="${escapeHtml(c.value)}">${escapeHtml(c.label)}</button>`).join('')
+            ? choices.map(c => `<button type="button" class="ios-dialog-btn ios-dialog-action${c.danger ? ' danger' : ''}" data-choice="${escapeHtml(c.value)}">${escapeHtml(c.label)}${c.sub ? `<span class="ios-dialog-sub">${escapeHtml(c.sub)}</span>` : ''}</button>`).join('')
             : `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
         el.innerHTML = `<form class="ios-dialog-box" role="${sheet ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="ios-dialog-title" novalidate>
             <div class="ios-dialog-main">
@@ -710,6 +715,7 @@ const ICON_PENCIL = '<svg width="14" height="14" viewBox="3 2 18 20.5" fill="non
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 const ICON_PLUS_ROW = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 const ICON_DRAG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
+const ICON_SWAP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h15M15.5 5l3.7 3.5L15.5 12"/><path d="M20 15.5H5M8.5 12L4.8 15.5 8.5 19"/></svg>';
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="currentColor" stroke-width="1.7"><path d="M17.74 9.71 L21.66 10.04 L22.00 14.03 L17.57 14.23 L17.81 14.49 L20.34 17.53 L17.41 20.16 L14.49 17.79 L14.22 17.55 L14.00 21.85 L10.05 21.60 L9.77 17.58 L9.54 17.74 L6.29 20.61 L3.80 17.44 L6.39 14.41 L6.07 14.37 L1.79 14.07 L2.05 9.98 L6.22 9.69 L5.90 9.38 L3.85 6.59 L6.28 3.37 L9.57 6.35 L9.76 6.38 L10.05 2.36 L13.98 2.23 L14.42 5.94 L14.40 6.42 L17.61 3.53 L20.50 6.37 L17.71 9.55Z"/><ellipse cx="12.1" cy="11.9" rx="3.1" ry="2.8"/></g></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
@@ -3538,6 +3544,7 @@ async function startSessionFromPlan(planId, program, day) {
     logForDate = null;
     activeSession = { planId, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
+    if (plan.today) activeSession.today = plan.today;
     takeLoggedSets(activeSession.exerciseIds);
     saveActiveSession(activeSession);
     enterSessionMode();
@@ -4099,14 +4106,15 @@ function renderSessionExerciseHead() {
     head.innerHTML = `
         <div class="session-ex-head-row">
             <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
+            <button type="button" class="session-row-gear" id="session-current-swap" title="Swap exercise" aria-label="Swap ${escapeHtml(ex ? ex.name : 'this exercise')}">${ICON_SWAP}</button>
             <button type="button" class="session-row-gear" id="session-current-gear" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
         ${sub ? `<div class="session-ex-sub">${sub}</div>` : ''}`;
 
+    document.getElementById('session-current-swap').addEventListener('click', swapCurrentExercise);
     document.getElementById('session-current-gear').addEventListener('click', async () => {
         const session = activeSession;
         const pick = await chooseSheet(ex ? ex.name : 'Removed exercise', [
-            { value: 'swap', label: 'Swap Exercise' },
             { value: 'add', label: 'Add Exercise' },
             { value: 'remove', label: 'Remove Exercise', danger: true },
         ]);
@@ -4293,6 +4301,80 @@ function initSessionNextUp() {
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }
 
+// ---- swapping ----
+// What an exercise is likely swapped for: the same muscles and the same movement,
+// your own first (done lately, then starred), then up to two you haven't added.
+// [{ id, name, sub }], id null for one from the library.
+function likelySwaps(exerciseId, exclude = []) {
+    const all = getExercises(), was = all.find(e => e.id === exerciseId);
+    if (!was) return [];
+    const cardio = getCardioCategory(), isCardio = was.category === cardio;
+    const groups = exerciseGroups(was.name, was.category, isCardio), move = exerciseMove(was.name);
+    const last = new Map();
+    getLogs().forEach(l => { if (l.date > (last.get(l.exerciseId) || '')) last.set(l.exerciseId, l.date); });
+    const recent = progAddDays(todayStr(), -90);
+    const fits = (name, category) => (isCardio || exerciseMove(name) === move) && exerciseGroups(name, category, category === cardio).some(g => groups.includes(g));
+    const score = e => (last.has(e.id) ? 4 : 0) + (last.get(e.id) >= recent ? 2 : 0) + (e.favorite ? 1 : 0);
+    const own = all.filter(e => e.id !== exerciseId && !exclude.includes(e.id) && (e.category === cardio) === isCardio && (move || isCardio ? fits(e.name, e.category) : e.category === was.category))
+        .sort((a, b) => score(b) - score(a) || (last.get(b.id) || '').localeCompare(last.get(a.id) || '') || byExerciseName(a, b)).slice(0, 4);
+    const have = new Set(all.map(e => plainExerciseName(e.name)));
+    const library = move || isCardio ? [...new Set(groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
+        .filter(n => !have.has(plainExerciseName(n)) && (isCardio || exerciseMove(n) === move)).slice(0, Math.max(0, Math.min(2, 4 - own.length))) : [];
+    return own.map(e => ({ id: e.id, name: e.name, sub: last.has(e.id) ? lastDoneText(e.id, last.get(e.id)) : 'Not done yet' }))
+        .concat(library.map(name => ({ id: null, name, sub: 'Not done yet' })));
+}
+
+// "Last 50 x 8, Nov 20": the best set of its last day.
+function lastDoneText(exerciseId, date) {
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && countsTowardStats(l) && l.reps > 0);
+    const top = sets.reduce((m, l) => (!m || (l.weight || 0) > (m.weight || 0) ? l : m), null);
+    const day = progMonthDay(date);
+    return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
+}
+
+// The sheet for it. Resolves an exercise id (one from the library is added to the same
+// category first), 'all' for the whole list, 'remove', or null.
+async function chooseSwap(exerciseId, exclude, { note = '', remove = false } = {}) {
+    const was = getExercises().find(e => e.id === exerciseId);
+    const list = likelySwaps(exerciseId, exclude);
+    const pick = await chooseSheet(`Swap ${was ? was.name : 'exercise'}`, list.map((x, i) => ({ value: String(i), label: x.name, sub: x.sub }))
+        .concat({ value: 'all', label: 'All Exercises' }, remove ? { value: 'remove', label: 'Remove It', danger: true } : []), note);
+    if (!pick || pick === 'all' || pick === 'remove') return pick;
+    const hit = list[Number(pick)];
+    if (hit.id) return hit.id;
+    const exercises = getExercises(), id = uniqueExerciseId(was.category, hit.name);
+    exercises.push({ id, name: hit.name, category: was.category });
+    saveExercises(exercises);
+    refreshCategoryDependents();
+    return id;
+}
+
+async function swapCurrentExercise() {
+    const session = activeSession, index = session.currentIndex, was = session.exerciseIds[index];
+    const goal = session.program && programSwapIsToday(session, was);
+    const pick = await chooseSwap(was, session.exerciseIds, { note: goal ? "Your goal lift, so this is just for today." : '' });
+    if (!pick || activeSession !== session || session.currentIndex !== index || session.exerciseIds[index] !== was) return;
+    if (pick === 'all') { openSessionPicker('swap'); return; }
+    sessionPickerMode = 'swap';
+    onSessionPickerPick(pick);
+}
+
+// Under a change to the running workout: how long it lasts. In a program it carries
+// on to the weeks after unless you say otherwise; a saved workout stays as it is.
+function sayHowLong(session, was, now) {
+    const name = programExName(now);
+    if (!session.program) { showToast(`${escapeHtml(name)}, just for today`); return; }
+    if (programHasUsually(session, now)) return; // back to what was there
+    if (!programCarriesOn(session, now)) { showToast(`${escapeHtml(name)}, just for today`); return; }
+    showActionToast(`${name} from now on`, 'Just Today', () => {
+        // Only while it's still there: this workout, open or just finished.
+        if (activeSession !== session || !session.exerciseIds.includes(now)) { showToast('That workout has changed since.'); return; }
+        session.today = (session.today || []).filter(x => x.id !== now).concat({ id: now, was });
+        saveActiveSession(session);
+        showToast(`${escapeHtml(name)}, just for today`);
+    });
+}
+
 // + Add / Swap during a workout: the pick page over the workout. It used to
 // open between the pills and the set form.
 function openSessionPicker(mode) {
@@ -4315,6 +4397,7 @@ function closeSessionPicker() {
 
 function onSessionPickerPick(exerciseId) {
     const added = sessionPickerMode === 'add';
+    let swapped = null;
     if (added) {
         activeSession.exerciseIds.push(exerciseId);
         activeSession.completed.push(false);
@@ -4327,9 +4410,8 @@ function onSessionPickerPick(exerciseId) {
         const here = activeSession.currentIndex;
         takeLoggedSets([exerciseId]);
         activeSession.currentIndex = here;
-        if (activeSession.program && programSwapGoal(activeSession, was, exerciseId)) {
-            showToast(`Just for today. ${escapeHtml(programExName(was))} has a goal, so it's back next week.`);
-        }
+        if (activeSession.program) programSwapToday(activeSession, was, exerciseId);
+        swapped = was;
     }
     saveActiveSession(activeSession);
     closeSessionPicker();
@@ -4337,11 +4419,10 @@ function onSessionPickerPick(exerciseId) {
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
     if (added) {
         // It goes to the end of the row: show it there.
-        const ex = getExercises().find(e => e.id === exerciseId);
         const strip = document.getElementById('log-session-strip');
         strip.scrollLeft = strip.scrollWidth;
-        showToast(`${escapeHtml(ex ? ex.name : 'Exercise')} added`, 2000);
     }
+    sayHowLong(activeSession, swapped, exerciseId);
 }
 
 async function removeCurrentFromSession() {
@@ -4595,10 +4676,63 @@ function planTotalSets(plan) {
 // Edit / Copy / Delete. Only one open at a time. Start is on every row.
 let planListOpenId = null;
 
+// Workouts aren't tied to a saved one in the log, so: the last day with most of its
+// exercises (not just one of two). '' = never.
+function planLastDone(plan) {
+    const ids = new Set(plan.exerciseIds), days = new Map();
+    getLogs().forEach(l => { if (ids.has(l.exerciseId)) days.set(l.date, (days.get(l.date) || new Set()).add(l.exerciseId)); });
+    return [...days].reduce((m, [date, done]) => (date > m && done.size / ids.size > 0.5 ? date : m), '');
+}
+
+// The last days you trained, one for each different set of exercises, newest first:
+// [{ date, ids }], ids in the order they were done.
+function pastWorkoutDays(max) {
+    const known = new Set(getExercises().map(e => e.id)), days = new Map(), seen = new Set(), out = [];
+    [...getLogs()].sort((a, b) => a.id - b.id).forEach(l => {
+        if (!known.has(l.exerciseId)) return;
+        if (!days.has(l.date)) days.set(l.date, []);
+        if (!days.get(l.date).includes(l.exerciseId)) days.get(l.date).push(l.exerciseId);
+    });
+    [...days].sort((a, b) => b[0].localeCompare(a[0])).forEach(([date, ids]) => {
+        const key = [...ids].sort().join();
+        if (out.length < max && !seen.has(key)) { seen.add(key); out.push({ date, ids }); }
+    });
+    return out;
+}
+
+// "Use a day you already did": rows that start a new workout from one.
+let pastDaysAll = false;
+function pastDaysHtml() {
+    const days = pastWorkoutDays(pastDaysAll ? 12 : 4);
+    if (!days.length) return '';
+    const shown = pastDaysAll ? days : days.slice(0, 3);
+    return `<div class="prog-sec">Use a day you already did</div><div class="prog-form-card past-days">` + shown.map(d =>
+        `<button type="button" class="prog-choice" data-past-day="${d.date}"><span class="prog-choice-text"><span>${escapeHtml(/day$/.test(friendlyDateLabel(d.date)) ? friendlyDateLabel(d.date) : progShort(d.date))}</span><span class="prog-muted prog-small">${escapeHtml(programExNames(d.ids, 2))}</span></span>${ICON_CHEVRON}</button>`).join('')
+        + (days.length > shown.length ? '<button type="button" class="prog-choice past-more" data-past-more>More days</button>' : '') + `</div>`;
+}
+
+function onPastDayClick(e, redraw) {
+    const btn = e.target.closest('[data-past-day],[data-past-more]');
+    if (!btn) return;
+    if (!btn.dataset.pastDay) { pastDaysAll = true; redraw(); return; }
+    const day = pastWorkoutDays(12).find(d => d.date === btn.dataset.pastDay);
+    if (!day) return;
+    if (!planEditorActive) openPlanEditor(null);
+    planEditorExerciseIds.push(...day.ids);
+    const name = document.getElementById('plan-name-input');
+    if (!name.value.trim()) name.value = planCategoryLabel({ exerciseIds: day.ids }, getExercises());
+    renderPlanEditorExerciseList();
+    document.querySelector('main').scrollTop = 0;
+}
+
 function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
     const fav = isFavoritePlan(p);
     const open = planListOpenId === p.id;
     const star = `<button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>`;
+    // The categories, unless the name says so already, and when it was last done.
+    const last = planLastDone(p);
+    const sub = [p.name.toLowerCase().includes(categoryLabel.toLowerCase().replace(/s$/, '')) ? '' : categoryLabel, last ? `Last done ${friendlyDateLabel(last).replace(/^(Today|Yesterday)$/, d => d.toLowerCase())}` : calPlural(p.exerciseIds.length, 'exercise')]
+        .filter(Boolean).join(' - ');
     let body = '';
     if (open) {
         const rows = p.exerciseIds.map(id => {
@@ -4620,7 +4754,7 @@ function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
         <div class="plan-item-head">
             ${star}
             <button type="button" class="plan-item-toggle" data-toggle="${p.id}" aria-expanded="${open}">
-                <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}${categoryLabel ? `<span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</span>
+                <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}<span class="plan-item-sub">${escapeHtml(sub)}</span></span>
                 <span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span>
             </button>
             <button type="button" class="plan-start-link" data-start="${p.id}" aria-label="Start ${escapeHtml(p.name)}">Start</button>${canDrag ? dragHandleHtml(p.name) : ''}
@@ -4768,7 +4902,7 @@ function renderPlanList() {
     const exercises = getExercises();
     syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New, or after training tap <strong>Save to Workouts</strong> under Today on the Log page.</p>';
+        container.innerHTML = `<div class="plan-empty"><h2>Build your first workout</h2><p class="prog-muted">Save it once, then start it with one tap.</p><button type="button" class="primary-btn" data-first-workout>Pick Exercises</button></div>${pastDaysHtml()}`;
         return;
     }
 
@@ -5012,6 +5146,7 @@ function renderPlanEditorExerciseList() {
     const container = document.getElementById('plan-editor-exercise-list');
     const exercises = getExercises();
     syncPlanEditorName();
+    document.getElementById('plan-editor-past').innerHTML = planEditorExerciseIds.length || planEditorOwn || planEditorId ? '' : pastDaysHtml();
     if (planEditorExerciseIds.length === 0) {
         container.innerHTML = '';
         return;
@@ -5274,6 +5409,11 @@ function initPlanTab() {
         renderPlanList();
     });
     document.getElementById('new-plan-btn').addEventListener('click', () => openPlanEditor(null));
+    document.getElementById('plan-list').addEventListener('click', e => {
+        if (e.target.closest('[data-first-workout]')) { openPlanEditor(null); openPlanEditorPick(); }
+        else onPastDayClick(e, renderPlanList);
+    });
+    document.getElementById('plan-editor-past').addEventListener('click', e => onPastDayClick(e, renderPlanEditorExerciseList));
     initPickPage('plan-editor-pick');
     document.getElementById('plan-editor-add').addEventListener('click', openPlanEditorPick);
     initDragRows(document.getElementById('plan-editor-exercise-list'), (from, to) => {

@@ -61,7 +61,8 @@ goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name? } }` (week from 0)
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today? } }` (week from 0)
+(`today`: `[{ id, was }]`, exercises there that week only; the weeks after have `was` instead, or nothing when it's null)
 is a day changed for that week and the ones after it, or just that week with
 `only: true`. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
 order (`programWeekSlots()`); the slots themselves don't change, so goals,

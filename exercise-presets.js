@@ -104,6 +104,49 @@ function presetGroupsForCategory(category, isCardio) {
     return groups;
 }
 
+// The kind of movement in a name, so a press is swapped for a press.
+const EXERCISE_MOVES = [
+    [/calf raise|tibialis/, 'calf'],
+    [/leg press|squat|lunge|step up/, 'squat'],
+    [/deadlift|\brdl\b|good morning|pull through|swing|rack pull/, 'hinge'],
+    [/thrust|bridge/, 'thrust'],
+    [/leg curl|hamstring curl|hamstring machine|nordic|glute ham/, 'leg curl'],
+    [/quad extension|leg extension|knee extension/, 'leg extension'],
+    [/raise/, 'raise'],
+    [/pull up|pullup|chin up|chinup|pull ?down|\blats?\b/, 'pull'],
+    [/rear delt|reverse pec|reverse fly|face pull/, 'rear delt'],
+    [/\bfl(y|ye|ies)\b|pec deck|crossover/, 'fly'],
+    [/push ?down|extension|skull|kickback/, 'extension'],
+    [/\bdips?\b/, 'dip'],
+    [/push up|pushup|press\b|bench/, 'press'],
+    [/\brows?\b/, 'row'],
+    [/curl/, 'curl'],
+    [/shrug/, 'shrug'],
+    [/crunch|sit up/, 'crunch'],
+    [/plank|hollow|dead bug|rollout/, 'plank'],
+];
+function plainExerciseName(name) {
+    return name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/s\b/g, '').replace(/\s+/g, ' ').trim();
+}
+function exerciseMove(name) {
+    const plain = plainExerciseName(name), hit = EXERCISE_MOVES.find(([re]) => re.test(plain) || re.test(name.toLowerCase()));
+    return hit ? hit[1] : null;
+}
+// The muscle groups an exercise is likely in: the library's when it's there, else the
+// ones its category points at that have the same movement.
+function exerciseGroups(name, category, isCardio) {
+    if (isCardio) return ['Cardio'];
+    const plain = plainExerciseName(name), all = Object.keys(PRESET_EXERCISE_GROUPS), move = exerciseMove(name);
+    const known = all.filter(g => PRESET_EXERCISE_GROUPS[g].some(n => plainExerciseName(n) === plain));
+    if (known.length) return known;
+    if (move === 'press' && /overhead|shoulder|military|\bohp\b/.test(plain)) return ['Shoulders'];
+    if (move === 'press' && /bench|incline|decline|push ?up/.test(plain)) return ['Chest'];
+    // "Machine Chest Fly" says it; a "Back Squat" isn't for the back.
+    const sameMove = groups => groups.filter(g => PRESET_EXERCISE_GROUPS[g].some(n => exerciseMove(n) === move));
+    const named = sameMove(presetGroupsForCategory(name, false)), near = presetGroupsForCategory(category, false), moves = sameMove(near);
+    return named.length ? named : moves.length ? moves : near;
+}
+
 function allPresetExerciseNames() {
     return [...new Set(Object.values(PRESET_EXERCISE_GROUPS).flat())];
 }
