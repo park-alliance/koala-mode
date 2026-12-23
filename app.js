@@ -676,6 +676,156 @@ function initDragRows(container, onMove) {
     });
 }
 
+// Blocks in a grid that are dragged as they are, with no handle. A finger holds one for a
+// moment first, or moves sideways right away; up or down still scrolls the page. A quick tap stays a
+// tap. Blocks with data-hold-fixed stay where they are, and nothing goes before them.
+// onMove(from, to) saves the new order and redraws; onFixed says why one doesn't move.
+const HOLD_DRAG_MS = 220;
+function initHoldDrag(container, selector, onMove, onFixed) {
+    let press = null; // a finger or button is down: { item, id, x0, y0, timer }
+    let drag = null;
+    let skipClick = false;
+
+    const place = (x, y) => {
+        const { items, boxes, from, first, x0, y0 } = drag, own = boxes[from], last = boxes.length - 1;
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const dx = clamp(x - x0, boxes[0].left - own.left, Math.max(...boxes.map(b => b.left)) - own.left);
+        const dy = clamp(y - y0, boxes[0].top - own.top, boxes[last].top - own.top);
+        // The nearest place it may have.
+        const far = b => Math.hypot(b.left - own.left - dx, b.top - own.top - dy);
+        let to = from;
+        boxes.forEach((b, i) => { if (i >= first && far(b) < far(boxes[to])) to = i; });
+        drag.to = to;
+        items.forEach((item, i) => {
+            const at = i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i;
+            item.style.transform = i === from ? `translate(${dx}px, ${dy}px) scale(1.08)` : at === i ? '' : `translate(${boxes[at].left - boxes[i].left}px, ${boxes[at].top - boxes[i].top}px)`;
+        });
+    };
+    const start = () => {
+        clearTimeout(press.timer);
+        const { item, x0, y0 } = press;
+        const items = item.isConnected && !dragRowBusy ? [...item.parentElement.querySelectorAll(selector)] : [];
+        if (items.length < 2) { press = null; return; }
+        if ('holdFixed' in item.dataset) { press = null; skipClick = true; onFixed(); return; }
+        if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); // puts the keyboard away
+        const from = items.indexOf(item);
+        drag = { items, from, to: from, x0, y0, moved: false, first: items.filter(x => 'holdFixed' in x.dataset).length, boxes: items.map(x => x.getBoundingClientRect()) };
+        dragRowBusy = true;
+        item.parentElement.classList.add('hold-list');
+        item.classList.add('hold-held');
+        document.documentElement.classList.add('dragging-row');
+        place(x0, y0);
+    };
+    const moveTo = (x, y) => {
+        if (Math.hypot(x - drag.x0, y - drag.y0) > 4) drag.moved = true;
+        place(x, y);
+    };
+    const finish = drop => {
+        const { items, boxes, from, moved } = drag, to = drop ? drag.to : from, item = items[from], held = drag;
+        press = null;
+        const end = () => {
+            items.forEach(x => { x.style.transform = ''; });
+            item.classList.remove('hold-held', 'hold-settling');
+            item.parentElement?.classList.remove('hold-list');
+            document.documentElement.classList.remove('dragging-row');
+            if (drag === held) drag = null;
+            dragRowBusy = false;
+            if (to !== from && item.isConnected) onMove(from, to);
+        };
+        held.done = true;
+        if (!moved || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
+        if (to === from) items.forEach(x => { x.style.transform = ''; });
+        item.classList.add('hold-settling');
+        item.style.transform = `translate(${boxes[to].left - boxes[from].left}px, ${boxes[to].top - boxes[from].top}px)`;
+        setTimeout(end, 140);
+    };
+    const drop = () => { clearTimeout(press && press.timer); press = null; };
+
+    // A finger. These listeners are always there: iPhone Safari only lets a touchmove stop the
+    // page from scrolling when its listener was there before the finger came down.
+    const passive = { passive: false };
+    const mine = e => press && [...e.changedTouches].find(t => t.identifier === press.id);
+    container.addEventListener('touchstart', e => {
+        const item = e.target.closest(selector);
+        if (press && !drag) drop(); // a second finger: not a hold
+        if (!item || press || drag || dragRowBusy || e.touches.length !== 1) return;
+        const t = e.changedTouches[0];
+        skipClick = false;
+        press = { item, id: t.identifier, x0: t.clientX, y0: t.clientY, timer: 'holdFixed' in item.dataset ? 0 : setTimeout(start, HOLD_DRAG_MS) };
+    }, { passive: true });
+    container.addEventListener('touchmove', e => {
+        const t = mine(e);
+        if (!t) return;
+        if (!drag) {
+            const dx = Math.abs(t.clientX - press.x0), dy = Math.abs(t.clientY - press.y0);
+            if (dx < 8 && dy < 8) return;
+            if (dy >= dx || !e.cancelable) { drop(); return; } // scrolling the page
+            start();
+            if (!drag) return;
+        }
+        if (drag.done) return;
+        if (e.cancelable) e.preventDefault();
+        moveTo(t.clientX, t.clientY);
+    }, passive);
+    container.addEventListener('touchend', e => {
+        if (!mine(e)) return;
+        if (!drag) { drop(); return; }
+        if (e.cancelable) e.preventDefault(); // no click after a drag
+        const { item } = press, tap = !drag.moved;
+        finish(true);
+        if (tap) item.click(); // held, but not moved: a slow tap
+    }, passive);
+    container.addEventListener('touchcancel', e => {
+        if (!mine(e)) return;
+        if (drag) finish(false); else drop();
+    });
+    // Android's own menu for a long press.
+    container.addEventListener('contextmenu', e => { if ((press || drag) && e.target.closest(selector)) e.preventDefault(); });
+
+    // A mouse or pen drags right away.
+    container.addEventListener('pointerdown', e => {
+        const item = e.target.closest(selector);
+        if (e.pointerType === 'touch') return;
+        skipClick = false;
+        if (!item || press || drag || dragRowBusy || !e.isPrimary || e.button !== 0) return;
+        press = { item, id: e.pointerId, x0: e.clientX, y0: e.clientY, mouse: true };
+    });
+    document.addEventListener('pointermove', e => {
+        if (!press || !press.mouse || e.pointerId !== press.id) return;
+        if (!drag) {
+            if (Math.hypot(e.clientX - press.x0, e.clientY - press.y0) < 5) return;
+            start();
+            if (!drag) return;
+        }
+        if (!drag.done) moveTo(e.clientX, e.clientY);
+    });
+    ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, e => {
+        if (!press || !press.mouse || e.pointerId !== press.id) return;
+        if (!drag) { press = null; return; }
+        skipClick = true;
+        finish(type === 'pointerup');
+    }));
+    container.addEventListener('click', e => {
+        if (!skipClick || !e.target.closest(selector)) return;
+        skipClick = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }, true);
+
+    // Left and right arrow keys move the one in focus.
+    container.addEventListener('keydown', e => {
+        const item = e.target.closest(selector), step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        if (!item || !step || drag) return;
+        e.preventDefault();
+        const all = () => [...container.querySelectorAll(selector)], from = all().indexOf(item), into = all()[from + step];
+        if (!into) return;
+        if ('holdFixed' in item.dataset || 'holdFixed' in into.dataset) { onFixed(); return; }
+        onMove(from, from + step);
+        all()[from + step]?.focus({ preventScroll: true });
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag && !drag.done) finish(false); });
+}
+
 // The list with one item moved to another place.
 function movedInList(list, from, to) {
     const out = [...list];
@@ -4646,26 +4796,18 @@ function initSessionNextUp() {
 }
 
 // ---- swapping ----
-// What an exercise is likely swapped for: the same muscles and the same movement,
-// your own first (done lately, then starred), then up to two you haven't added.
-// [{ id, name, sub }], id null for one from the library.
+// What an exercise is likely swapped for: your own from the same category, the same
+// movement first, then done lately and starred. [{ id, name, sub }]
 function likelySwaps(exerciseId, exclude = []) {
     const all = getExercises(), was = all.find(e => e.id === exerciseId);
     if (!was) return [];
-    const cardio = getCardioCategory(), isCardio = was.category === cardio;
-    const groups = exerciseGroups(was.name, was.category, isCardio), move = exerciseMove(was.name);
-    const last = new Map();
+    const move = exerciseMove(was.name), last = new Map();
     getLogs().forEach(l => { if (l.date > (last.get(l.exerciseId) || '')) last.set(l.exerciseId, l.date); });
     const recent = progAddDays(todayStr(), -90);
-    const fits = (name, category) => (isCardio || exerciseMove(name) === move) && exerciseGroups(name, category, category === cardio).some(g => groups.includes(g));
-    const score = e => (last.has(e.id) ? 4 : 0) + (last.get(e.id) >= recent ? 2 : 0) + (e.favorite ? 1 : 0);
-    const own = all.filter(e => e.id !== exerciseId && !exclude.includes(e.id) && (e.category === cardio) === isCardio && (move || isCardio ? fits(e.name, e.category) : e.category === was.category))
-        .sort((a, b) => score(b) - score(a) || (last.get(b.id) || '').localeCompare(last.get(a.id) || '') || byExerciseName(a, b)).slice(0, 4);
-    const have = new Set(all.map(e => plainExerciseName(e.name)));
-    const library = move || isCardio ? [...new Set(groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
-        .filter(n => !have.has(plainExerciseName(n)) && (isCardio || exerciseMove(n) === move)).slice(0, Math.max(0, Math.min(2, 4 - own.length))) : [];
-    return own.map(e => ({ id: e.id, name: e.name, sub: last.has(e.id) ? lastDoneText(e.id, last.get(e.id)) : 'Not done yet' }))
-        .concat(library.map(name => ({ id: null, name, sub: 'Not done yet' })));
+    const score = e => (move && exerciseMove(e.name) === move ? 8 : 0) + (last.has(e.id) ? 4 : 0) + (last.get(e.id) >= recent ? 2 : 0) + (e.favorite ? 1 : 0);
+    return all.filter(e => e.id !== exerciseId && !exclude.includes(e.id) && e.category === was.category)
+        .sort((a, b) => score(b) - score(a) || (last.get(b.id) || '').localeCompare(last.get(a.id) || '') || byExerciseName(a, b)).slice(0, 4)
+        .map(e => ({ id: e.id, name: e.name, sub: last.has(e.id) ? lastDoneText(e.id, last.get(e.id)) : 'Not done yet' }));
 }
 
 // "Last 50 x 8, Nov 20": the best set of its last day.
@@ -4676,21 +4818,11 @@ function lastDoneText(exerciseId, date) {
     return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
 }
 
-// The sheet for it. Resolves an exercise id (one from the library is added to the same
-// category first), 'all' for the whole list, 'remove', or null.
+// The sheet for it. Resolves an exercise id, 'all' for the whole list, 'remove', or null.
 async function chooseSwap(exerciseId, exclude, { note = '', remove = false } = {}) {
     const was = getExercises().find(e => e.id === exerciseId);
-    const list = likelySwaps(exerciseId, exclude);
-    const pick = await chooseSheet(`Swap ${was ? was.name : 'exercise'}`, list.map((x, i) => ({ value: String(i), label: x.name, sub: x.sub }))
+    return chooseSheet(`Swap ${was ? was.name : 'exercise'}`, likelySwaps(exerciseId, exclude).map(x => ({ value: x.id, label: x.name, sub: x.sub }))
         .concat({ value: 'all', label: 'All Exercises' }, remove ? { value: 'remove', label: 'Remove It', danger: true } : []), note);
-    if (!pick || pick === 'all' || pick === 'remove') return pick;
-    const hit = list[Number(pick)];
-    if (hit.id) return hit.id;
-    const exercises = getExercises(), id = uniqueExerciseId(was.category, hit.name);
-    exercises.push({ id, name: hit.name, category: was.category });
-    saveExercises(exercises);
-    refreshCategoryDependents();
-    return id;
 }
 
 async function swapCurrentExercise() {

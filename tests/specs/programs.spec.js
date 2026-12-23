@@ -285,17 +285,31 @@ test('a goal lift swapped during the workout is back next week, in its place', a
     expect(await dayIds(page, 1)).toEqual([BENCH, PRESS]);
 });
 
+test('swaps suggested are your own, from the same category', async ({ open }) => {
+    const account = await makeAccount(withProgram({ liftIds: [], goals: {}, baseline: {} }));
+    const page = await open(account);
+    await pane(page, 'program');
+    const choices = page.locator('[data-choice]');
+    await page.locator(`[data-prog-exswap$=",${PRESS}"]`).first().click();
+    await expect(choices).toHaveText(['All Exercises', 'Remove It']); // Bench Press is in the workout already
+    await page.locator('.ios-dialog-cancel').click();
+    await page.evaluate(() => saveExercises(getExercises().concat({ id: 'push__dips', name: 'Dips', category: 'Push' }, { id: 'push__arnold-press', name: 'Arnold Press', category: 'Push' }, { id: 'legs__leg-press', name: 'Leg Press', category: 'Legs' })));
+    await page.locator(`[data-prog-exswap$=",${PRESS}"]`).first().click();
+    await expect(choices).toContainText(['Arnold Press', 'Dips', 'All Exercises', 'Remove It']); // the other press first
+    await expect(choices).toHaveCount(4);
+});
+
 test('a swap during the workout goes on after it, unless it is just for today', async ({ open }) => {
-    const account = await makeAccount(pushOnly({ liftIds: [], goals: {}, baseline: {} }));
+    const data = pushOnly({ liftIds: [], goals: {}, baseline: {} }), id = 'push__incline-bench-press';
+    data.exercises.push({ id, name: 'Incline Bench Press', category: 'Push' });
+    const account = await makeAccount(data);
     const page = await open(account);
     await page.locator('#program-up-next [data-prog-start="0"]').click();
     await settled(page);
     await page.locator('#session-current-swap').click();
-    await page.locator('[data-choice]', { hasText: 'Incline Bench Press' }).click(); // from the library: added to the same category
+    await page.locator('[data-choice]', { hasText: 'Incline Bench Press' }).click();
     await expect(page.locator('#toast')).toContainText('Incline Bench Press from now on');
-    await expect.poll(async () => (await account.saved('activeSession')).exerciseIds[0]).not.toBe(BENCH);
-    const id = (await account.saved('activeSession')).exerciseIds[0];
-    await expect.poll(async () => (await account.saved('exercises')).find(e => e.id === id)).toEqual({ id, name: 'Incline Bench Press', category: 'Push' });
+    await expect.poll(async () => (await account.saved('activeSession')).exerciseIds[0]).toBe(id);
     await page.locator('#toast button', { hasText: 'Just Today' }).click();
     await expect.poll(async () => (await account.saved('activeSession')).today).toEqual([{ id, was: BENCH }]);
     await logSet(page, 135, 8);
@@ -305,7 +319,9 @@ test('a swap during the workout goes on after it, unless it is just for today', 
 });
 
 test('this week can be changed from its own page', async ({ open }) => {
-    const account = await makeAccount(pushOnly({ liftIds: [], goals: {}, baseline: {} }));
+    const data = pushOnly({ liftIds: [], goals: {}, baseline: {} }), id = 'push__seated-dumbbell-press';
+    data.exercises.push({ id, name: 'Seated Dumbbell Press', category: 'Push' });
+    const account = await makeAccount(data);
     const page = await open(account);
     await pane(page, 'program');
     const plans = async () => (await program(account)).weekPlans, toast = page.locator('#toast');
@@ -314,7 +330,7 @@ test('this week can be changed from its own page', async ({ open }) => {
     await page.locator('[data-choice]', { hasText: 'Seated Dumbbell Press' }).click();
     await expect(toast).toContainText('Seated Dumbbell Press from week 1 on');
     await expect.poll(plans).toBeTruthy();
-    const id = (await plans())['0-0'].exerciseIds[1];
+    expect((await plans())['0-0'].exerciseIds[1]).toBe(id);
     expect(await dayIds(page, 1)).toEqual([BENCH, id]);
     await toast.locator('button').click();
     await expect.poll(plans).toEqual({ '0-0': { exerciseIds: [BENCH, id], today: [{ id, was: PRESS }] } });
@@ -766,7 +782,7 @@ test('workouts are dragged into another order for one week', async ({ open }) =>
     // Every week turned around: week 2 keeps the order it was given.
     await week(1);
     await expect(days).toContainText(['Leg Day', 'Push Day']);
-    await page.locator('[data-prog-allweeks]').click();
+    await week(1); // tapped again: every week
     await dragRow(page, '#program-pane', 1, 0);
     await expect(days).toContainText(['Leg Day', 'Push Day']);
     await dragRow(page, '#program-pane', 1, 0);
@@ -880,6 +896,88 @@ test('a stretch of weeks gets longer and shorter, and the workouts stay in place
     expect((await program(account)).weekPlans).toEqual({ '2-0': later });
 });
 
+// Drags a week with a finger, held first, or moved right away with hold: 0.
+async function fingerWeek(page, from, to, { hold = 300, dy = 0, end = 'touchEnd' } = {}) {
+    await settled(page);
+    const touch = await page.context().newCDPSession(page);
+    const at = async k => { const b = await page.locator(`[data-prog-week="${k}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const a = await at(from), b = await at(to);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a] });
+    if (hold) await page.waitForTimeout(hold);
+    if (from !== to || dy) for (let i = 1; i <= 6; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y + dy - a.y) * i / 6 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+    await expect(page.locator('.dragging-row')).toHaveCount(0);
+    await touch.detach();
+}
+const weekTypes = page => page.evaluate(() => programDraft.phases.map(p => `${p.type} ${p.weeks}`).join());
+
+test('a week is held and dragged to another place, and a tap still opens it', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks6"]').click();
+    const head = page.locator('.prog-week-head h3'), rows = page.locator('.prog-phase-row');
+    await expect(rows).toHaveCount(2);
+    await fingerWeek(page, 5, 2); // the test goes to the middle
+    expect(await weekTypes(page)).toBe('work 2,test 1,work 3');
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('[data-prog-week]')).toHaveText(['1', '2', '3', '4', '5', '6']);
+    await expect(head).toHaveText('Every week'); // letting go isn't a tap
+    await undo(page);
+    expect(await weekTypes(page)).toBe('work 5,test 1');
+    await fingerWeek(page, 5, 0, { hold: 0 }); // sideways right away
+    expect(await weekTypes(page)).toBe('test 1,work 5');
+    await fingerWeek(page, 0, 3, { end: 'touchCancel' }); // a call comes in
+    await fingerWeek(page, 0, 0, { hold: 0, dy: -60 }); // scrolling
+    expect(await weekTypes(page)).toBe('test 1,work 5');
+    await expect(head).toHaveText('Every week');
+    await fingerWeek(page, 0, 0); // a slow tap
+    await expect(head).toHaveText('Week 1 Test');
+    // The open week stays open where it goes, and a tap closes it.
+    await fingerWeek(page, 0, 3);
+    await expect(head).toHaveText('Week 4 Test');
+    await page.locator('[data-prog-week="3"]').tap();
+    await expect(head).toHaveText('Every week');
+    // Mouse and arrow keys.
+    const a = await page.locator('[data-prog-week="3"]').boundingBox(), b = await page.locator('[data-prog-week="5"]').boundingBox();
+    await page.mouse.move(a.x + 20, a.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 20, b.y + 15, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => weekTypes(page)).toBe('work 5,test 1');
+    await expect(head).toHaveText('Every week');
+    await page.locator('[data-prog-week="5"]').press('ArrowLeft');
+    expect(await weekTypes(page)).toBe('work 4,test 1,work 1');
+    await expect(page.locator('[data-prog-week="4"]')).toBeFocused();
+});
+
+test('a dragged week keeps its own workouts, and so do the others', async ({ open }) => {
+    // Week 2 changed for the weeks after it too, week 4 just for itself.
+    const data = pushOnly({ phases: [{ type: 'work', weeks: 5 }, { type: 'test', weeks: 1 }], liftIds: [], goals: {}, baseline: {},
+        weekPlans: { '1-0': { exerciseIds: [BENCH, DIPS] }, '3-0': { exerciseIds: [DIPS], only: true } }, done: [{ n: 0, date: '2026-12-10', sets: 3, prs: 0 }] });
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    const days = () => page.evaluate(() => programWeeks(programDraft).map((_, wk) => programDay(programDraft, wk, 0).exerciseIds.join('+')));
+    const [a, b, c, d, e, f] = await days();
+    expect([b, c, d]).toEqual([`${BENCH}+${DIPS}`, b, DIPS]);
+    await fingerWeek(page, 3, 1);
+    expect(await days()).toEqual([a, d, b, c, e, f]);
+    await fingerWeek(page, 2, 5);
+    expect(await days()).toEqual([a, d, c, e, f, b]);
+    expect(await weekTypes(page)).toBe('work 4,test 1,work 1');
+    // Week 1 has started: it stays, and nothing goes before it.
+    await fingerWeek(page, 0, 3);
+    await expect(page.locator('#toast')).toContainText('already started');
+    await fingerWeek(page, 4, 0);
+    expect(await weekTypes(page)).toBe('work 1,test 1,work 4');
+    expect(await days()).toEqual([a, f, d, c, e, b]);
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).phases).toEqual([{ type: 'work', weeks: 1 }, { type: 'test', weeks: 1 }, { type: 'work', weeks: 4 }]);
+    expect(await page.evaluate(() => programWeeks(activeProgram()).map((_, wk) => programDay(activeProgram(), wk, 0).exerciseIds.join('+')))).toEqual([a, f, d, c, e, b]);
+    expect((await program(account)).done).toEqual([{ n: 0, date: '2026-12-10', sets: 3, prs: 0 }]);
+});
+
 test('changing a workout for every week asks about weeks with their own', async ({ open }) => {
     const account = await makeAccount({ ...demo(), programs: [{ ...running({ phases: [{ type: 'work', weeks: 4 }], liftIds: [], goals: {}, baseline: {}, weekPlans: { '2-0': { exerciseIds: [SQUAT], only: true } } }), status: 'saved' }] });
     const page = await open(account);
@@ -916,7 +1014,7 @@ test('editing a running program keeps what was done, on the right day', async ({
     await page.locator('[data-prog-week="0"]').click();
     await expect(page.locator('#program-pane')).toContainText('already started');
     await expect(page.locator('[data-prog-type], [data-prog-weekgone]')).toHaveCount(0);
-    await page.locator('[data-prog-allweeks]').click();
+    await page.locator('[data-prog-week="0"]').click();
 
     // A changed workout counts from the next week on.
     await editInBuilder(page, 0);
@@ -1155,7 +1253,7 @@ test('an extended week keeps its days when weeks are added or the program is run
     await expect.poll(async () => (await program(account)).extended).toBeUndefined(); // the week is gone
     await page.evaluate(() => saveProgram({ ...activeProgram(), extended: { 1: '2026-12-28' } }));
     await page.locator('[data-prog-edit="prog-run"]').click();
-    await page.locator('[data-prog-allweeks], [data-prog-weekadd]').first().waitFor();
+    await page.locator('[data-prog-weekadd]').first().waitFor();
     await page.locator('[data-prog-week="0"]').click();
     await page.locator('[data-prog-weekadd="0"]').click();
     await page.locator('[data-prog-create]').click();
