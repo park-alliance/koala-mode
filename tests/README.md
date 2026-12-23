@@ -17,7 +17,7 @@ blocked and fails the check.
 | `parts` | A history or food list too long for one record: the next one, two devices, imports, no signal |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |
 | `account` | Sign-up and setup, weight and food, deleting an account |
-| `nutrition` | The day page, typed and spoken lines, the common foods, recipes and portions |
+| `nutrition` | The day page, typed and spoken lines, several foods on one line, amounts, the common foods, recipes and portions |
 | `tools` | 1RM: the answer from your log, trying other numbers, opening the set log |
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
 | `import-samples` | About 50 made-up files in `import-samples.js`: the ways people keep workouts, and other apps' exports |

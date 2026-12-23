@@ -35,6 +35,22 @@ The charts themselves are described in `history-charts.md`.
       `parseAmount()`), or the usual serving. Come with the app, so they work
       with no signal. Hidden once the line has its own calories. On a tie the food
       that is just what was typed comes first ("almonds" before almond milk).
+    - **Several foods on one line** (Dec 23, 2026: option A of
+      previews/nutrition/round-2, from the Cronometer research): "2 eggs, 2
+      slices wheat toast, 1 tbsp butter" puts a list where the boxes were
+      (`#food-items`, `readFoodItems()`), and one Log adds them all, with one
+      Undo. Tap an amount to change it, its measure, or which food it is. A
+      food it doesn't know says "Add calories", and Log waits for it.
+      `splitFoodLine()` decides what is a list: commas, or "and" / a new
+      amount ("two eggs two slices of toast") when every piece is a known
+      food. Numbers only at the end ("2 eggs and toast 320 calories") are a
+      total for one food. "toast" means bread (`FOOD_MEANT`).
+    - **Amount on Edit Food** (option D): a common food has an amount and its
+      measures, and the name and numbers follow. Read back from the name
+      ("6 oz chicken breast, cooked", `loggedCommonFood()`), so nothing new is
+      stored and older foods have it too; a renamed one doesn't.
+    - Not picked in round 2: tapping several then Log (B), a page to check
+      (C), plus and minus on the day (E), a pop-up of likely amounts (F).
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
       Recipe" on Add Food: a name, ingredients typed as "2 lb chicken" (common
       food, own food, or its own numbers), and how many portions it makes. It

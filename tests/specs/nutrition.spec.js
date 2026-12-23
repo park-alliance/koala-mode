@@ -204,6 +204,127 @@ test('a common food logs the amount typed', async ({ open }) => {
     await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), TODAY, 'Dinner', '6 oz chicken breast, cooked', 281, 53, 6, 0)]);
 });
 
+test('a line with several foods is split right, and one food stays one', async ({ open }) => {
+    const { page } = await openBody(open, withFoods());
+    const wrong = await page.evaluate(cases => cases.map(([text, ...want]) => {
+        const mine = ownFoods();
+        const parts = splitFoodLine(text, mine);
+        const got = foodItemKeys(parts).map((key, i) => makeFoodItem(parts[i], key, mine).log.name);
+        return JSON.stringify(got) === JSON.stringify(want) ? null : `${text}: ${JSON.stringify(got)}`;
+    }).filter(Boolean), [
+        ['2 eggs, 2 slices wheat toast, 1 tbsp butter', '2 eggs, whole', '2 slices whole wheat bread', '1 tbsp butter'],
+        ['2 eggs and toast', '2 eggs, whole', '1 slice white bread'],
+        ['Two eggs, toast and a banana.', '2 eggs, whole', '1 slice white bread', 'Banana'],
+        ['two eggs two slices of wheat toast and a tablespoon of butter', '2 eggs, whole', '2 slices whole wheat bread', '1 tbsp butter'],
+        ['6 oz chicken, 1 cup rice, broccoli', '6 oz chicken breast, cooked', '1 cup white rice, cooked', '1 cup broccoli, raw'],
+        ['lunch: 6 oz chicken and 1/2 cup rice', '6 oz chicken breast, cooked', '½ cup white rice, cooked'],
+        ['2 eggs, protein cookie', '2 eggs, whole', 'Protein cookie'],
+        ['protein cookie 200 cal 15 protein, 2 eggs', 'Protein cookie', '2 eggs, whole'],
+        ['salmon and rice, 1 banana', 'Salmon and rice', 'Banana'],
+        ['2 eggs, glass of water', '2 eggs, whole', 'Glass of water'],
+        // One food, or one total for all of it.
+        ['2 eggs and toast 320 calories 18 protein'], ['2 eggs, toast 320 calories'], ['Chicken wrap, 710 calories, 50 grams of protein'],
+        ['mac and cheese'], ['oats and whey'], ['chicken breast, cooked'], ['turkey and swiss wrap'], ['rice 200g'], ['pizza 3 slices'],
+        ['turkey sandwich, 480, 32'], ['pizza 1,100 calories'], ['one and a half cups of milk'], ['2 eggs, '], ['2 eggs'], ['grandma stew, extra helping'], [''],
+    ]);
+    expect(wrong).toEqual([]);
+});
+
+test('several foods on one line are checked, changed and logged together', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    const before = withFoods().nutrition;
+    await type(page, '2 eggs, toast, protein cookie, 1 tbsp butter');
+    const item = i => page.locator('#food-items .food-item').nth(i);
+    await expect(page.locator('#food-items .food-row-name')).toHaveText(['Egg, whole', 'White bread', 'Protein cookie', 'Butter']);
+    await expect(page.locator('#food-boxes')).toBeHidden();
+    await expect(page.locator('#food-submit')).toHaveText('Log 4');
+
+    // Nothing is saved while one has no numbers.
+    await page.locator('#food-line').press('Enter');
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#toast')).toContainText('Add calories for Protein cookie, or remove it.');
+    await item(2).locator('[data-value="calories"]').fill('210');
+    await item(2).locator('[data-value="protein"]').fill('16');
+    await expect(item(2).locator('.food-row-sub')).toHaveText(/210\scal · 16g\sprotein/);
+
+    // Another bread, and three slices of it.
+    await item(1).locator('.food-item-amount').click();
+    await item(1).getByRole('button', { name: 'Whole wheat bread' }).last().click();
+    await item(1).locator('.food-amount-n').fill('3');
+    await expect(item(1).locator('.food-item-amount')).toHaveText('3 slices');
+    await expect(item(1).locator('.food-row-sub')).toContainText('242');
+    await item(1).locator('[data-unit="g"]').click();
+    await expect(item(1).locator('.food-amount-n')).toHaveValue('96');
+    await item(1).locator('[data-unit="slice"]').click();
+
+    // Taking one out keeps what was changed on the others.
+    await item(3).locator('[data-remove]').click();
+    await expect(page.locator('#food-line')).toHaveValue('2 eggs, toast, protein cookie');
+    await expect(page.locator('#food-left')).toHaveText('After this: 1805 cal and 129g protein left');
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#toast')).toContainText('Logged 3 foods');
+    const id = expect.any(Number);
+    await expect.poll(() => added(account, before)).toEqual([
+        food(id, TODAY, 'Dinner', '2 eggs, whole', 143, 13, 10, 1),
+        food(id, TODAY, 'Dinner', '3 slices whole wheat bread', 242, 12, 3, 41),
+        food(id, TODAY, 'Dinner', 'Protein cookie', 210, 16),
+    ]);
+    const ids = (await added(account, before)).map(e => e.id);
+    expect(new Set(ids).size).toBe(3);
+    await undo(page);
+    await expect.poll(() => account.saved('nutrition')).toEqual(before);
+});
+
+test('your own foods work in a line, by the portion', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, '2 salmon and rice, banana');
+    await expect(page.locator('#food-items .food-item-amount')).toHaveText(['2 portions', '1']);
+    await page.locator('#food-items [data-remove]').nth(1).click();
+    await expect(page.locator('#food-items .food-item')).toHaveCount(1);
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, withFoods().nutrition)).toEqual([
+        { ...food(expect.any(Number), TODAY, 'Dinner', 'Salmon and rice', 1400, 94, 50, 142), portions: 2 },
+    ]);
+});
+
+test('changing the amount of a logged food changes its numbers and name', async ({ open }) => {
+    const chicken = food(401, TODAY, 'Lunch', '6 oz chicken breast, cooked', 281, 53, 6, 0);
+    const changed = { ...food(402, TODAY, 'Lunch', '1 cup white rice, cooked', 300, 4, 0, 45) }; // calories set by hand
+    const data = { ...withFoods(), nutrition: [...withFoods().nutrition, chicken, changed] };
+    const { account, page } = await openBody(open, data);
+    const saved = async id => (await account.saved('nutrition')).find(e => e.id === id);
+    await page.locator('#food-day-list .food-row', { hasText: 'chicken' }).click();
+    await page.locator('#food-amount .food-amount-n').fill('8');
+    await expect(page.locator('#food-line')).toHaveValue('8 oz chicken breast, cooked');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('374');
+    await page.locator('#food-amount .food-amount-n').fill('');
+    await page.locator('#food-submit').click();
+    await expect(page.locator('#toast')).toContainText('Enter an amount.');
+    await page.locator('#food-amount .food-amount-n').fill('8');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => saved(401)).toEqual(food(401, TODAY, 'Lunch', '8 oz chicken breast, cooked', 374, 70, 8, 0));
+
+    await page.locator('#food-day-list .food-row', { hasText: 'rice' }).click();
+    await page.locator('#food-amount .food-amount-n').fill('2');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => saved(402)).toEqual(food(402, TODAY, 'Lunch', '2 cups white rice, cooked', 600, 9, 1, 89));
+
+    // Someone's own food has no amount to change.
+    await page.locator('#food-prev').click();
+    await page.locator('#food-day-list .food-row', { hasText: 'Salmon' }).click();
+    await expect(page.locator('#food-amount')).toBeHidden();
+});
+
+test('every common food can be read back from the name it is logged with', async ({ open }) => {
+    const page = await open(null);
+    const wrong = await page.evaluate(() => commonFoods.flatMap(food => [{ n: null, unit: null }, { n: 6, unit: 'oz' }, { n: 2, unit: null }].map(a => {
+        const p = commonFoodPortion(food, a);
+        const back = loggedCommonFood({ name: commonFoodTitle(p) });
+        return back && back.food === food && Math.abs(back.grams - p.grams) < p.grams * 0.02 ? null : commonFoodTitle(p);
+    })).filter(Boolean));
+    expect(wrong).toEqual([]);
+});
+
 test('someone who logs whole days starts on Whole Day', async ({ open }) => {
     const { account, page } = await openBody(open, demo());
     await type(page, '2350 170 75 240');

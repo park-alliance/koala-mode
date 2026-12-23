@@ -6036,6 +6036,24 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 .food-label, #log-nutrition-form .food-boxes label { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .food-label { margin-bottom: 6px; }
 #food-portions { margin-bottom: 14px; }
+.food-amount { display: flex; align-items: center; gap: 8px; }
+.food-amount .add-ex-pills { flex: 1; flex-wrap: wrap; margin: 0; padding: 0; }
+#log-nutrition-form .food-amount-n { flex: none; width: 76px; height: 42px; margin: 0; padding: 0 10px; font-size: 16px; -moz-appearance: textfield; appearance: textfield; }
+.food-amount-word { color: var(--muted); font-size: 14px; }
+#food-amount { margin-bottom: 14px; }
+/* Several foods on one line: a row each, in place of the boxes. */
+#food-items { border-top: 1px solid var(--border); }
+#food-items.hidden, #food-boxes.hidden, #food-amount.hidden { display: none; }
+.food-item { border-bottom: 1px solid var(--border); }
+.food-item .food-row { border-bottom: 0; gap: 4px; }
+.food-item-amount { flex: none; height: 34px; min-width: 52px; margin-left: 6px; padding: 0 13px; position: relative; border: 0; border-radius: 999px; background: var(--chip-grey); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.food-item-amount::after { content: ''; position: absolute; inset: -5px 0; } /* 44px to tap */
+.food-item.open .food-item-amount { background: var(--accent); color: var(--accent-text); }
+.food-item-x { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; width: 36px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.food-item-editor { padding: 2px 0 14px; }
+.food-item-choices { flex-wrap: wrap; margin: 10px 0 0; padding: 0; }
+.food-item-missing { color: var(--accent); font-weight: 600; }
+.food-actions .primary-btn { flex: none; white-space: nowrap; }
 #food-portion-pills { flex-wrap: wrap; margin-right: 0; padding-right: 0; }
 #food-portion-pills .add-ex-pill { padding: 0 15px; }
 #food-portions-other { width: 72px; height: 34px; padding: 0 10px; font-size: 16px; }

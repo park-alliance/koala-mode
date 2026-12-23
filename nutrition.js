@@ -4,7 +4,8 @@
 //
 // Three pages inside #body-log-view, one showing at a time (showFoodPage()):
 //   #food-day         one day: weight, target bars, what was eaten
-//   #food-page        Add Food, and Edit Food (tap a food on the day)
+//   #food-page        Add Food (one food, or several on one line), and Edit
+//                     Food (tap a food on the day)
 //   #recipe-page      a recipe, with #ingredient-page on top of it
 //
 // Stored under 'nutrition' (see notes/data.md): { id, date, meal | null,
@@ -60,14 +61,23 @@ function foodWordsToDigits(text) {
     });
 }
 
+// "lunch: ..." at the start or "... for lunch" at the end.
+function takeMealWord(text) {
+    let meal = null;
+    const take = (m, word) => { meal = FOOD_MEAL_WORDS[word.toLowerCase()]; return ' '; };
+    const rest = text.replace(/^\s*(breakfast|lunch|dinner|supper|snack)\s*[:,-]\s*/i, take)
+        .replace(/[\s,]+for\s+(?:a\s+)?(breakfast|lunch|dinner|supper|snack)\s*[.!]?\s*$/i, take);
+    return { meal, rest };
+}
+
 function parseFood(text) {
     const out = { name: '', meal: null, calories: null, protein: null, fat: null, carbs: null };
     const num = s => parseFloat(s.replace(',', ''));
     let t = ` ${foodWordsToDigits(text.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' '))} `;
 
-    // "lunch: ..." at the start or "... for lunch" at the end
-    t = t.replace(/^\s*(breakfast|lunch|dinner|supper|snack)\s*[:,-]\s*/i, (m, meal) => { out.meal = FOOD_MEAL_WORDS[meal.toLowerCase()]; return ' '; });
-    t = t.replace(/[\s,]+for\s+(?:a\s+)?(breakfast|lunch|dinner|supper|snack)\s*[.!]?\s*$/i, (m, meal) => { out.meal = FOOD_MEAL_WORDS[meal.toLowerCase()]; return ' '; });
+    const { meal, rest: withoutMeal } = takeMealWord(t);
+    out.meal = meal;
+    t = withoutMeal;
 
     // number then word: "50g of protein", "50 protein", "50p"
     // word then number: "protein 50", "P: 50"
@@ -255,6 +265,9 @@ function foodMatchScore(tokens, nameWords, extraWords = []) {
     return score;
 }
 
+// Words that mean a food whose name they aren't in, while another has them.
+const FOOD_MEANT = { toast: 'White bread' }; // not French toast
+
 // On a tie the food that is just what was typed comes first ("almonds" before
 // "Almond milk", "flour" before "Flour tortilla"), then the list's own order.
 function searchCommonFoods(text, limit) {
@@ -262,12 +275,33 @@ function searchCommonFoods(text, limit) {
     if (!tokens.length || tokens.join('').length < 2) return [];
     const one = w => (w.length > 3 ? w.replace(/s$/, '') : w);
     const typed = tokens.map(one).join(' ');
+    const meant = food => FOOD_MEANT[typed] === food.name;
     const isIt = name => [name, name.split(',')[0]].some(n => foodTokens(n).map(one).join(' ') === typed);
     return commonFoods
         .map(food => ({ food, score: foodMatchScore(tokens, foodTokens(food.name), foodTokens(food.words)), exact: isIt(food.name) }))
         .filter(r => r.score)
-        .sort((a, b) => b.score - a.score || b.exact - a.exact || a.food.index - b.food.index)
+        .sort((a, b) => meant(b.food) - meant(a.food) || b.score - a.score || b.exact - a.exact || a.food.index - b.food.index)
         .slice(0, limit).map(r => r.food);
+}
+
+// The measures to pick from for a food: the one in use, its own, then weights.
+function commonFoodUnits(food, unit) {
+    return [...new Set([unit, food.serving.unit, ...Object.keys(food.measures), 'oz', 'g'])].filter(Boolean).slice(0, 5);
+}
+
+// The common food and amount a logged food was made from, read back from its
+// name ("6 oz chicken breast, cooked"), or null. Nothing extra is stored, so it
+// works for foods logged before; one that was renamed is just a name.
+function loggedCommonFood(e) {
+    if (!e.name || e.portions != null) return null;
+    const { n, unit } = parseAmount(e.name);
+    const name = e.name.toLowerCase();
+    for (const food of commonFoods) {
+        if (!name.includes(food.name.split(',')[0].toLowerCase())) continue;
+        const p = commonFoodPortion(food, { n: n || 1, unit: n ? unit : 'each', food: '' });
+        if (p.asked && commonFoodTitle(p) === e.name) return p;
+    }
+    return null;
 }
 
 // ---- Numbers ----
@@ -431,6 +465,10 @@ function resetFoodPages() {
 let foodMeal = null;           // the picked meal
 let foodMealPicked = false;    // tapped by hand, so the line can't change it
 let foodBoxesTyped = new Set(); // boxes filled by hand, which the line leaves alone
+let foodItems = [];            // several foods on one line, else empty (see below)
+let foodItemChanges = {};      // what was changed on them by hand, by foodItemKeys()
+let foodItemOpen = null;       // the key of the one opened to change
+let foodAmount = null;         // Edit Food: the common food and amount, or null
 
 const foodBox = key => document.getElementById(`nutrition-${key}`);
 function foodBoxValue(key) {
@@ -473,10 +511,11 @@ function openFoodPage(page) {
     const edit = page.kind === 'edit' ? page.was : null;
     foodMealPicked = false;
     foodBoxesTyped = new Set();
+    resetFoodItems();
     document.getElementById('food-page-title').innerHTML = `${edit ? 'Edit Food' : 'Add Food'}${shownFoodDay() !== todayStr() ? `<span class="food-page-date">${foodDayTitle(shownFoodDay())}</span>` : ''}`;
     const line = document.getElementById('food-line');
     line.value = edit ? edit.name || '' : '';
-    line.placeholder = edit ? 'Name' : 'Food, like wrap 710 cal 50 protein';
+    line.placeholder = edit ? 'Name' : 'Like 2 eggs, toast, or wrap 710 cal';
     line.setAttribute('aria-label', edit ? 'Name' : 'Food');
     FOOD_KEYS.forEach(k => { foodBox(k).value = edit && edit[k] != null ? edit[k] : ''; });
     document.getElementById('food-submit').textContent = edit ? 'Save' : 'Log';
@@ -488,6 +527,8 @@ function openFoodPage(page) {
     const portions = document.getElementById('food-portions');
     portions.classList.toggle('hidden', !edit || edit.portions == null);
     if (edit && edit.portions != null) setFoodPortions(edit.portions);
+    foodAmount = edit && loggedCommonFood(edit);
+    renderFoodAmount();
     showFoodPage('food-page');
     setFoodMeal(edit ? edit.meal : likelyMeal(shownFoodDay()));
     if (!edit) { renderFoodLeft(); renderFoodResults(); }
@@ -495,7 +536,18 @@ function openFoodPage(page) {
 
 // What the line says goes into the boxes that weren't typed in by hand.
 function readFoodLine() {
-    const parsed = parseFood(document.getElementById('food-line').value);
+    const line = document.getElementById('food-line').value;
+    const parsed = parseFood(line);
+    readFoodItems(line);
+    if (foodItems.length) {
+        // The boxes are away, so nothing may be left in them.
+        FOOD_KEYS.forEach(k => { foodBox(k).value = ''; });
+        foodBoxesTyped = new Set();
+        const { meal } = takeMealWord(line);
+        if (meal && !foodMealPicked) setFoodMeal(meal);
+        renderFoodLeft();
+        return;
+    }
     FOOD_KEYS.forEach(k => { if (!foodBoxesTyped.has(k)) foodBox(k).value = parsed[k] ?? ''; });
     fillFoodCalories(parsed);
     if (parsed.meal && !foodMealPicked) setFoodMeal(parsed.meal);
@@ -514,32 +566,43 @@ function fillFoodCalories(parsed) {
 function renderFoodLeft() {
     const day = getNutrition().filter(e => e.date === shownFoodDay());
     const goals = getNutritionGoals();
-    const typed = FOOD_KEYS.some(k => foodBoxValue(k) != null);
+    const adding = key => (foodItems.length ? foodSum(foodItems.map(x => x.values), key) : foodBoxValue(key));
+    const typed = FOOD_KEYS.some(k => adding(k) != null);
     const parts = [['calories', goals.calorieTarget, ' cal'], ['protein', goals.protein, 'g protein']].filter(p => p[1] > 0).map(([key, goal, unit]) => {
-        const left = Math.round(goal - (foodSum(day, key) || 0) - (foodBoxValue(key) || 0));
+        const left = Math.round(goal - (foodSum(day, key) || 0) - (adding(key) || 0));
         return { text: `<b>${Math.abs(left)}${unit}</b>`, over: left < 0 };
     });
     const same = parts.length === 2 && parts[0].over === parts[1].over;
     const word = p => (p.over ? 'over' : 'left');
     const text = same ? `${parts[0].text} and ${parts[1].text} ${word(parts[0])}` : parts.map(p => `${p.text} ${word(p)}`).join(', ');
     document.getElementById('food-left').innerHTML = text && typed ? `After this: ${text}` : text;
-    document.getElementById('food-submit').classList.toggle('food-submit-off', !typed && foodPage.kind === 'add');
+    const submit = document.getElementById('food-submit');
+    if (foodPage.kind === 'add') submit.textContent = foodItems.length > 1 ? `Log ${foodItems.length}` : 'Log';
+    submit.classList.toggle('food-submit-off', foodPage.kind === 'add' && (foodItems.length ? foodItems.some(isFoodItemEmpty) : !typed));
 }
 
-// Adds a food to the day on screen, goes back to it and offers Undo.
-function logFood(fields) {
-    const entry = { id: nextFoodId(), date: shownFoodDay(), meal: foodMeal };
-    FOOD_KEYS.forEach(k => { entry[k] = roundOrNull(fields[k], 1); });
-    ['name', 'portions', 'recipeId'].forEach(k => { if (fields[k]) entry[k] = fields[k]; });
-    saveNutrition([...getNutrition(), entry]);
+// Adds foods to the day on screen, goes back to it and offers Undo.
+function logFoods(list) {
+    const entries = list.map(fields => {
+        const entry = { id: nextFoodId(), date: shownFoodDay(), meal: foodMeal };
+        FOOD_KEYS.forEach(k => { entry[k] = roundOrNull(fields[k], 1); });
+        ['name', 'portions', 'recipeId'].forEach(k => { if (fields[k]) entry[k] = fields[k]; });
+        return entry;
+    });
+    saveNutrition([...getNutrition(), ...entries]);
     closeFoodPage();
-    showUndoToast(`Logged ${entry.name || mealName(entry.meal)}`, () => {
-        saveNutrition(getNutrition().filter(e => e.id !== entry.id));
+    const [first] = entries;
+    showUndoToast(entries.length > 1 ? `Logged ${entries.length} foods` : `Logged ${first.name || mealName(first.meal)}`, () => {
+        const ids = new Set(entries.map(e => e.id));
+        saveNutrition(getNutrition().filter(e => !ids.has(e.id)));
         renderFoodDay();
     });
 }
 
+const logFood = fields => logFoods([fields]);
+
 function submitFoodPage() {
+    if (foodItems.length) { submitFoodItems(); return; }
     const values = Object.fromEntries(FOOD_KEYS.map(k => [k, foodBoxValue(k)]));
     const empty = FOOD_KEYS.every(k => values[k] === null);
     const line = document.getElementById('food-line');
@@ -551,6 +614,7 @@ function submitFoodPage() {
         return;
     }
     if (empty) { flagField('nutrition-calories', 'Enter calories or at least one macro.'); return; }
+    if (foodAmount && !foodAmount.n) { showToast('Enter an amount.'); document.querySelector('#food-amount input').focus(); return; }
     const current = getNutrition();
     if (!current.some(e => e.id === foodPage.id)) { closeFoodPage(); showToast('That food was deleted on another device.'); return; }
     let portions = null;
@@ -595,6 +659,295 @@ function setFoodPortions(n, typing = false) {
     FOOD_KEYS.forEach(k => {
         if (was[k] == null || foodBoxesTyped.has(k)) return;
         foodBox(k).value = n === was.portions ? was[k] : Math.round(was[k] / was.portions * n);
+    });
+}
+
+// ---- The amount on Edit Food ----
+// Only for a common food logged with an amount (loggedCommonFood()).
+
+// "2 [each] oz g": a number box and its measures, for here and the list below.
+// An own food is counted in portions, so it has no measures to pick.
+function amountPickerHtml(n, unit, units) {
+    return `<div class="food-amount">
+        <input type="number" class="food-amount-n" step="any" min="0" inputmode="decimal" placeholder="-" aria-label="Amount" value="${n > 0 ? Math.round(n * 100) / 100 : ''}">
+        ${units.length ? `<div class="add-ex-pills" role="group" aria-label="Measure">${units.map(u => `<button type="button" class="bg-option add-ex-pill${u === unit ? ' selected' : ''}" data-unit="${u}" aria-pressed="${u === unit}">${u}</button>`).join('')}</div>` : '<span class="food-amount-word">portions</span>'}
+    </div>`;
+}
+
+// The same amount in another measure: 2 slices -> 64 g.
+function amountInUnit(p, unit) {
+    const n = p.grams / commonFoodGrams(p.food, 1, unit);
+    return unit === 'g' ? Math.round(n) : Math.round(n * 100) / 100;
+}
+
+function renderFoodAmount() {
+    const box = document.getElementById('food-amount');
+    box.classList.toggle('hidden', !foodAmount);
+    box.innerHTML = foodAmount ? `<div class="food-label">Amount</div>${amountPickerHtml(foodAmount.n, foodAmount.unit, commonFoodUnits(foodAmount.food, foodAmount.unit))}` : '';
+}
+
+function setFoodAmount(n, unit) {
+    const p = n > 0 ? commonFoodPortion(foodAmount.food, { n, unit, food: '' }) : null;
+    if (!p) { foodAmount = { ...foodAmount, n: null }; return; }
+    const { was } = foodPage;
+    const before = loggedCommonFood(was);
+    // The name follows, unless it was retyped.
+    const line = document.getElementById('food-line');
+    if (line.value === commonFoodTitle(foodAmount.shown || before)) line.value = commonFoodTitle(p);
+    FOOD_KEYS.forEach(k => {
+        if (foodBoxesTyped.has(k)) return;
+        // From the food itself, or from the logged number if that was changed by hand.
+        if (was[k] == null) return;
+        const untouched = Math.round(before[k]) === Math.round(was[k]);
+        foodBox(k).value = p.grams === before.grams ? was[k] : Math.round(untouched ? p[k] : was[k] * p.grams / before.grams);
+    });
+    foodAmount = { ...p, shown: p };
+}
+
+// ---- Several foods on one line ----
+// "2 eggs, 2 slices wheat toast, 1 tbsp butter": a list takes the place of the
+// boxes, one row per food, and Log adds them all.
+
+const sameFoodWords = (a, b) => {
+    const words = text => foodTokens(text).map(w => (w.length > 3 ? w.replace(/s$/, '') : w)).join(' ');
+    return words(a) === words(b);
+};
+
+// What one part of the line could be, best first: your own food by that exact
+// name, common foods, then your own foods with those words in the name.
+function foodChoices(text, mine) {
+    const amount = parseAmount(text);
+    const tokens = foodTokens(amount.food);
+    if (!tokens.length || tokens.join('').length < 2) return [];
+    const own = mine.filter(f => sameFoodWords(f.name, text)).map(f => ({ ...f, n: null }));
+    // "8 oz" of your own food means nothing: only portions of it are known.
+    const counted = !amount.n || isPortionCount(amount)
+        ? mine.filter(f => foodMatchScore(tokens, foodTokens(f.name))).map(f => ({ ...f, n: amount.n })) : [];
+    const exact = counted.filter(f => sameFoodWords(f.name, amount.food));
+    // "water" is not "Tuna, canned in water".
+    const common = searchCommonFoods(amount.food, 8)
+        .filter(f => foodMatchScore(tokens, foodTokens(f.name.split(',')[0]), foodTokens(`${f.name} ${f.words}`)) && tokens.some(t => foodMatchScore([t], foodTokens(f.name.split(',')[0]), foodTokens(f.words))))
+        .map(food => ({ name: food.name, food, n: amount.n, unit: amount.unit }));
+    const seen = new Set();
+    return [...own, ...exact, ...common.slice(0, 4), ...counted.slice(0, 3)].filter(c => !seen.has(c.name) && seen.add(c.name));
+}
+
+// Your own foods and recipes, most eaten lately first, with one portion's numbers.
+function ownFoods() {
+    const recipes = getRecipes();
+    const named = [...namedFoods().values()].sort((a, b) => b.weight - a.weight);
+    return [
+        ...named.filter(f => !f.recipe && !loggedCommonFood(f.last)).map(({ last }) => {
+            const portions = last.portions || 1;
+            return { name: last.name, usual: last.portions, one: Object.fromEntries(FOOD_KEYS.map(k => [k, last[k] == null ? null : last[k] / portions])) };
+        }),
+        ...recipes.map(r => ({ name: r.name, usual: 1, recipe: r })),
+    ];
+}
+
+// The parts of a line with several foods on it, or [] when it's one food. A
+// total at the end ("2 eggs and toast 320 calories") is for all of it.
+function splitFoodLine(text, mine) {
+    const hasNumbers = p => FOOD_KEYS.some(k => p[k] != null);
+    const known = part => foodChoices(parseFood(part).name, mine).length > 0;
+    const line = takeMealWord(text).rest.trim();
+    if (!line || mine.some(f => sameFoodWords(f.name, line))) return [];
+    // Not the comma in "1,100", and "chicken breast, cooked" is one food.
+    const parts = line.split(/,(?!\d{3}(?!\d))|[;\n]/).map(p => p.trim()).filter(Boolean);
+    const words = foodTokens(parseAmount(line).food).join(' ');
+    if (parts.length > 1 && commonFoods.some(f => foodTokens(f.name).join(' ').startsWith(words))) return [];
+
+    if (hasNumbers(parseFood(line))) {
+        const read = parts.map(parseFood);
+        const each = parts.length > 1 && read.every(p => p.name) && read.slice(0, -1).some(hasNumbers)
+            && read.every((p, i) => hasNumbers(p) || known(parts[i]));
+        return each ? parts : [];
+    }
+    const all = parts.flatMap(part => splitWithoutCommas(part, mine, known));
+    return all.length > 1 && all.some(known) ? all : [];
+}
+
+// "2 eggs and toast", and what dictation makes of a list: "two eggs two slices
+// of toast and a banana". Only when every piece is a food, so "turkey and swiss
+// wrap" and "rice 200g" stay whole.
+function splitWithoutCommas(part, mine, known) {
+    const whole = parseAmount(part).food;
+    if (mine.some(f => sameFoodWords(f.name, part) || sameFoodWords(f.name, whole)) || commonFoods.some(f => sameFoodWords(f.name, whole))) return [part];
+    const joined = part.split(/\s+(?:and|plus|with|&)\s+/i);
+    const amountStart = new RegExp(`^(?:[½¼¾⅓⅔]|\\d|\\.\\d|${AMOUNT_WORD_NUMS}$)`, 'i');
+    const pieces = joined.flatMap(piece => {
+        const out = [[]];
+        piece.split(/\s+/).forEach((word, i, all) => {
+            if (i && amountStart.test(word) && !amountStart.test(all[i - 1])) out.push([]);
+            out[out.length - 1].push(word);
+        });
+        return out.map(w => w.join(' '));
+    });
+    return [pieces, joined].find(list => list.length > 1 && list.every(known)) || [part];
+}
+
+function resetFoodItems() {
+    foodItemChanges = {};
+    foodItemOpen = null;
+    foodItems = [];
+    renderFoodItems();
+}
+
+// Parts are known by their text, so changing one part keeps what was set on the others.
+function foodItemKeys(parts) {
+    const count = {};
+    return parts.map(text => `${text}#${count[text] = (count[text] || 0) + 1}`);
+}
+
+function readFoodItems(line, keepOne = false) {
+    const mine = ownFoods();
+    let parts = splitFoodLine(line, mine);
+    if (!parts.length && keepOne && line.trim()) parts = [line.trim()];
+    const keys = foodItemKeys(parts);
+    foodItems = parts.map((text, i) => makeFoodItem(text, keys[i], mine));
+    if (!keys.includes(foodItemOpen)) foodItemOpen = null;
+    renderFoodItems();
+}
+
+// One row: { key, text, name, choices, pick, amount, units, values, log }.
+function makeFoodItem(text, key, mine) {
+    const change = foodItemChanges[key] || {};
+    const parsed = parseFood(text);
+    const ownNumbers = FOOD_KEYS.some(k => parsed[k] != null);
+    const choices = ownNumbers ? [] : foodChoices(parsed.name, mine);
+    const pick = choices.find(c => c.name === change.pick) || choices[0];
+    const item = { key, text, choices, pick };
+    if (!pick) {
+        const values = change.values || Object.fromEntries(FOOD_KEYS.map(k => [k, parsed[k]]));
+        if (ownNumbers && values.calories == null && ['protein', 'fat', 'carbs'].every(k => values[k] != null)) values.calories = Math.round(values.protein * 4 + values.fat * 9 + values.carbs * 4);
+        const name = parsed.name || tidyFoodName(text);
+        return { ...item, name, values, log: { ...values, name } };
+    }
+    if (pick.food) {
+        const p = commonFoodPortion(pick.food, change.n !== undefined ? { n: change.n, unit: change.unit } : pick);
+        const values = Object.fromEntries(FOOD_KEYS.map(k => [k, change.n === null ? null : Math.round(p[k])]));
+        return { ...item, name: pick.name, portion: p, n: change.n === null ? null : p.n, unit: p.unit, units: commonFoodUnits(p.food, p.unit), values, log: { ...values, name: commonFoodTitle(p) } };
+    }
+    const n = change.n !== undefined ? change.n : pick.n || pick.usual || 1;
+    const values = pick.recipe ? recipePortion(pick.recipe, n || 0) : Object.fromEntries(FOOD_KEYS.map(k => [k, pick.one[k] == null ? null : Math.round(pick.one[k] * n)]));
+    if (n === null) FOOD_KEYS.forEach(k => { values[k] = null; });
+    const log = { ...values, name: pick.name };
+    if (pick.recipe) log.recipeId = pick.recipe.id;
+    if (pick.recipe || pick.usual || n !== 1) log.portions = n;
+    return { ...item, name: pick.name, n, unit: 'portion', units: [], values, log };
+}
+
+const isFoodItemEmpty = item => FOOD_KEYS.every(k => item.values[k] == null);
+
+function foodItemSub(item) {
+    if (!isFoodItemEmpty(item)) return escapeHtml(foodMacrosText(item.values, true));
+    return `<b class="food-item-missing">${item.pick ? 'Add an amount' : 'Add calories'}</b>`;
+}
+
+function renderFoodItems() {
+    const several = foodItems.length > 0;
+    const box = document.getElementById('food-items');
+    box.classList.toggle('hidden', !several);
+    document.getElementById('food-boxes').classList.toggle('hidden', several);
+    if (foodPage && foodPage.kind === 'add') document.getElementById('food-list').classList.toggle('hidden', several);
+    box.innerHTML = foodItems.map((item, i) => {
+        const open = item.key === foodItemOpen;
+        const label = item.pick && item.n != null ? amountLabel(item.n, item.unit) : item.pick ? '-' : '';
+        return `<div class="food-item${open ? ' open' : ''}" data-item="${i}">
+            <div class="food-row">
+                <button type="button" class="food-row-main" data-open aria-expanded="${open}"><span class="food-row-name">${escapeHtml(item.name)}</span><span class="food-row-sub">${foodItemSub(item)}</span></button>
+                ${label ? `<button type="button" class="food-item-amount" data-open aria-expanded="${open}" aria-label="Change the amount of ${escapeHtml(item.name)}">${label}</button>` : ''}
+                <button type="button" class="food-item-x" data-remove aria-label="Remove ${escapeHtml(item.name)}">${ICON_X}</button>
+            </div>
+            ${open ? foodItemEditorHtml(item) : ''}
+        </div>`;
+    }).join('');
+}
+
+function foodItemEditorHtml(item) {
+    if (!item.pick) {
+        const labels = { calories: 'Calories', protein: 'Protein (g)', fat: 'Fat (g)', carbs: 'Carbs (g)' };
+        return `<div class="food-item-editor food-boxes">${FOOD_KEYS.map(k => `<label>${labels[k]}<input type="number" data-value="${k}" step="any" min="0" inputmode="decimal" placeholder="-" value="${item.values[k] ?? ''}"></label>`).join('')}</div>`;
+    }
+    return `<div class="food-item-editor">${amountPickerHtml(item.n, item.unit, item.units)}
+        ${item.choices.length > 1 ? `<div class="add-ex-pills food-item-choices" role="group" aria-label="Which food">${item.choices.map((c, i) => `<button type="button" class="bg-option add-ex-pill${c === item.pick ? ' selected' : ''}" data-choice="${i}" aria-pressed="${c === item.pick}">${escapeHtml(c.name)}</button>`).join('')}</div>` : ''}
+    </div>`;
+}
+
+// typing: a box in the row is being typed in, so the row is touched up in
+// place instead of drawn again under the keyboard.
+function changeFoodItem(i, change, typing = false) {
+    const { key, text } = foodItems[i];
+    foodItemChanges[key] = { ...foodItemChanges[key], ...change };
+    const item = foodItems[i] = makeFoodItem(text, key, ownFoods());
+    renderFoodLeft();
+    if (!typing) { renderFoodItems(); return; }
+    const row = document.querySelector(`#food-items [data-item="${i}"]`);
+    row.querySelector('.food-row-sub').innerHTML = foodItemSub(item);
+    const amount = row.querySelector('.food-item-amount');
+    if (amount) amount.textContent = item.n != null ? amountLabel(item.n, item.unit) : '-';
+}
+
+function removeFoodItem(i) {
+    const left = foodItems.filter((_, at) => at !== i);
+    const changes = left.map(item => foodItemChanges[item.key]);
+    const line = document.getElementById('food-line');
+    line.value = left.map(item => item.text).join(', ');
+    foodItemChanges = Object.fromEntries(foodItemKeys(left.map(item => item.text)).map((key, at) => [key, changes[at]]).filter(c => c[1]));
+    foodItemOpen = null;
+    if (left.length) { readFoodItems(line.value, true); renderFoodLeft(); } else readFoodLine();
+}
+
+function submitFoodItems() {
+    // "Done" on the keyboard: put it away first, so the list can be checked.
+    if (document.activeElement && document.activeElement.matches('#food-line, #food-items input')) { document.activeElement.blur(); return; }
+    const missing = foodItems.findIndex(isFoodItemEmpty);
+    if (missing < 0) { logFoods(foodItems.map(item => item.log)); return; }
+    const item = foodItems[missing];
+    foodItemOpen = item.key;
+    renderFoodItems();
+    showToast(escapeHtml(`Add ${item.pick ? 'an amount' : 'calories'} for ${item.name}, or remove it.`));
+    document.querySelector(`#food-items [data-item="${missing}"] input`).focus();
+}
+
+function initFoodItems() {
+    const box = document.getElementById('food-items');
+    const at = e => Number(e.target.closest('[data-item]').dataset.item);
+    box.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const i = at(e), item = foodItems[i];
+        if (btn.hasAttribute('data-remove')) removeFoodItem(i);
+        else if (btn.hasAttribute('data-open')) {
+            foodItemOpen = foodItemOpen === item.key ? null : item.key;
+            renderFoodItems();
+        } else if (btn.dataset.unit) {
+            const { unit } = btn.dataset;
+            changeFoodItem(i, { n: item.n === null ? null : amountInUnit(item.portion, unit), unit });
+        } else if (btn.dataset.choice) {
+            // Another food keeps the amount only if it can be measured that way.
+            const pick = item.choices[btn.dataset.choice];
+            const fits = pick.food && item.portion && item.n && commonFoodGrams(pick.food, item.n, item.unit) !== null;
+            const { n, unit, ...rest } = foodItemChanges[item.key] || {};
+            foodItemChanges[item.key] = rest;
+            changeFoodItem(i, { pick: pick.name, ...(fits ? { n: item.n, unit: item.unit } : {}) });
+        }
+    });
+    box.addEventListener('input', e => {
+        const i = at(e), item = foodItems[i], v = parseFloat(e.target.value);
+        if (e.target.dataset.value) changeFoodItem(i, { values: { ...item.values, [e.target.dataset.value]: v >= 0 ? v : null } }, true);
+        else changeFoodItem(i, { n: v > 0 ? v : null, unit: item.unit }, true);
+    });
+    box.addEventListener('focusin', e => { if (e.target.matches('.food-amount-n')) e.target.select(); });
+
+    const amount = document.getElementById('food-amount');
+    amount.addEventListener('input', e => setFoodAmount(parseFloat(e.target.value), foodAmount.unit));
+    amount.addEventListener('focusin', e => { if (e.target.matches('.food-amount-n')) e.target.select(); });
+    amount.addEventListener('click', e => {
+        const btn = e.target.closest('[data-unit]');
+        if (!btn || !foodAmount.n) return;
+        setFoodAmount(amountInUnit(foodAmount, btn.dataset.unit), btn.dataset.unit);
+        renderFoodAmount();
     });
 }
 
@@ -933,6 +1286,7 @@ function initFoodPages() {
         setFoodMeal(btn.dataset.meal);
         if (foodPage.kind === 'add') renderFoodResults();
     });
+    initFoodItems();
     on('food-line', 'input', () => { if (foodPage.kind === 'add') readFoodLine(); });
     FOOD_KEYS.forEach(k => foodBox(k).addEventListener('input', () => {
         if (foodBox(k).value === '') foodBoxesTyped.delete(k); else foodBoxesTyped.add(k);
