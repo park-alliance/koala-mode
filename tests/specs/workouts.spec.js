@@ -17,6 +17,8 @@ test('building a workout saves it next to the others', async ({ open }) => {
     await page.locator('#plan-name-input').fill('Full "Body" Day');
     const picker = page.locator('#plan-editor-pick');
     await page.locator('#plan-editor-add').click();
+    await expect(picker.locator('[data-id]')).toHaveCount(0); // the categories first
+    await picker.locator('[data-cat="Push"]').click();
     await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click();
     await picker.locator('[data-id]', { hasText: 'Bench Press' }).click();
     await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click(); // changed my mind
@@ -30,6 +32,7 @@ test('building a workout saves it next to the others', async ({ open }) => {
     await expect(page.locator('#plan-name-input')).toHaveValue('Full "Body" Day');
     // Cancel puts it back as it was.
     await page.locator('#plan-editor-add').click();
+    await picker.locator('[data-cat="Legs"]').click();
     await picker.locator('[data-id]', { hasText: 'Squat' }).click();
     await picker.locator('.pick-cancel').click();
     await expect(page.locator('#plan-editor-exercise-list')).toContainText('Squat');
@@ -187,6 +190,7 @@ test('adding, swapping and removing during a workout only change that workout', 
     await expect(page.locator('#log-set-form')).toBeVisible();
 
     await page.locator('#session-add-btn').click();
+    await page.locator('#session-picker-panel [data-cat="Push"]').click();
     await page.locator('#session-picker-panel [data-id]', { hasText: 'Bench Press' }).click();
     await expect(page.locator('#toast')).toContainText('Bench Press added');
     await expect(page.locator('#session-ex-head')).toContainText('Squat');
@@ -236,4 +240,23 @@ test('only the numbers you type into a workout are saved', async ({ open }) => {
     await start(page, 'plan-b');
     await expect(page.locator('#log-weight')).toHaveValue('255');
     await expect(page.locator('#log-reps')).toHaveAttribute('placeholder', '5');
+});
+
+test('a search with no match offers to add it, right where you are', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('#new-plan-btn').click();
+    await page.locator('#plan-name-input').fill('Odd lifts');
+    await page.locator('#plan-editor-add').click();
+    const picker = page.locator('#plan-editor-pick');
+    await picker.locator('.picker-search').fill('zorp lift');
+    await picker.locator('.add-searched').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Legs' }).click();
+    await expect(picker.locator('.pick-done')).toHaveText('Done (1)');
+    await picker.locator('.pick-done').click();
+    await page.locator('#plan-save-btn').click();
+    await expect.poll(async () => (await account.saved('exercises')).at(-1)).toMatchObject({ name: 'Zorp Lift', category: 'Legs' });
+    const made = (await account.saved('exercises')).at(-1).id;
+    await expect.poll(async () => (await account.saved('plans')).at(-1).exerciseIds).toEqual([made]);
 });

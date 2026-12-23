@@ -43,6 +43,8 @@ before that. Never reused while the app is open, since Undo puts a deleted set
 back by id, and two devices logging at once don't pick the same one. Missing docs read as a fresh
 copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
+`exercises` = `[{ id, name, category, favorite? }]`; `favorite: true` only when starred.
+
 `plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
 (optional, only stored when a plan has planned sets) =
 `{ [exerciseId]: { unit: 'lb' | 'pct', sets: [{ weight, reps, warmup? }] } }`
@@ -58,9 +60,9 @@ goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only? } }` (week from 0)
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name? } }` (week from 0)
 is a day changed for that week and the ones after it, or just that week with
-`only: true`. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`) only when the
+`only: true`. `name` is there only when it was typed. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
 workout ended up different from what was suggested. `programDay()` works out
 each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
@@ -68,7 +70,9 @@ goals, perWeek - no startDate / baseline / done). `skipped: true` in `done`
 is a day passed over because its workout was deleted (see plans.md). Start on a saved one
 (`programBegin()`) adds a new `'active'` copy with its own id, the chosen
 start date, baseline from today's maxes and `sourceId` = the saved one's id;
-the saved program stays for next time. Saved ones live in "Your programs"
+the saved program stays for next time. Editing a running one rewrites its
+`pattern`, `phases`, `weekPlans` and the `n` of each `done` entry together; no
+new fields. Saved ones live in "Your programs"
 on the Program home (open in place: weeks strip, week, start date, Start /
 Edit / Delete); while one is running, "Your programs" under its overview
 shows the same list, and starting another takes a second tap.

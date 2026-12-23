@@ -1,5 +1,5 @@
 // Logging, editing and deleting sets.
-const { test, expect, makeAccount, openCategory, openExercise, logSet, tab, undo, confirmDialog, ready, TODAY } = require('../helpers');
+const { test, expect, makeAccount, openCategory, openExercise, logSet, tab, undo, confirmDialog, ready, pane, TODAY } = require('../helpers');
 const { demo, set, BENCH, PRESS, SQUAT, RUN } = require('../demo-data');
 
 const DAY = '2026-12-14';
@@ -277,6 +277,23 @@ test('the search on the Log page finds any exercise and survives a save coming b
     await expect(page.locator('#log-detail-exercise-name')).toHaveText('Squat');
 });
 
+test('a Log search with no match adds it and opens it, or shows the library when that has it', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const search = page.locator('#log-category-list .picker-search');
+    await search.fill('zorp lift');
+    await page.locator('#log-category-list .add-searched').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Push' }).click();
+    await expect(page.locator('#log-detail-exercise-name')).toHaveText('Zorp Lift');
+    await expect.poll(async () => (await account.saved('exercises')).at(-1)).toMatchObject({ name: 'Zorp Lift', category: 'Push' });
+    await page.locator('#log-back-to-exercise').click();
+    await search.fill('hip thr');
+    await page.locator('#log-category-list .add-searched').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Legs' }).click();
+    await page.locator('#add-ex-results [data-name="Hip Thrust"]').click();
+    await expect(page.locator('#log-detail-exercise-name')).toHaveText('Hip Thrust');
+});
+
 test('the x in the Log search clears it, and only shows while something is typed', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
@@ -321,4 +338,27 @@ test('% of Max runs light to heavy, like RPE, and fills the weight it shows', as
     await chips.first().click();
     await expect(page.locator('#log-weight')).toHaveValue(String(weights[0]));
     await expect(page.locator('#log-percent-row .selected')).toHaveAttribute('data-pct', '60');
+});
+
+test('a starred exercise stays at the top of its category, in the Log and when picking', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openCategory(page, 'Push');
+    const rows = page.locator('#log-category-list .log-cat-open [data-id]');
+    await expect(rows.first()).toContainText('Bench Press');
+    const star = page.locator('#log-category-list [data-ex-star]');
+    await star.last().click();
+    const top = await rows.first().textContent();
+    expect(top).not.toContain('Bench Press');
+    await expect(star.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => (await account.saved('exercises')).filter(e => e.favorite).length).toBe(1);
+    await pane(page, 'plan');
+    await page.locator('#new-plan-btn').click();
+    await page.locator('#plan-editor-add').click();
+    const picker = page.locator('#plan-editor-pick');
+    await picker.locator('[data-cat="Push"]').click();
+    await expect(picker.locator('[data-id]').first()).toContainText(top);
+    await picker.locator('[data-ex-star]').first().click();
+    await expect(picker.locator('[data-id]').first()).toContainText('Bench Press');
+    await expect.poll(() => account.saved('exercises')).toEqual(demo().exercises); // nothing left behind
 });

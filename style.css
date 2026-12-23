@@ -3186,12 +3186,20 @@ input:focus, select:focus, textarea:focus {
 .log-cat-row[aria-expanded="true"] .log-list-chev {
     transform: rotate(90deg);
 }
-.log-cat-open .log-list-row {
+.log-cat-open .prog-pick-new {
     padding-left: 18px;
 }
 .log-cat-open .log-list-links {
     padding-left: 18px;
 }
+/* A tiny star in front of an exercise keeps it at the top of its category. */
+.ex-star-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.ex-star-row > .log-list-row, .ex-star-row > .add-ex-row { flex: 1; width: auto; min-width: 0; padding-left: 0; border-bottom: 0; }
+.ex-star { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; width: 26px; min-height: 44px; padding: 0 0 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.log-cat-open .ex-star { width: 42px; padding-left: 18px; }
+.ex-star svg { width: 12px; height: 12px; opacity: 0.55; }
+.ex-star.fav-on { color: var(--accent); }
+.ex-star.fav-on svg { fill: currentColor; opacity: 1; }
 /* A finger-sized area around the small words. */
 #log-category-list .log-list-links {
     gap: 0;
@@ -3308,6 +3316,7 @@ main {
     padding-top: calc(30px + env(safe-area-inset-top, 0px));
 }
 #session-picker-panel .add-ex-nav,
+#prog-day-pick .add-ex-nav,
 #plan-editor-pick .add-ex-nav {
     top: -30px !important; /* the same, with the taller padding */
 }
@@ -4303,10 +4312,12 @@ label.data-row {
 
 /* + Add / Swap in a planned workout: a page of its own over the workout. */
 #log-session-view.picking > :not(#session-picker-panel),
-#plan-editor.picking > :not(#plan-editor-pick) {
+#plan-editor.picking > :not(#plan-editor-pick),
+#program-pane.picking > :not(#prog-day-pick) {
     display: none;
 }
 #session-picker-panel .add-ex-nav,
+#prog-day-pick .add-ex-nav,
 #plan-editor-pick .add-ex-nav {
     grid-template-columns: 84px 1fr 84px; /* room for "Done (12)" */
     position: sticky; /* Done stays in reach down a long list */
@@ -4604,11 +4615,6 @@ label.data-row {
     display: flex;
     align-items: center;
     gap: 6px;
-}
-
-.plan-editor-open-move .icon-btn:disabled {
-    opacity: 0.3;
-    cursor: default;
 }
 
 /* ===== Planned workout: targets + set dots in the exercise list ===== */
@@ -5754,6 +5760,7 @@ button.prog-card { cursor: pointer; }
 .ios-sheet .ios-dialog-text h3 { font-size: 13px; color: var(--muted); }
 .ios-sheet .ios-dialog-text p { color: var(--muted); }
 .ios-sheet .ios-dialog-btn { min-height: 56px; }
+.ios-sheet .ios-dialog-main { max-height: 70vh; overflow-y: auto; } /* a long list of categories */
 .ios-sheet .ios-dialog-action { border-top: 1px solid var(--border); }
 .ios-sheet .ios-dialog-cancel { margin-top: 8px; border-radius: var(--radius-panel); font-weight: 600; }
 
@@ -5817,13 +5824,24 @@ button.prog-card { cursor: pointer; }
     text-align: left;
     cursor: pointer;
 }
-.prog-cal-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-cal-row span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; } /* wraps, so the finish date always shows */
 .prog-cal-row b { color: var(--text); font-weight: 600; }
 .cal-cell.cal-next { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal-cell.cal-next.cal-selected { box-shadow: 0 0 0 1.5px var(--berry); }
 .cal-cell.cal-plan { position: relative; }
 .cal-cell.cal-plan::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent-light); }
 .cal-cell.cal-next::after { display: none; }
+/* The running program's weeks, as a bar under the days they cover. */
+.cal-has-weeks { row-gap: 22px; padding-bottom: 20px; }
+.cal-has-weeks .cal-weekday { margin-bottom: -18px; }
+.cal-has-weeks .cal-cell { position: relative; }
+.cal-week-bar { position: absolute; z-index: 1; top: calc(100% + 3px); left: -1px; width: calc(var(--days) * (100% + 6px) - 4px); height: 15px; padding: 0 5px; box-sizing: border-box; border-radius: 4px; overflow: hidden; color: #fff; font-size: 11px; font-weight: 600; line-height: 15px; text-align: left; white-space: nowrap; pointer-events: none; }
+.cal-flag { position: absolute; top: 1px; right: 2px; color: var(--berry); }
+.cal-day-week { font-weight: 600; }
+.cal-mini-grid span.p { background: color-mix(in srgb, var(--c) 45%, transparent); box-shadow: none; }
+.cal-mini-grid span.e { background: var(--berry); }
+.prog-cal-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; color: var(--muted); font-size: 12px; }
+.prog-cal-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
 
 /* Program: This week list + Weeks dots. */
 .prog-week-list { margin-top: 4px; }
@@ -5855,13 +5873,40 @@ button.prog-wk-row { border: 0; }
 .prog-order-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .prog-order-name { flex: 1; min-width: 0; }
 .prog-order-name .prog-small { display: block; }
-.prog-order-row .prog-order-btns { flex: none; }
 .prog-week-chips { gap: 6px; margin: 10px 0 4px; }
 .prog-week-chips .bg-option { min-width: 34px; min-height: 34px; padding: 0 11px; font-size: 14px; }
 .prog-day-sets { flex: none; margin: 0; padding: 10px 0; font-size: 14px; }
 .prog-changed { color: var(--accent); font-weight: 600; }
+/* A running or completed program's page */
+.prog-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.prog-name-row .link-btn { flex: none; min-width: 44px; padding: 12px 0; text-align: right; }
+.prog-past-stats { grid-template-columns: repeat(3, auto); margin: 16px 0; }
+.prog-past-stats small { color: var(--muted); font-size: 14px; font-weight: 400; }
+.prog-past-actions { display: flex; align-items: center; gap: 20px; }
+.prog-past-lifts { margin-bottom: 10px; }
+.prog-past-max { cursor: default; }
+.prog-past-max:active { background: none; }
+.prog-past-max b { color: var(--text); }
 /* One day of one week */
-.prog-day-title { flex: 1; min-width: 0; margin: 0; font-size: 22px; }
+.plan-editor-sub { margin: 0 0 8px 28px; font-size: 13px; }
+
+/* Rows you can put in another order: drag by the three lines (initDragRows()). */
+.prog-drag-row, .plan-editor-item { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.prog-drag-row > .log-list-row, .plan-editor-item > .log-list-row { flex: 1; width: auto; min-width: 0; border-bottom: 0; }
+.plan-editor-item > .plan-editor-row { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.plan-editor-item .plan-editor-row-name { white-space: normal; overflow-wrap: anywhere; }
+.plan-editor-open-head .plan-unit-chips { margin-left: auto; }
+.drag-handle { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: flex-end; width: 44px; height: 44px; margin: 0; padding: 0 2px 0 0; border: 0; background: none; color: var(--muted); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.drag-handle:active { color: var(--accent); }
+.drag-list > [data-drag-row] { position: relative; transition: transform 0.16s ease-out; }
+.drag-list > .drag-held { z-index: 2; transition: none; background: var(--card-bg); border-radius: var(--radius-compact); box-shadow: 0 0 0 6px var(--card-bg), 0 4px 16px 6px rgba(20, 35, 55, 0.2); }
+.drag-list > .drag-held.drag-settling { transition: transform 0.14s ease-out; }
+.drag-held .drag-handle { color: var(--accent); }
+.dragging-row, .dragging-row * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+    .drag-list > [data-drag-row], .drag-list > .drag-held.drag-settling { transition: none; }
+}
+.screen-reader-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .prog-choice, .prog-day-ex { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; font: inherit; color: var(--text); text-align: left; box-sizing: border-box; }
 .prog-choice { cursor: pointer; }
 .prog-form-card > .prog-choice:last-child { border-bottom: 0; }
@@ -5871,8 +5916,7 @@ button.prog-wk-row { border: 0; }
 .prog-radio.on { border: 6px solid var(--accent); }
 .prog-day-plans { padding-left: 32px; }
 .prog-tag { margin-left: 7px; padding: 2px 7px; border-radius: 6px; background: var(--accent-tint); color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.prog-order-btns { display: flex; gap: 2px; }
-.prog-order-btns .icon-btn:disabled { opacity: 0.3; }
+.prog-row-x { flex: none; }
 .prog-card .prog-swap .bg-option { height: 32px; min-height: 0; padding: 0 14px; font-size: 14px; line-height: 32px; }
 .prog-swap { align-items: center; }
 
