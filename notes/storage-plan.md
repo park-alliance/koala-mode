@@ -21,7 +21,7 @@ than `firestore.rules` and let an account write any of its own records. Where th
 says to publish first, that no longer applies. To stop it, set
 `startNewParts` to false; never go back to a version before Release 1.
 
-**The automatic backup** (Dec 23, 2026, v130; Joseph: nobody should have to export by hand, and the
+**The automatic backup** (Dec 23, 2026, v133; Joseph: nobody should have to export by hand, and the
 result is not for users to see, so nothing about it is in Tools > Data). `app.js`, "The automatic backup".
 
 - When a list passes `prepareAt` (about 5,400 sets), every record except `activeSession` is read

@@ -171,6 +171,19 @@ test('closed halfway through the backup: it is made again, whole', async ({ open
     expect(await account.saved('backup-plans')).toEqual(await account.saved('plans'));
 });
 
+test('closed halfway through the check: it is done on the next opening', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), logs: many(1, 24) });
+    const page = await openSmall(open, account);
+    await expect.poll(() => page.evaluate(() => !!listParts.logs.get(2)?.ready)).toBe(true);
+    await page.evaluate(() => { window.checking = false; compareWithBackup = () => { window.checking = true; return new Promise(() => {}); }; });
+    await add(page, many(25, 12));
+    await page.waitForFunction(() => window.checking);
+    expect((await info(account)).logs.checks).toBe(undefined);
+    await reopen(page);
+    await expect.poll(async () => (await info(account)).logs.result).toBe('All 36 sets are there');
+    expect(await all(account)).toEqual(many(1, 36));
+});
+
 test('two devices reach it at once, one with no signal', async ({ open }) => {
     const account = await makeAccount({ ...demo(), logs: many(1, 24) });
     const [phone, tablet] = [await open(account), await open(account)];
