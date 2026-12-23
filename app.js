@@ -1407,15 +1407,13 @@ function initPickPage(panelId) {
 // - Month: a Sunday-first grid; every day with anything logged gets a
 //   tiny green check - just "worked out or not". (Shading by set count was
 //   tried first and dropped: set counts aren't comparable across workout
-//   types.) Under it: totals, a pill per category (pick one and only its
+//   types.) The program's weeks are bands of color. Under it: a pill per category (pick one and only its
 //   days keep the check), then the month's workouts, newest first. Tap a day or
 //   a row and that day takes the list's place; tap an exercise name to open
 //   its set log on that day, or "Log a workout" on an empty past day.
 // - 3 Months / Year: small month grids (3 side by side; the year as 4 rows
-//   of 3, like a phone calendar's year view) with each month's workout
-//   count; tap one to open it in Month view. The year also gets a
-//   workouts-per-month bar chart. Both end with workouts, average per week
-//   and how many days hit each category.
+//   of 3, like a phone calendar's year view), the same bands and checks; tap
+//   one to open it in Month view. Both end with how many days hit each category.
 // Chevrons (or a swipe) move by the view's span. Nothing is stored -
 // computed from the logs on each render.
 
@@ -1501,8 +1499,7 @@ function renderCalendar() {
         grid.innerHTML = calMonthGridHtml(months[0], days);
         grid.classList.toggle('cal-has-weeks', !!grid.querySelector('.cal-week-bar'));
     } else {
-        multi.innerHTML = months.map(ym => calMiniMonthHtml(ym, days)).join('')
-            + (calView === 'year' ? calPerMonthChartHtml(months, days) : '');
+        multi.innerHTML = months.map(ym => calMiniMonthHtml(ym, days)).join('');
     }
     // Under the month: the tapped day, or the list of workouts.
     renderCalendarDayPanel(days);
@@ -1559,18 +1556,18 @@ function calMonthGridHtml(ym, days) {
         if (iso === today) cls.push('cal-today');
         if (iso === calSelectedDate) cls.push('cal-selected');
         if (iso > today) cls.push('cal-future');
-        const dow = (firstDow + d - 1) % 7, week = prog ? programWeekOnDay(prog, iso) : '';
+        const dow = (firstDow + d - 1) % 7, week = prog ? programWeekOnDay(prog, iso) : '', tint = prog && prog.weeks.find(x => iso >= x.from && iso <= x.to);
+        if (tint) cls.push('cal-program-day');
         const label = (info ? `${calDayTitle(iso)}: ${cats.join(', ') || 'workout'}` : calDayTitle(iso))
             + (week ? `, ${week}` : '') + (prog && prog.end === iso ? ', projected finish' : '');
         const bar = prog ? programWeekBarHtml(prog, iso, Math.min(7 - dow, daysInMonth - d + 1), d === 1 || dow === 0) : '';
-        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}" aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span>${prog && prog.end === iso ? ICON_FLAG : ''}${worked ? ICON_CAL_CHECK : ''}${bar}</button>`;
+        html += `<button type="button" class="${cls.join(' ')}" data-date="${iso}"${tint ? ` style="--c:${PROGRAM_TYPES[tint.type].color}"` : ''} aria-label="${escapeHtml(label)}"><span class="cal-day-num">${d}</span>${prog && prog.end === iso ? ICON_FLAG : ''}${worked ? ICON_CAL_CHECK : ''}${bar}</button>`;
     }
     return html;
 }
 
-// Under the month grid: "14 workouts - 4.7 a week", a pill per category
-// ever trained with its days this month, then the month's workouts, newest
-// first. A row opens that day.
+// Under the month grid: a pill per category ever trained with its days this
+// month, then the month's workouts, newest first. A row opens that day.
 function calMonthListHtml(ym, days) {
     const all = Object.keys(days).sort();
     if (!all.length) return '<p class="cal-rest">Your workouts show up here once you log a set.</p>';
@@ -1580,14 +1577,9 @@ function calMonthListHtml(ym, days) {
     const inMonth = all.filter(d => d.startsWith(`${ym}-`));
     const monthName = CAL_MONTHS[Number(ym.slice(5)) - 1];
     const isPast = ym < todayStr().slice(0, 7);
-    const stats = calRangeStats([ym], days);
-
-    const line = inMonth.length
-        ? `<b>${calPlural(inMonth.length, 'workout')}</b>${stats ? ` - ${stats.perWeek.toFixed(1)} a week` : ''}`
-        : `No workouts in ${monthName}${isPast ? '' : ' yet'}`;
     const cats = getCategories().filter(c => all.some(d => dayCats[d].includes(c)));
     const pill = (cat, label, count) => `<button type="button" class="cal-pill${calCategory === cat ? ' selected' : ''}" data-cal-cat="${escapeHtml(cat || '')}" aria-pressed="${calCategory === cat}"${count ? ` aria-label="${escapeHtml(label)}, ${calPlural(count, 'workout')}"` : ''}>${escapeHtml(label)}${count ? `<span class="cal-pill-count">${count}</span>` : ''}</button>`;
-    let html = `<div class="cal-list-head">${line}</div>`;
+    let html = inMonth.length ? '' : `<div class="cal-list-head">No workouts in ${monthName}${isPast ? '' : ' yet'}</div>`;
     if (cats.length > 1) {
         html += `<div class="cal-pills" role="group" aria-label="Kind of workout">${pill(null, 'All', 0)}`
             + cats.map(c => pill(c, c, inMonth.filter(d => dayCats[d].includes(c)).length)).join('') + '</div>';
@@ -1617,8 +1609,9 @@ function calMonthListHtml(ym, days) {
     }).join('');
 }
 
-// A small month for the 3 Months / Year views: name + workout count, then
-// a dot grid (no day numbers). The whole thing is one button that opens
+// A small month for the 3 Months / Year views: its name, then a grid of days
+// (no numbers): the program's weeks as bands of color, a green check on workout
+// days. The whole thing is one button that opens
 // that month in Month view.
 function calMiniMonthHtml(ym, days) {
     const today = todayStr();
@@ -1631,72 +1624,28 @@ function calMiniMonthHtml(ym, days) {
     for (let d = 1; d <= daysInMonth; d++) {
         const iso = calIso(y, m, d);
         const cls = [];
-        if (days[iso]) { cls.push('w'); count++; }
+        if (days[iso]) count++;
         if (iso === today) cls.push('t');
         if (iso > today) cls.push('f');
-        // Weeks of the running program still ahead, in their color.
-        const week = prog && iso >= today && !days[iso] ? prog.weeks.find(x => iso >= x.from && iso <= x.to) : null;
+        const week = prog ? prog.weeks.find(x => iso >= x.from && iso <= x.to) : null;
         if (week) cls.push('p');
         if (prog && prog.end === iso) cls.push('e');
-        cells += `<span class="${cls.join(' ')}"${week ? ` style="--c:${PROGRAM_TYPES[week.type].color}"` : ''}></span>`;
+        cells += `<span class="${cls.join(' ')}"${week ? ` style="--c:${PROGRAM_TYPES[week.type].color}"` : ''}>${days[iso] ? ICON_CAL_CHECK : ''}</span>`;
     }
     const isThisMonth = ym === today.slice(0, 7);
     return `<button type="button" class="cal-mini" data-month="${ym}" aria-label="${CAL_MONTHS[m - 1]} ${y}: ${calPlural(count, 'workout')}">
-        <span class="cal-mini-head"><span class="cal-mini-name${isThisMonth ? ' current' : ''}">${CAL_MONTHS[m - 1].slice(0, 3)}</span><span class="cal-mini-count">${count || ''}</span></span>
+        <span class="cal-mini-head"><span class="cal-mini-name${isThisMonth ? ' current' : ''}">${CAL_MONTHS[m - 1].slice(0, 3)}</span></span>
         <span class="cal-mini-grid">${cells}</span></button>`;
 }
 
-// Year view: workouts per month as plain navy bars with the count on top;
-// each bar opens its month. One series, so no legend.
-function calPerMonthChartHtml(months, days) {
-    const counts = months.map(ym => Object.keys(days).filter(d => d.startsWith(ym + '-')).length);
-    const max = Math.max(...counts, 1);
-    const thisMonth = todayStr().slice(0, 7);
-    const bars = months.map((ym, i) => {
-        const pct = counts[i] / max * 100;
-        return `<button type="button" class="cal-bar-col" data-month="${ym}" aria-label="${CAL_MONTHS[i]}: ${calPlural(counts[i], 'workout')}">
-            <span class="cal-bar-val">${counts[i] || ''}</span>
-            <span class="cal-bar-track"><span class="cal-bar" style="height:${pct.toFixed(1)}%"></span></span>
-            <span class="cal-bar-label${ym === thisMonth ? ' current' : ''}">${CAL_MONTHS[i][0]}</span></button>`;
-    }).join('');
-    return `<div class="cal-per-month"><h3>Workouts per month</h3><div class="cal-bars">${bars}</div></div>`;
-}
-
-// Workout days in a range and their average per week, counting only days up
-// to today. Null until there's a workout on or before the range end.
-function calRangeStats(months, days) {
-    const today = todayStr();
-    const [y0, m0] = months[0].split('-').map(Number);
-    const [y1, m1] = months[months.length - 1].split('-').map(Number);
-    const start = calIso(y0, m0, 1);
-    const endIso = calIso(y1, m1, new Date(y1, m1, 0).getDate());
-    const firstLog = Object.keys(days).sort()[0];
-    if (start > today || !firstLog || firstLog > endIso) return null;
-    // Per week counts from the first workout ever if that's later than the
-    // range start, so a year you started mid-way isn't averaged over empty months.
-    const from = firstLog > start ? firstLog : start;
-    const end = endIso < today ? endIso : today;
-    const dates = Object.keys(days).filter(d => d >= from && d <= end).sort();
-    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
-    const elapsed = Math.max(dayNum(end) - dayNum(from) + 1, 7);
-    return { dates, perWeek: dates.length / (elapsed / 7) };
-}
-
-// Summary under 3 Months / Year.
+// Under 3 Months / Year: the days that included each category, most first.
 function calSummaryHtml(months, days) {
-    const stats = calRangeStats(months, days);
-    if (!stats) return '';
-    const { dates, perWeek } = stats;
-    // Days that included each category, most first.
-    const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
-    const catDays = {};
-    dates.forEach(d => {
+    const exById = calExercisesById(), catDays = {};
+    Object.keys(days).filter(d => months.includes(d.slice(0, 7)) && d <= todayStr()).forEach(d => {
         calDayCategories(days[d].logs, exById).forEach(c => { catDays[c] = (catDays[c] || 0) + 1; });
     });
     const cats = Object.entries(catDays).sort((a, b) => b[1] - a[1]);
-    const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
-    return `<div class="cal-stats">${stat(dates.length, dates.length === 1 ? 'workout' : 'workouts')}${stat(perWeek.toFixed(1), 'per week')}</div>`
-        + (cats.length ? `<div class="cal-cats">${cats.map(([c, n]) => `<span class="cal-cat"><span class="cal-cat-name">${escapeHtml(c)}</span> ${n}</span>`).join('')}</div>` : '');
+    return cats.length ? `<div class="cal-cats">${cats.map(([c, n]) => `<span class="cal-cat"><span class="cal-cat-name">${escapeHtml(c)}</span> ${n}</span>`).join('')}</div>` : '';
 }
 
 // One line per exercise in the day panel, back-to-back sets at the same
@@ -1812,7 +1761,7 @@ function initCalendarTab() {
         calView = btn.dataset.calView;
         renderCalendar();
     });
-    // A small month or a per-month bar opens that month in Month view.
+    // A small month opens that month in Month view.
     document.getElementById('cal-multi').addEventListener('click', e => {
         const btn = e.target.closest('[data-month]');
         if (!btn) return;
@@ -3820,7 +3769,7 @@ function summaryCardsHtml(session, s) {
         // Already there: exactly these exercises in this order. Nothing extra stored.
         const saved = getPlans().find(p => p.exerciseIds.join() === ids.join());
         html += saved ? `<p class="summary-saved">Saved to Workouts as "${escapeHtml(saved.name)}"</p>`
-            : card('Do this again?', 'Save it as a new workout', '<button type="button" class="primary-btn small-btn" id="summary-save-plan-btn">Save</button>');
+            : '<button type="button" class="bg-option summary-save-new" id="summary-save-plan-btn">Save as a New Workout</button>';
     }
     const match = typeof programSessionCount === 'function' ? programSessionCount(session) : null;
     if (match) html += card(`${match.counted ? 'Counts' : 'Count it'} for ${match.program}`, match.day,
