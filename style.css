@@ -6061,7 +6061,9 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 #food-star { justify-self: end; justify-content: flex-end; width: 44px; margin: 0; }
 #food-star svg { width: 20px; height: 20px; }
 #food-star.hidden { display: none; }
-.food-day-add { display: flex; justify-content: flex-end; margin-top: 16px; }
+/* Stays in reach however long the day is, with messages above it. */
+.food-day-add { position: sticky; bottom: -16px; z-index: 2; display: flex; justify-content: flex-end; margin: 6px 0 -16px; padding: 10px 0; background: var(--bg); }
+body:has(#tab-body.active #body-log-view:not(.hidden) #food-day:not(.hidden)) #toast { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
 .food-day-add .primary-btn, .food-actions .primary-btn { width: auto; }
 
 .food-page-date { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.2; }
@@ -6124,6 +6126,8 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 .food-row-edit { min-height: 44px; font-size: 14px; }
 /* A meal from another day, first under Usual. */
 .food-copy-names { color: var(--text); }
+.food-copy-more { display: inline-flex; padding: 0 6px; color: var(--muted); }
+.food-item-mine { display: block; min-height: 44px; margin-top: -8px; font-size: 14px; }
 .food-copy-list { margin: 8px 0 0; }
 .food-copy-food { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 5px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .food-copy-food:active { opacity: 0.6; }

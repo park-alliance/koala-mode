@@ -64,11 +64,16 @@ The charts themselves are described in `history-charts.md`.
       meal from the day before, or the last day in two weeks that had two foods
       or more (`mealsToCopy()`). The plus logs it all with the same numbers, one
       Undo. Tapping it opens it to leave foods out, pick another day, or save it
-      as a recipe of one portion. What's on this day already is left out ("Rest of
-      yesterday's breakfast"). Three foods went from 6 taps to 2.
+      as a recipe of one portion. What's on this day already, in any amount, is left
+      out ("Rest of yesterday's breakfast"), and then there's no plus, only
+      opening it, so nothing is logged twice by a slip. Three foods went from 6 taps to 2.
     - A saved food or a recipe offers the amount logged last time (`had`), not
       always one portion.
-    - Tapping the line brings it to the top, so the list isn't under the keyboard.
+    - In a line, "chili" that was read as the common one offers "Use Turkey chili"
+      when that's saved. An own food named with its number ("3 enchiladas") is
+      scaled by it. A measure it can't take ("2 cups") is asked for.
+    - Add Food on the day page sticks above the tab bar on a long day.
+    - Tapping the line (or a weight in a row) brings it to the top, so the list isn't under the keyboard.
     - **My Foods** (`#own-food-page`, key `foods`): "+ New Food" is a name, a
       serving size and the numbers off the label.
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New

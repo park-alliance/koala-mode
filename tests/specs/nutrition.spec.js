@@ -794,10 +794,11 @@ test('yesterday\'s breakfast logs again with one tap, and Undo takes it all back
     expect(now.every(e => e.date === TODAY)).toBe(true);
     expect(new Set(now.map(e => e.id)).size).toBe(3);
 
-    // It's all here now, so it isn't offered again; the older one is.
+    // It's all here now, so nothing is offered.
     await page.locator('#food-add-btn').click();
     await page.locator('[data-meal="Breakfast"]').click();
-    await expect(copyRow(page)).toContainText('Breakfast from Sun, Dec 13');
+    await expect(row(page, 'Banana')).toHaveCount(1);
+    await expect(copyRow(page)).toHaveCount(0);
     await page.locator('#food-cancel').click();
     await undo(page);
     await expect.poll(() => account.saved('nutrition')).toEqual(data.nutrition);
@@ -820,12 +821,16 @@ test('a copied meal can leave a food out, or come from another day', async ({ op
     await copyRow(page).locator('[data-log-open]').click();
     await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['2 eggs, whole', 'Protein bar']);
 
-    // One left of yesterday's is on the list anyway. Dec 13 into Lunch? Only its own meal.
+    // One left of yesterday's is on the list anyway. With some breakfast logged,
+    // another day's is opened first, not logged with one tap.
     await page.locator('#food-add-btn').click();
     await page.locator('[data-meal="Snack"]').click();
     await expect(copyRow(page)).toHaveCount(0);
     await page.locator('[data-meal="Breakfast"]').click();
-    await copyRow(page).locator('[data-log]').click();
+    await expect(copyRow(page)).toContainText('Breakfast from Sun, Dec 13');
+    await expect(copyRow(page).locator('[data-log]')).toHaveCount(0);
+    await copyRow(page).locator('[data-open]').click();
+    await copyRow(page).locator('[data-log-open]').click();
     await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['2 eggs, whole', 'Protein bar', 'Burrito', 'Orange juice']);
 });
 
@@ -848,8 +853,10 @@ test('a copied meal saved as a recipe keeps its numbers', async ({ open }) => {
 
 test('weights are read right', async ({ open }) => {
     const page = await open(null);
-    const read = await page.evaluate(() => ['1850 g', '1850', '1,850 g', '4 lb', '4 lb 8 oz', '4 pounds 8 ounces', '2.5kg', '4½ lb', '', 'heavy', '3 cups', '4 lb of chili', '0'].map(t => { const g = readWeight(t); return g && Math.round(g); }));
-    expect(read).toEqual([1850, 1850, 1850, 1814, 2041, 2041, 2500, 2041, null, null, null, null, null]);
+    const read = await page.evaluate(() => ['1850 g', '1850', '1,850 g', '4 lb', '4 lb 8 oz', '4 pounds 8 ounces', '2.5kg', '4½ lb', '', 'heavy', '3 cups', '4 lb of chili', '0', '4', '1,850g', '4lb3oz', '4.5 lb'].map(t => { const g = readWeight(t); return g && Math.round(g); }));
+    expect(read).toEqual([1850, 1850, 1850, 1814, 2041, 2041, 2500, 2041, null, null, null, null, null, null, 1850, 1899, 2041]);
+    const servings = await page.evaluate(() => ['170 g', '1/4 lb', '.25 lb', '1 1/2 oz', '1 lb 4 oz', '1 scoop (43 g)', '1 bar', '12 fl oz', '43', undefined].map(t => { const g = servingGrams(t); return g && Math.round(g); }));
+    expect(servings).toEqual([170, 113, 113, 43, 567, 43, null, null, null, null]);
 });
 
 test('a recipe weighed after cooking is logged in grams, and remembers how much', async ({ open }) => {
@@ -914,4 +921,84 @@ test('typing brings the line to the top, above the keyboard', async ({ open }) =
     await page.locator('#food-line').fill('salmon');
     expect((await page.locator('#food-line').boundingBox()).y).toBeLessThan(20);
     expect((await page.locator('#food-results .food-row').first().boundingBox()).y).toBeLessThan(260);
+});
+
+test('part of a breakfast logged in another amount isn\'t offered again', async ({ open }) => {
+    const data = breakfasts();
+    data.nutrition.push(food(509, TODAY, 'Breakfast', '3 eggs, scrambled', 274, 19, 20, 2));
+    const { page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Breakfast"]').click();
+    await expect(copyRow(page)).toContainText('Rest of yesterday\'s breakfast');
+    await expect(copyRow(page).locator('.food-copy-names')).toHaveText('Protein bar, Banana');
+});
+
+test('the amount said wins over the amount logged last time', async ({ open }) => {
+    const chili = { id: 401, name: 'Turkey chili', portions: 4, cookedWeight: '2000 g', ingredients: [{ name: 'All', amount: '', calories: 2000, protein: 120, fat: 40, carbs: 300 }] };
+    const data = { ...breakfasts(), recipes: [chili], foods: [
+        { id: 601, name: 'Protein bar', serving: '1 bar', calories: 210, protein: 20, fat: 7, carbs: 23 },
+        { id: 602, name: 'Burger patty', serving: '1/4 lb', calories: 400, protein: 20, fat: 30, carbs: 0 },
+        { id: 603, name: '3 enchiladas', calories: 600, protein: 30, fat: 24, carbs: 60 }] };
+    data.nutrition.push({ ...food(510, '2026-12-15', 'Dinner', 'Burger patty', 400, 20, 30, 0), portions: 1, amount: '1/4 lb' });
+    const { page } = await openBody(open, data);
+    const first = (text, name) => page.evaluate(([text, name]) => {
+        const r = typedFoodSections(text).flatMap(s => s.rows).find(r => r.name === name);
+        return r.ask ? 'asks' : r.log.calories;
+    }, [text, name]);
+    for (const [text, name, want] of [
+        ['protein bar', 'Protein bar', 420], ['a protein bar', 'Protein bar', 210], ['3 protein bars', 'Protein bar', 630],
+        ['burger patty', 'Burger patty', 400], ['4 oz burger patty', 'Burger patty', 400], ['8 oz burger patty', 'Burger patty', 800],
+        ['3 enchiladas', '3 enchiladas', 600], ['2 enchiladas', '3 enchiladas', 400],
+        ['a turkey chili', 'Turkey chili', 500], ['300 g turkey chili', 'Turkey chili', 300], ['2 cups turkey chili', 'Turkey chili', 'asks'],
+    ]) expect(await first(text, name), text).toBe(want);
+
+    // Asked for, not logged.
+    await type(page, '2 cups turkey chili');
+    await row(page, 'Turkey chili').locator('[data-log]').click();
+    await page.locator('#food-results input').fill('100');
+    await expect(row(page, 'Turkey chili').locator('.food-row-sub')).toContainText(/100 g · 100\scal/);
+    // In a line, one of your own is a tap away.
+    await page.locator('#food-line').fill('250 g chili, 1 tbsp butter');
+    await page.locator('.food-item-mine').click();
+    await expect(page.locator('#food-items .food-row-name')).toHaveText(['Turkey chili', 'Butter']);
+    await expect(page.locator('#food-items .food-row-sub').first()).toContainText(/250\scal/);
+    await expect(page.locator('.food-item-mine')).toHaveCount(0);
+    // The amount after the food.
+    await page.locator('#food-line').fill('chicken 200g rice 150g');
+    await expect(page.locator('#food-items .food-item-amount')).toHaveText(['200 g', '150 g']);
+});
+
+test('deleting a food that is open in grams can be undone', async ({ open }) => {
+    const oats = { id: 601, name: 'My oats', serving: '100 g', calories: 380, protein: 13, fat: 7, carbs: 67 };
+    const data = { ...breakfasts(), foods: [oats] };
+    data.nutrition.push({ ...food(511, '2026-12-15', 'Dinner', 'My oats', 950, 33, 18, 168), portions: 2.5, amount: '250 g' });
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await row(page, 'My oats').locator('[data-open]').click();
+    await expect(page.locator('#food-results input')).toBeFocused();
+    await page.locator('[data-edit]').click();
+    await page.locator('#own-food-delete').click();
+    await expect.poll(() => account.saved('foods')).toEqual([]);
+    await undo(page);
+    await expect.poll(() => account.saved('foods')).toEqual([oats]);
+});
+
+test('a few grams keep their portion size', async ({ open }) => {
+    const chili = { id: 401, name: 'Chili', portions: 8, cookedWeight: '2720 g', ingredients: [{ name: 'All', amount: '', calories: 3360, protein: 296, fat: 112, carbs: 288 }] };
+    const { page } = await openBody(open, { ...demo(), recipes: [chili] });
+    await type(page, '5 g chili');
+    await row(page, /^\s*Chili\s/).first().locator('[data-log]').click();
+    await settled(page);
+    await page.locator('#food-day-list .food-row', { hasText: 'Chili' }).click();
+    await page.locator('#food-amount [data-unit="portion"]').click();
+    await page.locator('#food-amount input').fill('1');
+    // From the 6 cal it was logged with, so within a rounding of the recipe's 420.
+    expect(Math.abs(Number(await page.locator('#nutrition-calories').inputValue()) - 420)).toBeLessThan(15);
+});
+
+test('Add Food stays in reach on a long day', async ({ open }) => {
+    const data = demo();
+    for (let i = 0; i < 14; i++) data.nutrition.push(food(700 + i, TODAY, 'Snack', `Snack ${i}`, 100, 5));
+    const { page } = await openBody(open, data);
+    await expect(page.locator('#food-add-btn')).toBeInViewport({ ratio: 1 });
 });
