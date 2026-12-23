@@ -61,15 +61,17 @@ The charts themselves are described in `history-charts.md`.
   (or swipe) that move by the view's span (`CAL_VIEW_SPAN`).
   - **Month** (rebuilt Dec 22, 2026: option B of previews/calendar, with parts
     of A and C). Sunday-first grid of short 34px squares. Every day with
-    anything logged is solid navy - just worked out or not. Shading by set
+    anything logged has a tiny green check at its top right (`.cal-check`) -
+    just worked out or not. The squares were solid navy until Dec 23, when
+    Joseph asked for less clutter so the program's week bars lead. Shading by set
     count was tried first and dropped, since set counts aren't comparable
     across workout types. Past rest days are white, future days have no fill,
     today is bold + underlined, the tapped day gets a berry outline.
     - Under the grid (`calMonthListHtml()`): "14 workouts - 4.7 a week", a
       grey pill per category ever trained with its days this month, then the
       month's workouts newest first, with a trophy and the number of
-      exercises that hit a PR. Picking a pill (`calCategory`) leaves only that
-      category's days navy and shortens the list. In a month with none yet it
+      exercises that hit a PR. Picking a pill (`calCategory`) leaves the check only on that
+      category's days and shortens the list. In a month with none yet it
       shows the last date it was done.
     - Tapping a day or a row puts that day in the list's place
       (`calOpenDay()`, `renderCalendarDayPanel()`): each exercise with its

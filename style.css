@@ -3709,8 +3709,20 @@ main {
 }
 
 .cal-cell.cal-worked {
-    background: var(--accent);
-    color: #fff;
+    position: relative;
+}
+
+.cal-check {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    color: #2e7d32;
+}
+
+/* Projected finish and a workout on the same day: the flag has the top corner. */
+.cal-flag + .cal-check {
+    top: auto;
+    bottom: 3px;
 }
 
 .cal-cell.cal-today .cal-day-num {
@@ -5508,6 +5520,7 @@ label.data-row {
     .bodyweight-log-card .header-weight-log { gap: 4px; }
     .header-weight-input { width: 72px; }
     .primary-btn.header-weight-btn { padding: 7px 10px; }
+    .cal-check { top: 2px; right: 1px; width: 8px; height: 8px; }
     .cal-month-row { gap: 2px; }
     .cal-month-row h2 { font-size: 15px; }
     .cal-range-toggle .bg-option { padding: 0 6px; font-size: 12px; }
