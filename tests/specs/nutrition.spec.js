@@ -501,7 +501,7 @@ test('save a food, star it, and log some of it', async ({ open }) => {
     await expect(page.locator('#food-results .food-row-sub')).toContainText('1 bar · 235');
     await page.locator('#food-results [data-open]').click();
     await page.locator('[data-count="1.5"]').click();
-    await expect(page.locator('#food-results .food-row-sub')).toContainText('1½ portions · 353');
+    await expect(page.locator('#food-results .food-row-sub')).toContainText('1½ bars · 353');
     await page.locator('[data-count="other"]').click();
     await page.locator('#food-results input').fill('');
     await page.locator('[data-log-open]').click();
@@ -566,18 +566,128 @@ test('a common food can be measured before it is logged', async ({ open }) => {
     await expect.poll(async () => (await added(account, withFoods().nutrition)).map(e => e.name)).toEqual(['227 g chicken breast, cooked']);
 });
 
-test('several ingredients go in at once', async ({ open }) => {
-    const { page } = await openBody(open, withFoods());
+test('several ingredients go in at once, checked and changed first', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
     await page.locator('#food-add-btn').click();
     await newRecipe(page);
     await page.locator('#recipe-add-ingredient').click();
-    await page.locator('#ingredient-line').fill('2 lb chicken, 5 cups rice, magic sauce');
+    await page.locator('#ingredient-line').fill('2 lb chicken, 5 cups rice, 1 can black beans, 1 jar salsa, magic sauce, fizzbo');
+    const item = text => page.locator('#ingredient-items .food-item', { hasText: text });
+    // Meat is weighed raw for a recipe; a can is the canned one; a jar could be any size.
+    await expect(item('Chicken')).toContainText('Chicken breast, raw');
+    await expect(item('Black beans')).toContainText('Black beans, canned');
+    await expect(item('Salsa')).toContainText('Add an amount');
+    await item('Chicken').locator('.food-item-amount').click();
+    await page.locator('.food-item-choices', { hasText: 'Chicken' }).getByText('Chicken breast, cooked', { exact: true }).click();
+    await expect(page.locator('#ingredient-add-all')).toHaveText('Add 3 Ingredients');
     await page.locator('#ingredient-add-all').click();
-    await expect(page.locator('#ingredient-line')).toHaveValue('magic sauce');
-    await page.locator('#ingredient-line').fill('magic sauce 240 cal');
-    await page.locator('#ingredient-results .food-row').click();
-    await expect(page.locator('#recipe-ingredients .food-row-name')).toHaveText(['Chicken breast, cooked', 'White rice, cooked', 'Magic sauce']);
-    await expect(page.locator('#recipe-ingredients .food-row-amount b')).toHaveText(['2 lb', '5 cups', '']);
+    // What it can't work out stays, one row each.
+    await expect(page.locator('#ingredient-items .food-row-name')).toHaveText(['Salsa', 'Magic sauce', 'Fizzbo']);
+    await item('Salsa').locator('.food-amount-n').fill('8');
+    for (const name of ['Magic sauce', 'Fizzbo']) {
+        await item(name).locator('[data-open]').first().click();
+        await item(name).locator('[data-value="calories"]').fill('240');
+    }
+    await page.locator('#ingredient-add-all').click();
+    await expect(page.locator('#recipe-ingredients .food-row-name')).toHaveText(['Chicken breast, cooked', 'White rice, cooked', 'Black beans, canned', 'Salsa', 'Magic sauce', 'Fizzbo']);
+    await expect(page.locator('#recipe-ingredients .food-row-amount b')).toHaveText(['2 lb', '5 cups', '1 can', '8 tbsp', '', '']);
+
+    // How many portions isn't guessed.
+    await page.locator('#recipe-name').fill('Meal prep');
+    await page.locator('#recipe-save').click();
+    await expect(page.locator('#toast')).toContainText('Enter how many portions');
+    expect(await account.saved('recipes')).toBeUndefined();
+    // Changing an ingredient offers its other kinds.
+    await page.locator('#recipe-ingredients .food-row').first().click();
+    await expect(page.locator('#ingredient-results')).toContainText('Chicken breast, raw');
+});
+
+test('names with numbers in them, weights and containers are read right', async ({ open }) => {
+    const { page } = await openBody(open, {
+        ...withFoods(),
+        nutrition: [...withFoods().nutrition, food(320, '2026-12-14', 'Breakfast', 'Coffee with milk', 45, 2), { ...food(321, '2026-12-14', 'Lunch', '3 tacos', 900, 45), portions: 1.5 }],
+        foods: [
+            { id: 501, name: '7 layer dip', calories: 200, protein: 5, fat: 10, carbs: 20 },
+            { id: 502, name: '2 eggs, hard-boiled', calories: 155, protein: 13, fat: 11, carbs: 1, favorite: true },
+            { id: 503, name: 'Greek yogurt cup', serving: '170 g', calories: 120, protein: 17, fat: 0, carbs: 8 },
+            { id: 504, name: 'Whey shake', serving: '1 scoop', calories: 160, protein: 30, fat: 3, carbs: 5 },
+        ],
+    });
+    const one = (text, name) => page.evaluate(([text, name]) => {
+        const r = typedFoodSections(text).flatMap(s => s.rows).find(x => x.name === name);
+        return [r.log.calories, r.log.portions ?? null];
+    }, [text, name]);
+    expect(await one('7 layer dip', '7 layer dip')).toEqual([200, 1]);
+    expect(await one('3 eggs', '2 eggs, hard-boiled')).toEqual([155, null]);
+    expect(await one('85 g greek yogurt cup', 'Greek yogurt cup')).toEqual([60, 0.5]);
+    expect(await one('3 scoops whey shake', 'Whey shake')).toEqual([480, 3]);
+    const several = text => page.evaluate(text => {
+        const mine = ownFoods(), parts = splitFoodLine(text, mine);
+        return foodItemKeys(parts).map((key, i) => makeFoodItem(parts[i], key, mine)).map(x => `${x.log.name} ${x.log.calories}`);
+    }, text);
+    for (const [text, want] of [
+        ['3 tacos, 340 g greek yogurt cup', ['3 tacos 600', 'Greek yogurt cup 240']],
+        ['3 scoops whey shake, 7 layer dip', ['Whey shake 480', '7 layer dip 200']],
+        ['coffee with milk and banana', ['Coffee with milk 45', 'Banana 105']],
+        ['1 can black beans, 1 jar salsa', ['Black beans, canned', 'Salsa']],
+        ['half and half', []], ['greek yogurt, plain, nonfat', []], ['rice, white, cooked', []], ['chicken breast, no skin', []],
+        ['coffee with half and half', ['Coffee, black', 'Half and half']],
+        ['chicken breast, no skin, water', ['Chicken breast', 'Water 0']],
+        ['one hundred grams chicken, two eggs', ['100 g chicken breast', '2 eggs']],
+        ['ham and cheese', ['Ham', 'cheddar cheese']],
+    ]) {
+        const got = await several(text);
+        expect(got.length, `${text}: ${got}`).toBe(want.length);
+        want.forEach((w, i) => expect(got[i].toLowerCase(), text).toContain(w.toLowerCase()));
+    }
+    expect((await several('1 can black beans, 1 jar salsa'))[1]).toContain('null');
+
+    // Taking one off the list leaves the others as they were.
+    await page.locator('#food-add-btn').click();
+    await page.locator('#food-line').fill('eggs 140 cal, toast, banana 100 cal');
+    await page.locator('#food-items [data-remove]').first().click();
+    await expect(page.locator('#food-items .food-row-name')).toHaveCount(2);
+    // A pinch in another measure is still a pinch.
+    await page.locator('#food-line').fill('1 g butter, 2 eggs');
+    await page.locator('#food-items [data-open]').first().click();
+    await page.locator('#food-items [data-unit="tbsp"]').click();
+    await expect(page.locator('#food-items .food-row-sub').first()).toContainText('7 cal');
+
+    // Grams for a saved food, when its serving says what it weighs.
+    await page.locator('#food-line').fill('');
+    await page.locator('[data-foods="foods"]').click();
+    await row(page, 'Greek yogurt cup').locator('[data-open]').click();
+    await page.locator('#food-results [data-unit="g"]').click();
+    await expect(page.locator('#food-results .food-amount-n')).toHaveValue('170');
+    await page.locator('#food-results .food-amount-n').fill('85');
+    await expect(page.locator('.food-item.open .food-row-sub')).toContainText('85 g · 60');
+});
+
+test('the star and Save to My Foods go by the amount picked in the row', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, 'chicken');
+    const chicken = page.locator('#food-results .food-item', { hasText: 'Chicken breast, cooked' });
+    await chicken.locator('[data-open]').click();
+    await chicken.locator('.food-amount-n').fill('8');
+    await chicken.locator('[data-star]').click();
+    await expect.poll(async () => ((await account.saved('foods')) || []).map(f => [f.name, f.calories])).toEqual([['8 oz chicken breast, cooked', 374]]);
+    const opened = page.locator('#food-results .food-item.open');
+    await opened.locator('.food-amount-n').fill('6');
+    await expect(opened.locator('[data-star]')).toHaveAttribute('aria-pressed', 'false');
+    await opened.locator('[data-edit]').click();
+    await expect(page.locator('#own-food-name')).toHaveValue('Chicken breast, cooked');
+    await expect(page.locator('#own-food-serving')).toHaveValue('6 oz');
+    await expect(page.locator('#own-food-calories')).toHaveValue('281');
+});
+
+test('the same food saved on two phones is one food', async ({ open }) => {
+    const bar = (id, calories) => ({ id, name: 'Protein bar', calories, protein: 20, fat: 7, carbs: 23 });
+    const { account, page } = await openBody(open, { ...withFoods(), foods: [bar(502, 210), bar(501, 200)] });
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-foods="foods"]').click();
+    await expect(page.locator('#food-results .food-row')).toHaveCount(1);
+    await page.locator('#food-results [data-star]').click();
+    await expect.poll(() => account.saved('foods')).toEqual([{ ...bar(502, 210), favorite: true }]);
 });
 
 test('leaving a recipe with changes asks first', async ({ open }) => {

@@ -465,7 +465,7 @@
                     </div>
                     <form id="own-food-form" novalidate>
                         <input type="text" id="own-food-name" class="food-line" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Name" aria-label="Food name">
-                        <label class="food-label" for="own-food-serving">One portion is (optional)</label>
+                        <label class="food-label" for="own-food-serving">Serving size (optional)</label>
                         <input type="text" id="own-food-serving" class="food-line" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="Like 1 bar or 40 g">
                         <div class="food-boxes">
                             <label>Calories
@@ -501,7 +501,7 @@
                         <span id="recipe-portions-label">Portions it makes</span>
                         <span class="recipe-stepper">
                             <button type="button" id="recipe-minus" aria-label="One less portion">&minus;</button>
-                            <input type="number" id="recipe-portions" min="1" max="99" step="1" inputmode="numeric" aria-labelledby="recipe-portions-label">
+                            <input type="number" id="recipe-portions" placeholder="-" min="1" max="99" step="1" inputmode="numeric" aria-labelledby="recipe-portions-label">
                             <button type="button" id="recipe-plus" aria-label="One more portion">+</button>
                         </span>
                     </div>
@@ -517,6 +517,8 @@
                     <form id="ingredient-form" novalidate>
                         <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken, 5 cups rice" aria-label="Amounts and foods">
                     </form>
+                    <div id="ingredient-items" class="hidden"></div>
+                    <button type="button" class="primary-btn hidden" id="ingredient-add-all"></button>
                     <div id="ingredient-results"></div>
                     <button type="button" id="ingredient-remove" class="link-btn hidden">Remove Ingredient</button>
                 </div>

@@ -9,7 +9,7 @@ Per-user data lives at `users/{uid}/appData/{key}`, one Firestore doc per key.
 Each doc is just `{ value: <data> }` (four lists also have `order`, see below). Keys (`DATA_KEYS` in `app.js`):
 `categories`, `exercises`, `logs`, `bodyweight`, `nutrition`, `reviews`,
 `reviewQuestions`, `plans`, `activeSession`, `cardioCategory`,
-`nutritionGoals`, `profile`, `programs`, `recipes`.
+`nutritionGoals`, `profile`, `programs`, `recipes`, `foods`.
 
 `logs` and `nutrition` can carry on in `logs-2` to `logs-15` when one doc is nearly
 full (see `storage-plan.md`). The app joins them: always go
@@ -45,8 +45,15 @@ entered). The numbers are always what was eaten: for a recipe that's all the
 `recipes` = `[{ id, name, portions, ingredients: [{ name, amount, calories,
 protein, fat, carbs }] }]` - numbers are for the `amount` that went in ("2 lb",
 only a label; may be empty). `recipeId` on a nutrition entry is just for the
-list on Add Food; the recipe may be changed or gone. The common foods list is
+list on Add Food; the recipe may be changed or gone. `favorite: true` only when starred. The common foods list is
 not stored.
+
+`foods` (Dec 23, 2026) = `[{ id, name, serving?, calories, protein, fat, carbs, favorite? }]`:
+My Foods, numbers for one portion. `serving` is what the label says ("1 bar", "170 g",
+"1 scoop (43 g)"); a weight in it lets the food be logged in grams. Matched to logged
+foods by name, and its numbers win over the last logged ones; changing or deleting one
+never touches past days. Two with the same name (two phones offline): the highest id
+counts, and the other goes on the next save (`foodsWith()`).
 
 Log ids come from `nextLogId()`: clock-based (ms) since Dec 22, 2026, 1, 2, 3...
 before that. Never reused while the app is open, since Undo puts a deleted set
@@ -66,8 +73,10 @@ on. Plans without `targets` behave as before. Copy deep-copies it.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
-goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
+goals, goalReps?, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 { [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans?, weekOrder? }]` - one active at a time.
+`goals` = `{ [exerciseId]: lb }` with `goalReps` = `{ [exerciseId]: reps }` (Dec 23): 225 lb for 5. No
+reps (older programs) means a single. `baseline`, `final` and `tests` stay estimated 1RMs.
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
@@ -120,7 +129,7 @@ Important behaviors:
 - `syncWrite(key, value)` always takes the **entire** current array/object for
   that key. What it writes depends on the key:
   - `logs`, `bodyweight`, `nutrition`, `categories`, `exercises`, `plans`,
-    `programs`, `recipes` (`MERGED_LISTS`, Dec 22, 2026): it compares the list with the
+    `programs`, `recipes`, `foods` (`MERGED_LISTS`, Dec 22, 2026): it compares the list with the
     last synced one and sends only the items added or removed (`arrayUnion` /
     `arrayRemove`; an edit is both). So a phone that was offline no longer wipes
     out sets logged on another device. Leaving an item out of the array still

@@ -147,3 +147,5 @@ What was built when, and which options were picked. Only needed when asking
   to 15 records, but doesn't start a second one yet. See `storage-plan.md`
 - Bigger set history switched on: a second record starts by itself when one is nearly full
 - Add Food takes several foods on one line, and a logged food's amount can be changed
+- Saved foods, favorites and recipes as tabs on Add Food, and picking how much before logging (Dec 23,
+  PR 110). Checked by a code reviewer and a design reviewer before it went live

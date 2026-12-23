@@ -5640,12 +5640,16 @@ label.data-row {
 .prog-mini-strip i.later { opacity: 0.3; }
 button.prog-card { cursor: pointer; }
 .prog-goal-list { margin-top: 6px; }
-.prog-goal-row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--border); }
+.prog-goal-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
-.prog-goal-input { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
-.prog-goal-input input { width: 68px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-compact); text-align: center; font: inherit; font-size: 16px; background: var(--card-bg); color: var(--text); }
+.prog-goal-input { display: inline-flex; align-items: flex-start; gap: 6px; }
+.prog-goal-input label { display: flex; flex-direction: column; align-items: center; margin: 0; color: var(--muted); font-size: 11px; }
+.prog-goal-input b { line-height: 36px; font-weight: 400; color: var(--muted); }
+.prog-goal-input input { width: 62px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-compact); text-align: center; font: inherit; font-size: 16px; background: var(--card-bg); color: var(--text); }
+.prog-goal-input label:last-child input { width: 44px; }
 .prog-name { margin: 0 0 2px; }
 .prog-goal { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.prog-past-max small { display: block; }
 .prog-goal-top { display: flex; justify-content: space-between; font-size: 14px; }
 .prog-phase-bars { display: flex; gap: 2px; margin-top: 5px; }
 .prog-phase-bars i { height: 14px; border-radius: 4px; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; line-height: 14px; text-align: center; }
@@ -5903,10 +5907,24 @@ html:not(.by-touch) .ios-dialog-btn:focus-visible { outline: 2px solid var(--acc
 .prog-form-card .prog-week-strip { margin-top: 12px; }
 html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
 .prog-form-card > .prog-week-days { margin-top: 12px; border-top: 1px solid var(--border); }
-/* Every week's and one week's are as tall as each other, so what's below stays put. */
-.prog-week-foot { display: flex; flex-direction: column; justify-content: space-between; min-height: 128px; padding-top: 12px; }
-.prog-week-foot .prog-type-pills { margin-top: 0; }
+.prog-week-foot .prog-small { padding-top: 12px; }
 .prog-week-foot .log-list-links { display: flex; justify-content: space-between; }
+/* Over the weeks: what the colors mean, or a tapped week's type buttons. Both are as tall,
+   so nothing under them moves. */
+.prog-sec-row:has(.prog-type-key) { align-items: center; min-height: 40px; }
+.prog-type-key { flex-wrap: nowrap; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.prog-type-pills.prog-type-key { gap: 6px; }
+.prog-type-key .link-btn { padding: 8px 4px; }
+@media (max-width: 350px) { .prog-type-pills.prog-type-key { gap: 4px; } .prog-type-key .bg-option { padding: 10px; } }
+/* How long each stretch of weeks is, one row each. */
+.prog-phase-list { margin-bottom: 14px; border-top: 1px solid var(--border); }
+.prog-phase-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 2px; border-bottom: 1px solid var(--border); }
+.prog-phase-row.sel { background: var(--accent-tint); }
+.prog-phase-row .prog-row-title { flex: 1; }
+.prog-stepper { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--chip-grey); }
+.prog-stepper button { width: 38px; height: 40px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 18px; cursor: pointer; }
+.prog-stepper button:disabled { opacity: .3; cursor: default; }
+.prog-stepper b { min-width: 38px; text-align: center; font-size: 14px; }
 .prog-type-pills .link-btn { text-decoration: none; }
 .prog-draft-card { border-bottom: 1px solid var(--border); }
 .prog-draft-head { display: flex; align-items: center; }
@@ -6029,8 +6047,8 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 .food-row-cal small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .food-row-amount { flex-shrink: 0; max-width: 45%; text-align: right; }
 .food-row-amount b { color: var(--accent); font-size: 16px; font-weight: 600; }
-.food-row-add { display: inline-flex; padding: 7px 0 7px 7px; margin: -7px 0; border: 0; background: none; }
-.food-star { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; width: 40px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.food-row-add { display: inline-flex; padding: 9px 0 9px 12px; margin: -9px 0 -9px -5px; border: 0; background: none; }
+.food-star { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; position: relative; width: 40px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .food-star svg { width: 15px; height: 15px; opacity: 0.55; }
 .food-star.fav-on { color: var(--accent); }
 .food-star.fav-on svg { fill: currentColor; opacity: 1; }
@@ -6045,17 +6063,18 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 #tab-body input.food-line::placeholder { color: #75808b; opacity: 1; }
 #tab-body input.food-line.field-shake { border-color: var(--berry); }
 #own-food-page input.food-line, #recipe-page input.food-line, #ingredient-page input.food-line { margin-top: 4px; }
-.food-label, #food-page .food-boxes label, #own-food-form .food-boxes label { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.food-label, #food-page .food-boxes label, #ingredient-items .food-boxes label, #own-food-form .food-boxes label { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .food-label { margin-bottom: 6px; }
 #food-portions { margin-bottom: 14px; }
 .food-amount { display: flex; align-items: center; gap: 8px; }
 .food-amount .add-ex-pills { flex: 1; flex-wrap: wrap; margin: 0; padding: 0; }
-#food-page .food-amount-n { flex: none; width: 76px; height: 42px; margin: 0; padding: 0 10px; font-size: 16px; -moz-appearance: textfield; appearance: textfield; }
+#food-page .food-amount-n, #ingredient-items .food-amount-n { flex: none; width: 76px; height: 42px; margin: 0; padding: 0 10px; font-size: 16px; -moz-appearance: textfield; appearance: textfield; }
 .food-amount-word { color: var(--muted); font-size: 14px; }
 #food-amount { margin-bottom: 14px; }
 /* Several foods on one line: a row each, in place of the boxes. */
-#food-items { border-top: 1px solid var(--border); }
-#food-items.hidden, #food-boxes.hidden, #food-amount.hidden { display: none; }
+#food-items, #ingredient-items { border-top: 1px solid var(--border); }
+#ingredient-items { margin-top: 14px; }
+#food-items.hidden, #ingredient-items.hidden, #ingredient-results.hidden, #ingredient-add-all.hidden, #food-boxes.hidden, #food-amount.hidden { display: none; }
 .food-item { border-bottom: 1px solid var(--border); }
 .food-item .food-row { border-bottom: 0; gap: 4px; }
 .food-item-amount { flex: none; height: 34px; min-width: 52px; margin-left: 6px; padding: 0 13px; position: relative; border: 0; border-radius: 999px; background: var(--chip-grey); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
@@ -6063,6 +6082,7 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 .food-item.open .food-item-amount { background: var(--accent); color: var(--accent-text); }
 .food-item-x { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; width: 36px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .food-item-editor { padding: 2px 0 14px; }
+.food-item-editor .add-ex-pills { flex-wrap: wrap; margin-right: 0; padding-right: 0; }
 .food-item-choices { flex-wrap: wrap; margin: 10px 0 0; padding: 0; }
 .food-item-missing { color: var(--accent); font-weight: 600; }
 .food-actions .primary-btn { flex: none; white-space: nowrap; }
@@ -6070,7 +6090,7 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 #food-portion-pills .add-ex-pill { padding: 0 15px; }
 #food-portions-other { width: 72px; height: 34px; padding: 0 10px; font-size: 16px; }
 .food-boxes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-#food-page .food-boxes label, #own-food-form .food-boxes label { display: block; min-width: 0; margin: 0; white-space: nowrap; }
+#food-page .food-boxes label, #ingredient-items .food-boxes label, #own-food-form .food-boxes label { display: block; min-width: 0; margin: 0; white-space: nowrap; }
 .food-boxes input { display: block; width: 100%; height: 42px; margin-top: 4px; padding: 0 10px; font-size: 16px; }
 .food-boxes input, #food-portions-other, #recipe-portions { -moz-appearance: textfield; appearance: textfield; }
 .food-boxes input::-webkit-outer-spin-button, .food-boxes input::-webkit-inner-spin-button,
@@ -6087,11 +6107,12 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 /* Usual / Favorites / My Foods / Recipes over the list. */
 #food-list-head { margin: 18px 0 4px; }
 #food-list-head.hidden { display: none; }
-#food-tabs .bg-option { flex: 1; min-width: 0; height: 36px; padding: 0 4px; }
+#food-tabs .bg-option { position: relative; flex: 1; min-width: 0; height: 36px; padding: 0 4px; }
+#food-tabs .bg-option::after { content: ''; position: absolute; inset: -4px 0; } /* 44px to tap */
 #own-food-new, #recipe-new, #recipe-add-ingredient { height: 34px; padding: 0 14px; border: 1px dashed #c3ccd4; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; }
 #own-food-new, #recipe-new, #recipe-add-ingredient { margin-top: 12px; }
 #own-food-new.hidden, #recipe-new.hidden { display: none; }
-#ingredient-add-all { margin-top: 16px; }
+#ingredient-add-all { width: auto; margin-top: 16px; }
 #own-food-form .food-label { display: block; margin: 14px 0 6px; }
 #own-food-form .food-boxes { margin-top: 14px; }
 .food-row-edit { min-height: 44px; font-size: 14px; }
@@ -6106,7 +6127,7 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 
 @media (max-width: 370px) {
     .food-boxes { gap: 6px; }
-    #food-page .food-boxes label, #own-food-form .food-boxes label { font-size: 12px; }
+    #food-page .food-boxes label, #ingredient-items .food-boxes label, #own-food-form .food-boxes label { font-size: 12px; }
     .food-boxes input { padding: 0 8px; }
 }
 

@@ -44,7 +44,7 @@
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - **Data** (Tools sub-page, labeled "Data", was "Export"; `#tool-data`, `renderExportTool()`): one
   "Export sets, weigh-ins and food" row (says saved workouts and programs aren't in it) that saves a single CSV
-  (`buildExportCsv()`): workout sets, cardio, bodyweight, nutrition and recipes,
+  (`buildExportCsv()`): workout sets, cardio, bodyweight, nutrition, recipes and saved foods,
   one row each with a Type column (Set / Cardio / Bodyweight / Nutrition /
   Recipe), sorted by date, recipes last (whole-recipe numbers, ingredients in
   Note); columns that don't apply to a row are blank (sets have

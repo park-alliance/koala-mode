@@ -51,12 +51,27 @@ The charts themselves are described in `history-charts.md`.
       stored and older foods have it too; a renamed one doesn't.
     - Not picked in round 2: tapping several then Log (B), a page to check
       (C), plus and minus on the day (E), a pop-up of likely amounts (F).
+    - **Usual / Favorites / My Foods / Recipes** (Dec 23, 2026: tabs over the
+      list on Add Food, `#food-tabs`, pictures in previews/nutrition/round-3;
+      a Foods sub-tab and one long list were the other options). Usual is
+      what's eaten at this meal and always the one it opens on. The plus logs
+      right away; tapping the row opens it to pick how much (portions, or a
+      number and a measure for a common food or a saved one with a weight) and
+      to edit it. The star keeps a food in Favorites; on something only logged
+      or a common food it saves it in My Foods, and taking it straight off
+      again undoes that. Also at the top of Edit Food.
+    - **My Foods** (`#own-food-page`, key `foods`): "+ New Food" is a name, a
+      serving size and the numbers off the label.
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
-      Recipe" on Add Food: a name, ingredients typed as "2 lb chicken" (common
-      food, own food, or its own numbers), and how many portions it makes. It
-      then sits in the list; a tap logs 1 portion, and tapping it on the day
-      changes how many. A logged portion copies the numbers, so changing or
-      deleting a recipe never touches past days.
+      Recipe" under Recipes: a name, ingredients all on one line ("2 lb
+      chicken, 5 cups rice"), each checked and changed like foods on Add Food,
+      and how many portions it makes, which is asked for and not guessed. Meat
+      by weight is taken as raw here (cooked on Add Food), with the other one
+      a tap away. A logged portion copies the numbers, so changing or deleting
+      a recipe never touches past days.
+    - An amount that can't be worked out ("1 jar salsa") is asked for, never
+      swapped for a usual serving. Containers prefer the food that has one ("1
+      can black beans" is the canned ones, `commonFoodsFor()`).
     - Mocked and not picked: one big line on the day page (B2), a two-number
       page (B4). Later ideas (B3, B5, B6) are in `todo.md`.
   - **History**: chart-only, no list (`renderBodyweightChart()` /
