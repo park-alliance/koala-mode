@@ -84,3 +84,9 @@ filters and options.
   screen were the others). Mockups and `make.js`, which draws them, are in project files,
   previews/link-preview. To change it, save the new picture under a new file name
   and update the tag, since chat apps keep the old picture for a while.
+
+Focus ring (Dec 23): only shows for keyboard use. Safari drew its blue ring on
+the category, star or dialog button the app focuses after a tap, until a text
+box had been used. A tap or click now sets `by-touch` on `<html>`, a key press
+takes it off (`FOCUS RING` in `app.js`, matching rule in `style.css`). Keep
+calling `.focus()` after a redraw: VoiceOver and keyboards need it.

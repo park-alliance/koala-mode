@@ -1,6 +1,6 @@
 // Small controls that must stay easy to hit. Measures the area that really
 // answers a tap, which is larger than what is drawn.
-const { test, expect, makeAccount, pane, settled, openExercise, logSet } = require('../helpers');
+const { test, expect, makeAccount, ready, pane, settled, openExercise, logSet } = require('../helpers');
 const { demo } = require('../demo-data');
 
 async function tapArea(page, selector) {
@@ -73,4 +73,30 @@ test('Undo, Cancel and the small delete buttons are easy to hit', async ({ open 
     await page.locator('.history-edit-btn').first().click();
     await expectEasyToHit(page, '.history-edit-cancel');
     await expectEasyToHit(page, '.history-edit-delete');
+});
+
+test('a tapped row gets no focus ring, a row opened with the keyboard does', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await page.reload(); // opened already signed in: no text box used yet
+    await ready(page);
+    // Safari doesn't focus a button when it's tapped; the same here.
+    await page.evaluate(() => document.addEventListener('mousedown', e => e.preventDefault(), true));
+    const ring = () => page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+
+    const push = page.locator('#log-category-list [data-cat="Push"]');
+    for (const cat of ['Push', 'Legs', 'Push']) {
+        const row = page.locator(`#log-category-list [data-cat="${cat}"]`);
+        await row.tap();
+        await expect(row).toBeFocused();
+        expect(await ring(), `ring after tapping ${cat}`).toBe('none');
+    }
+    await page.locator('#log-category-list [data-ex-star]').first().tap();
+    await expect(page.locator('#log-category-list [data-ex-star]:focus')).toHaveCount(1);
+    expect(await ring(), 'ring after tapping a star').toBe('none');
+
+    await push.focus();
+    await page.keyboard.press('Enter');
+    await expect(push).toHaveAttribute('aria-expanded', 'false');
+    await expect(push).toBeFocused();
+    expect(await ring(), 'ring after the Enter key').not.toBe('none');
 });
