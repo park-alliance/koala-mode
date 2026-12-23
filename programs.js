@@ -904,8 +904,8 @@ function programDraftDone(d) {
     const live = findProgram(d.editId), slots = programSlots(live), count = programSlots(d).length;
     const place = (wk, slot) => wk * count + programWeekSlots(d, wk).indexOf(slot);
     const out = (live.done || []).map(rec => ({ rec, wk: Math.floor(rec.n / slots.length) }))
-        .map(x => ({ ...x, to: d.from.indexOf(programWeekSlots(live, x.wk)[x.rec.n % slots.length]) }))
-        .filter(x => x.to >= 0).map(x => ({ ...x.rec, n: place(x.wk, x.to) }));
+        .map(x => ({ ...x, to: d.from.indexOf(programWeekSlots(live, x.wk)[x.rec.n % slots.length]), wk: d.weekFrom.indexOf(x.wk) }))
+        .filter(x => x.to >= 0 && x.wk >= 0).map(x => ({ ...x.rec, n: place(x.wk, x.to) }));
     // An added day starts this week: the weeks behind it are passed over.
     d.from.slice(0, count).forEach((slot, k) => {
         if (slot == null) for (let wk = 0; wk < programLiveWeek(live); wk++) out.push({ n: place(wk, k), date: live.startDate, skipped: true });
@@ -1291,6 +1291,8 @@ async function programCreateFromDraft() {
         const session = getActiveSession();
         if (session && session.program && session.program.id === d.editId) { showToast('Finish your workout first, then save this.'); return; }
         const slots = prev ? programSlots(prev) : [], gone = slots.filter(x => !d.from.includes(x));
+        // Trained on another device since, in a week that's gone here.
+        if (prev && (prev.done || []).some(x => !d.weekFrom.includes(Math.floor(x.n / slots.length)))) { showToast('You did a workout in a week you removed here. Go back and start this edit again.'); return; }
         const lost = prev ? (prev.done || []).filter(x => !x.skipped && gone.includes(programWeekSlots(prev, Math.floor(x.n / slots.length))[x.n % slots.length])).length : 0;
         if (lost && !await confirmSheet('Save without the removed workout?', `You did it ${calPlural(lost, 'time')}. Those sets stay in your history, but no longer count in this program.`, 'Save')) return;
         if (programDraft !== d) return;
