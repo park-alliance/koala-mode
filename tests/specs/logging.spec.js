@@ -362,3 +362,102 @@ test('a starred exercise stays at the top of its category, in the Log and when p
     await expect(picker.locator('[data-id]').first()).toContainText('Bench Press');
     await expect.poll(() => account.saved('exercises')).toEqual(demo().exercises); // nothing left behind
 });
+
+test('a set opened from a past Calendar day keeps the next exercise on that day too', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await tab(page, 'calendar');
+    await page.locator('#tab-calendar [data-date="2026-12-14"]').click();
+    await page.locator('#cal-day-panel .cal-ex-name', { hasText: 'Bench Press' }).click();
+    await expect(page.locator('#log-date')).toHaveValue(DAY);
+    await tab(page, 'log'); // already here: nothing to leave
+    await page.locator('#log-back-to-exercise').click();
+    await openCategory(page, 'Push');
+    await page.locator('#log-category-list [data-id]', { hasText: 'Overhead Press' }).click();
+    await expect(page.locator('#log-date')).toHaveValue(DAY);
+    await logSet(page, 95, 8);
+    await expect.poll(async () => (await account.saved('logs')).find(l => l.exerciseId === PRESS)?.date).toBe(DAY);
+});
+
+test('a double tap on Log Set saves one set, and typing replaces the number that is there', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Push', 'Bench Press');
+    await expect(page.locator('#log-weight')).toHaveValue('190');
+    await page.locator('#log-weight').tap();
+    await page.keyboard.type('200');
+    await expect(page.locator('#log-weight')).toHaveValue('200');
+    await page.locator('#log-reps').fill('6');
+    await page.evaluate(() => { const b = document.querySelector('.log-set-btn'); b.click(); setTimeout(() => b.click(), 120); });
+    await page.waitForTimeout(300);
+    await expect(page.locator('#log-set-label')).toHaveText('Set 2');
+    // Two sets typed one right after the other are two sets.
+    await logSet(page, 205, 3);
+    await logSet(page, 210, 2);
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id > 100).map(l => [l.set, l.weight, l.reps]))
+        .toEqual([[1, 200, 6], [2, 205, 3], [3, 210, 2]]);
+});
+
+test('another day or set number fills in again, unless you typed something', async ({ open }) => {
+    const data = demo();
+    data.logs.push(set(8, '2026-12-01', PRESS, 1, 80, 9), set(9, '2026-12-15', PRESS, 1, 65, 10, { rpe: 1 }), set(10, '2026-12-15', PRESS, 2, 100, 8));
+    const page = await open(await makeAccount(data));
+    const weight = page.locator('#log-weight'), date = page.locator('#log-date'), reps = page.locator('#log-reps');
+    await openExercise(page, 'Push', 'Overhead Press');
+    await expect(weight).toHaveValue('65');
+    await logSet(page, null, null);
+    await expect(weight).toHaveValue('100');
+    // The set just logged was a mistake: Set 1 is the warmup again.
+    await page.locator('.history-delete-btn').first().click();
+    await expect(page.locator('#log-set-label')).toHaveText('Set 1');
+    await expect(weight).toHaveValue('65');
+    await expect(page.locator('#log-rpe-row [data-rpe="1"]')).toHaveClass(/selected/);
+    await date.fill('2026-12-05'); // the day before that was Dec 1
+    await expect(weight).toHaveValue('80');
+    await expect(reps).toHaveAttribute('placeholder', '9');
+    await weight.fill('85');
+    await date.fill('2026-12-16');
+    await expect(weight).toHaveValue('85');
+    // A day that hasn't happened yet isn't taken.
+    await date.fill('2026-12-18');
+    await expect(date).toHaveValue(TODAY);
+});
+
+test('a failed set asks for its reps instead of taking last time\'s', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openExercise(page, 'Legs', 'Squat');
+    const reps = page.locator('#log-reps');
+    await expect(reps).toHaveAttribute('placeholder', '5');
+    await page.locator('#log-failed-toggle').click();
+    await expect(reps).toHaveAttribute('placeholder', 'reps');
+    await page.locator('.log-set-btn').click();
+    await expect(page.locator('#toast')).toContainText('0 is fine');
+    await page.locator('#log-failed-toggle').click(); // an accident: back as it was
+    await expect(reps).toHaveAttribute('placeholder', '5');
+    await page.locator('#log-failed-toggle').click();
+    await logSet(page, 250, 2);
+    await expect.poll(async () => (await account.saved('logs')).filter(l => l.id > 100).map(l => [l.weight, l.reps, l.failed])).toEqual([[250, 2, true]]);
+});
+
+test('the search finds a name typed without its hyphen or space', async ({ open }) => {
+    const data = demo();
+    data.exercises.push({ id: 'push__push-ups', name: 'Push-ups', category: 'Push' });
+    const page = await open(await makeAccount(data));
+    const search = page.locator('#log-category-list .picker-search');
+    for (const [typed, name] of [['pushups', 'Push-ups'], ['push up', 'Push-ups'], ['benchpress', 'Bench Press']]) {
+        await search.fill(typed);
+        await expect(page.locator('#log-category-list [data-id]'), typed).toHaveText([new RegExp(name)]);
+    }
+});
+
+test('a warmup doesn\'t stand in for the real sets on the Est. 1RM chart, and a PR bursts once', async ({ open }) => {
+    const data = demo();
+    data.logs.push(set(8, '2026-12-12', PRESS, 1, 60, 8, { rpe: 1 }), set(9, '2026-12-12', PRESS, 2, 100, 12));
+    const page = await open(await makeAccount(data));
+    expect(await page.evaluate(id => computeExerciseTrendPoints(id).map(p => Math.round(p.value)), PRESS)).toEqual([140]);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 300, 1);
+    await expect(page.locator('#pr-burst')).toHaveClass(/active/);
+    await expect(page.locator('#pr-burst')).not.toHaveClass(/active/);
+});

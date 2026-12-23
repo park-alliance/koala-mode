@@ -391,3 +391,27 @@ test('an account from before recipes opens with no signal after the update', asy
     await ready(page);
     expect(await page.evaluate(() => getRecipes())).toEqual([]);
 });
+
+test('the food you named comes first, and ".5 cup" is half a cup', async ({ open }) => {
+    const page = await open(null);
+    const first = text => page.evaluate(text => {
+        const amount = parseAmount(parseFood(text).name);
+        return commonFoodResult(searchCommonFoods(amount.food, 1)[0], amount).log.name;
+    }, text);
+    for (const [text, want] of [
+        ['.5 cup cottage cheese', /^½ cup cottage cheese/], ['.25 lb chicken', /^¼ lb chicken breast/],
+        ['1 oz almonds', /^1 oz almonds/], ['raisins', /^Raisins|raisins$/], ['2 tbsp flour', /flour$|flour,/],
+        ['cup of coffee', /^1 cup coffee/], ['tablespoon of olive oil', /^1 tbsp olive oil/], ['can of coke', /^1 can cola/i],
+    ]) expect(await first(text), text).toMatch(want);
+});
+
+test('the charts leave out days with no calories and don\'t call a long gap this week', async ({ open }) => {
+    const data = demo();
+    data.nutrition.push({ id: 202, date: '2026-12-10', meal: 'Snack', name: 'Shake', calories: null, protein: 40, fat: null, carbs: null });
+    data.bodyweight = [['2026-08-01', 200], ['2026-08-03', 199], ['2026-12-14', 185], ['2026-12-15', 185.4]].map(([date, weight], i) => ({ id: 300 + i, date, weight, comment: null }));
+    const { page } = await openBody(open, data);
+    expect(await page.evaluate(() => computeNutritionCalorieTrendPoints().map(p => [p.date, p.value]))).toEqual([['2026-12-08', 2300]]);
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    await expect(page.locator('#bodyweight-chart .chart-change')).toContainText('since Aug 1');
+    await expect(page.locator('#bodyweight-chart .chart-change')).not.toContainText('this week');
+});

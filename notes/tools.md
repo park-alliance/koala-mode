@@ -43,7 +43,7 @@
     "Remove last" button and a bar chip row were tried and dropped. Bar/plates persist in
     localStorage (`koala-mode-plate-loader`), not Firestore.
 - **Data** (Tools sub-page, labeled "Data", was "Export"; `#tool-data`, `renderExportTool()`): one
-  "Export all data" row that saves a single CSV of everything
+  "Export sets, weigh-ins and food" row (says saved workouts and programs aren't in it) that saves a single CSV
   (`buildExportCsv()`): workout sets, cardio, bodyweight, nutrition and recipes,
   one row each with a Type column (Set / Cardio / Bodyweight / Nutrition /
   Recipe), sorted by date, recipes last (whole-recipe numbers, ingredients in
@@ -55,7 +55,10 @@
   backup and an import (backup restore + Strong / Hevy CSVs) were built
   first and pulled back to this one file (PR 15's first commit).
 - **Account** (Dec 2026, bottom of Tools > Data, `renderAccountSection()`):
-  "Signed in as ...", Privacy policy / Help and support rows (open
+  "Signed in as ...", with "Changes waiting for signal" under it when something
+  hasn't reached the server (`checkWaitingChanges()`; Firestore can't say how
+  many). An "About you" row opens sex and height on its own page
+  (`showAboutYou()`), then Privacy policy / Help and support rows (open
   privacy.html / support.html), Sign out, and a red "Delete account" row
   that opens an inline panel (counts of what goes, a password box for
   email accounts or a Google / Apple popup to re-confirm, Cancel / Delete
@@ -115,7 +118,8 @@
   - "(Dumbbell)", "(Machine)" and so on keep the main barbell lifts apart
     (`IMPORT_BARBELL_LIFTS`): "Bench Press (Dumbbell)" is Dumbbell Press. Before
     Dec 23 it was added to Bench Press.
-  - Our own export keeps RPE, Failed and warmup. Other apps' RPE (6-10) is left out.
+  - Our own export keeps RPE, Failed, warmup and each exercise's category; its
+    weigh-in, food and recipe rows are counted as left out. Other apps' RPE (6-10) is left out.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

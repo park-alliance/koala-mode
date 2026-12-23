@@ -250,6 +250,7 @@ test('tapping Next right after a set stays on the next exercise', async ({ open 
     await start(page, 'plan-a');
     await logSet(page, null, null);
     await settled(page);
+    await page.waitForTimeout(500); // or the next tap is taken for a double tap
     // In one go, faster than the saves can come back.
     const seen = await page.evaluate(async () => {
         const shown = [];

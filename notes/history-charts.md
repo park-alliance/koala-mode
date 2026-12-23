@@ -47,7 +47,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   ("x3", 8px) above each point while there are 20 or fewer points,
   skipping any that would overlap the previous label. Est.
   1RM ignores >10-rep sets on days that have any <=10-rep set, so a 20-rep
-  set can't inflate the line and hide a real heavy single. Bodyweight
+  set can't inflate the line and hide a real heavy single. Warmups are left out
+  first when the day has other sets (Dec 23). Bodyweight
   exercises (no weight) only get Most reps. Most reps / Volume plots and a
   weight `<select>` dropdown were tried and dropped as not useful; a "last
   3 sessions" box above the log form and a single "Only <weight>"
@@ -127,5 +128,10 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   row per session ("25 min · 3.1 mi · Zone 3", intervals "1 min Zone 3, 1 min
   Zone 4") with a small x to delete it (Undo in the toast). It used to show
   "08/04/2026" dates and "?m @ Zone 2" for a zone with no time.
+- "This week" on the Weight chart only shows with a weigh-in 7 to 10 days before
+  the latest. A day with no calories entered isn't on the Calories chart (Dec 23).
+- Date labels share formatters made once (`HISTORY_DATE`): making one per date was
+  most of the time a long chart took. Typing a weight redraws the list and chart
+  only when the weight chips change.
 - Long ranges label every 2nd / 3rd / 6th month (or just January) so the names
   never overlap, and "since Oct 12, 2025" shows the year when it isn't this one.

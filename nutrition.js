@@ -113,8 +113,8 @@ function parseFood(text) {
         .replace(new RegExp(`\\b(?:${joining})\\b(?=[\\s,.;]*$)`, 'gi'), ' ')
         .replace(/^\s*(?:i\s+(?:just\s+)?(?:had|ate)|had|ate|log|add)\s+(?:(?:a|an|some|the)\s+)?/i, ' ')
         .replace(/\b(?:about|around|roughly)\s*(?=[,.;]|$)/gi, ' ')
-        .replace(/[\s,;/|]+$/g, '').replace(/^[\s,;.:/|-]+/, '')
-        .replace(/\s+([,.;])/g, '$1').replace(/([,;])(?:\s*[,;.])+/g, '$1')
+        .replace(/[\s,;/|]+$/g, '').replace(/^(?:[\s,;:/|-]|\.(?!\d))+/, '') // keeps ".5 cup"
+        .replace(/\s+([,.;])(?!\d)/g, '$1').replace(/([,;])(?:\s*[,;.])+/g, '$1')
         .replace(/\s+/g, ' ').replace(/[\s,;.:/|-]+$/, '').trim();
     for (let i = 0; i < 3; i++) name = name.replace(new RegExp(`[\\s,]*\\b(?:${joining})$`, 'i'), '').trim();
     out.name = tidyFoodName(name.replace(/^(?:and|with)\s+/i, ''));
@@ -165,6 +165,9 @@ function parseAmount(text) {
     if (m && !/^[%\-]/.test(m[4]) && !(m[4] && !m[3] && /^\d+[a-z]/i.test(t))) return done(readAmountNumber(m[1]) + (m[2] ? 0.5 : 0), m[3], m[4]);
     m = t.match(new RegExp(`^(.*[a-z).])[\\s,]+(${AMOUNT_NUM})\\s*(?:(${unit})\\.?)?$`, 'i'));
     if (m) return done(readAmountNumber(m[2]), m[3], m[1]);
+    // "cup of coffee", "can of coke": one of them.
+    m = t.match(new RegExp(`^(${unit})\\s+of\\s+(.+)$`, 'i'));
+    if (m) return done(1, m[1], m[2]);
     return { n: null, unit: null, food: t };
 }
 
@@ -252,13 +255,18 @@ function foodMatchScore(tokens, nameWords, extraWords = []) {
     return score;
 }
 
+// On a tie the food that is just what was typed comes first ("almonds" before
+// "Almond milk", "flour" before "Flour tortilla"), then the list's own order.
 function searchCommonFoods(text, limit) {
     const tokens = foodTokens(text);
     if (!tokens.length || tokens.join('').length < 2) return [];
+    const one = w => (w.length > 3 ? w.replace(/s$/, '') : w);
+    const typed = tokens.map(one).join(' ');
+    const isIt = name => [name, name.split(',')[0]].some(n => foodTokens(n).map(one).join(' ') === typed);
     return commonFoods
-        .map(food => ({ food, score: foodMatchScore(tokens, foodTokens(food.name), foodTokens(food.words)) }))
+        .map(food => ({ food, score: foodMatchScore(tokens, foodTokens(food.name), foodTokens(food.words)), exact: isIt(food.name) }))
         .filter(r => r.score)
-        .sort((a, b) => b.score - a.score || a.food.index - b.food.index)
+        .sort((a, b) => b.score - a.score || b.exact - a.exact || a.food.index - b.food.index)
         .slice(0, limit).map(r => r.food);
 }
 

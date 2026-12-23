@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koala-mode-v122';
+const CACHE_NAME = 'koala-mode-v123';
 // Loaded by index.html from Google's CDN; without them the app can't start,
 // so they're cached up front too (keep the version in step with index.html).
 const FIREBASE_FILES = ['app', 'auth', 'firestore']
@@ -59,7 +59,8 @@ self.addEventListener('activate', event => {
 const savedCopyPages = new Set();
 
 function fromNetwork(event) {
-    return fetch(event.request, { cache: 'reload' }).then(response => {
+    // 'no-cache' still asks every time, but only downloads a file that changed.
+    return fetch(event.request, { cache: 'no-cache' }).then(response => {
         if (response.ok) {
             const copy = response.clone();
             event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)));
@@ -68,12 +69,17 @@ function fromNetwork(event) {
     });
 }
 
+// From the network, or an error when it hasn't started to answer in time.
+function fromNetworkInTime(event) {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('slow connection')), OPEN_TIMEOUT_MS));
+    return Promise.race([fromNetwork(event), timeout]);
+}
+
 async function openPage(event) {
     const saved = await caches.match(event.request, { ignoreSearch: true });
     if (!saved) return fromNetwork(event);
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('slow connection')), OPEN_TIMEOUT_MS));
     try {
-        return await Promise.race([fromNetwork(event), timeout]);
+        return await fromNetworkInTime(event);
     } catch (err) {
         savedCopyPages.add(event.resultingClientId);
         return saved;
@@ -92,10 +98,9 @@ self.addEventListener('fetch', event => {
         // The Firebase files never change for a version, so no need to ask again.
         event.respondWith(caches.match(event.request).then(saved => saved || fromNetwork(event)));
     } else {
-        event.respondWith(fromNetwork(event).catch(async err => {
-            const saved = await caches.match(event.request);
-            if (saved) return saved;
-            throw err;
-        }));
+        // The same for its scripts and styles: one that never answers would
+        // leave the app on the opening screen.
+        event.respondWith(caches.match(event.request).then(saved =>
+            (saved ? fromNetworkInTime(event).catch(() => saved) : fromNetwork(event))));
     }
 });
