@@ -234,6 +234,8 @@ async function buildSplashCanvas(card, colorKey) {
 
 // ---- the screen ----
 
+const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-2"/><path d="M12 15V3"/><path d="M8 6.5 12 2.8l4 3.7"/></svg>';
+
 function openSplash({ cards, title, fileName, onClose = null }) {
     splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, blobs: [], returnFocus: document.activeElement };
     const box = document.getElementById('splash');
@@ -241,12 +243,11 @@ function openSplash({ cards, title, fileName, onClose = null }) {
     box.innerHTML = `<div class="splash-head"><h2>${escapeHtml(title)}</h2><button type="button" class="splash-done" id="splash-done">Done</button></div>`
         + `<div class="splash-cards" id="splash-cards">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
-        + `<div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
-        + `<div class="splash-actions"><button type="button" class="primary-btn" id="splash-share">Share</button><button type="button" class="link-btn" id="splash-copy">Copy link</button></div>`;
+        + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
+        + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`;
     box.classList.remove('hidden');
     document.getElementById('splash-done').addEventListener('click', closeSplash);
     document.getElementById('splash-share').addEventListener('click', shareSplash);
-    document.getElementById('splash-copy').addEventListener('click', copySplashLink);
     box.querySelector('.splash-colors').addEventListener('click', e => {
         const btn = e.target.closest('[data-color]');
         if (!btn || !splashState || btn.dataset.color === splashState.color) return;
@@ -255,6 +256,11 @@ function openSplash({ cards, title, fileName, onClose = null }) {
         renderSplashCards();
     });
     document.getElementById('splash-cards').addEventListener('scroll', syncSplashPage, { passive: true });
+    // Tapping the card peeking in at the side brings it over, like a swipe.
+    document.getElementById('splash-cards').addEventListener('click', e => {
+        const card = e.target.closest('.splash-card');
+        if (card) card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
     document.getElementById('splash-cards').scrollLeft = 0;
     syncSplashPage();
     renderSplashCards();
@@ -314,6 +320,7 @@ async function shareSplash() {
     if (!state) return;
     const btn = document.getElementById('splash-share');
     btn.disabled = true;
+    copySplashLink();
     try {
         let blob = state.blobs[state.index];
         if (!blob) {
@@ -329,16 +336,13 @@ async function shareSplash() {
     }
 }
 
-// The website's address, to paste next to the picture (Instagram's link
-// sticker, a text): a picture can't carry a link itself.
-async function copySplashLink() {
+// Share also copies the website's address, as Strava does, to paste next to
+// the picture (Instagram's link sticker, a text): a picture can't carry a link.
+// Not waited for: the share menu only opens right after the tap.
+function copySplashLink() {
+    if (!navigator.clipboard) return;
     const url = document.querySelector('meta[property="og:url"]').content;
-    try {
-        await navigator.clipboard.writeText(url);
-        showToast('Link copied');
-    } catch (err) {
-        showAlert('Koala Mode link', url);
-    }
+    navigator.clipboard.writeText(url).then(() => showToast('Link copied too'), () => { /* the picture still goes */ });
 }
 
 document.addEventListener('keydown', e => {

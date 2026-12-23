@@ -41,7 +41,7 @@ test('with a PR the second card shows it, the color is remembered, and Share sen
     await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'darkBlue');
     await page.locator('.splash-color[data-color="pink"]').click();
     await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
-    await page.locator('.splash-card').nth(1).evaluate(c => c.scrollIntoView({ inline: 'center', behavior: 'instant' }));
+    await page.locator('.splash-card').nth(1).click({ position: { x: 4, y: 200 } }); // the edge peeking in
     await expect(page.locator('.splash-pages i').nth(1)).toHaveClass('on');
     await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
     const download = page.waitForEvent('download'); // no share menu in this browser
@@ -73,11 +73,13 @@ test('Female in the setup gets the girl koala lifting', async ({ open }) => {
     expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, girl koala lifting']);
 });
 
-test('Copy link copies the website', async ({ open }) => {
+test('Share also copies the website link', async ({ open }) => {
     const page = await open(await makeAccount(demo()), { permissions: ['clipboard-read', 'clipboard-write'] });
     await legDay(page, 200);
-    await page.locator('#splash-copy').click();
-    await expect(page.locator('#toast')).toHaveText('Link copied');
+    const download = page.waitForEvent('download');
+    await page.locator('#splash-share').click();
+    await download; // the picture still goes out
+    await expect(page.locator('#toast')).toHaveText('Link copied too');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://park-alliance.github.io/koala-mode/');
 });
 

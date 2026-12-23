@@ -159,7 +159,7 @@
   the row stays all day and always shows the latest sets.
 - Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
   a workout or a whole program is finished, nowhere else. Swipe between two
-  cards, pick a color, Share, or Copy link; Done goes to the summary. The summary's "Share
+  cards (or tap the one peeking in), pick a color, Share; Done goes to the summary. The summary's "Share
   Image" button opens it again (also from the "Today" row).
   - Three color buttons under the cards: dark blue, light blue, pink. The last
     one picked is kept in localStorage (`koalaSplashColor`), on that phone only.
@@ -174,7 +174,10 @@
     (a title or text can hide iOS "Save Image"); download where sharing files
     isn't supported. The crayon look is done pixel by pixel
     (`splashCrayon()`), since Safari has no canvas filters.
-  - A picture can't be tapped, so Copy link gives the website's address to
+  - Laid out like Hevy: the look on the bottom left, Share on the bottom right,
+    Done at the top. One button, since the phone's own menu already has
+    Instagram, Messages, Save Image and Copy.
+  - A picture can't be tapped, so Share also copies the website's address to
     paste in a text or Instagram's link sticker, as Strava does.
   - Drawings are `splash/*.webp`, see-through, drawn at their own size:
     replace a file to replace the art. Lettering is Darumadrop One (SIL OFL).
