@@ -294,6 +294,20 @@ test('a Log search with no match adds it and opens it, or shows the library when
     await expect(page.locator('#log-detail-exercise-name')).toHaveText('Hip Thrust');
 });
 
+test('the x in the Log search clears it, and only shows while something is typed', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const search = page.locator('#log-category-list .picker-search');
+    const clear = page.locator('#log-category-list .add-ex-clear');
+    await expect(clear).toBeHidden();
+    await search.fill('squ');
+    await clear.click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(clear).toBeHidden();
+    await expect(page.locator('#log-category-list .log-cat-row').first()).toBeVisible();
+});
+
 test('a half-typed name does not become a new exercise when the library has it', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
