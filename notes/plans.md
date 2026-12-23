@@ -169,7 +169,7 @@
   (`koala-mode-finished-sets` in localStorage). Hidden while a planned workout
   is running. It replaced a big "Finish workout" button under "Today".
 - Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
-  a workout (planned, or Finish on the Log) or a whole program is finished, nowhere else. Swipe between two
+  a workout (planned, or Finish on the Log) or a whole program is finished, nowhere else. Swipe between three
   cards (or tap the one behind), pick a color, Share; Done goes to the summary. The summary's "Share
   Image" button opens it again (also from the "Today" row).
   - Three color buttons under the cards: dark blue, light blue, pink. The last
@@ -185,17 +185,18 @@
     (a title or text can hide iOS "Save Image"); download where sharing files
     isn't supported. The crayon look is done pixel by pixel
     (`splashCrayon()`), since Safari has no canvas filters.
-  - The two cards are a deck: the one behind sticks out, slightly tilted, and a
+  - The cards are a deck: the one behind sticks out, slightly tilted, and a
     swipe slides the front one out and in behind it, like stacked photos in
     iMessage (Joseph's ask). It follows the finger (`syncSplashPage()`); with
     reduced motion on they just change places.
-  - Photo, next to Share (Dec 23, Joseph's ask): take or pick a photo of
-    yourself and it's dealt onto the deck as a third card, taped on like a print
-    with the high five under it and a round badge for the workout (the photo
-    frame he approved, see `design.md`). The frame follows the photo's shape,
-    from 4:5 to 6:5. It stays on the phone, isn't saved, and is gone after Done.
-    The phone's own menu offers the camera or the library (`accept="image/*"`,
-    no `capture`).
+  - Photo (Dec 23, Joseph's ask): the third card has a print taped to it, with
+    the high five under it and a round badge for the workout (the photo frame he
+    approved, see `design.md`). A camera sits in it until you take or pick a
+    photo: tap the frame, or Photo next to Share. On the empty frame the main
+    button says "Add photo", so it's never shared empty. The frame follows the
+    photo's shape, from 4:5 to 6:5. The photo stays on the phone, isn't saved,
+    and is gone after Done. The phone's own menu offers the camera or the
+    library (`accept="image/*"`, no `capture`).
   - Colors centered above a full-width Share (Joseph's pick over colors on the
     left and Share on the right), Done at the top, no heading. One button, since the phone's own menu already has
     Instagram, Messages, Save Image and Copy.

@@ -5,6 +5,7 @@ const { demo, BENCH, PRESS, SQUAT } = require('../demo-data');
 
 const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(c => c.getAttribute('aria-label')));
 const HIGH_FIVE = 'Workout complete, high five';
+const ADD_PHOTO = 'Workout complete, add your photo';
 
 // Does Leg Day with one set of this weight and finishes it.
 async function legDay(page, weight, reps = 5) {
@@ -23,19 +24,19 @@ async function legDay(page, weight, reps = 5) {
 test('no PR: both cards say Workout complete, and Done shows the summary', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await legDay(page, 200);
-    expect(await cards(page)).toEqual([HIGH_FIVE, 'Workout complete, guy koala lifting']);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Workout complete, guy koala lifting', ADD_PHOTO]);
     await page.locator('#splash-done').click();
     await expect(page.locator('#splash')).toBeHidden();
     await expect(page.locator('#session-summary-body')).toContainText('Leg Day');
     await page.locator('#session-summary-share').click(); // and back again
-    await expect(page.locator('.splash-card')).toHaveCount(2);
+    await expect(page.locator('.splash-card')).toHaveCount(3);
 });
 
 test('with a PR the second card shows it, the color is remembered, and Share sends what is on screen', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
     await legDay(page, 300);
-    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting', ADD_PHOTO]);
     expect(await page.evaluate(() => splashState.cards[1].rows)).toEqual([{ big: '300 lb', small: 'Squat, 5 reps' }]);
 
     await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'darkBlue');
@@ -72,7 +73,7 @@ test('the drawings and the lettering load', async ({ open }) => {
 test('Female in the setup gets the girl koala lifting', async ({ open }) => {
     const page = await open(await makeAccount({ ...demo(), profile: { sex: 'female', heightIn: 65 } }));
     await legDay(page, 300);
-    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, girl koala lifting']);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, girl koala lifting', ADD_PHOTO]);
 });
 
 test('Share also copies the website link', async ({ open }) => {
@@ -99,7 +100,7 @@ test('the last workout of a program shows Program complete, then its story', asy
     await page.locator('#session-finish-link').click();
     if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
     await expect(page.locator('#splash')).toHaveAttribute('aria-label', 'Share program');
-    expect(await cards(page)).toEqual(['Program complete, high five', 'Program complete, guy koala lifting']);
+    expect(await cards(page)).toEqual(['Program complete, high five', 'Program complete, guy koala lifting', 'Program complete, add your photo']);
     expect(await page.evaluate(() => splashState.cards[0].stats)).toEqual([['2', 'weeks'], ['2', 'workouts'], ['1', 'PR']]); // today's set is a planned warmup
     await page.locator('#splash-done').click();
     await expect(page.locator('#program-story')).toBeVisible();
@@ -122,7 +123,7 @@ test('Finish on the Log opens it too: from the first set, until tapped', async (
     await page.reload();
     await ready(page);
     await finish.click();
-    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting', ADD_PHOTO]);
     await page.locator('#splash-done').click();
     await expect(page.locator('#session-summary-body')).toContainText('Bench Press');
     await page.locator('#session-summary-done').click();
@@ -218,7 +219,7 @@ test('the cards are a deck: a swipe sends the front one behind the other, and ba
     expect(await page.evaluate(() => splashState.index)).toBe(0);
 });
 
-test('Photo adds a card with your picture, shared like the others and saved nowhere', async ({ open }) => {
+test('Photo puts your picture in the frame, shared like the others and saved nowhere', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
     await legDay(page, 300);
@@ -238,7 +239,7 @@ test('Photo adds a card with your picture, shared like the others and saved nowh
 
     await pick(Buffer.from('not a picture'));
     await expect(page.locator('#toast')).toContainText("Couldn't open that photo");
-    expect(await cards(page)).toHaveLength(2);
+    expect((await cards(page))[2]).toBe(ADD_PHOTO);
 
     await pick(await green(1500, 2000));
     await expect.poll(() => cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting', 'Workout complete, your photo']);
@@ -258,5 +259,24 @@ test('Photo adds a card with your picture, shared like the others and saved nowh
 
     await page.locator('#splash-done').click();
     await page.locator('#session-summary-share').click();
-    await expect(page.locator('.splash-card')).toHaveCount(2); // gone after Done
+    expect((await cards(page))[2]).toBe(ADD_PHOTO); // gone after Done
+});
+
+test('the empty photo frame is for adding a photo, not for sharing', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 300);
+    const main = page.locator('#splash-share');
+    await expect(main).toHaveText('Share');
+    await expect(page.locator('#splash-photo')).toBeVisible();
+    await page.locator('#splash-cards').evaluate(row => row.scrollTo({ left: 2 * row.clientWidth, behavior: 'instant' }));
+    await expect(main).toHaveText('Add photo');
+    await expect(page.locator('#splash-photo')).toBeHidden();
+    for (const spot of [main, page.locator('.splash-card').nth(2)]) {
+        const chooser = page.waitForEvent('filechooser');
+        await spot.click();
+        await chooser;
+    }
+    await page.locator('#splash-cards').evaluate(row => row.scrollTo({ left: 0, behavior: 'instant' }));
+    await expect(main).toHaveText('Share');
+    await expect(page.locator('#splash-photo')).toBeVisible();
 });
