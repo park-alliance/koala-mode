@@ -132,21 +132,6 @@ function exerciseMove(name) {
     const plain = plainExerciseName(name), hit = EXERCISE_MOVES.find(([re]) => re.test(plain) || re.test(name.toLowerCase()));
     return hit ? hit[1] : null;
 }
-// The muscle groups an exercise is likely in: the library's when it's there, else the
-// ones its category points at that have the same movement.
-function exerciseGroups(name, category, isCardio) {
-    if (isCardio) return ['Cardio'];
-    const plain = plainExerciseName(name), all = Object.keys(PRESET_EXERCISE_GROUPS), move = exerciseMove(name);
-    const known = all.filter(g => PRESET_EXERCISE_GROUPS[g].some(n => plainExerciseName(n) === plain));
-    if (known.length) return known;
-    if (move === 'press' && /overhead|shoulder|military|\bohp\b/.test(plain)) return ['Shoulders'];
-    if (move === 'press' && /bench|incline|decline|push ?up/.test(plain)) return ['Chest'];
-    // "Machine Chest Fly" says it; a "Back Squat" isn't for the back.
-    const sameMove = groups => groups.filter(g => PRESET_EXERCISE_GROUPS[g].some(n => exerciseMove(n) === move));
-    const named = sameMove(presetGroupsForCategory(name, false)), near = presetGroupsForCategory(category, false), moves = sameMove(near);
-    return named.length ? named : moves.length ? moves : near;
-}
-
 function allPresetExerciseNames() {
     return [...new Set(Object.values(PRESET_EXERCISE_GROUPS).flat())];
 }
