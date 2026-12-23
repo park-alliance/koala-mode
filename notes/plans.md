@@ -163,7 +163,7 @@
   while a planned workout is running, which has its own Finish.
 - Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
   a workout (planned, or Finish workout on the Log tab) or a whole program is finished, nowhere else. Swipe between two
-  cards (or tap the one peeking in), pick a color, Share; Done goes to the summary. The summary's "Share
+  cards (or tap the one behind), pick a color, Share; Done goes to the summary. The summary's "Share
   Image" button opens it again (also from the "Today" row).
   - Three color buttons under the cards: dark blue, light blue, pink. The last
     one picked is kept in localStorage (`koalaSplashColor`), on that phone only.
@@ -178,6 +178,10 @@
     (a title or text can hide iOS "Save Image"); download where sharing files
     isn't supported. The crayon look is done pixel by pixel
     (`splashCrayon()`), since Safari has no canvas filters.
+  - The two cards are a deck: the one behind sticks out, slightly tilted, and a
+    swipe slides the front one out and in behind it, like stacked photos in
+    iMessage (Joseph's ask). It follows the finger (`syncSplashPage()`); with
+    reduced motion on they just change places.
   - Colors centered above a full-width Share (Joseph's pick over colors on the
     left and Share on the right), Done at the top. One button, since the phone's own menu already has
     Instagram, Messages, Save Image and Copy.

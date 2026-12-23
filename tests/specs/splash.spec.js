@@ -41,7 +41,9 @@ test('with a PR the second card shows it, the color is remembered, and Share sen
     await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'darkBlue');
     await page.locator('.splash-color[data-color="pink"]').click();
     await expect(page.locator('.splash-color.selected')).toHaveAttribute('data-color', 'pink');
-    await page.locator('.splash-card').nth(1).click({ position: { x: 4, y: 200 } }); // the edge peeking in
+    // Tap the edge sticking out behind the front card: it comes to the front.
+    const front = await page.locator('.splash-card').first().boundingBox();
+    await page.mouse.click(front.x + front.width + 14, front.y + 200);
     await expect(page.locator('.splash-pages i').nth(1)).toHaveClass('on');
     await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(2);
     const download = page.waitForEvent('download'); // no share menu in this browser
@@ -154,4 +156,28 @@ test('on a phone, Share hands the picture itself to the share menu', async ({ op
     ]);
     await page.locator('#splash-share').click();
     await expect(page.locator('#toast')).toHaveText('Tap Share again.');
+});
+
+test('the cards are a deck: a swipe sends the front one behind the other, and back', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 300);
+    const box = await page.locator('#splash-cards').boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: box.y + 200 }] });
+    const deck = () => page.locator('.splash-card').evaluateAll(cards => cards.map(c => ({ z: Number(c.style.zIndex), x: Math.round(new DOMMatrix(getComputedStyle(c).transform).e) })));
+    const swipe = async (from, to) => {
+        await touch('touchStart', from);
+        for (let i = 1; i <= 12; i++) await touch('touchMove', from + (to - from) * i / 12);
+        await touch('touchEnd');
+    };
+    let [high, lift] = await deck();
+    expect([high.x, high.z > lift.z, lift.x > 10]).toEqual([0, true, true]);
+    await swipe(330, 50);
+    await expect.poll(async () => (await deck())[1].x).toBe(0);
+    [high, lift] = await deck();
+    expect([lift.z > high.z, high.x < -10]).toEqual([true, true]);
+    expect(await page.evaluate(() => splashState.index)).toBe(1);
+    await swipe(50, 330);
+    await expect.poll(async () => (await deck())[0].x).toBe(0);
+    expect(await page.evaluate(() => splashState.index)).toBe(0);
 });

@@ -24,7 +24,7 @@ const SPLASH_FONT = '"Darumadrop One", "Marker Felt", sans-serif';
 const SPLASH_COLOR_KEY = 'koalaSplashColor'; // on this phone only
 const SPLASH_MAX_PRS = 3;
 
-let splashState = null; // { cards, color, index, onClose, fileName, blobs, returnFocus }
+let splashState = null; // { cards, color, index, front, onClose, fileName, blobs, returnFocus }
 
 function splashSavedColor() {
     let color = null;
@@ -237,11 +237,11 @@ async function buildSplashCanvas(card, colorKey) {
 const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10H6a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18 10h-2"/><path d="M12 15V3"/><path d="M8 6.5 12 2.8l4 3.7"/></svg>';
 
 function openSplash({ cards, title, fileName, onClose = null }) {
-    splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, blobs: [], returnFocus: document.activeElement };
+    splashState = { cards, color: splashSavedColor(), fileName, onClose, index: 0, front: 0, blobs: [], returnFocus: document.activeElement };
     const box = document.getElementById('splash');
     const label = c => `${c.rows ? 'Your PRs' : c.title.join(' ')}, ${c.lifter ? `${c.lifter === 'girl' ? 'girl' : 'guy'} koala lifting` : 'high five'}`;
     box.innerHTML = `<div class="splash-head"><h2>${escapeHtml(title)}</h2><button type="button" class="splash-done" id="splash-done">Done</button></div>`
-        + `<div class="splash-cards" id="splash-cards">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>`
+        + `<div class="splash-cards" id="splash-cards"><div class="splash-track" style="width:${cards.length * 100}%"><div class="splash-deck">${cards.map(c => `<div class="splash-card" role="img" aria-label="${escapeHtml(label(c))}"></div>`).join('')}</div>${cards.map(() => '<i class="splash-stop"></i>').join('')}</div></div>`
         + `<div class="splash-pages" aria-hidden="true">${cards.map(() => '<i></i>').join('')}</div>`
         + `<div class="splash-bar"><div class="splash-colors" role="group" aria-label="Color">${Object.entries(SPLASH_COLORS).map(([k, c]) => `<button type="button" class="splash-color" data-color="${k}" aria-label="${c.name}"><i style="background:${c.bg}"></i></button>`).join('')}</div>`
         + `<button type="button" class="primary-btn" id="splash-share">${ICON_SHARE}Share</button></div>`;
@@ -256,10 +256,11 @@ function openSplash({ cards, title, fileName, onClose = null }) {
         renderSplashCards();
     });
     document.getElementById('splash-cards').addEventListener('scroll', syncSplashPage, { passive: true });
-    // Tapping the card peeking in at the side brings it over, like a swipe.
+    // Tapping the card sticking out behind shuffles it to the front, like a swipe.
     document.getElementById('splash-cards').addEventListener('click', e => {
         const card = e.target.closest('.splash-card');
-        if (card) card.scrollIntoView({ inline: 'center', block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const row = document.getElementById('splash-cards');
+        if (card) row.scrollTo({ left: [...card.parentElement.children].indexOf(card) * row.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
     document.getElementById('splash-cards').scrollLeft = 0;
     syncSplashPage();
@@ -267,12 +268,28 @@ function openSplash({ cards, title, fileName, onClose = null }) {
     box.focus({ preventScroll: true });
 }
 
+// The cards are a deck, shuffled like a stack of photos in iMessage: the front
+// one slides out to the side and goes in behind while the next comes forward.
+// Everything follows the swipe (how far #splash-cards is scrolled), so it can
+// be stopped or turned around halfway.
+const DECK_TUCK = 11;  // % of a card the one behind sticks out
+const DECK_TILT = 4;   // degrees it leans
+const DECK_THROW = 92; // % of a card the front one slides out, clear of the next
+
 function syncSplashPage() {
     if (!splashState) return;
     const row = document.getElementById('splash-cards');
-    const cards = [...row.children], mid = row.scrollLeft + row.clientWidth / 2;
-    const away = c => Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
-    splashState.index = cards.reduce((best, c, i) => away(c) < away(cards[best]) ? i : best, 0);
+    const at = row.clientWidth ? row.scrollLeft / row.clientWidth : 0;
+    splashState.index = Math.min(splashState.cards.length - 1, Math.max(0, Math.round(at)));
+    // The card on top when the swipe began is the one that slides out.
+    if (Math.abs(at - splashState.index) < 0.01) splashState.front = splashState.index;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.querySelectorAll('.splash-card').forEach((card, i) => {
+        const d = Math.max(-1, Math.min(1, i - at)), away = Math.abs(d), side = Math.sign(d);
+        const out = i === splashState.front && !still ? Math.sin(Math.PI * away) : 0;
+        card.style.transform = `translateX(${side * (DECK_TUCK * away + DECK_THROW * out)}%) rotate(${side * (DECK_TILT * away + 5 * out)}deg) scale(${1 - 0.05 * away})`;
+        card.style.zIndex = i === splashState.index ? 2 : 1;
+    });
     document.querySelectorAll('.splash-pages i').forEach((dot, i) => dot.classList.toggle('on', i === splashState.index));
 }
 
@@ -320,14 +337,17 @@ async function shareSplash() {
     if (!state) return;
     const btn = document.getElementById('splash-share');
     btn.disabled = true;
-    copySplashLink();
+    const copied = copySplashLink();
     try {
         let blob = state.blobs[state.index];
         if (!blob) {
             const canvas = await buildSplashCanvas(state.cards[state.index], state.color);
             blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
         }
-        await shareImageFile(blob, state.fileName);
+        if (await shareImageFile(blob, state.fileName) === false) {
+            await copied; // or its message would replace this one
+            showToast('Tap Share again.');
+        }
     } catch (err) {
         console.error('Share image failed:', err);
         showToast("Couldn't make the share image.");
@@ -340,9 +360,9 @@ async function shareSplash() {
 // the picture (Instagram's link sticker, a text): a picture can't carry a link.
 // Not waited for: the share menu only opens right after the tap.
 function copySplashLink() {
-    if (!navigator.clipboard) return;
+    if (!navigator.clipboard) return Promise.resolve();
     const url = document.querySelector('meta[property="og:url"]').content;
-    navigator.clipboard.writeText(url).then(() => showToast('Link copied too'), () => { /* the picture still goes */ });
+    return navigator.clipboard.writeText(url).then(() => showToast('Link copied too'), () => { /* the picture still goes */ });
 }
 
 document.addEventListener('keydown', e => {

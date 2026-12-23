@@ -3590,6 +3590,7 @@ function shareFileName(name, date = '') {
 }
 
 // Hands a picture to the share sheet, or downloads it where files can't be shared.
+// false: the phone wants a fresh tap first.
 async function shareImageFile(blob, name) {
     const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -3598,8 +3599,7 @@ async function shareImageFile(blob, name) {
             return;
         } catch (err) {
             if (err.name === 'AbortError') return;
-            // The picture took too long after the tap. It's ready by now.
-            if (err.name === 'NotAllowedError') { showToast('Tap Share again.'); return; }
+            if (err.name === 'NotAllowedError') return false; // too long after the tap: the caller asks for another
             console.warn('Share failed, falling back to download:', err);
         }
     }
