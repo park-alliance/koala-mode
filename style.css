@@ -4725,6 +4725,8 @@ label.data-row {
     border-top: 1px solid var(--border);
 }
 
+#log-finish-workout { width: 100%; min-height: 48px; margin-top: 12px; }
+
 .log-today-sub {
     color: var(--muted);
     font-size: 13px;

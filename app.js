@@ -2031,6 +2031,8 @@ function initLogList() {
             main.scrollTop = 0;
         } else if (btn.id === 'log-today-workout') {
             openDirectWorkoutSummary();
+        } else if (btn.id === 'log-finish-workout') {
+            finishDirectWorkout();
         } else if (btn.id === 'log-add-category-btn') {
             showInlineNewField(btn.parentElement, 'Category name', name => addCategoryFromPrompt(name));
         } else if (btn.id === 'log-edit-categories-btn') {
@@ -2057,13 +2059,16 @@ function initLogList() {
 }
 
 // Shown under the category list once anything has been logged today
-// outside a planned workout; opens that workout's summary.
+// outside a planned workout; opens that workout's summary. "Finish workout"
+// shows until these sets are finished, and again once more are logged. Not
+// during a planned workout: that one has its own Finish.
 function todaysWorkoutRowHtml() {
     const logs = directWorkoutLogs();
     if (!logs.length) return '';
     const exCount = new Set(logs.map(l => l.exerciseId)).size;
     return `<div class="log-list log-today-list"><button type="button" class="log-list-row" id="log-today-workout">`
-        + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`;
+        + `<span>Today<span class="log-today-sub">${exCount} exercise${exCount === 1 ? '' : 's'}, ${logs.length} set${logs.length === 1 ? '' : 's'}</span></span>${ICON_CHEVRON}</button></div>`
+        + (!activeSession && hasUnfinishedSets(logs) ? '<button type="button" class="primary-btn" id="log-finish-workout">Finish workout</button>' : '');
 }
 
 // "Edit" under an open category: rename, move or delete its exercises.
@@ -3614,9 +3619,28 @@ function directWorkoutLogs(date = todayStr()) {
     return getLogs().filter(l => l.date === date && !inSession.has(l.id));
 }
 
-// "Today's workout" row on the Log tab: the summary for sets logged
-// without a plan. Nothing is stored - there's no "finished" state, so the
-// row stays for the rest of the day and always reflects the latest sets.
+// Today's sets that were already finished, so the Log tab stops offering
+// Finish workout. On this phone only: at worst the button shows once more.
+const FINISHED_SETS_KEY = 'koala-mode-finished-sets';
+
+function finishedSetIds() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(FINISHED_SETS_KEY));
+        return new Set(saved && saved.date === todayStr() ? saved.ids : []);
+    } catch (e) { return new Set(); }
+}
+
+function markSetsFinished(logs) {
+    try { localStorage.setItem(FINISHED_SETS_KEY, JSON.stringify({ date: todayStr(), ids: [...finishedSetIds(), ...logs.map(l => l.id)] })); } catch (e) { /* private mode */ }
+}
+
+function hasUnfinishedSets(logs) {
+    const done = finishedSetIds();
+    return logs.some(l => !done.has(l.id));
+}
+
+// "Today" row on the Log tab: the summary for sets logged without a plan.
+// The row stays for the rest of the day and always reflects the latest sets.
 function openDirectWorkoutSummary() {
     const logs = directWorkoutLogs().slice().sort((a, b) => (a.id || 0) - (b.id || 0));
     if (!logs.length) return;
@@ -3630,11 +3654,21 @@ function openDirectWorkoutSummary() {
     document.querySelector('main').scrollTop = 0;
 }
 
+// Finish workout on the Log tab: the same share screen as a planned workout.
+function finishDirectWorkout() {
+    const logs = directWorkoutLogs();
+    if (!logs.length) return;
+    markSetsFinished(logs);
+    openDirectWorkoutSummary();
+    openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
+}
+
 let summaryReturnPane = 'plan';
 
 // Finish: show the summary in place of the session, then end the session.
 function finishSession() {
     const session = activeSession;
+    markSetsFinished(sessionLogs(session));
     activeSession = null;
     saveActiveSession(null);
     summaryReturnPane = 'plan';

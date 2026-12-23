@@ -155,10 +155,14 @@
   name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
   the exercises in the order they were done. Once a plan with exactly
   those exercises in that order exists, the link is replaced by "Saved as
-  plan ..." (checked live, nothing stored). There's no finished state, so
-  the row stays all day and always shows the latest sets.
+  plan ..." (checked live, nothing stored). The row stays all day and always
+  shows the latest sets. Under it, "Finish workout" (`finishDirectWorkout()`)
+  opens the splash like a planned workout. It goes away once those sets are
+  finished and comes back when more are logged; which sets were finished is
+  kept on that phone only (`koala-mode-finished-sets` in localStorage). Hidden
+  while a planned workout is running, which has its own Finish.
 - Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
-  a workout or a whole program is finished, nowhere else. Swipe between two
+  a workout (planned, or Finish workout on the Log tab) or a whole program is finished, nowhere else. Swipe between two
   cards (or tap the one peeking in), pick a color, Share; Done goes to the summary. The summary's "Share
   Image" button opens it again (also from the "Today" row).
   - Three color buttons under the cards: dark blue, light blue, pink. The last

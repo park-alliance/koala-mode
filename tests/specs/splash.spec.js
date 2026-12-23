@@ -1,6 +1,6 @@
 // The share screen after a workout or a whole program (splash.js).
 const fs = require('fs');
-const { test, expect, makeAccount, pane, logSet, settled, confirmDialog } = require('../helpers');
+const { test, expect, makeAccount, pane, logSet, settled, confirmDialog, openExercise } = require('../helpers');
 const { demo, BENCH, SQUAT } = require('../demo-data');
 
 const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(c => c.getAttribute('aria-label')));
@@ -101,4 +101,35 @@ test('the last workout of a program shows Program complete, then its story', asy
     expect(await page.evaluate(() => splashState.cards[0].stats)).toEqual([['2', 'weeks'], ['2', 'workouts'], ['1', 'PR']]); // today's set is a planned warmup
     await page.locator('#splash-done').click();
     await expect(page.locator('#program-story')).toBeVisible();
+});
+
+test('Finish workout on the Log tab opens it too, once per batch of sets', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const finish = page.locator('#log-finish-workout');
+    const bench = async () => {
+        await openExercise(page, 'Push', 'Bench Press');
+        await logSet(page, 300, 5);
+        await settled(page);
+        await page.locator('#log-back-to-exercise').click();
+    };
+    await expect(finish).toHaveCount(0); // nothing logged yet
+    await bench();
+    await finish.click();
+    expect(await cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting']);
+    await page.locator('#splash-done').click();
+    await expect(page.locator('#session-summary-body')).toContainText('Bench Press');
+    await page.locator('#session-summary-done').click();
+    await expect(page.locator('#log-today-workout')).toBeVisible();
+    await expect(finish).toHaveCount(0);
+    await bench();
+    await expect(finish).toBeVisible();
+});
+
+test('a finished planned workout is not offered to finish again on the Log tab', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await legDay(page, 200);
+    await page.locator('#splash-done').click();
+    await pane(page, 'log');
+    await expect(page.locator('#log-today-workout')).toBeVisible();
+    await expect(page.locator('#log-finish-workout')).toHaveCount(0);
 });
