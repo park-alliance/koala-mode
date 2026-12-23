@@ -49,7 +49,8 @@ copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
 `exercises` = `[{ id, name, category, favorite? }]`; `favorite: true` only when starred.
 
-`plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
+`plans` = `[{ id, name, exerciseIds, favorite?, place?, targets? }]`. `place` (a number) is
+your own order on the Workouts page, there once one has been dragged. `targets`
 (optional, only stored when a plan has planned sets) =
 `{ [exerciseId]: { unit: 'lb' | 'pct', sets: [{ weight, reps, warmup? }] } }`
 - keyed by exercise id (a plan can't hold an exercise twice); `weight` is
@@ -64,12 +65,15 @@ goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name? } }` (week from 0)
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today? } }` (week from 0)
+(`today`: `[{ id, was }]`, exercises there that week only; the weeks after have `was` instead, or nothing when it's null)
 is a day changed for that week and the ones after it, or just that week with
 `only: true`. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
 order (`programWeekSlots()`); the slots themselves don't change, so goals,
 names and later weeks still follow the day. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
-workout ended up different from what was suggested. `programDay()` works out
+workout ended up different from what was suggested, `next` (exercise ids the weeks after start
+from) when part of that was just for the day, and `logId` (its first set) when it was
+counted without being started from the program. `programDay()` works out
 each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
 goals, perWeek - no startDate / baseline / done). `skipped: true` in `done`
@@ -87,7 +91,8 @@ in slot order, or the week's own `weekOrder`). Since Dec 2026 there are no fixed
 the workout order packed at the front of `pattern`, and `days` / `pins` /
 `missAck` on old records are ignored (left in place, never read). Projected
 dates come from `done` + `perWeek` + today, never stored (`perWeek` = the
-number of workouts since the one-screen builder; older ones may differ). `activeSession.program = { id, n }` (optional) ties a
+number of workouts since the one-screen builder; older ones may differ). `activeSession.today = [{ id, was }]` (optional) is what was
+swapped just for today. `activeSession.program = { id, n }` (optional) ties a
 workout to its program; `programSessionTarget()` swaps in week-type weights
 for key lifts only. A Test-week `done` entry also keeps optional `tests`
 (`{ [exerciseId]: lb }`), so a lift tested twice in a week keeps the better

@@ -473,16 +473,21 @@ function showToast(html, ms = 4000) {
     toastTimeout = setTimeout(() => toast.classList.add('hidden'), ms);
 }
 
+// Toast with one button, for the less likely choice after something was done.
+function showActionToast(message, label, onTap, ms = 6000) {
+    const uid = currentUser && currentUser.uid;
+    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">${escapeHtml(label)}</button>`, ms);
+    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
+        document.getElementById('toast').classList.add('hidden');
+        if (currentUser && currentUser.uid === uid) onTap();
+    });
+}
+
 // Toast with an Undo button: deletes happen right away, iPhone style,
 // instead of asking first. message is plain text. Undo is ignored if a
 // different account has signed in since.
 function showUndoToast(message, onUndo, ms = 6000) {
-    const uid = currentUser && currentUser.uid;
-    showToast(`${escapeHtml(message)} <button type="button" class="toast-undo-btn">Undo</button>`, ms);
-    document.querySelector('#toast .toast-undo-btn').addEventListener('click', () => {
-        document.getElementById('toast').classList.add('hidden');
-        if (currentUser && currentUser.uid === uid) onUndo();
-    });
+    showActionToast(message, 'Undo', onUndo, ms);
 }
 
 // Removes the item with this id (or several, with ids) from a stored list
@@ -645,9 +650,12 @@ function initDragRows(container, onMove) {
         e.preventDefault();
         const row = handle.closest('[data-drag-row]'), rows = rowsOf(row), from = rows.indexOf(row), to = from + step;
         if (to < 0 || to >= rows.length) return;
-        const list = [...container.querySelectorAll('[data-drag-handle]')].indexOf(handle);
+        // A row can hold a list of its own: stay among rows of the same kind.
+        const kind = row.dataset.dragRow;
+        const handles = () => [...container.querySelectorAll('[data-drag-handle]')].filter(h => h.closest('[data-drag-row]').dataset.dragRow === kind);
+        const list = handles().indexOf(handle);
         onMove(from, to, row);
-        const next = container.querySelectorAll('[data-drag-handle]')[list + step];
+        const next = handles()[list + step];
         if (next) {
             next.focus({ preventScroll: true });
             next.closest('[data-drag-row]').scrollIntoView({ block: 'nearest' });
@@ -671,7 +679,7 @@ function movedInList(list, from, to) {
 // slides up from the bottom to confirm something that can't be undone.
 // Promise-based; opened synchronously so iOS shows the keyboard for a
 // name field. Resolves null on Cancel. A sheet can offer several choices
-// instead of one action: [{ value, label, danger }], resolves the value.
+// instead of one action: [{ value, label, sub, danger }], resolves the value.
 let closeOpenDialog = null;
 function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null, choices = null }) {
     if (closeOpenDialog) closeOpenDialog(null);
@@ -681,7 +689,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
         el.className = `ios-dialog ${sheet ? 'ios-sheet' : 'ios-alert'}${input !== null ? ' has-input' : ''}`;
         const cancelBtn = cancel ? `<button type="button" class="ios-dialog-btn ios-dialog-cancel">${escapeHtml(cancel)}</button>` : '';
         const actionBtn = choices
-            ? choices.map(c => `<button type="button" class="ios-dialog-btn ios-dialog-action${c.danger ? ' danger' : ''}" data-choice="${escapeHtml(c.value)}">${escapeHtml(c.label)}</button>`).join('')
+            ? choices.map(c => `<button type="button" class="ios-dialog-btn ios-dialog-action${c.danger ? ' danger' : ''}" data-choice="${escapeHtml(c.value)}">${escapeHtml(c.label)}${c.sub ? `<span class="ios-dialog-sub">${escapeHtml(c.sub)}</span>` : ''}</button>`).join('')
             : `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
         el.innerHTML = `<form class="ios-dialog-box" role="${sheet ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="ios-dialog-title" novalidate>
             <div class="ios-dialog-main">
@@ -724,7 +732,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
 }
 const showAlert = (title, message) => openDialog({ title, message, action: 'OK', cancel: null });
 const askName = (title, value = '', action = 'Save') => openDialog({ title, input: value, action });
-const chooseSheet = (title, choices) => openDialog({ sheet: true, title, choices });
+const chooseSheet = (title, choices, message = '', cancel = 'Cancel') => openDialog({ sheet: true, title, message, choices, cancel });
 const confirmSheet = (title, message, action, danger = true) => openDialog({ sheet: true, title, message, action, danger });
 
 // A form field that still needs a value: shake it, focus it, say why.
@@ -1000,6 +1008,7 @@ const ICON_PENCIL = '<svg width="14" height="14" viewBox="3 2 18 20.5" fill="non
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 const ICON_PLUS_ROW = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 const ICON_DRAG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
+const ICON_SWAP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h15M15.5 5l3.7 3.5L15.5 12"/><path d="M20 15.5H5M8.5 12L4.8 15.5 8.5 19"/></svg>';
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="currentColor" stroke-width="1.7"><path d="M17.74 9.71 L21.66 10.04 L22.00 14.03 L17.57 14.23 L17.81 14.49 L20.34 17.53 L17.41 20.16 L14.49 17.79 L14.22 17.55 L14.00 21.85 L10.05 21.60 L9.77 17.58 L9.54 17.74 L6.29 20.61 L3.80 17.44 L6.39 14.41 L6.07 14.37 L1.79 14.07 L2.05 9.98 L6.22 9.69 L5.90 9.38 L3.85 6.59 L6.28 3.37 L9.57 6.35 L9.76 6.38 L10.05 2.36 L13.98 2.23 L14.42 5.94 L14.40 6.42 L17.61 3.53 L20.50 6.37 L17.71 9.55Z"/><ellipse cx="12.1" cy="11.9" rx="3.1" ry="2.8"/></g></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
@@ -3651,6 +3660,7 @@ function initLogTab() {
         saveLogs(logs);
         lastSetAt = performance.now();
         logFormTouched = false;
+        noteSessionLog(newEntry); // before the next set is filled in, which goes by it
         popLogSetButton();
 
         if (computeExercisePRIds(logCurrentExerciseId).has(newEntry.id)) {
@@ -3669,7 +3679,6 @@ function initLogTab() {
 
         renderLogHistory(logCurrentExerciseId);
 
-        noteSessionLog(newEntry);
         if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
             // The exercise checks itself off once all its sets (planned, or
             // last time's) are logged; with neither, any logged set does.
@@ -3908,8 +3917,26 @@ async function startSessionFromPlan(planId, program, day) {
     logForDate = null;
     activeSession = { planId, planName: plan.name, exerciseIds: [...plan.exerciseIds], completed: plan.exerciseIds.map(() => false), currentIndex: 0, date: todayStr(), startedAt: Date.now(), logIds: [] };
     if (program) activeSession.program = program;
+    if (plan.today) activeSession.today = plan.today;
+    takeLoggedSets(activeSession.exerciseIds);
     saveActiveSession(activeSession);
     enterSessionMode();
+}
+
+// Sets of these exercises already logged in the workout you're doing now (on the
+// Log tab, or before leaving this one and starting it again) are part of it too.
+function takeLoggedSets(exerciseIds) {
+    if (!Array.isArray(activeSession.logIds) || activeSession.date !== todayStr()) return;
+    const finished = finishedSetIds();
+    const sets = currentWorkoutLogs().filter(l => l.date === activeSession.date && exerciseIds.includes(l.exerciseId) && !finished.has(l.id));
+    if (!sets.length) return;
+    activeSession.logIds.push(...sets.map(l => l.id));
+    activeSession.startedAt = Math.min(activeSession.startedAt, sets[0].id);
+    activeSession.exerciseIds.forEach((id, idx) => {
+        if (exerciseIds.includes(id) && sessionSetsLeft(id) === 0) setSessionDone(idx, true);
+    });
+    const open = activeSession.completed.indexOf(false);
+    if (activeSession.completed[activeSession.currentIndex] && open >= 0) activeSession.currentIndex = open;
 }
 
 // A workout left open from an earlier day with nothing logged yet becomes
@@ -3922,8 +3949,22 @@ function moveUntouchedSessionToToday() {
     saveActiveSession(activeSession);
 }
 
+// Exercises deleted while the workout was open leave it.
+function dropDeletedFromSession() {
+    const known = new Set(getExercises().map(e => e.id));
+    const keep = activeSession.exerciseIds.map(id => known.has(id));
+    if (keep.every(Boolean) || !keep.some(Boolean)) return;
+    const current = activeSession.exerciseIds[activeSession.currentIndex];
+    ['exerciseIds', 'completed', 'completedAt'].forEach(key => {
+        if (activeSession[key]) activeSession[key] = activeSession[key].filter((_, i) => keep[i]);
+    });
+    activeSession.currentIndex = Math.max(0, activeSession.exerciseIds.indexOf(current));
+    saveActiveSession(activeSession);
+}
+
 function enterSessionMode() {
     moveUntouchedSessionToToday();
+    dropDeletedFromSession();
     setWorkoutSubtab(activeSession.program ? 'program' : 'plan');
     document.getElementById('program-pane').classList.add('hidden');
     document.getElementById('log-plan-picker').classList.add('hidden');
@@ -4020,6 +4061,7 @@ function renderWorkoutSummary(session) {
         + stat(s.setCount, s.setCount === 1 ? 'set' : 'sets')
         + stat(s.prs.length, s.prs.length === 1 ? 'PR' : 'PRs')
         + `</div>`;
+    html += summaryCardsHtml(session, s);
     if (s.prs.length) {
         // One row per exercise, even when it had several PR sets.
         html += `<div class="summary-prs">` + s.exercises.filter(e => e.prs.length).map(e =>
@@ -4036,31 +4078,35 @@ function renderWorkoutSummary(session) {
     } else {
         html += `<p class="cal-rest">No sets logged in this workout.</p>`;
     }
-    // Logged straight from the Log tab (no plan): offer to keep this
-    // workout as a plan, in the order the exercises were done.
-    const savable = session.direct ? s.exercises.filter(e => e.ex).map(e => e.id) : [];
-    // Already saved (a plan with exactly these exercises in this order):
-    // say so instead of offering to save it again. Nothing extra stored.
-    const saved = savable.length ? getPlans().find(p => p.exerciseIds.join() === savable.join()) : null;
-    if (saved) {
-        html += `<div class="summary-save-plan"><p class="summary-saved">Saved to Workouts as "${escapeHtml(saved.name)}"</p></div>`;
-    } else if (savable.length) {
-        html += `<div class="summary-save-plan"><div class="log-list-links"><button type="button" class="link-btn log-list-link" id="summary-save-plan-btn">Save to Workouts</button></div></div>`;
-    }
     document.getElementById('session-summary-body').innerHTML = html;
     lastShareSummary = { session, summary: s };
     document.getElementById('session-summary-share').classList.toggle('hidden', !s.exercises.length);
-    if (savable.length && !saved) {
-        document.getElementById('summary-save-plan-btn').addEventListener('click', e =>
-            showInlineNewField(e.currentTarget.parentElement, 'Workout name', name => saveWorkoutAsPlan(name, savable), 'Save', session.planName));
-    }
+    const save = document.getElementById('summary-save-plan-btn');
+    if (save) save.addEventListener('click', async () => {
+        if (await saveCopyToWorkouts(session.planName, summaryExerciseIds(s), {})) renderWorkoutSummary(session);
+    });
+    const count = document.getElementById('summary-count-btn');
+    if (count) count.addEventListener('click', () => { programToggleCounted(session); renderWorkoutSummary(session); });
 }
 
-function saveWorkoutAsPlan(name, exerciseIds) {
-    const plans = getPlans();
-    plans.push({ id: `plan-${Date.now()}`, name, exerciseIds: [...exerciseIds] });
-    savePlans(plans);
-    document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved to Workouts as "${escapeHtml(name)}"</p>`;
+const summaryExerciseIds = s => s.exercises.filter(e => e.ex).map(e => e.id);
+
+// Under the numbers: keep a workout logged on the Log tab as a new one (in the order
+// it was done), and whether it counts for the running program.
+function summaryCardsHtml(session, s) {
+    const ids = summaryExerciseIds(s);
+    const card = (title, sub, right) => `<div class="prog-card summary-card"><div class="prog-card-row"><div><div class="summary-card-title">${escapeHtml(title)}</div><div class="prog-muted prog-small">${escapeHtml(sub)}</div></div>${right}</div></div>`;
+    let html = '';
+    if (session.direct && ids.length) {
+        // Already there: exactly these exercises in this order. Nothing extra stored.
+        const saved = getPlans().find(p => p.exerciseIds.join() === ids.join());
+        html += saved ? `<p class="summary-saved">Saved to Workouts as "${escapeHtml(saved.name)}"</p>`
+            : card('Do this again?', 'Save it as a new workout', '<button type="button" class="primary-btn small-btn" id="summary-save-plan-btn">Save</button>');
+    }
+    const match = typeof programSessionCount === 'function' ? programSessionCount(session) : null;
+    if (match) html += card(`${match.counted ? 'Counts' : 'Count it'} for ${match.program}`, match.day,
+        `<button type="button" class="summary-count" id="summary-count-btn" role="switch" aria-checked="${match.counted}" aria-label="Count it for ${escapeHtml(match.program)}">${match.counted ? SESSION_PILL_CHECK : ''}</button>`);
+    return html;
 }
 
 // ============ SHARE IMAGE HELPERS ============
@@ -4254,7 +4300,7 @@ function finishSession() {
     if (session.program && typeof programSessionFinished === 'function') {
         summaryReturnPane = 'program';
         programDone = programSessionFinished(session);
-    }
+    } else if (typeof programCountSaved === 'function') programCountSaved(session);
     renderWorkoutSummary(session);
     document.getElementById('log-session-summary').classList.remove('hidden');
     document.querySelector('main').scrollTop = 0;
@@ -4288,6 +4334,7 @@ function showWorkoutPane(pane) {
         const search = document.querySelector('#log-category-list .picker-search');
         if (search) search.value = '';
         renderLogCategoryStep();
+        if (typeof renderProgramUpNext === 'function') renderProgramUpNext(); // or the workout under way
     } else if (editorOpen) {
         document.getElementById('plan-editor').classList.remove('hidden');
         renderPlanEditorExerciseList();
@@ -4296,7 +4343,7 @@ function showWorkoutPane(pane) {
     } else if (pane === 'program') {
         document.getElementById('program-pane').classList.remove('hidden');
         if (typeof renderProgramPane === 'function') renderProgramPane();
-    } else if (activeSession) {
+    } else if (activeSession && !activeSession.program) {
         enterSessionMode();
     } else {
         document.getElementById('log-plan-picker').classList.remove('hidden');
@@ -4350,8 +4397,8 @@ const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill
 
 // Planned workout (Dec 2026, "take 2"): the exercises are round pills in
 // one row that scrolls sideways (same size whatever their state) (done = navy with a check and its minutes,
-// current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on and checks off the
-// one you leave if it has sets logged. Under them the current exercise
+// current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on; one
+// left halfway keeps its "2/4". Under them the current exercise
 // gets its own heading: name, gear (Swap / Add / Remove), and its plan + "set 3 of 4" with dots. Replaced a
 // hairline list with a checkbox and gear per row.
 function renderSessionStrip() {
@@ -4370,8 +4417,7 @@ function renderSessionStrip() {
         return `<button type="button" class="${cls}" data-idx="${idx}">${isDone ? SESSION_PILL_CHECK : ''}<span>${escapeHtml(name)}</span>${mins ? `<small class="session-ex-time">${mins.ex} min</small>` : (count ? `<small>${count}</small>` : '')}</button>`;
     }).join('') + '<button type="button" class="session-ex-pill session-add-pill" id="session-add-btn">+ Add</button>';
 
-    // Tapping another exercise = moving on: the one you leave is checked
-    // off if it has any sets logged (no checkbox to tick).
+    // Tapping another exercise = moving on (no checkbox to tick).
     container.querySelectorAll('.session-ex-pill[data-idx]').forEach(btn => {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.dataset.idx, 10);
@@ -4406,9 +4452,11 @@ function syncSessionFinishRow() {
     document.getElementById('session-finish-row').classList.toggle('hidden', !show);
 }
 
+// Only with all its sets in: going back and forth between two exercises, both
+// stay open until they're done.
 function checkOffCurrentIfLogged() {
     const idx = activeSession.currentIndex;
-    if (!activeSession.completed[idx] && sessionSetsDone(activeSession.exerciseIds[idx]) > 0) setSessionDone(idx, true);
+    if (!activeSession.completed[idx] && sessionSetsLeft(activeSession.exerciseIds[idx]) === 0) setSessionDone(idx, true);
 }
 
 function renderSessionExerciseHead() {
@@ -4431,14 +4479,15 @@ function renderSessionExerciseHead() {
     head.innerHTML = `
         <div class="session-ex-head-row">
             <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
+            <button type="button" class="session-row-gear" id="session-current-swap" title="Swap exercise" aria-label="Swap ${escapeHtml(ex ? ex.name : 'this exercise')}">${ICON_SWAP}</button>
             <button type="button" class="session-row-gear" id="session-current-gear" title="Exercise options" aria-label="Exercise options">${SESSION_GEAR_ICON}</button>
         </div>
         ${sub ? `<div class="session-ex-sub">${sub}</div>` : ''}`;
 
+    document.getElementById('session-current-swap').addEventListener('click', swapCurrentExercise);
     document.getElementById('session-current-gear').addEventListener('click', async () => {
         const session = activeSession;
         const pick = await chooseSheet(ex ? ex.name : 'Removed exercise', [
-            { value: 'swap', label: 'Swap Exercise' },
             { value: 'add', label: 'Add Exercise' },
             { value: 'remove', label: 'Remove Exercise', danger: true },
         ]);
@@ -4464,8 +4513,8 @@ function lastTimeSets(exerciseId, date, skip = []) {
 // Planned sets during a workout. Targets are read live from the plan (not
 // copied into the session). An exercise with none planned (or swapped or
 // added mid-workout) aims for the sets you did last time (fromLast), and one
-// never done before has no target. Sets done = that exercise's sets logged on
-// the workout's date, which is also what the Set N counter counts.
+// never done before has no target. Sets done = that exercise's sets logged in
+// this workout; the Set N counter goes on from an earlier one the same day.
 function sessionTargetFor(exerciseId) {
     if (!activeSession || (getExercises().find(e => e.id === exerciseId) || {}).category === getCardioCategory()) return null;
     const planned = activeSession.planId ? planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId) : null;
@@ -4480,8 +4529,17 @@ function sessionTargetFor(exerciseId) {
     return inProgram ? programSessionTarget(activeSession.program, exerciseId, last) : last;
 }
 
+// Only this workout's own sets, so a second one the same day starts fresh.
 function sessionSetsDone(exerciseId) {
-    return getLogs().filter(l => l.exerciseId === exerciseId && l.date === activeSession.date).length;
+    return sessionLogs(activeSession).filter(l => l.exerciseId === exerciseId && l.date === activeSession.date).length;
+}
+
+// Sets still to do; null when nothing says how many (never done before, cardio)
+// and none is logged yet.
+function sessionSetsLeft(exerciseId) {
+    const target = sessionTargetFor(exerciseId), done = sessionSetsDone(exerciseId);
+    if (!target) return done ? 0 : null;
+    return Math.max(0, target.sets.length - done);
 }
 
 // Last time's set for each of these planned sets, warmup to warmup and the 2nd
@@ -4499,7 +4557,13 @@ function matchLastSets(sets, last) {
 function fillLogFormForSet(exerciseId) {
     const inSession = detailInSession();
     const date = inSession ? activeSession.date : document.getElementById('log-date').value;
-    const n = parseInt(document.getElementById('log-set-number').value, 10) || 1;
+    let n = parseInt(document.getElementById('log-set-number').value, 10) || 1;
+    // Set 5 of the day is set 1 here when 4 of them were an earlier workout's.
+    if (inSession) {
+        const mine = new Set(sessionLogs(activeSession).map(l => l.id));
+        n -= getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && !mine.has(l.id)).length;
+        n = Math.max(1, n);
+    }
     const target = inSession ? sessionTargetFor(exerciseId) : null;
     const plan = target && !target.fromLast ? target : null;
     const planned = plan ? plan.sets[n - 1] : null;
@@ -4509,7 +4573,8 @@ function fillLogFormForSet(exerciseId) {
     const matched = plan ? matchLastSets(plan.sets, last) : last;
     const lastFor = k => matched[k - 1];
     let from = lastFor(n);
-    const before = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && (l.set || 0) < n)
+    const setNumber = parseInt(document.getElementById('log-set-number').value, 10) || 1;
+    const before = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && (l.set || 0) < setNumber)
         .sort((a, b) => (a.set || 0) - (b.set || 0)).pop();
     const beforeLast = lastFor(n - 1);
     const plannedWeight = planned ? resolvePlannedWeight(plan, planned, exerciseId) : null;
@@ -4609,6 +4674,80 @@ function initSessionNextUp() {
     document.getElementById('session-next-another').addEventListener('click', hideSessionNextUp);
 }
 
+// ---- swapping ----
+// What an exercise is likely swapped for: the same muscles and the same movement,
+// your own first (done lately, then starred), then up to two you haven't added.
+// [{ id, name, sub }], id null for one from the library.
+function likelySwaps(exerciseId, exclude = []) {
+    const all = getExercises(), was = all.find(e => e.id === exerciseId);
+    if (!was) return [];
+    const cardio = getCardioCategory(), isCardio = was.category === cardio;
+    const groups = exerciseGroups(was.name, was.category, isCardio), move = exerciseMove(was.name);
+    const last = new Map();
+    getLogs().forEach(l => { if (l.date > (last.get(l.exerciseId) || '')) last.set(l.exerciseId, l.date); });
+    const recent = progAddDays(todayStr(), -90);
+    const fits = (name, category) => (isCardio || exerciseMove(name) === move) && exerciseGroups(name, category, category === cardio).some(g => groups.includes(g));
+    const score = e => (last.has(e.id) ? 4 : 0) + (last.get(e.id) >= recent ? 2 : 0) + (e.favorite ? 1 : 0);
+    const own = all.filter(e => e.id !== exerciseId && !exclude.includes(e.id) && (e.category === cardio) === isCardio && (move || isCardio ? fits(e.name, e.category) : e.category === was.category))
+        .sort((a, b) => score(b) - score(a) || (last.get(b.id) || '').localeCompare(last.get(a.id) || '') || byExerciseName(a, b)).slice(0, 4);
+    const have = new Set(all.map(e => plainExerciseName(e.name)));
+    const library = move || isCardio ? [...new Set(groups.flatMap(g => PRESET_EXERCISE_GROUPS[g]))]
+        .filter(n => !have.has(plainExerciseName(n)) && (isCardio || exerciseMove(n) === move)).slice(0, Math.max(0, Math.min(2, 4 - own.length))) : [];
+    return own.map(e => ({ id: e.id, name: e.name, sub: last.has(e.id) ? lastDoneText(e.id, last.get(e.id)) : 'Not done yet' }))
+        .concat(library.map(name => ({ id: null, name, sub: 'Not done yet' })));
+}
+
+// "Last 50 x 8, Nov 20": the best set of its last day.
+function lastDoneText(exerciseId, date) {
+    const sets = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && countsTowardStats(l) && l.reps > 0);
+    const top = sets.reduce((m, l) => (!m || (l.weight || 0) > (m.weight || 0) ? l : m), null);
+    const day = progMonthDay(date);
+    return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
+}
+
+// The sheet for it. Resolves an exercise id (one from the library is added to the same
+// category first), 'all' for the whole list, 'remove', or null.
+async function chooseSwap(exerciseId, exclude, { note = '', remove = false } = {}) {
+    const was = getExercises().find(e => e.id === exerciseId);
+    const list = likelySwaps(exerciseId, exclude);
+    const pick = await chooseSheet(`Swap ${was ? was.name : 'exercise'}`, list.map((x, i) => ({ value: String(i), label: x.name, sub: x.sub }))
+        .concat({ value: 'all', label: 'All Exercises' }, remove ? { value: 'remove', label: 'Remove It', danger: true } : []), note);
+    if (!pick || pick === 'all' || pick === 'remove') return pick;
+    const hit = list[Number(pick)];
+    if (hit.id) return hit.id;
+    const exercises = getExercises(), id = uniqueExerciseId(was.category, hit.name);
+    exercises.push({ id, name: hit.name, category: was.category });
+    saveExercises(exercises);
+    refreshCategoryDependents();
+    return id;
+}
+
+async function swapCurrentExercise() {
+    const session = activeSession, index = session.currentIndex, was = session.exerciseIds[index];
+    const goal = session.program && programSwapIsToday(session, was);
+    const pick = await chooseSwap(was, session.exerciseIds, { note: goal ? "Your goal lift, so this is just for today." : '' });
+    if (!pick || activeSession !== session || session.currentIndex !== index || session.exerciseIds[index] !== was) return;
+    if (pick === 'all') { openSessionPicker('swap'); return; }
+    sessionPickerMode = 'swap';
+    onSessionPickerPick(pick);
+}
+
+// Under a change to the running workout: how long it lasts. In a program it carries
+// on to the weeks after unless you say otherwise; a saved workout stays as it is.
+function sayHowLong(session, was, now) {
+    const name = programExName(now);
+    if (!session.program) { showToast(`${escapeHtml(name)}, just for today`); return; }
+    if (programHasUsually(session, now)) return; // back to what was there
+    if (!programCarriesOn(session, now)) { showToast(`${escapeHtml(name)}, just for today`); return; }
+    showActionToast(`${name} from now on`, 'Just Today', () => {
+        // Only while it's still there: this workout, open or just finished.
+        if (activeSession !== session || !session.exerciseIds.includes(now)) { showToast('That workout has changed since.'); return; }
+        session.today = (session.today || []).filter(x => x.id !== now).concat({ id: now, was });
+        saveActiveSession(session);
+        showToast(`${escapeHtml(name)}, just for today`);
+    });
+}
+
 // + Add / Swap during a workout: the pick page over the workout. It used to
 // open between the pills and the set form.
 function openSessionPicker(mode) {
@@ -4631,13 +4770,21 @@ function closeSessionPicker() {
 
 function onSessionPickerPick(exerciseId) {
     const added = sessionPickerMode === 'add';
+    let swapped = null;
     if (added) {
         activeSession.exerciseIds.push(exerciseId);
         activeSession.completed.push(false);
         if (activeSession.completedAt) activeSession.completedAt.push(null);
+        takeLoggedSets([exerciseId]);
     } else {
+        const was = activeSession.exerciseIds[activeSession.currentIndex];
         activeSession.exerciseIds[activeSession.currentIndex] = exerciseId;
         setSessionDone(activeSession.currentIndex, false);
+        const here = activeSession.currentIndex;
+        takeLoggedSets([exerciseId]);
+        activeSession.currentIndex = here;
+        if (activeSession.program) programSwapToday(activeSession, was, exerciseId);
+        swapped = was;
     }
     saveActiveSession(activeSession);
     closeSessionPicker();
@@ -4645,11 +4792,10 @@ function onSessionPickerPick(exerciseId) {
     populateDetailView(activeSession.exerciseIds[activeSession.currentIndex]);
     if (added) {
         // It goes to the end of the row: show it there.
-        const ex = getExercises().find(e => e.id === exerciseId);
         const strip = document.getElementById('log-session-strip');
         strip.scrollLeft = strip.scrollWidth;
-        showToast(`${escapeHtml(ex ? ex.name : 'Exercise')} added`, 2000);
     }
+    sayHowLong(activeSession, swapped, exerciseId);
 }
 
 async function removeCurrentFromSession() {
@@ -4702,6 +4848,56 @@ function initMouseDragScroll(el) {
     }, true);
 }
 
+// "Lateral Raise and Tricep Pushdown aren't done.", or '' when each has a set.
+function sessionLeftText(session) {
+    const left = session.exerciseIds.filter((id, i) => !session.completed[i] && !sessionSetsDone(id));
+    if (!left.length) return '';
+    if (left.length > 2) return `${left.length} of ${session.exerciseIds.length} exercises aren't done.`;
+    const names = left.map(id => (getExercises().find(e => e.id === id) || {}).name || 'One exercise');
+    return `${names.join(' and ')} ${left.length === 1 ? "isn't" : "aren't"} done.`;
+}
+
+// Finish with nothing logged. A program only counts it when you say so.
+async function finishEmptySession() {
+    const session = activeSession;
+    const pick = await chooseSheet('Nothing logged yet', (session.program ? [{ value: 'count', label: 'Count It Anyway' }] : [])
+        .concat({ value: 'end', label: session.program ? 'End Without Counting It' : 'End Workout', danger: true }), '', 'Keep Going');
+    if (!pick || activeSession !== session) return;
+    if (pick === 'count') finishSession(); else exitSessionMode();
+}
+
+// The back arrow. Nothing ends without saying so: Finish Later keeps the workout
+// going, with a card for it on the Log tab.
+async function leaveSession() {
+    const session = activeSession;
+    if (!session) return;
+    const any = sessionLogs(session).length > 0, inProgram = !!session.program, choices = [];
+    if (any) choices.push({ value: 'finish', label: inProgram ? 'Finish and Count It' : 'Finish Workout' });
+    choices.push({ value: 'later', label: 'Finish Later' });
+    if (!any || inProgram) choices.push({ value: 'end', label: any ? 'End Without Counting It' : 'End Workout', danger: true });
+    const pick = await chooseSheet(`Leave ${session.planName}?`, choices, any ? sessionLeftText(session) || 'All done.' : 'Nothing logged yet.');
+    if (!pick || activeSession !== session) return;
+    if (pick === 'finish') finishSession();
+    else if (pick === 'later') showWorkoutPane('log');
+    else exitSessionMode();
+}
+
+// The workout under way, at the top of the Log tab.
+function sessionContinueCardHtml() {
+    const session = activeSession, at = session.completed[session.currentIndex] ? session.completed.indexOf(false) : session.currentIndex;
+    const mins = Math.round((Date.now() - session.startedAt) / 60000);
+    const since = mins >= 0 && mins <= 300 ? `${Math.max(1, mins)} min so far` : session.date !== todayStr() ? friendlyDateLabel(session.date) : 'Still open';
+    let next = 'Every exercise is done';
+    if (at >= 0) {
+        const id = session.exerciseIds[at], target = sessionTargetFor(id), set = target && target.sets[sessionSetsDone(id)];
+        const lb = set ? resolvePlannedWeight(target, set, id) : null;
+        next = `Next: ${(getExercises().find(e => e.id === id) || {}).name || 'next exercise'}${set && set.reps ? `, ${lb != null ? `${lb} \u00d7 ${set.reps}` : `${set.reps} reps`}` : ''}`;
+    }
+    return `<div class="prog-card"><div class="prog-card-row"><div><div class="prog-card-title">${escapeHtml(session.planName || 'Workout')}</div>`
+        + `<div class="prog-muted prog-small">${escapeHtml(since)}</div><div class="prog-muted prog-small">${escapeHtml(next)}</div></div>`
+        + `<button type="button" class="primary-btn small-btn" data-session-continue>Continue</button></div></div>`;
+}
+
 function initSessionControls() {
     initMouseDragScroll(document.getElementById('log-session-strip'));
     initMouseDragScroll(document.getElementById('add-ex-pills'));
@@ -4710,9 +4906,7 @@ function initSessionControls() {
         btn.addEventListener('click', () => showWorkoutPane(btn.dataset.pane));
     });
 
-    document.getElementById('log-session-exit').addEventListener('click', async () => {
-        if (await confirmSheet('Exit this workout?', 'Sets you logged stay saved.', 'Exit Workout')) exitSessionMode();
-    });
+    document.getElementById('log-session-exit').addEventListener('click', leaveSession);
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
     document.getElementById('tab-log').addEventListener('click', e => {
@@ -4723,17 +4917,15 @@ function initSessionControls() {
         if (lastShareSummary) openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
     });
 
-    // Finish any time; asks first when some exercises aren't checked off.
+    // Finish any time; asks first when some exercises have no sets, or none do.
     document.getElementById('session-finish-link').addEventListener('click', async () => {
         if (!activeSession) return;
         checkOffCurrentIfLogged();
         saveActiveSession(activeSession);
-        const left = activeSession.completed.filter(c => !c).length;
-        if (left > 0) {
-            const session = activeSession;
-            const ok = await confirmSheet('Finish this workout?', `${left} of ${session.completed.length} exercises aren't checked off. Sets you logged stay saved.`, 'Finish Workout', false);
-            if (!ok || activeSession !== session) return;
-        }
+        const session = activeSession;
+        if (!sessionLogs(session).length) { finishEmptySession(); return; }
+        const left = sessionLeftText(session);
+        if (left && (!await confirmSheet('Finish this workout?', `${left} Sets you logged stay saved.`, 'Finish Workout', false) || activeSession !== session)) return;
         finishSession();
     });
     initSessionNextUp();
@@ -4857,19 +5049,72 @@ function planTotalSets(plan) {
 // Edit / Copy / Delete. Only one open at a time. Start is on every row.
 let planListOpenId = null;
 
-function planCardHtml(p, exercises, categoryLabel = '') {
+// Workouts aren't tied to a saved one in the log, so: the last day with most of its
+// exercises (not just one of two). '' = never.
+function planLastDone(plan) {
+    const ids = new Set(plan.exerciseIds), days = new Map();
+    getLogs().forEach(l => { if (ids.has(l.exerciseId)) days.set(l.date, (days.get(l.date) || new Set()).add(l.exerciseId)); });
+    return [...days].reduce((m, [date, done]) => (date > m && done.size / ids.size > 0.5 ? date : m), '');
+}
+
+// The last days you trained, one for each different set of exercises, newest first:
+// [{ date, ids }], ids in the order they were done.
+function pastWorkoutDays(max) {
+    const known = new Set(getExercises().map(e => e.id)), days = new Map(), seen = new Set(), out = [];
+    [...getLogs()].sort((a, b) => a.id - b.id).forEach(l => {
+        if (!known.has(l.exerciseId)) return;
+        if (!days.has(l.date)) days.set(l.date, []);
+        if (!days.get(l.date).includes(l.exerciseId)) days.get(l.date).push(l.exerciseId);
+    });
+    [...days].sort((a, b) => b[0].localeCompare(a[0])).forEach(([date, ids]) => {
+        const key = [...ids].sort().join();
+        if (out.length < max && !seen.has(key)) { seen.add(key); out.push({ date, ids }); }
+    });
+    return out;
+}
+
+// "Use a day you already did": rows that start a new workout from one.
+let pastDaysAll = false;
+function pastDaysHtml() {
+    const days = pastWorkoutDays(pastDaysAll ? 12 : 4);
+    if (!days.length) return '';
+    const shown = pastDaysAll ? days : days.slice(0, 3);
+    return `<div class="prog-sec">Use a day you already did</div><div class="prog-form-card past-days">` + shown.map(d =>
+        `<button type="button" class="prog-choice" data-past-day="${d.date}"><span class="prog-choice-text"><span>${escapeHtml(/day$/.test(friendlyDateLabel(d.date)) ? friendlyDateLabel(d.date) : progShort(d.date))}</span><span class="prog-muted prog-small">${escapeHtml(programExNames(d.ids, 2))}</span></span>${ICON_CHEVRON}</button>`).join('')
+        + (days.length > shown.length ? '<button type="button" class="prog-choice past-more" data-past-more>More days</button>' : '') + `</div>`;
+}
+
+function onPastDayClick(e, redraw) {
+    const btn = e.target.closest('[data-past-day],[data-past-more]');
+    if (!btn) return;
+    if (!btn.dataset.pastDay) { pastDaysAll = true; redraw(); return; }
+    const day = pastWorkoutDays(12).find(d => d.date === btn.dataset.pastDay);
+    if (!day) return;
+    if (!planEditorActive) openPlanEditor(null);
+    planEditorExerciseIds.push(...day.ids);
+    const name = document.getElementById('plan-name-input');
+    if (!name.value.trim()) name.value = planCategoryLabel({ exerciseIds: day.ids }, getExercises());
+    renderPlanEditorExerciseList();
+    document.querySelector('main').scrollTop = 0;
+}
+
+function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
     const fav = isFavoritePlan(p);
     const open = planListOpenId === p.id;
     const star = `<button type="button" class="icon-btn plan-fav-btn${fav ? ' fav-on' : ''}" data-fav="${p.id}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${fav}">${ICON_STAR}</button>`;
+    // The categories, unless the name says so already, and when it was last done.
+    const last = planLastDone(p);
+    const sub = [p.name.toLowerCase().includes(categoryLabel.toLowerCase().replace(/s$/, '')) ? '' : categoryLabel, last ? `Last done ${friendlyDateLabel(last).replace(/^(Today|Yesterday)$/, d => d.toLowerCase())}` : calPlural(p.exerciseIds.length, 'exercise')]
+        .filter(Boolean).join(' - ');
     let body = '';
     if (open) {
         const rows = p.exerciseIds.map(id => {
-            const ex = exercises.find(e => e.id === id);
-            return `<span>${escapeHtml(ex ? ex.name : '(deleted exercise)')}</span><span class="plan-open-target">${escapeHtml(planTargetSummary(planTargetFor(p, id)))}</span>`;
+            const ex = exercises.find(e => e.id === id), name = ex ? ex.name : '(deleted exercise)';
+            return `<div class="plan-open-row" data-drag-row="exercise"><span>${escapeHtml(name)}</span><span class="plan-open-target">${escapeHtml(planTargetSummary(planTargetFor(p, id)))}</span>${p.exerciseIds.length > 1 ? dragHandleHtml(name) : ''}</div>`;
         }).join('');
         body = `
         <div class="plan-open-body">
-            <div class="plan-open-grid">${rows}</div>
+            <div class="plan-open-list">${rows}</div>
             <div class="plan-open-actions">
                 <button type="button" class="link-btn" data-edit="${p.id}">Edit</button>
                 <button type="button" class="link-btn" data-copy="${p.id}">Copy</button>
@@ -4878,14 +5123,14 @@ function planCardHtml(p, exercises, categoryLabel = '') {
         </div>`;
     }
     return `
-    <div class="plan-item${open ? ' open' : ''}">
+    <div class="plan-item${open ? ' open' : ''}" data-drag-row="workout" data-plan-row="${p.id}">
         <div class="plan-item-head">
             ${star}
             <button type="button" class="plan-item-toggle" data-toggle="${p.id}" aria-expanded="${open}">
-                <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}${categoryLabel ? `<span class="plan-category-label">${escapeHtml(categoryLabel)}</span>` : ''}</span>
+                <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}<span class="plan-item-sub">${escapeHtml(sub)}</span></span>
                 <span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span>
             </button>
-            <button type="button" class="plan-start-link" data-start="${p.id}" aria-label="Start ${escapeHtml(p.name)}">Start</button>
+            <button type="button" class="plan-start-link" data-start="${p.id}" aria-label="Start ${escapeHtml(p.name)}">Start</button>${canDrag ? dragHandleHtml(p.name) : ''}
         </div>${body}
     </div>`;
 }
@@ -4914,9 +5159,16 @@ function wirePlanListActions(container) {
     });
     container.querySelectorAll('[data-delete]').forEach(btn => {
         btn.addEventListener('click', () => {
+            const plan = getPlans().find(p => p.id === btn.dataset.delete);
+            if (!plan) return;
+            // Programs built on it keep their own copy, so they go on as they were.
+            const undoCopies = programKeepWorkout(plan);
             deleteWithUndo({
-                get: getPlans, save: savePlans, id: btn.dataset.delete, message: `${(getPlans().find(p => p.id === btn.dataset.delete) || {}).name || 'Workout'} deleted`,
-                after: renderPlanList,
+                get: getPlans, save: savePlans, id: plan.id, message: `${plan.name} deleted`,
+                after: () => {
+                    if (getPlans().some(p => p.id === plan.id)) undoCopies();
+                    renderPlanList();
+                },
             });
         });
     });
@@ -4948,7 +5200,11 @@ function toggleFavoritePlan(planId) {
         if (p.id !== planId) return p;
         const next = { ...p };
         if (isFavoritePlan(p)) delete next.favorite;
-        else next.favorite = true;
+        else {
+            next.favorite = true;
+            // Once you've put them in your own order, a new star goes to the top of it.
+            if (p.place != null) next.place = Math.min(...getPlans().map(x => x.place ?? 0)) - 1;
+        }
         return next;
     });
     savePlans(plans);
@@ -5019,7 +5275,7 @@ function renderPlanList() {
     const exercises = getExercises();
     syncPlanFilterVisibility();
     if (allPlans.length === 0) {
-        container.innerHTML = '<p class="no-data plan-empty">No saved workouts yet.<br>Build one with + New, or after training tap <strong>Save to Workouts</strong> under Today on the Log page.</p>';
+        container.innerHTML = `<div class="plan-empty"><h2>Build your first workout</h2><p class="prog-muted">Save it once, then start it with one tap.</p><button type="button" class="primary-btn" data-first-workout>Pick Exercises</button></div>${pastDaysHtml()}`;
         return;
     }
 
@@ -5031,16 +5287,29 @@ function renderPlanList() {
         return;
     }
 
-    // One flat list - no group headers. Each plan's category label
-    // ("Push", "Push + Legs") sits right after its name instead, and the
-    // list is ordered by that label then name so same-category plans stay
-    // together. Favorites come first.
+    if (dragRowBusy) return;
+    container.innerHTML = plansInOrder(plans, exercises).map(p => planCardHtml(p, exercises, planCategoryLabel(p, exercises), plans.length > 1)).join('');
+    wirePlanListActions(container);
+}
+
+// One flat list - no group headers. Each plan's category label ("Push", "Push +
+// Legs") sits right after its name instead. Once one has been dragged they're in
+// your order (`place`), new ones last; until then favorites come first, then by
+// label and name so same-category plans stay together.
+function plansInOrder(plans, exercises) {
     const labelOf = new Map(plans.map(p => [p.id, planCategoryLabel(p, exercises)]));
-    const sorted = [...plans].sort((a, b) =>
+    return [...plans].sort((a, b) =>
+        ((a.place ?? Infinity) === (b.place ?? Infinity) ? 0 : (a.place ?? Infinity) - (b.place ?? Infinity)) ||
         (isFavoritePlan(b) - isFavoritePlan(a)) ||
         labelOf.get(a.id).localeCompare(labelOf.get(b.id)) || a.name.localeCompare(b.name));
-    container.innerHTML = sorted.map(p => planCardHtml(p, exercises, labelOf.get(p.id))).join('');
-    wirePlanListActions(container);
+}
+
+// With a filter on, the ones shown trade places and the rest stay put.
+function movePlan(from, to) {
+    const exercises = getExercises(), all = plansInOrder(getPlans(), exercises);
+    const shown = all.filter(p => planMatchesFilter(p, exercises)), moved = movedInList(shown, from, to);
+    const order = all.map(p => (shown.includes(p) ? moved.shift() : p).id);
+    savePlans(getPlans().map(p => ({ ...p, place: order.indexOf(p.id) })));
 }
 
 function copyPlan(planId) {
@@ -5064,7 +5333,7 @@ let planEditorOpenId = null;
 let planEditorOnDone = null;
 let planEditorAutoName = null; // own only: the name as last filled in, not typed
 let planEditorOwn = null;    // a program's day being edited, not a saved workout (see openPlanEditor)
-let planEditorStart = '';    // own only: the list as opened, to tell if Back loses anything
+let planEditorStart = '';    // the list as opened, to tell if Back loses anything
 let planEditorActive = false; // opened and not yet saved or backed out of
 
 // own (optional): edit this list instead of a saved workout: { name, exerciseIds,
@@ -5103,7 +5372,7 @@ function openPlanEditor(planId, onDone = null, own = null) {
 
     closePickPage('plan-editor-pick');
     renderPlanEditorExerciseList();
-    if (own) planEditorStart = planEditorSnapshot();
+    planEditorStart = planEditorSnapshot();
 }
 
 function planEditorSnapshot() {
@@ -5250,6 +5519,7 @@ function renderPlanEditorExerciseList() {
     const container = document.getElementById('plan-editor-exercise-list');
     const exercises = getExercises();
     syncPlanEditorName();
+    document.getElementById('plan-editor-past').innerHTML = planEditorExerciseIds.length || planEditorOwn || planEditorId ? '' : pastDaysHtml();
     if (planEditorExerciseIds.length === 0) {
         container.innerHTML = '';
         return;
@@ -5503,7 +5773,20 @@ async function saveCopyToWorkouts(name, exerciseIds, targets) {
 }
 
 function initPlanTab() {
+    initDragRows(document.getElementById('plan-list'), (from, to, row) => {
+        if (row.dataset.dragRow === 'workout') movePlan(from, to);
+        else {
+            const id = row.closest('[data-plan-row]').dataset.planRow;
+            savePlans(getPlans().map(p => (p.id === id ? { ...p, exerciseIds: movedInList(p.exerciseIds, from, to) } : p)));
+        }
+        renderPlanList();
+    });
     document.getElementById('new-plan-btn').addEventListener('click', () => openPlanEditor(null));
+    document.getElementById('plan-list').addEventListener('click', e => {
+        if (e.target.closest('[data-first-workout]')) { openPlanEditor(null); openPlanEditorPick(); }
+        else onPastDayClick(e, renderPlanList);
+    });
+    document.getElementById('plan-editor-past').addEventListener('click', e => onPastDayClick(e, renderPlanEditorExerciseList));
     initPickPage('plan-editor-pick');
     document.getElementById('plan-editor-add').addEventListener('click', openPlanEditorPick);
     initDragRows(document.getElementById('plan-editor-exercise-list'), (from, to) => {
@@ -5521,10 +5804,19 @@ function initPlanTab() {
         // Back drops what was changed on a program's day, so ask first.
         if (own && planEditorSnapshot() !== planEditorStart
             && (!await confirmSheet('Leave without saving?', 'What you changed in this workout is lost.', 'Leave') || planEditorOwn !== own || !planEditorActive)) return;
+        if (!own && planEditorSnapshot() !== planEditorStart) {
+            const list = planEditorExerciseIds, name = document.getElementById('plan-name-input').value.trim();
+            const pick = await chooseSheet(`Save ${name || 'this workout'}?`, [
+                { value: 'save', label: 'Save Workout' },
+                { value: 'leave', label: 'Leave Without Saving', danger: true },
+            ], '', 'Keep Editing');
+            if (!pick || !planEditorActive || planEditorExerciseIds !== list) return;
+            if (pick === 'save') { document.getElementById('plan-save-btn').click(); return; }
+        }
         closePlanEditor();
     });
 
-    document.getElementById('plan-save-btn').addEventListener('click', () => {
+    document.getElementById('plan-save-btn').addEventListener('click', async () => {
         const name = document.getElementById('plan-name-input').value.trim();
         if (!name) {
             showToast('Name this workout first.');
@@ -5538,6 +5830,18 @@ function initPlanTab() {
             if (Object.keys(sets).length) res.targets = sets;
             closePlanEditor(res);
             return;
+        }
+
+        // A running program built on this workout would change with it.
+        const old = getPlans().find(p => p.id === planEditorId), prog = old && programUsingWorkout(old);
+        if (prog && JSON.stringify([planEditorExerciseIds, cleanedPlanTargets()]) !== JSON.stringify(JSON.parse(planEditorStart).slice(1))) {
+            const list = planEditorExerciseIds;
+            const pick = await chooseSheet(`Change it in ${prog.name} too?`, [
+                { value: 'both', label: 'Change Both' },
+                { value: 'here', label: 'Just This Saved Workout' },
+            ], 'That program is running and uses this workout.', 'Keep Editing');
+            if (!pick || !planEditorActive || planEditorExerciseIds !== list) return;
+            if (pick === 'here') programKeepWorkout(old, prog.id);
         }
 
         const plans = getPlans();

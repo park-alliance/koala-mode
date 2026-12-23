@@ -130,3 +130,10 @@ What was built when, and which options were picked. Only needed when asking
   iPhone. Tapping a week opens its changes; the "Change" button is gone
 - One week's workouts can be dragged into their own order, and a swapped
   workout just shows its exercises (Dec 23)
+- Workouts and Programs, part 1 (Dec 23, PR 97): workouts no longer lost or
+  miscounted, handles on the Workouts page, Finish on the Log offers to save a
+  new workout
+- Part 2 (Dec 23): two-tap swaps that say how long they last, Programs opens on
+  this week with everything changed in place, a workout from a past day
+- Part 3 (Dec 23): in the builder, tap a week to change it, add one after it or
+  take it out
