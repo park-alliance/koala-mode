@@ -355,6 +355,20 @@ function recipePortion(recipe, n) {
     return out;
 }
 
+// "1850 g", "4 lb 3 oz" or just "1850" as grams, or null.
+function readWeight(text) {
+    const t = (text || '').trim().replace(/(\d),(?=\d{3}\b)/g, '$1');
+    if (/^\d+(?:\.\d+)?$/.test(t)) return Number(t) || null;
+    const parts = t.split(/\s*(?:,|and)\s*|(?<=[a-z.])\s+(?=[\d½¼¾⅓⅔.])/i).filter(Boolean).map(weightAmount);
+    return parts.length && parts.every(Boolean) ? parts.reduce((sum, p) => sum + p.n * AMOUNT_WEIGHTS[p.unit], 0) : null;
+}
+
+// Grams in one portion of a recipe that was weighed after cooking, else null.
+function recipePortionGrams(recipe) {
+    const grams = readWeight(recipe.cookedWeight);
+    return grams ? grams / (recipe.portions || 1) : null;
+}
+
 // Ids are clock-based and never reused, so two added at once can't collide.
 let highestFoodId = 0;
 function nextFoodId() {
@@ -404,8 +418,8 @@ function renderFoodDay() {
     const foods = getNutrition().filter(e => e.date === day)
         .sort((a, b) => FOOD_MEALS.indexOf(a.meal || null) - FOOD_MEALS.indexOf(b.meal || null) || a.id - b.id);
     document.getElementById('food-day-list').innerHTML = foods.map(e => {
-        const portions = e.portions != null ? `, ${amountLabel(e.portions, 'portion')}` : '';
-        const sub = [e.name || portions ? mealName(e.meal) + portions : null, foodMacrosText(e)].filter(Boolean).join(' · ');
+        const portions = e.portions != null ? `, ${e.amount || amountLabel(e.portions, 'portion')}` : '';
+        const sub = [e.name || portions ? mealName(e.meal) + escapeHtml(portions) : null, foodMacrosText(e)].filter(Boolean).join(' · ');
         return `<button type="button" class="food-row" data-food="${e.id}">
             <span class="food-row-main"><span class="food-row-name">${escapeHtml(e.name || mealName(e.meal))}</span>${sub ? `<span class="food-row-sub">${sub}</span>` : ''}</span>
             ${e.calories != null ? `<span class="food-row-cal">${Math.round(e.calories)} <small>cal</small></span>` : ''}</button>`;
@@ -553,10 +567,11 @@ function openFoodPage(page) {
     document.getElementById('food-delete').classList.toggle('hidden', !edit);
     document.getElementById('food-list').classList.toggle('hidden', !!edit);
     const portions = document.getElementById('food-portions');
-    portions.classList.toggle('hidden', !edit || edit.portions == null);
+    portions.classList.toggle('hidden', !edit || edit.portions == null || !!loggedWeight(edit));
     if (edit && edit.portions != null) setFoodPortions(edit.portions);
-    foodAmount = edit && loggedCommonFood(edit);
+    foodAmount = edit && (loggedCommonFood(edit) || loggedWeight(edit));
     renderFoodAmount();
+    document.getElementById('food-page').classList.remove('food-typing');
     showFoodPage('food-page');
     setFoodMeal(edit ? edit.meal : likelyMeal(shownFoodDay()));
     if (!edit) { renderFoodLeft(); renderFoodResults(); }
@@ -615,7 +630,7 @@ function logFoods(list) {
     const entries = list.map(fields => {
         const entry = { id: nextFoodId(), date: shownFoodDay(), meal: foodMeal };
         FOOD_KEYS.forEach(k => { entry[k] = roundOrNull(fields[k], 1); });
-        ['name', 'portions', 'recipeId'].forEach(k => { if (fields[k]) entry[k] = fields[k]; });
+        ['name', 'portions', 'amount', 'recipeId'].forEach(k => { if (fields[k]) entry[k] = fields[k]; });
         return entry;
     });
     saveNutrition([...getNutrition(), ...entries]);
@@ -656,7 +671,12 @@ function submitFoodPage() {
         if (e.id !== foodPage.id) return e;
         const next = { ...e, ...values, meal: foodMeal };
         if (name) next.name = name; else delete next.name;
-        if (portions !== null) next.portions = portions;
+        if (portions !== null && portions !== e.portions) {
+            // "2 bars" is now "3 bars", if it's still counted that way.
+            const like = loggedFoodResult(foodPage.was);
+            delete next.amount;
+            Object.assign(next, portionsAs(portions, foodAmount ? amountLabel(foodAmount.n, foodAmount.unit) : e.amount && like ? ownAmountLabel(like.own, portions, 'portion') : amountLabel(portions, 'portion')));
+        } else if (foodAmount && foodAmount.perPortion) next.amount = amountLabel(foodAmount.n, foodAmount.unit);
         return next;
     }));
     closeFoodPage();
@@ -694,6 +714,13 @@ function setFoodPortions(n, typing = false) {
 // ---- The amount on Edit Food ----
 // Only for a common food logged with an amount (loggedCommonFood()).
 
+// Or, for one logged by weight ("250 g" of a recipe), that weight and the grams
+// in one of its portions, as it was that day.
+function loggedWeight(e) {
+    const weight = e.portions > 0 ? weightAmount(e.amount) : null;
+    return weight && { ...weight, perPortion: weight.n * AMOUNT_WEIGHTS[weight.unit] / e.portions };
+}
+
 // "2 [each] oz g": a number box and its measures, for here and the list below.
 // An own food is counted in portions, so it has no measures to pick.
 function amountPickerHtml(n, unit, units) {
@@ -712,10 +739,26 @@ function amountInUnit(p, unit) {
 function renderFoodAmount() {
     const box = document.getElementById('food-amount');
     box.classList.toggle('hidden', !foodAmount);
-    box.innerHTML = foodAmount ? `<div class="food-label">Amount</div>${amountPickerHtml(foodAmount.n, foodAmount.unit, commonFoodUnits(foodAmount.food, foodAmount.unit))}` : '';
+    box.innerHTML = foodAmount ? `<div class="food-label">Amount</div>${amountPickerHtml(foodAmount.n, foodAmount.unit, foodAmount.food ? commonFoodUnits(foodAmount.food, foodAmount.unit) : [...new Set([foodAmount.unit, 'g', 'oz', 'portion'])])}` : '';
+}
+
+// Grams in this much of the food being edited.
+const foodAmountGrams = (n, unit) => n * (unit === 'portion' ? foodAmount.perPortion : AMOUNT_WEIGHTS[unit]);
+
+function setFoodWeight(n, unit) {
+    foodAmount = { ...foodAmount, n: n > 0 ? n : null, unit };
+    if (!foodAmount.n) return;
+    const { was } = foodPage, before = loggedWeight(was);
+    const share = foodAmountGrams(n, unit) / (before.n * AMOUNT_WEIGHTS[before.unit]);
+    foodPage.portions = roundAmount(was.portions * share);
+    FOOD_KEYS.forEach(k => {
+        if (was[k] == null || foodBoxesTyped.has(k)) return;
+        foodBox(k).value = Math.abs(share - 1) < 0.005 ? was[k] : Math.round(was[k] * share);
+    });
 }
 
 function setFoodAmount(n, unit) {
+    if (foodAmount.perPortion) { setFoodWeight(n, unit); return; }
     const p = n > 0 ? commonFoodPortion(foodAmount.food, { n, unit, food: '' }) : null;
     if (!p) { foodAmount = { ...foodAmount, n: null }; return; }
     const { was } = foodPage;
@@ -771,7 +814,7 @@ function foodChoices(text, mine) {
 function ownFoods() {
     return ownFoodList().filter(f => (f.recipe ? !(onIngredients() && f.recipe.id === recipeDraft.id) : !f.common))
         .sort((a, b) => b.weight - a.weight || !!a.recipe - !!b.recipe)
-        .map(f => (f.recipe ? { name: f.name, usual: 1, recipe: f.recipe } : { name: f.name, usual: f.usual, one: f.one, grams: f.grams, saved: f.saved }));
+        .map(f => (f.recipe ? { name: f.name, usual: 1, had: f.had, recipe: f.recipe, grams: f.grams } : { name: f.name, usual: f.usual, had: f.had, one: f.one, grams: f.grams, saved: f.saved }));
 }
 
 // The parts of a line with several foods on it, or [] when it's one food. A
@@ -874,14 +917,16 @@ function makeFoodItem(text, key, mine) {
         const values = Object.fromEntries(FOOD_KEYS.map(k => [k, change.n === null ? null : Math.round(p[k])]));
         return { ...item, name: pick.name, portion: p, n: change.n === null ? null : p.n, unit: change.n === null ? change.unit : p.unit, units: commonFoodUnits(p.food, change.n === null ? change.unit : p.unit), values, log: { ...values, name: commonFoodTitle(p) } };
     }
-    const unit = change.unit || pick.unit || 'portion';
-    const n = change.n !== undefined ? change.n : pick.n || pick.usual || 1;
+    // No amount said: what was eaten last time. A recipe takes one portion of it.
+    const said = pick.n ? pick : !onIngredients() && pick.had ? pick.had : { n: pick.usual || 1, unit: 'portion' };
+    const unit = change.unit || said.unit;
+    const n = change.n !== undefined ? change.n : said.n;
     const count = n === null ? null : ownPortions(pick, { n, unit });
     const values = pick.recipe ? recipePortion(pick.recipe, count || 0) : Object.fromEntries(FOOD_KEYS.map(k => [k, pick.one[k] == null ? null : Math.round(pick.one[k] * count)]));
     if (n === null) FOOD_KEYS.forEach(k => { values[k] = null; });
     const log = { ...values, name: pick.name };
     if (pick.recipe) log.recipeId = pick.recipe.id;
-    if (pick.recipe || pick.saved || pick.usual || count !== 1) log.portions = count === null ? null : roundAmount(count);
+    if (pick.recipe || pick.saved || pick.usual || count !== 1) Object.assign(log, count === null ? { portions: null } : portionsAs(count, ownAmountLabel(pick, n, unit)));
     return { ...item, name: pick.name, n, unit, units: ownUnits(pick), values, log };
 }
 
@@ -981,7 +1026,9 @@ function initFoodItems() {
     amount.addEventListener('click', e => {
         const btn = e.target.closest('[data-unit]');
         if (!btn || !foodAmount.n) return;
-        setFoodAmount(amountInUnit(foodAmount, btn.dataset.unit), btn.dataset.unit);
+        const { unit } = btn.dataset;
+        const weighed = foodAmount.perPortion && foodAmountGrams(foodAmount.n, foodAmount.unit) / foodAmountGrams(1, unit);
+        setFoodAmount(weighed ? (unit === 'g' && weighed >= 1 ? Math.round(weighed) : roundAmount(weighed)) : amountInUnit(foodAmount, unit), unit);
         renderFoodAmount();
     });
 }
@@ -1087,12 +1134,33 @@ function ownAmountLabel(f, n, unit) {
     return `${formatAmountNumber(n)} ${word}${n <= 1 ? '' : /(?:ch|sh|x|s)$/i.test(word) ? 'es' : 's'}`;
 }
 
+// The portions of a logged food, and the words for them when they aren't just
+// "2 portions": "2 bars", "250 g".
+function portionsAs(count, label) {
+    const portions = roundAmount(count);
+    return label === amountLabel(portions, 'portion') ? { portions } : { portions, amount: label };
+}
+
+// { n, unit } of a label that is only a weight ("250 g"), or null.
+function weightAmount(label) {
+    const { n, unit, food } = parseAmount(label || '');
+    return n && AMOUNT_WEIGHTS[unit] && !food ? { n, unit } : null;
+}
+
 // ---- Your foods: logged before, saved in My Foods, and recipes ----
 
+// How much of a saved food or a recipe was logged last time, to offer again.
+function lastAmount({ last, grams }) {
+    if (!last || !(last.portions > 0)) return { n: 1, unit: 'portion' };
+    const weight = weightAmount(last.amount);
+    return weight && grams ? weight : { n: last.portions, unit: 'portion' };
+}
+
 // All of them, one per name: { key, name, weight, meals, last?, saved?, recipe?,
-// one (one portion's numbers), usual (portions), common (just a common food and
-// an amount), grams (in a portion, when its serving says), favorite }. A saved
-// food's own numbers win over the ones it was last logged with.
+// one (one portion's numbers), usual (portions), had (what was logged last, for
+// a saved food or a recipe), common (just a common food and an amount), grams
+// (in a portion, when that's known), favorite }. A saved food's own numbers win
+// over the ones it was last logged with.
 function ownFoodList() {
     const recipes = new Map(getRecipes().map(r => [r.id, r]));
     const saved = savedFoodsByName();
@@ -1104,10 +1172,14 @@ function ownFoodList() {
     return list.map(f => {
         if (f.recipe) {
             const recipe = recipes.get(f.recipe);
-            return { ...f, recipe, name: recipe.name, one: recipePortion(recipe, 1), usual: 1, favorite: recipe.favorite === true };
+            const row = { ...f, recipe, name: recipe.name, one: recipePortion(recipe, 1), usual: 1, grams: recipePortionGrams(recipe), favorite: recipe.favorite === true };
+            return { ...row, had: lastAmount(row) };
         }
         const mine = saved.get(f.key);
-        if (mine) return { ...f, saved: mine, name: mine.name, one: mine, usual: 1, common: isCommonFood(mine), grams: servingGrams(mine.serving), favorite: mine.favorite === true };
+        if (mine) {
+            const row = { ...f, saved: mine, name: mine.name, one: mine, usual: 1, common: isCommonFood(mine), grams: servingGrams(mine.serving), favorite: mine.favorite === true };
+            return { ...row, had: lastAmount(row) };
+        }
         const portions = f.last.portions || 1;
         return { ...f, name: f.last.name, one: Object.fromEntries(FOOD_KEYS.map(k => [k, f.last[k] == null ? null : f.last[k] / portions])), usual: f.last.portions, common: isCommonFood(f.last), favorite: false };
     });
@@ -1124,16 +1196,18 @@ function ownFoodResult(own, n = null, unit = 'portion') {
         const log = { ...Object.fromEntries(FOOD_KEYS.map(k => [k, one[k]])), name };
         return { key: own.key, name, own, food: p.food, n: p.n, unit: p.unit, favorite: own.favorite, sub: foodMacrosText(one, true), log };
     }
-    const amount = n ?? (recipe || saved ? 1 : own.usual || 1);
+    if (n === null && own.had) ({ n, unit } = own.had);
+    const amount = n ?? (own.usual || 1);
     const count = ownPortions(own, { n: amount, unit });
     // Logged before as it is: the same numbers again.
     const same = !recipe && !saved && count === (own.usual || 1);
     const plain = !recipe && !saved && !own.usual && count === 1;
     const values = same ? last : recipe ? recipePortion(recipe, count)
         : Object.fromEntries(FOOD_KEYS.map(k => [k, one[k] == null ? null : count === 1 ? one[k] : Math.round(one[k] * count)]));
-    const size = plain || (saved && !saved.serving && count === 1) ? '' : `${ownAmountLabel(own, amount, unit)} · `;
+    const label = same && last.amount ? last.amount : ownAmountLabel(own, amount, unit);
+    const size = plain || (saved && !saved.serving && count === 1) ? '' : `${label} · `;
     const log = { ...Object.fromEntries(FOOD_KEYS.map(k => [k, values[k]])), name };
-    if (!plain) log.portions = roundAmount(count);
+    if (!plain) Object.assign(log, portionsAs(count, label));
     if (recipe) log.recipeId = recipe.id;
     return { key: own.key, name, own, n: amount, unit, favorite: own.favorite, sub: size + foodMacrosText(values, true), log };
 }
@@ -1222,6 +1296,124 @@ function renderEditedStar() {
     star.setAttribute('aria-label', `Favorite ${result.name}`);
 }
 
+// ---- A meal from another day, to log again ----
+// The first row under Usual: "Yesterday's breakfast", or the last day that had
+// one. Only for two foods or more, since one is on the list already.
+
+const COPY_DAYS = 14;
+const COPY_CHOICES = 4;
+const foodAsEaten = e => JSON.stringify([(e.name || '').toLowerCase(), ...FOOD_KEYS.map(k => e[k] ?? null)]);
+const foodShortName = e => (e.name || mealName(e.meal)).split(',')[0];
+
+function dayBefore(iso, days = 1) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+}
+
+// What the picked meal was on the days before the one showing, newest first,
+// without what is on this day already: [{ date, foods, rest }].
+function mealsToCopy() {
+    const day = shownFoodDay(), first = dayBefore(day, COPY_DAYS);
+    const inMeal = getNutrition().filter(e => (e.meal || null) === foodMeal && e.date <= day && e.date >= first).sort((a, b) => a.id - b.id);
+    const today = inMeal.filter(e => e.date === day);
+    const out = [], seen = new Set();
+    [...new Set(inMeal.map(e => e.date))].filter(d => d !== day).sort().reverse().forEach(date => {
+        const here = today.map(e => (e.name || foodAsEaten(e)).toLowerCase());
+        const all = inMeal.filter(e => e.date === date);
+        const foods = all.filter(e => {
+            const at = here.indexOf((e.name || foodAsEaten(e)).toLowerCase());
+            if (at >= 0) here.splice(at, 1);
+            return at < 0;
+        });
+        const same = foods.map(foodAsEaten).sort().join();
+        if (foods.length < 2 || seen.has(same) || out.length === COPY_CHOICES) return;
+        seen.add(same);
+        out.push({ date, foods, rest: foods.length < all.length });
+    });
+    return out;
+}
+
+const copyDayName = date => (date === dayBefore(todayStr()) ? 'Yesterday' : formatHistoryDate(date));
+
+function copyMealTitle({ date, rest }) {
+    const meal = { Snack: 'snacks', 'Whole Day': 'food' }[mealName(foodMeal)] || mealName(foodMeal).toLowerCase();
+    const title = date === dayBefore(todayStr()) ? `yesterday's ${meal}` : `${meal} from ${formatHistoryDate(date)}`;
+    return rest ? `Rest of ${title}` : title[0].toUpperCase() + title.slice(1);
+}
+
+function copyMealRow() {
+    const meals = mealsToCopy();
+    return meals.length ? [{ key: 'copy', copy: meals }] : [];
+}
+
+// What's picked in the row: the day and the foods still ticked.
+function copyPicked({ copy }) {
+    const open = foodRowOpen && foodRowOpen.key === 'copy' ? foodRowOpen : {};
+    const meal = copy.find(m => m.date === open.date) || copy[0];
+    return { meal, foods: meal.foods.filter(e => !(open.off || []).includes(e.id)) };
+}
+
+const foodTotals = foods => Object.fromEntries(FOOD_KEYS.map(k => [k, foodSum(foods, k)]));
+
+function copyMealHtml(result, i) {
+    const open = !!foodRowOpen && foodRowOpen.key === 'copy';
+    const { meal, foods } = copyPicked(result);
+    const title = copyMealTitle(meal);
+    const names = meal.foods.map(foodShortName).join(', ');
+    return `<div class="food-item food-copy${open ? ' open' : ''}" data-row="${i}"><div class="food-row">
+        <button type="button" class="food-row-main" data-open aria-expanded="${open}"><span class="food-row-name">${escapeHtml(title)}</span>${open ? '' : `<span class="food-row-sub food-copy-names">${escapeHtml(names)}</span>`}<span class="food-row-sub">${foods.length ? foodMacrosText(foodTotals(foods), true) : 'Pick at least one food.'}</span></button>
+        ${open ? '' : `<button type="button" class="food-row-add" data-log aria-label="Log ${escapeHtml(title)}">${ICON_ADD_CIRCLE}</button>`}</div>
+        ${open ? copyMealEditorHtml(result, meal, foods) : ''}</div>`;
+}
+
+function copyMealEditorHtml({ copy }, meal, foods) {
+    return `<div class="food-item-editor">
+        ${copy.length > 1 ? `<div class="add-ex-pills" role="group" aria-label="Which day">${copy.map(m => `<button type="button" class="bg-option add-ex-pill${m === meal ? ' selected' : ''}" data-copy-day="${m.date}" aria-pressed="${m === meal}">${copyDayName(m.date)}</button>`).join('')}</div>` : ''}
+        <div class="food-copy-list">${meal.foods.map(e => {
+        const on = foods.includes(e);
+        const sub = [e.portions != null ? e.amount || amountLabel(e.portions, 'portion') : '', foodMacrosText(e, true)].filter(Boolean).join(' · ');
+        return `<button type="button" class="food-copy-food" data-copy-food="${e.id}" role="checkbox" aria-checked="${on}">
+            <span class="food-copy-tick">${ICON_CAL_CHECK}</span><span class="food-row-main"><span class="food-row-name">${escapeHtml(e.name || mealName(e.meal))}</span><span class="food-row-sub">${escapeHtml(sub)}</span></span></button>`;
+    }).join('')}</div>
+        <div class="food-actions"><button type="button" class="link-btn food-row-edit" data-copy-save>Save as Recipe</button><button type="button" class="primary-btn" data-log-open>Log${foods.length > 1 ? ` ${foods.length}` : ''}</button></div></div>`;
+}
+
+// The same foods with the same numbers, on the day and meal that are picked.
+function logCopiedMeal(result) {
+    const { foods } = copyPicked(result);
+    if (foods.length) logFoods(foods); else showToast('Pick at least one food.');
+}
+
+// To log it as one thing from now on, under any name.
+function saveCopiedAsRecipe(result) {
+    const { foods } = copyPicked(result);
+    if (!foods.length) { showToast('Pick at least one food.'); return; }
+    const ingredients = foods.map(e => {
+        const p = loggedCommonFood(e);
+        const amount = p ? amountLabel(p.n, p.unit) : e.portions != null ? e.amount || amountLabel(e.portions, 'portion') : '';
+        return { name: p ? p.food.name : e.name || mealName(e.meal), amount, ...Object.fromEntries(FOOD_KEYS.map(k => [k, e[k] ?? null])) };
+    });
+    openRecipePage(null, '', ingredients);
+}
+
+function tapCopyRow(btn, result, redraw) {
+    const { meal } = copyPicked(result);
+    if (btn.hasAttribute('data-log') || btn.hasAttribute('data-log-open')) logCopiedMeal(result);
+    else if (btn.hasAttribute('data-copy-save')) saveCopiedAsRecipe(result);
+    else if (btn.dataset.copyDay) {
+        foodRowOpen = { key: 'copy', date: btn.dataset.copyDay, off: [] };
+        redraw(`[data-copy-day="${btn.dataset.copyDay}"]`);
+    } else if (btn.dataset.copyFood) {
+        const id = Number(btn.dataset.copyFood), { off } = foodRowOpen;
+        foodRowOpen = { key: 'copy', date: meal.date, off: off.includes(id) ? off.filter(x => x !== id) : [...off, id] };
+        redraw(`[data-copy-food="${id}"]`);
+    } else {
+        foodRowOpen = foodRowOpen && foodRowOpen.key === 'copy' ? null : { key: 'copy', date: meal.date, off: [] };
+        redraw('[data-open]');
+        if (foodRowOpen) document.querySelector('#food-results .food-item.open').scrollIntoView({ block: 'nearest' });
+    }
+}
+
 // ---- The rows ----
 
 let foodTab = 'usual';   // usual, favorites, foods or recipes
@@ -1237,6 +1429,7 @@ function commonFoodsHeading(amount, results) {
 const isPortionCount = amount => amount.n && amount.n <= 20 && (!amount.unit || amount.unit === 'portion');
 
 function foodResultRow(result, i) {
+    if (result.copy) return copyMealHtml(result, i);
     const { name } = result;
     const open = !!foodRowOpen && foodRowOpen.key === result.key;
     const shown = open ? openedResult(result) : result;
@@ -1323,7 +1516,7 @@ function foodTabRows() {
         seen.add(text);
         rows.push({ name: foodDayTitle(e.date), sub: text, log: Object.fromEntries(FOOD_KEYS.map(k => [k, e[k]])) });
     });
-    return rows;
+    return [...copyMealRow(), ...rows];
 }
 
 function typedFoodSections(line) {
@@ -1369,7 +1562,8 @@ function initFoodList() {
             const el = document.querySelector(`#food-results [data-row="${at}"] ${focus}`);
             if (el) el.focus({ preventScroll: true });
         };
-        if (btn.hasAttribute('data-log')) logFood(result.log);
+        if (result.copy) tapCopyRow(btn, result, redraw);
+        else if (btn.hasAttribute('data-log')) logFood(result.log);
         else if (btn.hasAttribute('data-star')) {
             toggleStar(rowTarget(result));
             redraw('[data-star]');
@@ -1495,12 +1689,14 @@ let recipeDraft = null; // the recipe being made or changed: { id?, name, portio
 let recipeBefore = '';  // the same as text when it was opened, to notice changes
 let ingredientIndex = null; // the one being changed; null = adding
 
-function openRecipePage(recipe, name = '') {
-    recipeDraft = recipe ? JSON.parse(JSON.stringify(recipe)) : { name, portions: null, ingredients: [] };
+// ingredients: a copied meal, which is one portion of itself.
+function openRecipePage(recipe, name = '', ingredients = []) {
+    recipeDraft = recipe ? JSON.parse(JSON.stringify(recipe)) : { name, portions: ingredients.length ? 1 : null, ingredients };
     recipeDraft.ingredients = recipeDraft.ingredients || [];
     document.getElementById('recipe-title').textContent = recipe ? 'Edit Recipe' : 'New Recipe';
     document.getElementById('recipe-name').value = recipeDraft.name;
     document.getElementById('recipe-portions').value = recipeDraft.portions ?? '';
+    document.getElementById('recipe-weight').value = recipeDraft.cookedWeight || '';
     document.getElementById('recipe-delete').classList.toggle('hidden', !recipe);
     recipeBefore = JSON.stringify(recipeDraft);
     renderRecipePage();
@@ -1523,8 +1719,8 @@ function renderRecipePage() {
     document.getElementById('recipe-minus').disabled = !(portions > 1);
     const one = document.getElementById('recipe-one');
     one.classList.toggle('hidden', !ingredients.length || !portions);
-    const p = recipePortion(recipeDraft, 1);
-    one.innerHTML = `<div class="food-row-main"><b>1 portion</b><span class="food-row-sub">${foodMacrosText(p)}</span></div>${p.calories != null ? `<span class="food-row-cal">${p.calories} <small>cal</small></span>` : ''}`;
+    const p = recipePortion(recipeDraft, 1), grams = recipePortionGrams(recipeDraft);
+    one.innerHTML = `<div class="food-row-main"><b>1 portion${grams ? `, ${Math.round(grams)} g` : ''}</b><span class="food-row-sub">${foodMacrosText(p)}</span></div>${p.calories != null ? `<span class="food-row-cal">${p.calories} <small>cal</small></span>` : ''}`;
 }
 
 function setRecipePortions(n) {
@@ -1533,11 +1729,17 @@ function setRecipePortions(n) {
     renderRecipePage();
 }
 
+function setRecipeWeight(text) {
+    if (text.trim()) recipeDraft.cookedWeight = text.trim(); else delete recipeDraft.cookedWeight;
+    renderRecipePage();
+}
+
 function saveRecipeDraft() {
     const name = tidyFoodName(document.getElementById('recipe-name').value);
     if (!name) { flagField('recipe-name', 'Give the recipe a name.'); return; }
     if (!recipeDraft.ingredients.length) { showToast('Add at least one ingredient.'); return; }
     if (!recipeDraft.portions) { flagField('recipe-portions', 'Enter how many portions it makes.'); return; }
+    if (recipeDraft.cookedWeight && !readWeight(recipeDraft.cookedWeight)) { flagField('recipe-weight', 'Enter a weight, like 1850 g or 4 lb.'); return; }
     const recipes = getRecipes();
     if (recipes.some(r => r.id !== recipeDraft.id && r.name.toLowerCase() === name.toLowerCase())) { flagField('recipe-name', 'You already have a recipe with that name.'); return; }
     const recipe = { ...recipeDraft, id: recipeDraft.id ?? nextFoodId(), name };
@@ -1743,6 +1945,15 @@ function initFoodPages() {
         if (foodPage.kind === 'add') renderFoodResults();
     });
     initFoodItems();
+    // The line goes to the top, so what it finds isn't under the keyboard. The
+    // room that takes stays until the page is closed: taking it away while a row
+    // is being tapped would move the row.
+    on('food-line', 'focus', () => {
+        if (foodPage.kind !== 'add') return;
+        document.getElementById('food-page').classList.add('food-typing');
+        const main = document.querySelector('main');
+        main.scrollTop += document.getElementById('food-line').getBoundingClientRect().top - main.getBoundingClientRect().top - 8;
+    });
     on('food-line', 'input', () => { if (foodPage.kind === 'add') readFoodLine(); });
     FOOD_KEYS.forEach(k => foodBox(k).addEventListener('input', () => {
         if (foodBox(k).value === '') foodBoxesTyped.delete(k); else foodBoxesTyped.add(k);
@@ -1787,6 +1998,8 @@ function initFoodPages() {
     on('recipe-plus', 'click', () => setRecipePortions(recipeDraft.portions + 1));
     on('recipe-portions', 'focus', e => e.target.select());
     on('recipe-portions', 'change', e => setRecipePortions(parseFloat(e.target.value)));
+    on('recipe-weight', 'input', e => setRecipeWeight(e.target.value));
+    on('recipe-weight', 'keydown', e => { if (e.key === 'Enter') e.target.blur(); });
     on('recipe-add-ingredient', 'click', () => openIngredientPage());
     on('recipe-ingredients', 'click', e => {
         const row = e.target.closest('[data-ingredient]');
