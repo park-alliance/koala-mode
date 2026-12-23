@@ -70,8 +70,10 @@ on. Plans without `targets` behave as before. Copy deep-copies it.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
-goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
+goals, goalReps?, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 { [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans?, weekOrder? }]` - one active at a time.
+`goals` = `{ [exerciseId]: lb }` with `goalReps` = `{ [exerciseId]: reps }` (Dec 23): 225 lb for 5. No
+reps (older programs) means a single. `baseline`, `final` and `tests` stay estimated 1RMs.
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
