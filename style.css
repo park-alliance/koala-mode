@@ -2467,6 +2467,11 @@ input:focus, select:focus, textarea:focus {
     font-size: 17px;
 }
 
+/* The Log's own Finish sits at the right end of its top line. */
+.log-search-row { display: flex; align-items: center; gap: 14px; margin: 2px 0 12px; }
+.log-search-row .add-ex-search { flex: 1; min-width: 0; margin: 0; }
+.log-finish { flex: none; margin-left: auto; }
+
 /* Small koala inside the Log Set button, left of the label. */
 .log-set-btn {
     display: inline-flex;
@@ -4730,8 +4735,6 @@ label.data-row {
     margin-top: 20px;
     border-top: 1px solid var(--border);
 }
-
-#log-finish-workout { width: 100%; min-height: 48px; margin-top: 12px; }
 
 .log-today-sub {
     color: var(--muted);
