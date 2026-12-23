@@ -1,6 +1,6 @@
 # Getting past about 8,000 sets: the plan
 
-**Built Dec 23, 2026 (Release 1), switched off.** Joseph said yes. `app.js`, "Lists too
+**Built Dec 23, 2026.** Joseph said yes. `app.js`, "Lists too
 long for one doc". What differs from the plan below:
 
 - **Up to 15 parts** (`logs-2` to `logs-15`), not 9: about 90,000 sets, 21 years at 80 a week.
@@ -13,14 +13,11 @@ long for one doc". What differs from the plan below:
   answer in 15 seconds, it says so and imports nothing.
 - The "full" check before saving (step 1) isn't built: the parts make it rare.
 
-To switch on (Release 2): `startNewParts = true` in `app.js`, after the rules in
-`firestore.rules` are published and every device has opened Release 1 once. Never go back to a
-version before Release 1 once a real `logs-2` exists.
-
-**Where it stands:** Release 1 went live Dec 23, 2026 (v127), after a second, independent check.
-Release 2 is planned for about January 6, 2027, with Joseph's OK. Before it: the rules
-published, each device opened once, a fresh export. With it: change "about 8,000 sets in all"
-in the import's "Too many sets" message, the help page and `todo.md`.
+**Two releases.** Release 1 (Dec 23, 2026, v127) could use more parts but never started one.
+Release 2 (v129) starts them: `startNewParts = true` in `app.js`. It needs the rules in
+`firestore.rules` published and every device opened once on Release 1 or later: an older
+version doesn't show sets in `logs-2`, though it can't erase them. To stop it, set
+`startNewParts` to false; never go back to a version before Release 1.
 
 **How it was tested** (made-up accounts on the local copy): `tests/specs/parts.spec.js`; 77
 rounds of random adds, edits, deletes, Undos, lost signal and reloads on three devices

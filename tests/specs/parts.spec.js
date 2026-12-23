@@ -43,10 +43,22 @@ test('a full history carries on in a second record, and nothing is lost or doubl
     expect(await shown(page)).toEqual(expected);
 });
 
+test('starting new records is on, and an ordinary account never gets one', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), logs: many(1, 500) });
+    const page = await open(account);
+    expect(await page.evaluate(() => startNewParts)).toBe(true);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 200, 3);
+    await expect.poll(() => counts(account)).toEqual([501, 0, 0, 0, 0, 0, 0, 0, 0]);
+    await page.waitForTimeout(500);
+    expect(await account.saved('logs-2')).toBe(undefined);
+    expect(await account.saved('nutrition-2')).toBe(undefined);
+});
+
 test('with starting new records off, sets go to the last one there is and never get copied', async ({ open }) => {
     const account = await makeAccount({ ...demo(), logs: many(1, 100), 'logs-2': many(101, 50) });
     const page = await open(account);
-    expect(await page.evaluate(() => startNewParts)).toBe(false);
+    await page.evaluate(() => { startNewParts = false; });
     expect(await shown(page)).toEqual(many(1, 150));
     await openExercise(page, 'Push', 'Bench Press');
     await logSet(page, 200, 3);

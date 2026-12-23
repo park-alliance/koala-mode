@@ -163,8 +163,9 @@ function listChanges(key, before, after) {
 // move by themselves. How it works and why: notes/storage-plan.md.
 const SPLIT_LISTS = ['logs', 'nutrition'];
 const MAX_PARTS = 15; // about 90,000 sets; also in firestore.rules
-// Off: parts that exist are read and saved to, but no new one is ever made.
-let startNewParts = false;
+// If this is ever turned off, parts that exist are still read and saved to, but no
+// new one is made. Never go back to a version from before parts (Dec 23, 2026).
+let startNewParts = true;
 // Bytes, counted with 32 extra per item (Google may add that to each one).
 // startAt leaves room in a part for sets still waiting on an offline phone.
 const PART_SIZES = { prepareAt: 800000, startAt: 900000, editUpTo: 1000000 };
@@ -447,7 +448,7 @@ function reportFailedSave(key, saving) {
 }
 
 // Offline saves wait in a queue and don't end up here; these were turned down.
-// Firestore holds 1 MiB per doc, which the log reaches at about 8,000 sets.
+// Firestore holds 1 MiB per doc; the log carries on in another one before that.
 function saveErrorText(key, err) {
     if (err && (err.code === 'invalid-argument' || err.code === 'resource-exhausted') && docIsNearlyFull(key)) {
         return `Not saved. Your ${key === 'logs' ? 'workout history' : 'saved data'} has reached its size limit, so export it in Tools > Data and get in touch through Help and support.`;
