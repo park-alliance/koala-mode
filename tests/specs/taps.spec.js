@@ -1,6 +1,6 @@
 // Small controls that must stay easy to hit. Measures the area that really
 // answers a tap, which is larger than what is drawn.
-const { test, expect, makeAccount, pane, settled } = require('../helpers');
+const { test, expect, makeAccount, pane, settled, openExercise, logSet } = require('../helpers');
 const { demo } = require('../demo-data');
 
 async function tapArea(page, selector) {
@@ -49,4 +49,13 @@ test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open
     await page.locator('[data-start="plan-a"]').click();
     await expect(page.locator('#log-session-view')).toBeVisible();
     for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-gear']) await expectEasyToHit(page, control);
+});
+
+test('Finish on the Log is easy to hit', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 100, 5);
+    await expectEasyToHit(page, '#log-step-detail .log-finish');
+    await page.locator('#log-back-to-exercise').click();
+    await expectEasyToHit(page, '.log-search-row .log-finish');
 });
