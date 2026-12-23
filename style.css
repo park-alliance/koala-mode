@@ -5926,7 +5926,12 @@ button.prog-ex-main { cursor: pointer; }
 .prog-day-head > .prog-ex-swap { margin-right: -10px; }
 .prog-ex-swap { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
-.prog-week-add { text-align: center; }
+.prog-week-add { display: flex; justify-content: space-evenly; }
+.prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }
+.prog-late { padding: 14px; }
+.prog-late-actions { display: flex; gap: 8px; margin-top: 12px; }
+.prog-late-actions button { flex: 1; }
+.prog-past-actions [data-prog-delete] { margin-left: auto; }
 .prog-weeks { margin-top: 4px; }
 .prog-wk-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px; border-radius: var(--radius-compact); font-size: 13px; }
 .prog-wk-num { width: 18px; color: var(--muted); text-align: right; }

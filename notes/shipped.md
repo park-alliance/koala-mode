@@ -142,3 +142,4 @@ What was built when, and which options were picked. Only needed when asking
   1 warmup + 3 working with suggestions for the week
 - Calendar (Dec 23): program weeks are bands of color in every view, green checks in
   3 Months and Year too, workout totals and the per-month bars removed
+- Skip or extend a program week that runs over, and delete programs from their lists (Dec 23)

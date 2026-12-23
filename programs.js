@@ -128,7 +128,18 @@ function programSchedule(prog) {
     const lastDone = (prog.done || []).reduce((m, d) => (d.date > m ? d.date : m), '');
     let start = prog.startDate > today ? prog.startDate : today;
     if (lastDone && lastDone >= start) start = progAddDays(lastDone, Math.max(1, Math.round(gap)));
-    sessions.filter(s => !s.status).forEach((s, k) => { s.date = progAddDays(start, Math.round(k * gap)); s.projected = true; });
+    let hold = 0;
+    const open = sessions.filter(s => !s.status), ends = prog.extended || {};
+    open.forEach((s, k) => {
+        s.date = progAddDays(start, Math.round(k * gap) + hold);
+        s.projected = true;
+        // The week before was extended and isn't done yet: this one starts after it.
+        const before = k && open[k - 1].wk < s.wk ? ends[open[k - 1].wk] : null;
+        if (before && s.date <= before) {
+            hold += progDaysBetween(s.date, before) + 1;
+            s.date = progAddDays(before, 1);
+        }
+    });
     return sessions;
 }
 
@@ -719,7 +730,7 @@ function renderProgramUpNext() {
     if (!prog) { box.innerHTML = ''; return; }
     const next = programNext(programSchedule(prog));
     if (!next) { box.innerHTML = ''; return; }
-    box.innerHTML = programUpNextCardHtml(prog, next, programSchedule(prog));
+    box.innerHTML = programLateHtml(prog) + programUpNextCardHtml(prog, next, programSchedule(prog));
 }
 
 function renderProgramPane() {
@@ -781,13 +792,17 @@ function programHomeHtml() {
     }
     let html = active ? programRunningCardHtml(active) : '';
     const saved = getPrograms().filter(p => p.status === 'saved').sort((a, b) => a.name.localeCompare(b.name));
-    if (saved.length) html += `<div class="prog-sec">Your programs</div><div class="log-list">` + saved.map(programSavedRowHtml).join('') + `</div>`;
-    html += `<div class="button-group prog-pills prog-new-row"><button type="button" class="bg-option add-chip" data-prog-new>+ New Program</button></div>`;
     const past = getPrograms().filter(p => programIsPast(p)).sort((a, b) => programLastDay(b).localeCompare(programLastDay(a)));
+    if (!(programDeleting === 'past' ? past : saved).length) programDeleting = null;
+    const head = (title, list) => `<div class="prog-sec prog-sec-row"><span>${title}</span><button type="button" class="link-btn" data-prog-deleting="${list}">${programDeleting === list ? 'Done' : 'Remove'}</button></div>`;
+    if (saved.length) html += `${head('Your programs', 'saved')}<div class="log-list">` + saved.map(programSavedRowHtml).join('') + `</div>`;
+    html += `<div class="button-group prog-pills prog-new-row"><button type="button" class="bg-option add-chip" data-prog-new>+ New Program</button></div>`;
     if (past.length) {
-        html += `<div class="prog-sec">Completed</div><div class="log-list">` + past.map(p => {
+        html += `${head('Completed', 'past')}<div class="log-list">` + past.map(p => {
             const st = programStats(p);
-            return `<button type="button" class="log-list-row prog-past" data-prog-past="${p.id}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${progMonthDay(p.startDate)} - ${progMonthDay(programLastDay(p))}${p.status === 'ended' ? ' - ended early' : st.best && st.best.after > st.best.before ? ` - ${escapeHtml(st.best.name)} +${st.best.after - st.best.before} lb` : ''}</span></span>${ICON_CHEVRON}</button>`;
+            const sub = `${progMonthDay(p.startDate)} - ${progMonthDay(programLastDay(p))}${p.status === 'ended' ? ' - ended early' : st.best && st.best.after > st.best.before ? ` - ${escapeHtml(st.best.name)} +${st.best.after - st.best.before} lb` : ''}`;
+            if (programDeleting === 'past') return programDeleteRowHtml(p, sub);
+            return `<button type="button" class="log-list-row prog-past" data-prog-past="${p.id}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${sub}</span></span>${ICON_CHEVRON}</button>`;
         }).join('') + `</div>`;
     }
     return html;
@@ -805,7 +820,7 @@ function programIsPast(p) { return p.status === 'finished' || (p.status === 'end
 function programEnded(p) {
     const keep = (p.done || []).some(d => !d.skipped) || getPrograms().some(q => q.status === 'saved' && q.id === p.sourceId);
     if (keep) return { ...p, status: 'ended' };
-    const { startDate, baseline, done, pins, sourceId, ...saved } = p;
+    const { startDate, baseline, done, pins, sourceId, extended, ...saved } = p;
     return { ...saved, status: 'saved' };
 }
 function programLastDay(p) { return p.finishedAt || (p.done || []).filter(d => !d.skipped).reduce((m, d) => (d.date > m ? d.date : m), p.startDate); }
@@ -832,7 +847,8 @@ function programPastHtml(prog) {
         + `<div class="prog-muted">${progMonthDay(prog.startDate)} - ${progMonthDay(programLastDay(prog))}${prog.status === 'ended' ? ' - ended early' : ''}</div>`
         + `<div class="cal-stats prog-past-stats">${stat(`${st.done}<small> of ${st.planned}</small>`, 'workouts')}${stat(st.sets.toLocaleString('en-US'), 'sets')}${stat(st.prs, st.prs === 1 ? 'PR' : 'PRs')}</div>`
         + `<div class="prog-past-actions"><button type="button" class="primary-btn" data-prog-begin="${prog.id}">Run again</button>`
-        + (prog.status === 'finished' ? `<button type="button" class="link-btn" data-prog-story="${prog.id}">Watch the recap</button>` : '') + `</div>`;
+        + (prog.status === 'finished' ? `<button type="button" class="link-btn" data-prog-story="${prog.id}">Watch the recap</button>` : '')
+        + `<button type="button" class="link-btn danger-text" data-prog-delete="${prog.id}">Delete</button></div>`;
     html += `<div class="prog-sec">Estimated max</div>`;
     if (!lift) html += `<p class="prog-muted">Nothing to plot. It takes two days of the same exercise.</p>`;
     else html += `<div class="button-group prog-pills prog-past-lifts">${lifts.slice(0, 6).map(x => `<button type="button" class="bg-option${x === lift ? ' selected' : ''}" data-prog-pastlift="${escapeHtml(x.id)}" aria-pressed="${x === lift}">${escapeHtml(x.name)}</button>`).join('')}</div>`
@@ -841,7 +857,7 @@ function programPastHtml(prog) {
         `<div class="log-list-row prog-past-max"><span>${escapeHtml(x.name)}</span><span class="prog-muted">${x.before} to <b>${x.after} lb</b></span></div>`).join('') + `</div>`;
     const sched = programSchedule(prog), weeks = programWeeks(prog);
     html += `<div class="prog-sec">Weeks</div><div class="prog-weeks">` + weeks.map((w, k) => `<div class="prog-wk-row"><span class="prog-wk-num">${k + 1}</span><span class="prog-wk-type" style="color:${programTypeInk(w.type)}">${PROGRAM_TYPES[w.type].name}</span><span class="prog-wk-dots">`
-        + sched.filter(s => s.wk === k).map(s => `<i class="${s.status === 'done' ? 'd' : s.status === 'skipped' ? 'x' : ''}" style="--c:${PROGRAM_TYPES[w.type].color}"></i>`).join('') + `</span></div>`).join('') + `</div>`;
+        + sched.filter(s => s.wk === k).map(s => `<i class="${s.status === 'done' ? 'd' : s.status === 'skipped' ? 'x' : ''}" style="--c:${PROGRAM_TYPES[w.type].color}"></i>`).join('') + `</span>${(prog.extended || {})[k] ? `<span class="prog-muted">extended to ${escapeHtml(progShort(prog.extended[k]))}</span>` : ''}</div>`).join('') + `</div>`;
     return html;
 }
 
@@ -879,10 +895,17 @@ function programTemplatesHtml() {
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
 let programOpenSavedId = null;
+let programDeleting = null; // the list on the Programs page with an X on each row: 'saved' | 'past'
 let programStartDates = {}; // saved program id -> chosen start date (in memory)
+
+// A row while its list has "Remove" on.
+function programDeleteRowHtml(p, sub) {
+    return `<div class="log-list-row"><span>${escapeHtml(p.name)}<span class="log-today-sub">${sub}</span></span><button type="button" class="icon-btn danger-btn prog-row-x" data-prog-delete="${p.id}" aria-label="Delete ${escapeHtml(p.name)}">${ICON_X}</button></div>`;
+}
 
 function programSavedRowHtml(p) {
     const weeks = programWeeks(p);
+    if (programDeleting === 'saved') return programDeleteRowHtml(p, `${weeks.length} weeks - ${programPerWeek(p)} a week`);
     const days = p.pattern.filter(Boolean).length;
     const open = programOpenSavedId === p.id;
     let html = `<button type="button" class="log-list-row" data-prog-open="${p.id}" aria-expanded="${open}"><span>${escapeHtml(p.name)}<span class="log-today-sub">${weeks.length} weeks - ${programPerWeek(p)} a week</span></span>${ICON_CHEVRON}</button>`;
@@ -1332,6 +1355,10 @@ async function programCreateFromDraft() {
     if (orders.length) prog.weekOrder = Object.fromEntries(orders);
     if (d.from) {
         prog.status = 'active';
+        // An extended week keeps its last day where it moved to.
+        const ends = Object.entries(prev.extended || {}).map(([wk, to]) => [d.weekFrom.indexOf(Number(wk)), to]).filter(([at]) => at >= 0);
+        delete prog.extended;
+        if (ends.length) prog.extended = Object.fromEntries(ends);
         prog.done = programDraftDone(d);
         delete prog.pins;
         prog.baseline = Object.assign({}, prev.baseline);
@@ -1901,13 +1928,15 @@ function programOverviewHtml(prog) {
     let html = `<div class="prog-name-row"><button type="button" class="back-btn plan-editor-back" data-prog-library="1" aria-label="All programs">&larr;</button><h2 class="prog-name">${escapeHtml(prog.name)}</h2><button type="button" class="link-btn" data-prog-edit="${prog.id}">Edit</button></div>`;
     html += programWeekStrip(weeks, { sel: wk, now, attrs: k => `data-prog-wk="${k}" aria-pressed="${k === wk}"` });
     const starts = prog.startDate > today && !done ? `Starts ${progShort(prog.startDate)}` : '', line = programWeekLine(prog, wk);
-    html += `<div class="prog-week-head"><h3>Week ${wk + 1}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
+    const until = (prog.extended || {})[wk], live = wk === now ? programWeekNow(prog) : null;
+    html += `<div class="prog-week-head"><h3>Week ${wk + 1}${until ? ` <span class="prog-week-until">extended to ${escapeHtml(progShort(until))}</span>` : ''}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
         + (starts || line ? `<div class="prog-muted">${escapeHtml([starts, line].filter(Boolean).join('. '))}</div>` : '');
     // Open: the one tapped, else the next to do.
     const days = sched.filter(s => s.wk === wk), first = days.find(s => !s.status);
     const openKey = programOpenDayKey != null ? programOpenDayKey : first ? `${wk},${first.slot}` : '';
-    html += `<div class="prog-day-cards">` + days.map(s => programDayCardHtml(prog, s, now, openKey === `${s.wk},${s.slot}`, days.length > 1)).join('') + `</div>`
-        + `<div class="prog-week-add"><button type="button" class="link-btn log-list-link" data-prog-addto="${prog.id}">+ Add a workout</button></div>`;
+    html += (live ? programLateHtml(prog) : '') + `<div class="prog-day-cards">` + days.map(s => programDayCardHtml(prog, s, now, openKey === `${s.wk},${s.slot}`, days.length > 1)).join('') + `</div>`
+        + `<div class="prog-week-add"><button type="button" class="link-btn log-list-link" data-prog-addto="${prog.id}">+ Add a workout</button>`
+        + (live && !live.late ? `<button type="button" class="link-btn log-list-link" ${until ? `data-prog-unextend="${wk}">Don't extend` : `data-prog-extend="${wk}">Extend week`}</button>` : '') + `</div>`;
     // Goals: each key lift's baseline -> current estimate -> goal.
     const lifts = (prog.liftIds || []).map(id => ({ id, ex: getExercises().find(e => e.id === id) })).filter(x => x.ex);
     if (lifts.length || prog.perWeek) {
@@ -1932,6 +1961,54 @@ function programOverviewHtml(prog) {
     return html;
 }
 
+// ---- a week that runs over: skip what's left, or give it 7 more days ----
+// A week takes 7 days from its first workout, or lasts to the day it was
+// extended to (`extended`: { [week]: last day }). Nothing here pins a workout
+// to a day. { wk, end, open: its workouts left, late: its days are up }
+function programWeekNow(prog) {
+    const sched = programSchedule(prog), next = programNext(sched), marks = programCalendarMarks();
+    const mark = next && marks && marks.weeks.find(w => w.wk === next.wk);
+    if (!mark || prog.startDate > todayStr()) return null;
+    const end = mark.extended || progAddDays(mark.from, 6);
+    return { wk: next.wk, end, open: sched.filter(s => s.wk === next.wk && !s.status), late: todayStr() > end };
+}
+function programLateHtml(prog) {
+    const w = programWeekNow(prog);
+    if (!w || !w.late) return '';
+    const one = w.open.length === 1, name = one ? programDayName(prog, w.open[0].slot, w.wk) : '';
+    return `<div class="prog-card prog-late"><div class="prog-card-title">${one ? `Week ${w.wk + 1} is up, and ${escapeHtml(name)} is left` : `Week ${w.wk + 1} is up, with ${w.open.length} workouts left`}</div>`
+        + `<div class="prog-muted">Skip ${one ? 'it' : 'them'} to stay on track, or give the week more time.</div>`
+        + `<div class="prog-late-actions"><button type="button" class="primary-btn small-btn" data-prog-lateskip="${w.wk}">${one ? 'Skip It' : `Skip All ${w.open.length}`}</button><button type="button" class="bg-option" data-prog-extend="${w.wk}">Extend Week ${w.wk + 1}</button></div></div>`;
+}
+function programSkipLate(wk) {
+    const prog = activeProgram(), w = prog && programWeekNow(prog);
+    if (!w || w.wk !== wk) return;
+    const skipped = w.open.map(s => s.n);
+    prog.done = (prog.done || []).concat(skipped.map(n => ({ n, date: todayStr(), skipped: true })));
+    const over = programSaveProgress(prog);
+    programOpenWeek = programOpenDayKey = null;
+    renderProgramViews();
+    if (!over) showUndoToast(`On to week ${wk + 2}`, () => { skipped.forEach(programUncount); renderProgramViews(); });
+}
+// by: how many days, or 0 to go back to the usual 7.
+function programExtendWeek(wk, by) {
+    const prog = activeProgram(), w = prog && programWeekNow(prog);
+    if (!w || w.wk !== wk) return;
+    const was = (prog.extended || {})[wk], set = to => {
+        const p = activeProgram();
+        if (!p || p.id !== prog.id) return;
+        p.extended = { ...p.extended };
+        if (to) p.extended[wk] = to; else delete p.extended[wk];
+        if (!Object.keys(p.extended).length) delete p.extended;
+        saveProgram(p);
+        renderProgramViews();
+    };
+    let to = by ? progAddDays(w.end, by) : null;
+    while (to && to < todayStr()) to = progAddDays(to, by);
+    set(to);
+    showUndoToast(to ? `Week ${wk + 1} goes to ${progShort(to)}` : `Week ${wk + 1} is back to 7 days`, () => set(was));
+}
+
 // ---- Calendar tab ----
 // The running program: { days: {iso: day name} still ahead, next: iso,
 // weeks: [{ wk, type, from, to }] from its start to its projected end, end: iso }.
@@ -1948,7 +2025,8 @@ function programCalendarMarks() {
         const last = weeks[weeks.length - 1];
         const from = last ? (dates[0] > last.from ? dates[0] : progAddDays(last.from, 1)) : dates[0] < prog.startDate ? dates[0] : prog.startDate;
         if (last) last.to = progAddDays(from, -1);
-        weeks.push({ wk, type: w.type, from, to: dates[dates.length - 1] > from ? dates[dates.length - 1] : from });
+        const extended = (prog.extended || {})[wk];
+        weeks.push({ wk, type: w.type, from, to: [from, dates[dates.length - 1], extended || ''].sort().pop(), extended });
     });
     return { weeks, end: ahead ? programEndDate(sched) : null };
 }
@@ -1959,14 +2037,14 @@ function programWeekBarHtml(marks, iso, row, starts) {
     const w = marks && marks.weeks.find(x => iso >= x.from && iso <= x.to);
     if (!w || (!starts && iso !== w.from)) return '';
     const days = Math.min(row, progDaysBetween(iso, w.to) + 1), name = PROGRAM_TYPES[w.type].name;
-    const text = days > 2 ? `Week ${w.wk + 1} ${name}` : days === 2 ? `Week ${w.wk + 1}` : w.wk + 1;
+    const text = days > 2 ? `Week ${w.wk + 1} ${name}${w.extended ? ', extended' : ''}` : days === 2 ? `Week ${w.wk + 1}` : w.wk + 1;
     return `<span class="cal-week-bar" aria-hidden="true" style="--days:${days};background:${PROGRAM_TYPES[w.type].color}${w.type === 'off' || w.type === 'push' ? ';color:var(--text)' : ''}">${text}</span>`;
 }
 
 // "Week 6 of 12 (Deload)" for a day inside the running program, else ''.
 function programWeekOnDay(marks, iso) {
     const w = marks && marks.weeks.find(x => iso >= x.from && iso <= x.to);
-    return w ? `Week ${w.wk + 1} of ${marks.weeks[marks.weeks.length - 1].wk + 1} (${PROGRAM_TYPES[w.type].name})` : '';
+    return w ? `Week ${w.wk + 1} of ${marks.weeks[marks.weeks.length - 1].wk + 1} (${PROGRAM_TYPES[w.type].name}${w.extended ? ', extended' : ''})` : '';
 }
 
 // One line at the top of the Calendar tab; opens Programs. Up next is on Log.
@@ -2241,8 +2319,10 @@ function initPrograms() {
     const pane = document.getElementById('program-pane');
     const upNext = document.getElementById('program-up-next');
     if (upNext) upNext.addEventListener('click', e => {
-        const el = e.target.closest('[data-prog-start],[data-prog-swap],[data-prog-skip],[data-prog-day],[data-session-continue]');
+        const el = e.target.closest('[data-prog-start],[data-prog-swap],[data-prog-skip],[data-prog-day],[data-session-continue],[data-prog-lateskip],[data-prog-extend]');
         if (!el) return;
+        if (el.dataset.progLateskip) { programSkipLate(Number(el.dataset.progLateskip)); return; }
+        if (el.dataset.progExtend) { programExtendWeek(Number(el.dataset.progExtend), 7); return; }
         if ('sessionContinue' in el.dataset) {
             if (activeSession) showWorkoutPane(activeSession.program ? 'program' : 'plan');
             return;
@@ -2267,7 +2347,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-allweeks],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-allweeks],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
@@ -2337,6 +2417,9 @@ function initPrograms() {
             const card = el.closest('[data-prog-card]').querySelector('[data-prog-dayopen]');
             programOpenDayKey = card.getAttribute('aria-expanded') === 'true' ? '' : d.progDayopen;
         }
+        else if (d.progLateskip) { programSkipLate(Number(d.progLateskip)); return; }
+        else if (d.progExtend) { programExtendWeek(Number(d.progExtend), 7); return; }
+        else if (d.progUnextend) { programExtendWeek(Number(d.progUnextend), 0); return; }
         else if (d.progDayswap) { const [wk, slot] = d.progDayswap.split(',').map(Number); programSwapWorkoutInWeek(wk, slot); return; }
         else if (d.progMark != null) { programMark(Number(d.progMark)); return; }
         else if (d.progExswap || d.progExsets || d.progExadd) {
@@ -2420,12 +2503,15 @@ function initPrograms() {
         else if (d.progPast) { programPastId = d.progPast; programPastLift = null; programView = 'past'; document.querySelector('main').scrollTop = 0; }
         else if (d.progPastlift) programPastLift = d.progPastlift;
         else if (d.progLibrary != null) { programShowLibrary = d.progLibrary === '1'; programView = 'home'; }
+        else if (d.progDeleting) { programDeleting = programDeleting === d.progDeleting ? null : d.progDeleting; programOpenSavedId = null; }
         else if (d.progOpen) { programOpenSavedId = programOpenSavedId === d.progOpen ? null : d.progOpen; }
         else if (d.progEdit) { const p = findProgram(d.progEdit); if (p) programOpenBuilder(programDraftFrom(p)); }
         else if (d.progDelete) {
             const gone = findProgram(d.progDelete);
             programOpenSavedId = null;
-            if (gone) deleteWithUndo({ get: getPrograms, save: savePrograms, id: gone.id, message: `${gone.name} deleted`, after: renderProgramPane });
+            if (programView === 'past') programView = 'home';
+            // Only the program goes: the sets logged in it stay in the history.
+            if (gone) deleteWithUndo({ get: getPrograms, save: savePrograms, id: gone.id, message: programIsPast(gone) ? `${gone.name} deleted, your sets stay` : `${gone.name} deleted`, after: renderProgramPane });
         }
         else if (d.progBegin) { programConfirmBegin(d.progBegin); return; }
         renderProgramPane();

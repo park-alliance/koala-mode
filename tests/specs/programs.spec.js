@@ -1034,3 +1034,81 @@ test('every Calendar view has the program as a band and checks on workout days, 
         await expect(page.locator('#tab-calendar')).not.toContainText(/per week|per month|a week/);
     }
 });
+
+// Week 1 began Dec 10 with one of its two workouts done; the tests' today is past its 7 days.
+const late = more => running({ phases: [{ type: 'work', weeks: 3 }], liftIds: [], goals: {}, baseline: {}, startDate: '2026-12-01', done: [{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }], ...more });
+
+test('a week that is up is skipped along, or extended, in the calendar too', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [late()] });
+    const page = await open(account);
+    const ask = page.locator('#program-up-next .prog-late');
+    await expect(ask).toContainText('Week 1 is up, and Leg Day is left');
+    await ask.locator('[data-prog-lateskip]').click();
+    await expect.poll(async () => (await program(account)).done).toEqual([{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }, { n: 1, date: TODAY, skipped: true }]);
+    await expect(ask).toHaveCount(0);
+    await undo(page);
+    await expect.poll(async () => (await program(account)).done.length).toBe(1);
+
+    await ask.locator('[data-prog-extend]').click();
+    await expect(ask).toHaveCount(0);
+    await expect.poll(async () => Object.keys((await program(account)).extended || {})).toEqual(['0']);
+    const to = (await program(account)).extended[0];
+    expect(to >= TODAY).toBe(true);
+    expect((Date.parse(to) - Date.parse('2026-12-07')) / 864e5 % 7).toBe(0); // whole weeks on from its 7 days
+    // Week 2 starts the day after, and the calendar says the week was extended.
+    expect(await page.evaluate(() => programCalendarMarks().weeks.slice(0, 2).map(w => [w.from, w.to]))).toEqual([['2026-12-01', to], [await page.evaluate(d => progAddDays(d, 1), to), expect.any(String)]]);
+    await tab(page, 'calendar');
+    await expect(page.locator('.cal-week-bar', { hasText: 'Week 1 Work, extended' }).first()).toBeVisible();
+
+    // Back to 7 days from the program's page: then it's up again.
+    await tab(page, 'log');
+    await pane(page, 'program');
+    await expect(page.locator('.prog-week-head h3')).toContainText('extended to');
+    await page.locator('[data-prog-unextend]').click();
+    await expect.poll(async () => (await program(account)).extended).toBeUndefined();
+    await expect(page.locator('#program-pane .prog-late')).toBeVisible();
+});
+
+test('an extended week keeps its days when weeks are added or the program is run again', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [late({ extended: { 1: '2026-12-28' }, done: [{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }, { n: 1, date: '2026-12-04', sets: 3, prs: 0 }] })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator('[data-prog-week="1"]').click();
+    await page.locator('[data-prog-weekgone="1"]').click();
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).extended).toBeUndefined(); // the week is gone
+    await page.evaluate(() => saveProgram({ ...activeProgram(), extended: { 1: '2026-12-28' } }));
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator('[data-prog-allweeks], [data-prog-weekadd]').first().waitFor();
+    await page.locator('[data-prog-week="0"]').click();
+    await page.locator('[data-prog-weekadd="0"]').click();
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).extended).toEqual({ 2: '2026-12-28' });
+    await page.evaluate(() => { programBegin('prog-run'); });
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    expect((await account.saved('programs'))[1].extended).toBeUndefined();
+});
+
+test('programs are deleted from their lists, and their sets stay', async ({ open }) => {
+    const done = [{ n: 0, date: '2026-12-10', sets: 3, prs: 0 }];
+    const data = { ...demo(), programs: [running({ id: 'old', name: 'Old one', status: 'ended', done }), running({ id: 'old2', name: 'Older one', status: 'finished', finishedAt: '2026-12-12', done }), running({ id: 'mine', name: 'Mine', status: 'saved' })] };
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await pane(page, 'program');
+    const ids = async () => (await account.saved('programs')).map(p => p.id);
+    await page.locator('[data-prog-deleting="past"]').click();
+    await page.locator('[data-prog-delete="old"]').click();
+    await expect.poll(ids).toEqual(['old2', 'mine']);
+    await expect(page.locator('#toast')).toContainText('your sets stay');
+    await undo(page);
+    await expect.poll(ids).toEqual(['old', 'old2', 'mine']);
+    await page.locator('[data-prog-deleting="past"]').click(); // Done
+    await page.locator('[data-prog-past="old2"]').click();
+    await page.locator('[data-prog-delete="old2"]').click();
+    await expect.poll(ids).toEqual(['old', 'mine']);
+    await page.locator('[data-prog-deleting="saved"]').click();
+    await page.locator('[data-prog-delete="mine"]').click();
+    await expect.poll(ids).toEqual(['old']);
+    expect(await account.saved('logs')).toEqual(data.logs);
+});
