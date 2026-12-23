@@ -571,7 +571,7 @@ function openFoodPage(page) {
     if (edit && edit.portions != null) setFoodPortions(edit.portions);
     foodAmount = edit && (loggedCommonFood(edit) || loggedWeight(edit));
     renderFoodAmount();
-    document.getElementById('food-page').classList.remove('food-typing');
+    document.getElementById('food-page').style.minHeight = '';
     showFoodPage('food-page');
     setFoodMeal(edit ? edit.meal : likelyMeal(shownFoodDay()));
     if (!edit) { renderFoodLeft(); renderFoodResults(); }
@@ -1538,8 +1538,10 @@ function typedFoodSections(line) {
     // A starred common food is already there with its star.
     const shown = new Set(common.map(r => r.favorite && r.log.name));
     const sections = [{ title: 'Your foods', rows: own.filter(r => !shown.has(r.name)) }, { title: commonFoodsHeading(amount, common), rows: common }];
-    // "6 oz chicken": the foods that can be measured come first.
-    return amount.n && amount.unit && !own.some(r => foodMatchScore(all, foodTokens(r.name))) ? sections.reverse() : sections;
+    // "6 oz chicken": the foods that can be measured come first, unless your own
+    // by just that name can be too ("300 g chili").
+    const mine = r => foodMatchScore(all, foodTokens(r.name)) || (sameFoodWords(r.name, amount.food) && ownPortions(r.own, amount) !== null);
+    return amount.n && amount.unit && !own.some(mine) ? sections.reverse() : sections;
 }
 
 function initFoodList() {
@@ -1950,9 +1952,10 @@ function initFoodPages() {
     // is being tapped would move the row.
     on('food-line', 'focus', () => {
         if (foodPage.kind !== 'add') return;
-        document.getElementById('food-page').classList.add('food-typing');
-        const main = document.querySelector('main');
-        main.scrollTop += document.getElementById('food-line').getBoundingClientRect().top - main.getBoundingClientRect().top - 8;
+        const main = document.querySelector('main'), food = document.getElementById('food-page');
+        const top = el => el.getBoundingClientRect().top;
+        food.style.minHeight = `${main.clientHeight + top(document.getElementById('food-line')) - top(food)}px`;
+        main.scrollTop += top(document.getElementById('food-line')) - top(main) - 8;
     });
     on('food-line', 'input', () => { if (foodPage.kind === 'add') readFoodLine(); });
     FOOD_KEYS.forEach(k => foodBox(k).addEventListener('input', () => {

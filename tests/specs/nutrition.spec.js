@@ -508,7 +508,8 @@ test('save a food, star it, and log some of it', async ({ open }) => {
     await expect(page.locator('#toast')).toContainText('Enter how much');
     await page.locator('#food-results input').fill('2');
     await page.locator('[data-log-open]').click();
-    await expect.poll(() => added(account, before)).toEqual([{ ...food(expect.any(Number), TODAY, 'Dinner', 'Protein bar', 470, 40, 14, 46), portions: 2 }]);
+    await expect.poll(() => added(account, before)).toEqual([{ ...food(expect.any(Number), TODAY, 'Dinner', 'Protein bar', 470, 40, 14, 46), portions: 2, amount: '2 bars' }]);
+    await expect(page.locator('#food-day-list')).toContainText('Dinner, 2 bars');
 
     // Deleting it leaves the day alone, and can be undone.
     await settled(page);
@@ -759,4 +760,158 @@ test('the charts leave out days with no calories and don\'t call a long gap this
     await page.locator('#body-view-toggle [data-view="history"]').click();
     await expect(page.locator('#bodyweight-chart .chart-change')).toContainText('since Aug 1');
     await expect(page.locator('#bodyweight-chart .chart-change')).not.toContainText('this week');
+});
+
+// Breakfasts to copy: yesterday, the same two days before (not offered twice),
+// one food only (never offered), and another one.
+const breakfasts = () => ({
+    ...demo(),
+    nutrition: [...demo().nutrition,
+        food(501, '2026-12-15', 'Breakfast', '2 eggs, whole', 143, 13, 10, 1),
+        { ...food(502, '2026-12-15', 'Breakfast', 'Protein bar', 420, 40, 14, 46), portions: 2, amount: '2 bars' },
+        food(503, '2026-12-15', 'Breakfast', 'Banana', 105, 1, null, 27),
+        food(504, '2026-12-14', 'Breakfast', 'Banana', 105, 1, null, 27),
+        food(505, '2026-12-13', 'Breakfast', 'Burrito', 610, 31, 28, 56),
+        food(506, '2026-12-13', 'Breakfast', 'Orange juice', 112, 2, 0, 26),
+        food(507, '2026-12-12', 'Breakfast', 'Orange juice', 112, 2, 0, 26),
+        food(508, '2026-12-12', 'Breakfast', 'Burrito', 610, 31, 28, 56)],
+});
+const copyRow = page => page.locator('#food-results .food-copy');
+const plain = ({ id, date, ...rest }) => rest;
+
+test('yesterday\'s breakfast logs again with one tap, and Undo takes it all back', async ({ open }) => {
+    const data = breakfasts();
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Breakfast"]').click();
+    await expect(copyRow(page)).toContainText('Yesterday\'s breakfast');
+    await expect(copyRow(page)).toContainText('2 eggs, Protein bar, Banana');
+    await expect(copyRow(page)).toContainText(/668\scal · 54g\sprotein · 24g\sfat · 74g\scarbs/);
+    await copyRow(page).locator('[data-log]').click();
+    // Exactly what was logged: portions aren't applied again.
+    await expect.poll(async () => (await added(account, data.nutrition)).map(plain)).toEqual(data.nutrition.filter(e => e.date === '2026-12-15' && e.meal === 'Breakfast').map(plain));
+    const now = await added(account, data.nutrition);
+    expect(now.every(e => e.date === TODAY)).toBe(true);
+    expect(new Set(now.map(e => e.id)).size).toBe(3);
+
+    // It's all here now, so it isn't offered again; the older one is.
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Breakfast"]').click();
+    await expect(copyRow(page)).toContainText('Breakfast from Sun, Dec 13');
+    await page.locator('#food-cancel').click();
+    await undo(page);
+    await expect.poll(() => account.saved('nutrition')).toEqual(data.nutrition);
+});
+
+test('a copied meal can leave a food out, or come from another day', async ({ open }) => {
+    const data = breakfasts();
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Breakfast"]').click();
+    await copyRow(page).locator('[data-open]').click();
+    await expect(copyRow(page).locator('[data-copy-day]')).toHaveText(['Yesterday', 'Sun, Dec 13']);
+    const foods = copyRow(page).locator('[data-copy-food]');
+    for (const i of [0, 1, 2]) await foods.nth(i).click();
+    await copyRow(page).locator('[data-log-open]').click();
+    await expect(page.locator('#toast')).toContainText('Pick at least one food');
+    await foods.nth(0).click();
+    await foods.nth(1).click();
+    await expect(copyRow(page).locator('[data-log-open]')).toHaveText('Log 2');
+    await copyRow(page).locator('[data-log-open]').click();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['2 eggs, whole', 'Protein bar']);
+
+    // One left of yesterday's is on the list anyway. Dec 13 into Lunch? Only its own meal.
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Snack"]').click();
+    await expect(copyRow(page)).toHaveCount(0);
+    await page.locator('[data-meal="Breakfast"]').click();
+    await copyRow(page).locator('[data-log]').click();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['2 eggs, whole', 'Protein bar', 'Burrito', 'Orange juice']);
+});
+
+test('a copied meal saved as a recipe keeps its numbers', async ({ open }) => {
+    const data = breakfasts();
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal="Breakfast"]').click();
+    await copyRow(page).locator('[data-open]').click();
+    await page.locator('[data-copy-save]').click();
+    await page.locator('#recipe-name').fill('Usual breakfast');
+    await page.locator('#recipe-save').click();
+    await expect.poll(() => account.saved('recipes')).toEqual([{ id: expect.any(Number), name: 'Usual breakfast', portions: 1, ingredients: [
+        { name: 'Egg, whole', amount: '2', calories: 143, protein: 13, fat: 10, carbs: 1 },
+        { name: 'Protein bar', amount: '2 bars', calories: 420, protein: 40, fat: 14, carbs: 46 },
+        { name: 'Banana', amount: '1', calories: 105, protein: 1, fat: null, carbs: 27 }] }]);
+    await page.locator('#food-results [data-log-open]').click();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => [e.name, e.calories, e.protein, e.portions])).toEqual([['Usual breakfast', 668, 54, 1]]);
+});
+
+test('weights are read right', async ({ open }) => {
+    const page = await open(null);
+    const read = await page.evaluate(() => ['1850 g', '1850', '1,850 g', '4 lb', '4 lb 8 oz', '4 pounds 8 ounces', '2.5kg', '4½ lb', '', 'heavy', '3 cups', '4 lb of chili', '0'].map(t => { const g = readWeight(t); return g && Math.round(g); }));
+    expect(read).toEqual([1850, 1850, 1850, 1814, 2041, 2041, 2500, 2041, null, null, null, null, null]);
+});
+
+test('a recipe weighed after cooking is logged in grams, and remembers how much', async ({ open }) => {
+    const recipe = { id: 401, name: 'Chili', portions: 4, ingredients: [{ name: 'Beans', amount: '4 can', calories: 2000, protein: 120, fat: 40, carbs: 300 }] };
+    const data = { ...withFoods(), recipes: [recipe] };
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-add-btn').click();
+    await editRecipe(page);
+    await page.locator('#recipe-weight').fill('a lot');
+    await page.locator('#recipe-save').click();
+    await expect(page.locator('#toast')).toContainText('Enter a weight');
+    await page.locator('#recipe-weight').fill('2000 g');
+    await expect(page.locator('#recipe-one')).toContainText('1 portion, 500 g');
+    await page.locator('#recipe-save').click();
+    await expect.poll(() => account.saved('recipes')).toEqual([{ ...recipe, cookedWeight: '2000 g' }]);
+    await page.locator('#food-results [data-unit="g"]').click();
+    await expect(page.locator('#food-results input')).toHaveValue('500');
+    await page.locator('#food-results input').fill('250');
+    await expect(page.locator('#food-results .food-row-sub')).toContainText(/250 g · 250\scal/);
+    await page.locator('[data-log-open]').click();
+    const eaten = { ...food(expect.any(Number), TODAY, 'Dinner', 'Chili', 250, 15, 5, 38), portions: 0.5, amount: '250 g', recipeId: 401 };
+    await expect.poll(() => added(account, data.nutrition)).toEqual([eaten]);
+    await expect(page.locator('#food-day-list')).toContainText('Dinner, 250 g');
+
+    // Weighed again: 400 g, in ounces and back.
+    await settled(page);
+    await page.locator('#food-day-list .food-row').click();
+    await expect(page.locator('#food-portions')).toBeHidden();
+    await page.locator('#food-amount input').fill('400');
+    await expect(page.locator('#nutrition-calories')).toHaveValue('400');
+    await page.locator('#food-amount [data-unit="oz"]').click();
+    await expect(page.locator('#food-amount input')).toHaveValue('14.11');
+    await page.locator('#food-amount [data-unit="g"]').click();
+    await expect(page.locator('#food-amount input')).toHaveValue('400');
+    await page.locator('#food-submit').click();
+    await expect.poll(() => added(account, data.nutrition)).toEqual([{ ...eaten, calories: 400, protein: 24, fat: 8, carbs: 61, portions: 0.8, amount: '400 g' }]);
+
+    // The same amount is offered next time, here and in a line.
+    await settled(page);
+    await page.locator('#food-add-btn').click();
+    await expect(row(page, 'Chili').locator('.food-row-sub').first()).toContainText(/400 g · 400\scal/);
+    await page.locator('#food-line').fill('chili, banana');
+    await expect(page.locator('#food-items .food-item-amount').first()).toHaveText('400 g');
+    await page.locator('#food-line').fill('300 g chili');
+    await expect(row(page, 'Chili').locator('.food-row-sub').first()).toContainText(/300 g · 300\scal/);
+});
+
+test('changing "2 bars" says how many bars it is now', async ({ open }) => {
+    const data = { ...breakfasts(), foods: [{ id: 601, name: 'Protein bar', serving: '1 bar', calories: 210, protein: 20, fat: 7, carbs: 23 }] };
+    const { account, page } = await openBody(open, data);
+    await page.locator('#food-prev').click();
+    await page.locator('#food-day-list .food-row', { hasText: 'Protein bar' }).click();
+    await page.locator('[data-portions="1.5"]').click();
+    await page.locator('#food-submit').click();
+    await expect.poll(async () => (await account.saved('nutrition')).find(e => e.id === 502)).toEqual({ ...data.nutrition.find(e => e.id === 502), calories: 315, protein: 30, fat: 11, carbs: 35, portions: 1.5, amount: '1½ bars' });
+});
+
+test('typing brings the line to the top, above the keyboard', async ({ open }) => {
+    const { page } = await openBody(open, withFoods());
+    await page.locator('#food-add-btn').click();
+    await page.locator('#food-line').click();
+    await page.locator('#food-line').fill('salmon');
+    expect((await page.locator('#food-line').boundingBox()).y).toBeLessThan(20);
+    expect((await page.locator('#food-results .food-row').first().boundingBox()).y).toBeLessThan(260);
 });

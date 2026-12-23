@@ -6133,7 +6133,6 @@ button.food-row-main, .food-row-add { cursor: pointer; }
 .food-copy-tick svg { position: static; width: 12px; height: 12px; color: inherit; }
 .food-copy-food[aria-checked="false"] .food-copy-tick { border-color: #a9b4be; background: none; }
 .food-copy-food[aria-checked="false"] .food-copy-tick svg { visibility: hidden; }
-#food-page.food-typing { min-height: calc(100% + 130px); }
 
 .recipe-portions { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: 18px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 16px; }
 .recipe-stepper { display: inline-flex; align-items: center; border-radius: var(--radius-control); background: var(--chip-grey); }

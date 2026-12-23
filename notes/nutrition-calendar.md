@@ -60,12 +60,22 @@ The charts themselves are described in `history-charts.md`.
       to edit it. The star keeps a food in Favorites; on something only logged
       or a common food it saves it in My Foods, and taking it straight off
       again undoes that. Also at the top of Edit Food.
+    - **Copy a meal** (Dec 23, 2026): the first row under Usual is the picked
+      meal from the day before, or the last day in two weeks that had two foods
+      or more (`mealsToCopy()`). The plus logs it all with the same numbers, one
+      Undo. Tapping it opens it to leave foods out, pick another day, or save it
+      as a recipe of one portion. What's on this day already is left out ("Rest of
+      yesterday's breakfast"). Three foods went from 6 taps to 2.
+    - A saved food or a recipe offers the amount logged last time (`had`), not
+      always one portion.
+    - Tapping the line brings it to the top, so the list isn't under the keyboard.
     - **My Foods** (`#own-food-page`, key `foods`): "+ New Food" is a name, a
       serving size and the numbers off the label.
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
       Recipe" under Recipes: a name, ingredients all on one line ("2 lb
       chicken, 5 cups rice"), each checked and changed like foods on Add Food,
-      and how many portions it makes, which is asked for and not guessed. Meat
+      and how many portions it makes, which is asked for and not guessed. With
+      its cooked weight (optional) a portion can be logged in g or oz. Meat
       by weight is taken as raw here (cooked on Add Food), with the other one
       a tap away. A logged portion copies the numbers, so changing or deleting
       a recipe never touches past days.
