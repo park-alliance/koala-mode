@@ -68,3 +68,49 @@ test('RPE counts toward the estimated 1RM, and tapping a set in the day plot sho
     await expect(tags).toHaveCount(0);
     expect(await account.saved('logs')).toEqual(logs);
 });
+
+test('the rest timer: back to the default after a long break, and Undo stays when a rest ends', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const time = page.locator('[data-ct="time"]');
+    // It ran out five minutes ago, with the phone locked.
+    await page.evaluate(() => { startRestTimer(); restTimerEndAt = Date.now() - 300000; tickRestTimer(); });
+    await expect(time).toHaveText('2:00');
+    await time.click();
+    await page.locator('[data-ct="plus"]').click();
+    await expect(time).toHaveText('2:15');
+
+    await page.evaluate(() => { cornerTimerInView = () => false; showUndoToast('Set deleted', () => {}); onRestTimerDone(Date.now()); });
+    await expect(page.locator('#toast')).toContainText('Undo');
+    await page.evaluate(() => { document.getElementById('toast').classList.add('hidden'); onRestTimerDone(Date.now()); });
+    await expect(page.locator('#toast')).toHaveText('Rest is up');
+});
+
+test('holding the timer opens the picker, and it stays open when the finger lifts', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const box = await page.locator('[data-ct="time"]').boundingBox();
+    const touch = await page.context().newCDPSession(page);
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await page.waitForTimeout(700);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(300);
+    await expect(page.locator('#rest-timer-picker-overlay')).toBeVisible();
+    await page.locator('#rest-timer-picker-done').click();
+    await page.locator('[data-ct="toggle"]').click();
+    await expect(page.locator('[data-ct="toggle"]')).toHaveAttribute('aria-label', 'Pause');
+    await page.locator('[data-ct="toggle"]').click();
+    // A tap outside still closes it.
+    await page.evaluate(() => openRestTimerPicker());
+    await page.touchscreen.tap(10, 100);
+    await expect(page.locator('#rest-timer-picker-overlay')).toBeHidden();
+});
+
+test('3 Months counts a warmup from another category the way Month does', async ({ open }) => {
+    const data = demo();
+    data.logs.push(set(8, '2026-12-09', BENCH, 1, 45, 10, { rpe: 1 }));
+    const page = await open(await makeAccount(data));
+    await tab(page, 'calendar');
+    await expect(page.locator('[data-cal-cat="Push"] .cal-pill-count')).toHaveText('2');
+    await page.locator('[data-cal-view="quarter"]').click();
+    await expect(page.locator('.cal-cat', { hasText: 'Push' })).toHaveText('Push 2');
+});

@@ -60,3 +60,17 @@ test('Finish on the Log is easy to hit', async ({ open }) => {
     await page.locator('#log-back-to-exercise').click();
     await expectEasyToHit(page, '.log-search-row .log-finish');
 });
+
+test('Undo, Cancel and the small delete buttons are easy to hit', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    await openExercise(page, 'Cardio', 'Running');
+    const cardio = await tapArea(page, '.cardio-del');
+    expect(Math.min(cardio.width, cardio.height)).toBeGreaterThanOrEqual(28);
+    await page.locator('.cardio-del').click();
+    await expectEasyToHit(page, '.toast-undo-btn');
+    await openExercise(page, 'Push', 'Bench Press');
+    await page.locator('.history-day-head[data-date="2026-12-14"]').click();
+    await page.locator('.history-edit-btn').first().click();
+    await expectEasyToHit(page, '.history-edit-cancel');
+    await expectEasyToHit(page, '.history-edit-delete');
+});

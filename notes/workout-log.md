@@ -31,6 +31,10 @@ The charts and set list under the log form are in `history-charts.md`.
   off a warmup, only a weight past the working one counts as different). A
   set that failed gives its weight but no reps; other RPEs aren't copied.
   A saved workout's planned numbers win, its blanks fill from last time.
+- Changing the set number or the date, or deleting a set, fills the form in again
+  unless something was typed (`logFormTouched`, `refillLogForm()`, Dec 23). A
+  second tap on Log Set within half a second with nothing typed is ignored. Tapping
+  a weight or reps box selects what's in it. Days after today aren't taken.
 - Past last time's sets, or with none, the weight field pre-fills from the
   most recent logged set - "most recent" is by workout date then set number
   (`mostRecentLoggedWeight()`), not by log id, since a backdated entry gets a
@@ -126,6 +130,10 @@ The charts and set list under the log form are in `history-charts.md`.
   `effort: 'warmup'` for warmup rows. Tried and dropped back then: a single
   cycling chip, Working as an always-selected default, and effort styling
   on plot dots.
+- Exercise search ignores hyphens and spaces once four letters are typed:
+  "pushups" finds "Push-ups" (`nameHasWords()`, Dec 23).
+- Turning Failed on takes away the grey reps, since they're last time's, not what
+  the failed set got; turning it off brings them back (Dec 23).
 - Failed sets: a "Failed" chip next to "+ Note" in the Log Set row stores
   `failed: true` on that log entry (field only present when true, so old
   sets read as not failed). Turning it on opens the note field. Failed sets

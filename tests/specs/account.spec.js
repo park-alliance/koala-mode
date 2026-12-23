@@ -94,3 +94,24 @@ test('an older account with a 6-character password still signs in', async ({ ope
     await page.locator('#auth-submit-btn').click();
     await ready(page);
 });
+
+test('a second tap while an account is being made does nothing, and signing out leads to Sign In', async ({ open }) => {
+    const page = await open(null);
+    await page.route('**/accounts:signUp**', async route => { await new Promise(r => setTimeout(r, 1200)); await route.continue(); });
+    await page.locator('#auth-toggle-mode-btn').click();
+    await page.locator('#auth-email').fill(`slow-${process.pid}-${Date.now()}@example.com`);
+    await page.locator('#auth-password').fill(PASSWORD);
+    const button = page.locator('#auth-submit-btn');
+    await button.click();
+    await expect(button).toHaveText('Creating account...');
+    await expect(button).toBeDisabled();
+    await page.locator('#auth-password').press('Enter');
+    await ready(page);
+    await expect(page.locator('#auth-error')).toBeHidden();
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+    await page.locator('#account-sign-out').click();
+    await expect(page.locator('#auth-screen')).toBeVisible();
+    await expect(button).toHaveText('Sign In');
+    await expect(button).toBeEnabled();
+});

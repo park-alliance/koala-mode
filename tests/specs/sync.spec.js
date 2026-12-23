@@ -266,3 +266,52 @@ test('a save the server turns down is shown, not hidden', async ({ open }) => {
     await expect(page.locator('#toast')).toContainText('Not saved');
     expect(await account.saved('profile')).toEqual(demo().profile);
 });
+
+test('a set edited on two devices until it matches again doesn\'t wipe out later sets', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const [phone, tablet] = await Promise.all([open(account), open(account)]);
+    const edit = (page, weight) => page.evaluate(w => { const logs = getLogs(); logs.filter(l => l.id === 1).pop().weight = w; saveLogs(logs); }, weight);
+    const first = async () => (await account.saved('logs')).filter(l => l.id === 1).map(l => l.weight).sort();
+    await phone.context().setOffline(true);
+    await edit(phone, 195);
+    await edit(tablet, 200);
+    await expect.poll(first).toEqual([200]);
+    await phone.context().setOffline(false);
+    await expect.poll(first, { timeout: 20000 }).toEqual([195, 200]);
+    await expect.poll(() => phone.evaluate(() => getLogs().filter(l => l.id === 1).length)).toBe(2);
+    await phone.evaluate(() => { const logs = getLogs(); logs.filter(l => l.id === 1).forEach(l => { l.weight = 195; }); saveLogs(logs); });
+    await expect.poll(first).toEqual([195]);
+
+    await openExercise(phone, 'Legs', 'Squat');
+    await phone.context().setOffline(true);
+    await logSet(phone, 260, 3);
+    await openExercise(tablet, 'Push', 'Bench Press');
+    await logSet(tablet, 222, 2);
+    await expect.poll(() => weights(account)).toEqual([222]);
+    await phone.context().setOffline(false);
+    await expect.poll(() => weights(account), { timeout: 20000 }).toEqual([222, 260]);
+});
+
+test('copies of a set already in the saved list are shown once and can be edited', async ({ open }) => {
+    const data = demo();
+    data.logs.push({ ...data.logs[0] });
+    const account = await makeAccount(data);
+    const page = await open(account);
+    expect(await page.evaluate(() => getLogs().filter(l => l.id === 1).length)).toBe(1);
+    await openExercise(page, 'Push', 'Bench Press');
+    await logSet(page, 200, 3);
+    await expect.poll(() => weights(account)).toEqual([200]);
+    expect((await account.saved('logs')).filter(l => l.id > 1 && l.id < 100)).toEqual(demo().logs.slice(1));
+});
+
+test('a program or setup left half done isn\'t there for the next person', async ({ open }) => {
+    const [first, second] = await Promise.all([makeAccount(demo()), makeAccount({})]);
+    const page = await open(first);
+    await pane(page, 'program');
+    await page.evaluate(() => { programDraft = { name: 'Private' }; programView = 'build'; });
+    await page.evaluate(() => { document.getElementById('setup-profile-weight').value = '212'; });
+    await signOut(page);
+    await expect(page.locator('#auth-submit-btn')).toHaveText('Sign In');
+    await signIn(page, second);
+    expect(await page.evaluate(() => [programDraft, document.getElementById('setup-profile-weight').value])).toEqual([null, '']);
+});

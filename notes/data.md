@@ -113,6 +113,9 @@ Important behaviors:
     order to show them. Only there once needed; anything not in it goes last.
     `value` alone is still the whole list, so an older version of the app reads
     it fine, just in another order.
+  - Exact copies of an item (same id, every field the same) are shown and saved as
+    one (`withoutCopies()`, Dec 23). They used to make every save send the whole
+    list, which could wipe out sets logged on another device.
   - The same item changed on two devices at once is saved as both versions
     (same id). In those four lists the app shows the one that arrived last and
     clears the other on the next save (`oneOfEach()`); the two edits aren't
@@ -134,6 +137,9 @@ Important behaviors:
 - `activeSession` follows other devices (`followRemoteSession()`): a workout
   finished on one closes on the other. This device's own earlier saves also
   come back through there; `sessionSaves` tells them apart, so they're ignored.
+- Signing out reloads the page (Dec 23), so nothing half-built or half-typed is
+  there for the next account on that phone. Not after deleting an account, which
+  has a message to show, or with no signal and no saved copy of the app.
 - `ensureSeeded()` runs once per user, gated by a `seeded` doc - new
   accounts start empty (the setup wizard fills in exercises). If the
   `seeded` doc is missing but categories/exercises/logs already exist, it

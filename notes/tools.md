@@ -115,7 +115,8 @@
   - "(Dumbbell)", "(Machine)" and so on keep the main barbell lifts apart
     (`IMPORT_BARBELL_LIFTS`): "Bench Press (Dumbbell)" is Dumbbell Press. Before
     Dec 23 it was added to Bench Press.
-  - Our own export keeps RPE, Failed and warmup. Other apps' RPE (6-10) is left out.
+  - Our own export keeps RPE, Failed, warmup and each exercise's category; its
+    weigh-in, food and recipe rows are counted as left out. Other apps' RPE (6-10) is left out.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

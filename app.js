@@ -91,11 +91,23 @@ function takeSynced(key, data) {
     let value = data ? data.value : dataDefault(key);
     if (key in MERGED_LISTS) {
         const order = (data && data.order) || null;
+        if (Array.isArray(value)) value = withoutCopies(value);
         syncedItems[key] = Array.isArray(value) ? value.map(itemText) : null;
         syncedOrder[key] = order;
         if (MERGED_LISTS[key] && Array.isArray(value)) value = inOrder(oneOfEach(key, value), order);
     }
     cloudData[key] = value;
+}
+
+// Leaves out exact copies (same id and every field the same). One is left when a
+// set edited on two devices is then made the same again, and arrayUnion /
+// arrayRemove can't tell copies apart, so each save sent the whole list and
+// could wipe out sets logged on the other device. Items with no id all stay.
+function withoutCopies(items) {
+    const texts = items.map(itemText);
+    if (new Set(texts).size === texts.length) return items;
+    const seen = new Set();
+    return items.filter((item, i) => itemKey(item) == null || (!seen.has(texts[i]) && seen.add(texts[i])));
 }
 
 // The same item changed on two devices at once is saved as both versions. Show
@@ -134,7 +146,7 @@ function syncWrite(key, value) {
     const before = syncedItems[key];
     let changes = null;
     if (key in MERGED_LISTS && Array.isArray(value)) {
-        const after = value.map(itemText);
+        const after = withoutCopies(value).map(itemText);
         changes = before ? listChanges(key, before, after) : null;
         syncedItems[key] = after;
         if (!changes) syncedOrder[key] = null;
@@ -1141,8 +1153,11 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
         let value, best, label, sublabel = null, band = null, repLabel = null;
         // Est. 1RM ignores sets above 10 reps when the day has any lower-rep
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
-        // and would hide a real heavy single like 225 x 1.
-        const pool = metric === 'e1rm' && sets.some(l => l.reps <= 10) ? sets.filter(l => l.reps <= 10) : sets;
+        // and would hide a real heavy single like 225 x 1. Warmups are left out
+        // first, or an 8-rep warmup would stand in for two hard sets of 12.
+        const work = sets.filter(l => !isWarmupSet(l));
+        const from = metric === 'e1rm' && work.length ? work : sets;
+        const pool = metric === 'e1rm' && from.some(l => l.reps <= 10) ? from.filter(l => l.reps <= 10) : from;
         const score = l => metric === 'e1rm' ? (setOneRepMax(l) ?? -1)
             : metric === 'heaviest' ? (l.weight ?? -1) * 10000 + l.reps   // ties broken by reps
             : l.reps * 10000 + (l.weight ?? 0);                          // ties broken by weight
@@ -1186,12 +1201,21 @@ function computeBodyweightTrendPoints() {
 
 const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"><button type="button" class="add-ex-clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 
+// Whether an exercise name has every typed word (lowercase). "pushups" finds
+// "Push-ups" and "tbar" finds "T-Bar Row": spaces and hyphens don't count once
+// four letters are typed.
+const squashName = text => text.toLowerCase().replace(/[\s\-\u2010-\u2015'\u2019.]+/g, '');
+function nameHasWords(name, words) {
+    const plain = name.toLowerCase(), squashed = squashName(name);
+    return words.every(w => plain.includes(w) || (squashName(w).length >= 4 && squashed.includes(squashName(w))));
+}
+
 // Your exercises matching every typed word, the given category's first;
 // null when nothing is typed.
 function searchExercises(query, exercises, category) {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return null;
-    const hits = exercises.filter(e => words.every(w => e.name.toLowerCase().includes(w)));
+    const hits = exercises.filter(e => nameHasWords(e.name, words));
     return [...hits.filter(e => e.category === category), ...hits.filter(e => e.category !== category)];
 }
 
@@ -1221,7 +1245,7 @@ async function addSearchedExercise(query, category, done) {
     const cat = category || (cats.length === 1 ? cats[0] : await chooseSheet(`Add ${name} to`, cats.map(c => ({ value: c, label: c }))));
     if (!cat || !getCategories().includes(cat)) return;
     const words = name.toLowerCase().split(' ');
-    if (allPresetExerciseNames().some(n => words.every(w => n.toLowerCase().includes(w)))) {
+    if (allPresetExerciseNames().some(n => nameHasWords(n, words))) {
         openAddExercisePage(cat, { query: name, single: true, onDone: ids => done(ids[0]) });
         return;
     }
@@ -1386,10 +1410,10 @@ function calIso(y, m, d) {
     return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+const CAL_WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 function calDayTitle(iso) {
     const [y, m, d] = iso.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    const wd = date.toLocaleDateString(undefined, { weekday: 'short' });
+    const wd = CAL_WEEKDAY.format(new Date(y, m - 1, d));
     return `${wd}, ${CAL_MONTHS[m - 1].slice(0, 3)} ${d}${y !== new Date().getFullYear() ? `, ${y}` : ''}`;
 }
 
@@ -1524,7 +1548,7 @@ function calMonthListHtml(ym, days) {
         ? `<b>${calPlural(inMonth.length, 'workout')}</b>${stats ? ` - ${stats.perWeek.toFixed(1)} a week` : ''}`
         : `No workouts in ${monthName}${isPast ? '' : ' yet'}`;
     const cats = getCategories().filter(c => all.some(d => dayCats[d].includes(c)));
-    const pill = (cat, label, count) => `<button type="button" class="cal-pill${calCategory === cat ? ' selected' : ''}" data-cal-cat="${escapeHtml(cat || '')}" aria-pressed="${calCategory === cat}">${escapeHtml(label)}${count ? `<span class="cal-pill-count">${count}</span>` : ''}</button>`;
+    const pill = (cat, label, count) => `<button type="button" class="cal-pill${calCategory === cat ? ' selected' : ''}" data-cal-cat="${escapeHtml(cat || '')}" aria-pressed="${calCategory === cat}"${count ? ` aria-label="${escapeHtml(label)}, ${calPlural(count, 'workout')}"` : ''}>${escapeHtml(label)}${count ? `<span class="cal-pill-count">${count}</span>` : ''}</button>`;
     let html = `<div class="cal-list-head">${line}</div>`;
     if (cats.length > 1) {
         html += `<div class="cal-pills" role="group" aria-label="Kind of workout">${pill(null, 'All', 0)}`
@@ -1629,8 +1653,7 @@ function calSummaryHtml(months, days) {
     const exById = Object.fromEntries(getExercises().map(e => [e.id, e]));
     const catDays = {};
     dates.forEach(d => {
-        new Set(days[d].logs.map(l => exById[l.exerciseId]?.category).filter(Boolean))
-            .forEach(c => { catDays[c] = (catDays[c] || 0) + 1; });
+        calDayCategories(days[d].logs, exById).forEach(c => { catDays[c] = (catDays[c] || 0) + 1; });
     });
     const cats = Object.entries(catDays).sort((a, b) => b[1] - a[1]);
     const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
@@ -1723,7 +1746,8 @@ function calOpenDay(date) {
 // ---- Log a workout for a past day ----
 // Calendar > an empty past day > "Log a workout" opens the Log page with that
 // day filled in for every exercise opened there; the set log's date chip shows
-// it. Leaving the Log page goes back to today. In memory only.
+// it. So does opening an exercise from a past day that has sets. Leaving the
+// Log page goes back to today. In memory only.
 let logForDate = null;
 
 function startLogForDate(date) {
@@ -1803,6 +1827,9 @@ function initCalendarTab() {
         switchTab('log');
         showWorkoutPane('log');
         logOpenCategory = exercise.category;
+        // The next exercise opened from here goes on that day too.
+        logForDate = calSelectedDate < todayStr() ? calSelectedDate : null;
+        renderLogCategoryStep();
         selectLogExercise(exercise.id, calSelectedDate);
         document.querySelector('main').scrollTop = 0;
     });
@@ -1823,8 +1850,12 @@ function switchTab(tab) {
     const main = document.querySelector('main');
     const from = document.querySelector('.tab-btn.active')?.dataset.tab;
     if (from) tabScroll[from] = main.scrollTop;
-    logForDate = null;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (tab !== from) logForDate = null;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+        if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
     if (tab !== from) main.scrollTop = tabScroll[tab] || 0;
     moveCornerTimer(tab);
@@ -2013,7 +2044,7 @@ function renderAddExerciseResults() {
         const sections = allGroups.map(g => {
             const names = PRESET_EXERCISE_GROUPS[g].filter(n => {
                 const l = n.toLowerCase();
-                if (shown.has(l) || have.has(l) || !words.every(w => l.includes(w))) return false;
+                if (shown.has(l) || have.has(l) || !nameHasWords(n, words)) return false;
                 shown.add(l);
                 return true;
             });
@@ -2306,6 +2337,7 @@ function populateDetailView(exerciseId, date = null) {
         setLogRpe(null);
         updateLogSetNumberUI(nextSetNumberForToday(exerciseId, dateForToday));
         fillLogFormForSet(exerciseId);
+        logFormTouched = false;
         renderLogHistory(exerciseId);
     }
 
@@ -2419,7 +2451,11 @@ function triggerPRBurst() {
     burst.classList.remove('active');
     void burst.offsetWidth;
     burst.classList.add('active');
+    // Left on, it would play again each time the set log is shown.
+    clearTimeout(prBurstTimeout);
+    prBurstTimeout = setTimeout(() => burst.classList.remove('active'), 1500);
 }
+let prBurstTimeout = null;
 
 // "% of 1RM" chips under the set-log weight field: 60/70/80/90/100% of the
 // exercise's recent best estimated 1RM (same source as the Tools 1RM tab,
@@ -2444,8 +2480,10 @@ function renderLogPercentRow(exerciseId) {
     if (window.syncLogChipWidths) window.syncLogChipWidths();
 }
 
-function renderLogHistory(exerciseId) {
-    renderLogPercentRow(exerciseId);
+// typing: a digit was typed in the weight box. That changes the list and the
+// chart only through the weight chips, so they stay as they are otherwise.
+let historyShown = '';
+function renderLogHistory(exerciseId, typing = false) {
     if (historyExerciseId !== exerciseId) {
         historyExerciseId = exerciseId;
         editingLogId = null;
@@ -2467,8 +2505,13 @@ function renderLogHistory(exerciseId) {
     }
 
     renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions);
-    renderHistorySetList(exerciseId, weightFilter);
-    renderHistoryChart(exerciseId, metrics, weightFilter);
+    const shown = `${historyWeightSel}|${historyMetric}`;
+    if (!typing || shown !== historyShown) {
+        renderHistorySetList(exerciseId, weightFilter);
+        renderHistoryChart(exerciseId, metrics, weightFilter);
+    }
+    historyShown = shown;
+    renderLogPercentRow(exerciseId); // measures the page, so after the list
 
     const isPlot = historyView === 'plot';
     document.getElementById('log-history-list').classList.toggle('hidden', isPlot);
@@ -2523,7 +2566,7 @@ function historyCommonWeightOptions(exerciseId, shownOptions) {
 
 function weightChipHtml(o, weightFilter) {
     const selected = weightFilter != null && weightFilter.includes(o.weight);
-    return `<button type="button" class="bg-option weight-chip${selected ? ' selected' : ''}" data-weight="${o.weight}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`;
+    return `<button type="button" class="bg-option weight-chip${selected ? ' selected' : ''}" data-weight="${o.weight}" aria-label="${o.weight} lb, ${plural(o.count, 'set')}" aria-pressed="${selected}">${o.weight}<span class="weight-chip-count">${o.count}</span></button>`;
 }
 
 function renderHistoryControls(exerciseId, usesWeight, metrics, weightFilter, weightOptions, commonOptions = []) {
@@ -2642,13 +2685,13 @@ function renderHistorySetList(exerciseId, weightFilter = historyWeightSel.length
     container.innerHTML = html;
 }
 
-// "Thu, Dec 17" (plus the year when it isn't this year).
+// "Thu, Dec 17" (plus the year when it isn't this year). The formatters are
+// made once: one per date took most of the time a long chart needed to draw.
+const HISTORY_DATE = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const HISTORY_DATE_YEAR = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 function formatHistoryDate(iso) {
     const [y, m, d] = iso.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    const opts = { weekday: 'short', month: 'short', day: 'numeric' };
-    if (y !== new Date().getFullYear()) opts.year = 'numeric';
-    return date.toLocaleDateString('en-US', opts);
+    return (y === new Date().getFullYear() ? HISTORY_DATE : HISTORY_DATE_YEAR).format(new Date(y, m - 1, d));
 }
 
 // The history list's date column: "08/04/26". Always two
@@ -2885,7 +2928,8 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
     const points = filterToChartRange(computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter), chartRanges.exercise);
     const caption = ''; // no caption: the selected Plot chip already says what's charted
     if (points.length === 0) {
-        chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
+        const inAll = chartRanges.exercise !== 'all' && computeExerciseTrendPoints(exerciseId, historyMetric, weightFilter).length;
+        chartEl.innerHTML = caption + `<p class="no-data">${inAll ? `Nothing in the last ${chartRanges.exercise === '3m' ? '3 months' : 'year'}.` : 'Nothing to plot yet.'}</p>`;
         return;
     }
     // Every line chart gets a trend line spread over the weeks around each day
@@ -2977,7 +3021,7 @@ function initLogHistoryControls() {
     // Keep the weight chips in step with the weight being typed.
     document.getElementById('log-weight').addEventListener('input', () => {
         if (logCurrentExerciseId && !document.getElementById('log-history-controls').classList.contains('hidden')) {
-            renderLogHistory(logCurrentExerciseId);
+            renderLogHistory(logCurrentExerciseId, true);
         }
     });
     document.getElementById('log-history-metrics').addEventListener('click', e => {
@@ -3026,6 +3070,7 @@ function initLogHistoryControls() {
         if (e.target.closest('.history-edit-cancel')) { editingLogId = null; renderHistorySetList(logCurrentExerciseId); }
         else if (e.target.closest('.history-edit-save')) saveHistoryEdit(row);
     });
+    list.addEventListener('focusin', e => { if (e.target.matches('.history-edit-input')) e.target.select(); });
     list.addEventListener('keydown', e => {
         if (e.key !== 'Enter') return;
         const row = e.target.closest('.history-set-editing');
@@ -3052,7 +3097,10 @@ function deleteLogEntries(ids, message) {
             refreshOpenExerciseHistory();
             // Keep "Set N" in step, unless it was changed by hand.
             const now = nextSet();
-            if (parseInt(document.getElementById('log-set-number').value, 10) === before) updateLogSetNumberUI(now);
+            if (parseInt(document.getElementById('log-set-number').value, 10) === before) {
+                updateLogSetNumberUI(now);
+                refillLogForm();
+            }
             before = now;
             // A planned workout counts logged sets on its pills and heading.
             if (activeSession) renderSessionStrip();
@@ -3082,13 +3130,33 @@ function initLogSetPicker() {
         input.select();
     });
     const commit = () => {
+        const old = parseInt(label.textContent.replace(/\D/g, ''), 10) || 1;
         const n = parseInt(input.value, 10);
-        if (n >= 1) updateLogSetNumberUI(n);
-        else updateLogSetNumberUI(parseInt(label.textContent.replace(/\D/g, ''), 10) || 1);
+        updateLogSetNumberUI(n >= 1 ? n : old);
+        if (n >= 1 && n !== old) refillLogForm();
     };
     input.addEventListener('change', commit);
     input.addEventListener('blur', commit);
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+}
+
+// Whether the set log has something of your own in it since it was last filled
+// in. Until then, moving to another set number or day fills it in again.
+let logFormTouched = false;
+function refillLogForm() {
+    if (logFormTouched || !logCurrentExerciseId) return;
+    const recent = mostRecentLoggedWeight(logCurrentExerciseId);
+    document.getElementById('log-weight').value = recent ? recent.weight : '';
+    setLogRepsSuggestion(null);
+    fillLogFormForSet(logCurrentExerciseId);
+    renderLogHistory(logCurrentExerciseId, true); // the chips follow the weight
+}
+
+// A slip in the date picker would put a set on a day the Calendar can't open.
+function keepDateUpToToday(input) {
+    if (!input.value || input.value <= todayStr()) return;
+    setDateValue(input.id, todayStr());
+    showToast('Pick today or an earlier day.');
 }
 
 // The Note chip stays visible and toggles: tap it again to close the
@@ -3121,6 +3189,14 @@ function setLogFailed(on) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.textContent = 'Failed';
+    // The grey reps are what was planned or done last time, not what a failed
+    // set got, so they go and come back with the chip.
+    const reps = document.getElementById('log-reps');
+    if (on && reps.value === '' && reps.dataset.suggested) {
+        logFailedHidReps = reps.dataset.suggested;
+        setLogRepsSuggestion(null);
+    } else if (!on && logFailedHidReps && reps.value === '') setLogRepsSuggestion(logFailedHidReps);
+    if (!on) logFailedHidReps = null;
     const comment = document.getElementById('log-comment');
     comment.placeholder = on ? 'What happened? (optional)' : 'Note (optional)';
     if (on && comment.classList.contains('hidden')) {
@@ -3134,6 +3210,7 @@ function setLogFailed(on) {
     if (!on) logNoteOpenedByFailed = false;
 }
 let logNoteOpenedByFailed = false;
+let logFailedHidReps = null;
 
 // RPE row (1-5, optional - tap again to uncheck). Per set like Failed, cleared after
 // each logged set, so a forgotten 1 can't silently drop sets from PRs.
@@ -3198,6 +3275,7 @@ function initLogFailedToggle() {
         const rpe = parseInt(chip.dataset.rpe, 10);
         // Tapping the selected chip again unchecks it (no RPE marked).
         setLogRpe(rpe === logSetRpe ? null : rpe);
+        logFormTouched = true;
     });
 }
 
@@ -3211,8 +3289,15 @@ function initLogCommentToggle() {
 function initLogTab() {
     initLogHistoryControls();
     document.getElementById('log-date').addEventListener('change', e => {
+        keepDateUpToToday(e.target);
         if (!logCurrentExerciseId) return;
         updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, e.target.value));
+        refillLogForm();
+    });
+    ['log-weight', 'log-reps'].forEach(id => {
+        const input = document.getElementById(id);
+        input.addEventListener('input', () => { logFormTouched = true; });
+        input.addEventListener('focus', () => input.select()); // typing replaces what was filled in
     });
     initLogSetPicker();
     initLogCommentToggle();
@@ -3220,8 +3305,12 @@ function initLogTab() {
     initAddExercisePage();
     initLogList();
 
+    let lastSetAt = -Infinity;
     document.getElementById('log-set-form').addEventListener('submit', e => {
         e.preventDefault();
+        // The second tap of a double tap would log the numbers just filled in
+        // for the next set.
+        if (!logFormTouched && performance.now() - lastSetAt < 500) return;
         const date = document.getElementById('log-date').value;
         const weightVal = document.getElementById('log-weight').value;
         const repsInput = document.getElementById('log-reps');
@@ -3250,6 +3339,8 @@ function initLogTab() {
         if (logSetRpe) newEntry.rpe = logSetRpe;
         logs.push(newEntry);
         saveLogs(logs);
+        lastSetAt = performance.now();
+        logFormTouched = false;
         popLogSetButton();
 
         if (computeExercisePRIds(logCurrentExerciseId).has(newEntry.id)) {
@@ -3409,6 +3500,7 @@ function renderCardioHistory(exerciseId) {
 }
 
 function initCardioForm() {
+    document.getElementById('cardio-date').addEventListener('change', e => keepDateUpToToday(e.target));
     document.getElementById('cardio-add-segment-btn').addEventListener('click', () => addCardioSegmentRow().querySelector('.segment-time').focus());
     document.getElementById('cardio-intervals-toggle').addEventListener('click', () => setCardioIntervals(!cardioIntervalsOn()));
     document.getElementById('cardio-note-toggle').addEventListener('click', () =>
@@ -5605,7 +5697,7 @@ function tooltipDeleteRowHtml(label, id) {
     return `
         <div class="tooltip-row">
             <span>${escapeHtml(label)}</span>
-            <button type="button" class="tooltip-delete-btn" data-id="${id}">${ICON_X}</button>
+            <button type="button" class="tooltip-delete-btn" data-id="${id}" aria-label="Delete ${escapeHtml(label)}">${ICON_X}</button>
         </div>`;
 }
 
@@ -5646,7 +5738,8 @@ function bodyweightHeadlineHtml(points) {
     const last = points[points.length - 1];
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     // Trend a week before the latest point (the nearest point at or before it).
-    const weekAgo = points.filter(p => dayNum(p.date) <= dayNum(last.date) - 7).pop();
+    // After a break in weigh-ins there is none: that change isn't "this week".
+    const weekAgo = points.filter(p => dayNum(p.date) <= dayNum(last.date) - 7 && dayNum(p.date) >= dayNum(last.date) - 10).pop();
     const change = (diff, label) => {
         const r = Math.round(Math.abs(diff) * 10) / 10;
         return r === 0 ? `no change ${label}` : `<span class="chart-change-arrow">${diff > 0 ? '▲' : '▼'}</span><b>${r} lb</b> ${label}`;
@@ -5685,7 +5778,8 @@ function computeNutritionCalorieTrendPoints() {
     getNutrition().forEach(e => {
         (byDate[e.date] = byDate[e.date] || []).push(e);
     });
-    return Object.keys(byDate).sort().map(date => {
+    // A day with only macros entered has no calories to plot; it isn't a 0.
+    return Object.keys(byDate).filter(date => byDate[date].some(e => e.calories != null)).sort().map(date => {
         const entries = byDate[date];
         const total = entries.reduce((sum, e) => sum + (e.calories || 0), 0);
         return { date, value: total, label: `${formatHistoryDate(date)}: ${total} cal`, entries };
@@ -6308,7 +6402,11 @@ function initAuthUI() {
         e.preventDefault();
         const email = document.getElementById('auth-email').value.trim();
         const password = document.getElementById('auth-password').value;
+        const btn = document.getElementById('auth-submit-btn');
+        if (btn.disabled) return; // a second tap while the first is on its way
         showAuthMessage(null);
+        btn.disabled = true;
+        btn.textContent = authMode === 'signin' ? 'Signing in...' : 'Creating account...';
         try {
             if (authMode === 'signin') {
                 await auth.signInWithEmailAndPassword(email, password);
@@ -6326,6 +6424,9 @@ function initAuthUI() {
             }
         } catch (err) {
             showAuthMessage(friendlyAuthError(err));
+        } finally {
+            btn.disabled = false;
+            btn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
         }
     });
 
@@ -6531,11 +6632,12 @@ function playRestTimerBeeps() {
 function onRestTimerDone(endedAt) {
     // Only alert for a timer that just ran out - not one that ended long ago
     // while the app was in the background or closed.
-    if (Date.now() - endedAt > 10000) return;
+    if (Date.now() - endedAt > 10000) { resetRestTimer(); return; }
     playRestTimerBeeps();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     flashCornerTimerDone();
-    if (!cornerTimerInView()) showToast('Rest is up');
+    const undoShowing = document.querySelector('#toast:not(.hidden) .toast-undo-btn');
+    if (!cornerTimerInView() && !undoShowing) showToast('Rest is up');
 }
 
 const REST_TIMER_PLAY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>';
@@ -6693,8 +6795,14 @@ function initRestTimer() {
     document.getElementById('rest-timer-display').addEventListener('click', openRestTimerPicker);
     document.getElementById('rest-timer-picker-done').addEventListener('click', applyRestTimerPicker);
     document.getElementById('rest-timer-picker-cancel').addEventListener('click', closeRestTimerPicker);
-    document.getElementById('rest-timer-picker-overlay').addEventListener('click', e => {
-        if (e.target.id === 'rest-timer-picker-overlay') closeRestTimerPicker();
+    // Only a tap that starts outside closes it: the finger that held the time to
+    // open it comes up over the overlay.
+    const overlay = document.getElementById('rest-timer-picker-overlay');
+    let pressedOutside = false;
+    overlay.addEventListener('pointerdown', e => { pressedOutside = e.target === overlay; });
+    overlay.addEventListener('click', e => {
+        if (e.target === overlay && pressedOutside) closeRestTimerPicker();
+        pressedOutside = false;
     });
 
     document.getElementById('rest-timer-toggle').addEventListener('click', () => {
@@ -6850,8 +6958,8 @@ function initCornerTimer() {
     });
     // Long-press the time to pick an exact rest on the scroll wheels.
     el.addEventListener('pointerdown', e => {
-        if (!e.target.closest('[data-ct="time"]') || restTimerInterval) return;
         longPressed = false;
+        if (!e.target.closest('[data-ct="time"]') || restTimerInterval) return;
         pressTimer = setTimeout(() => { longPressed = true; openRestTimerPicker(); }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
@@ -6972,7 +7080,7 @@ function accountDeletePanelHtml() {
         : `<p class="account-delete-note">You'll sign in with ${method === 'google' ? 'Google' : 'Apple'} once more to confirm.</p>`;
     return `<div class="account-delete-panel" id="account-delete-panel">
         <p class="account-delete-title">Delete your account?</p>
-        <p class="account-delete-note">This removes your sign-in and everything saved with it: ${escapeHtml(counts)}, exercises and settings. It can't be undone. To keep a copy, use Export all data above first.</p>
+        <p class="account-delete-note">This removes your sign-in and everything saved with it: ${escapeHtml(counts)}, exercises and settings. It can't be undone. To keep a copy of your sets, weigh-ins and food, use Export all data above first.</p>
         ${confirmLine}
         <div class="account-delete-error hidden" id="account-delete-error"></div>
         <div class="account-delete-actions">
@@ -7640,6 +7748,7 @@ function handleDayRollover() {
         if (logCurrentExerciseId && !document.getElementById('log-step-detail').classList.contains('hidden')) {
             const dateInput = document.getElementById('log-date');
             updateLogSetNumberUI(nextSetNumberForToday(logCurrentExerciseId, dateInput.value));
+            refillLogForm();
         }
     }
     lastSeenDay = today;
@@ -7703,6 +7812,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (currentUser === user) setBootScreen(true, true);
             }
         } else {
+            // Signed out: start over, so nothing half-typed or half-built is
+            // there for the next person to sign in on this phone. Without a
+            // signal the saved copy of the app has to be there to reload from.
+            const canReload = navigator.onLine || (navigator.serviceWorker && navigator.serviceWorker.controller);
+            if (currentUser && !accountDeleting && canReload) {
+                setBootScreen(true);
+                location.reload();
+                return;
+            }
             currentUser = null;
             // Sign Out is on Tools > Data: the next sign-in starts on Workout
             // (where a new account's setup is), like opening the app.

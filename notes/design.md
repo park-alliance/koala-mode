@@ -45,6 +45,9 @@ Read before changing anything visual.
 
 ## Style details
 
+- Text colors that sit on grey or tints pass 4.5 to 1 (Dec 23): `--muted` #5e6a76,
+  `--danger` #d32d25, green chart change #2a7f51.
+
 - Corners come from three variables in `:root`: `--radius-control` (10px,
   buttons and fields), `--radius-panel` (14px, cards and pop-ups),
   `--radius-compact` (8px, square chips, icon buttons, small inline fields).

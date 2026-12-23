@@ -25,6 +25,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/sign-in-setup.md` | Sign-in, Sign in with Apple, first-run setup |
 | `notes/app-store.md` | App Store launch, native iOS features |
 | `tests/README.md` | Any code change: the automatic checks that run on every pull request, and how to add one |
+| `notes/storage-plan.md` | Lifting the limit of about 8,000 sets: the plan, not started |
 | `notes/shipped.md` | Only to look up when or why something shipped |
 
 Keeping them useful: when a feature or decision changes, edit its topic file

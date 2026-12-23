@@ -119,3 +119,5 @@ What was built when, and which options were picked. Only needed when asking
   versions from other apps kept apart from the barbell lift
 - Calendar Month (Dec 23): a tiny green check on workout days instead of navy
   squares, so the program's week bars stand out, and no marks on upcoming days
+- Overnight bug fixes (Dec 23): about 30, found by a check of everything outside
+  Workouts and Programs. No layout changes; 17 new automatic checks
