@@ -126,3 +126,7 @@ What was built when, and which options were picked. Only needed when asking
   (option A; an activity question was not picked); About you, "Changes waiting
   for signal" and clearer export wording on Tools > Data; a Home Screen card at
   the top of sign-in on iPhones
+- Dragging rows works with touch events (Dec 23), after it failed on Joseph's
+  iPhone. Tapping a week opens its changes; the "Change" button is gone
+- One week's workouts can be dragged into their own order, and a swapped
+  workout just shows its exercises (Dec 23)

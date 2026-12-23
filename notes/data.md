@@ -60,13 +60,15 @@ on. Plans without `targets` behave as before. Copy deep-copies it.
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
 goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans?, weekOrder? }]` - one active at a time.
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
 `weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name? } }` (week from 0)
 is a day changed for that week and the ones after it, or just that week with
-`only: true`. `name` is there only when it was typed. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
+`only: true`. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
+order (`programWeekSlots()`); the slots themselves don't change, so goals,
+names and later weeks still follow the day. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
 workout ended up different from what was suggested. `programDay()` works out
 each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,
@@ -75,13 +77,13 @@ is a day passed over because its workout was deleted (see plans.md). Start on a 
 (`programBegin()`) adds a new `'active'` copy with its own id, the chosen
 start date, baseline from today's maxes and `sourceId` = the saved one's id;
 the saved program stays for next time. Editing a running one rewrites its
-`pattern`, `phases`, `weekPlans` and the `n` of each `done` entry together; no
+`pattern`, `phases`, `weekPlans`, `weekOrder` and the `n` of each `done` entry together; no
 new fields. Saved ones live in "Your programs"
 on the Program home (open in place: weeks strip, week, start date, Start /
 Edit / Delete); while one is running, "Your programs" under its overview
 shows the same list, and starting another takes a second tap.
 Sessions are numbered `n` in order (weeks x the pattern's non-null slots,
-in slot order). Since Dec 2026 there are no fixed days: new programs keep
+in slot order, or the week's own `weekOrder`). Since Dec 2026 there are no fixed days: new programs keep
 the workout order packed at the front of `pattern`, and `days` / `pins` /
 `missAck` on old records are ignored (left in place, never read). Projected
 dates come from `done` + `perWeek` + today, never stored (`perWeek` = the
