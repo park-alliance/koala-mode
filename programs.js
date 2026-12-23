@@ -21,7 +21,7 @@
 //   weekOrder?: { [week]: [slot] } - a week (0-based) that does its days in another order,
 //   days?: [bool] x7 - which weekdays to train from now on (defaults to pattern),
 //   liftIds: [exerciseId] - key lifts: tested, scaled, shown as goals,
-//   goals: { [exerciseId]: lb }, perWeek?: number,
+//   goals: { [exerciseId]: lb }, goalReps?: { [exerciseId]: reps } (none = 1), perWeek?: number,
 //   baseline: { [exerciseId]: lb est. 1RM } - set at start, replaced by the week 1 test,
 //   final?: { [exerciseId]: lb } - from the last test,
 //   done: [{ n, date, skipped?, sets?, prs?, tests?: { [exerciseId]: lb }, exerciseIds?, next?, planId?, targets?, name?, logId? }]
@@ -36,12 +36,12 @@
 // Research behind the defaults: project notes / the program builder plan doc.
 
 const PROGRAM_TYPES = {
-    test: { name: 'Test', color: 'var(--accent)', desc: 'Try for a new max on your goal lifts.' },
-    work: { name: 'Work', color: 'var(--accent-mid)', desc: 'Goal lifts get a little heavier each week.' },
-    build: { name: 'Build', color: 'var(--rep-teal)', desc: 'Goal lifts for sets of 8, a little heavier each week.' },
-    push: { name: 'Push', color: 'var(--rep-gold)', desc: 'Heavier goal lifts, sets of 4.' },
-    peak: { name: 'Peak', color: 'var(--berry)', desc: 'Very heavy goal lifts, 1 or 2 reps.' },
-    off: { name: 'Deload', color: '#b9c4ce', desc: 'An easy week: lighter goal lifts and about half the sets.' },
+    test: { name: 'Test', color: 'var(--accent)' },
+    work: { name: 'Work', color: 'var(--accent-mid)' },
+    build: { name: 'Build', color: 'var(--rep-teal)' },
+    push: { name: 'Push', color: 'var(--rep-gold)' },
+    peak: { name: 'Peak', color: 'var(--berry)' },
+    off: { name: 'Deload', color: '#b9c4ce' },
 };
 // The type's color for words: Deload's grey is too pale to read.
 const programTypeInk = type => type === 'off' ? 'var(--muted)' : PROGRAM_TYPES[type].color;
@@ -368,6 +368,28 @@ function programRemoveNote(session, exerciseId) {
 
 function programEndDate(sched) { return sched.reduce((m, s) => (s.date > m ? s.date : m), ''); }
 
+// ---- strength goals ----
+// A goal is a weight for a number of reps: { weight, reps }, or null. Programs from before
+// reps could be set have only the weight, for a single.
+function programGoal(prog, id) {
+    const weight = Number((prog.goals || {})[id]);
+    return weight > 0 ? { weight, reps: Number((prog.goalReps || {})[id]) || 1 } : null;
+}
+function programGoalReps(n) { return Math.max(1, Math.min(20, Math.round(Number(n)) || 1)); }
+// The weight someone with this max can do for these reps (estimateOneRepMax the other way).
+function programRepWeight(max, reps) { return max / estimateOneRepMax(1, reps); }
+function programGoalMax(goal) { return Math.round(estimateOneRepMax(goal.weight, goal.reps)); }
+// The goal to start from: about 8% more than now.
+function programNewGoal(max, reps = 5) { return { weight: roundToPlate(programRepWeight(max * 1.08, reps)), reps }; }
+function programGoalText(goal) { return `${goal.weight} lb \u00d7 ${goal.reps}`; }
+// Saves { [id]: goal } on a program.
+function programSetGoals(prog, byId) {
+    const pick = f => Object.fromEntries(Object.entries(byId).map(([id, g]) => [id, f(g)]));
+    prog.goals = pick(g => g.weight);
+    delete prog.goalReps;
+    if (Object.keys(byId).length) prog.goalReps = pick(g => g.reps);
+}
+
 function programBase(prog, exerciseId) {
     return (prog.baseline && prog.baseline[exerciseId]) || exerciseOneRm(exerciseId);
 }
@@ -375,14 +397,21 @@ function programBase(prog, exerciseId) {
 // ---- planned sets by week type ----
 // Key lifts get the week type's sets as % of their baseline max; a Test week
 // gets a warmup ladder to a heavy single at that max, and a retest (goal
-// given) one more single at the goal, so it can beat the old max. Other exercises keep the plan's
+// given) one more single at the goal, so it can beat the old max. A goal for more reps is tested
+// with warmups and one set of that many. Other exercises keep the plan's
 // own planned sets; an Off week halves them.
 function programWeekTarget(type, i, isLift, base, planTarget, goal) {
     if (isLift && base) {
+        if (type === 'test' && goal && goal.reps > 1) {
+            // Never less than what the max says is there already.
+            const top = Math.max(roundToPlate(goal.weight), roundToPlate(programRepWeight(base, goal.reps)));
+            return { unit: 'lb', sets: [[50, 5], [70, 3], [85, 1]].map(([p, r]) => ({ weight: roundToPlate(top * p / 100), reps: r, warmup: true }))
+                .concat({ weight: top, reps: goal.reps }) };
+        }
         if (type === 'test') {
             const sets = [[45, 5, true], [60, 3, true], [75, 2, true], [85, 1, true], [93, 1], [100, 1]]
                 .map(([p, r, w]) => Object.assign({ weight: roundToPlate(base * p / 100), reps: r }, w ? { warmup: true } : {}));
-            if (goal && roundToPlate(goal) > sets[sets.length - 1].weight) sets.push({ weight: roundToPlate(goal), reps: 1 });
+            if (goal && roundToPlate(goal.weight) > sets[sets.length - 1].weight) sets.push({ weight: roundToPlate(goal.weight), reps: 1 });
             return { unit: 'lb', sets };
         }
         const sc = PROGRAM_SCHEMES[type];
@@ -434,7 +463,7 @@ function programDayTarget(prog, s, exerciseId, planTarget) {
     const isLift = (prog.liftIds || []).includes(exerciseId);
     // Typed for this very Deload week: done as typed, not halved.
     if (!isLift && planTarget && planTarget.week === s.wk) return planTarget;
-    const goal = s.type === 'test' && s.wk > 0 ? Number((prog.goals || {})[exerciseId]) || null : null;
+    const goal = s.type === 'test' && s.wk > 0 ? programGoal(prog, exerciseId) : null;
     return programWeekTarget(s.type, s.i, isLift, isLift ? programBase(prog, exerciseId) : null, planTarget, goal);
 }
 
@@ -705,7 +734,7 @@ function programUpNextCardHtml(prog, next, sched) {
         .map(o => ({ n: o.n, name: programDayName(prog, o.slot, o.wk) }))
         .filter(o => (seen.has(o.name) ? false : seen.add(o.name)));
     // A deload or a test isn't the same as last time, even with the same exercises.
-    const special = next.type === 'off' ? 'An easy week, fewer sets' : next.type === 'test' && hasGoal ? 'Try for a new max' : '';
+    const special = next.type === 'off' ? 'An easy week, fewer sets' : next.type === 'test' && hasGoal ? (next.wk > 0 ? 'Try for your strength goal' : 'Find your starting max') : '';
     const same = !special && day && programLastSame(prog, next.wk, next.slot, day);
     const from = !day ? 'You deleted this one, so skip it or pick new exercises'
         : (special ? special : same ? (same.last ? `Same as last time, ${escapeHtml(progMonthDay(same.rec.date))}` : `Same as week ${same.wk + 1}`)
@@ -840,6 +869,12 @@ function programPastLifts(prog) {
         .sort((a, b) => goal(b.id) - goal(a.id) || b.points.length - a.points.length);
 }
 
+// "Goal 225 lb x 5, reached" under a lift's tested max.
+function programGoalEnd(prog, lift) {
+    const goal = programGoal(prog, lift.id);
+    return goal ? `<small class="prog-muted">Goal ${programGoalText(goal)}${lift.after >= programGoalMax(goal) ? ', reached' : ''}</small>` : '';
+}
+
 function programPastHtml(prog) {
     const st = programStats(prog), lifts = programPastLifts(prog), lift = lifts.find(x => x.id === programPastLift) || lifts[0];
     const stat = (value, label) => `<div class="cal-stat"><span class="cal-stat-value">${value}</span><span class="cal-stat-label">${label}</span></div>`;
@@ -854,7 +889,7 @@ function programPastHtml(prog) {
     else html += `<div class="button-group prog-pills prog-past-lifts">${lifts.slice(0, 6).map(x => `<button type="button" class="bg-option${x === lift ? ' selected' : ''}" data-prog-pastlift="${escapeHtml(x.id)}" aria-pressed="${x === lift}">${escapeHtml(x.name)}</button>`).join('')}</div>`
         + `${chartChangeHtml(lift.points)}<div id="prog-past-chart">${buildTrendChartHTML(lift.points)}</div>`;
     if (st.lifts.length) html += `<div class="prog-sec">Tested max</div><div class="log-list">` + st.lifts.map(x =>
-        `<div class="log-list-row prog-past-max"><span>${escapeHtml(x.name)}</span><span class="prog-muted">${x.before} to <b>${x.after} lb</b></span></div>`).join('') + `</div>`;
+        `<div class="log-list-row prog-past-max"><span>${escapeHtml(x.name)}${programGoalEnd(prog, x)}</span><span class="prog-muted">${x.before} to <b>${x.after} lb</b></span></div>`).join('') + `</div>`;
     const sched = programSchedule(prog), weeks = programWeeks(prog);
     html += `<div class="prog-sec">Weeks</div><div class="prog-weeks">` + weeks.map((w, k) => `<div class="prog-wk-row"><span class="prog-wk-num">${k + 1}</span><span class="prog-wk-type" style="color:${programTypeInk(w.type)}">${PROGRAM_TYPES[w.type].name}</span><span class="prog-wk-dots">`
         + sched.filter(s => s.wk === k).map(s => `<i class="${s.status === 'done' ? 'd' : s.status === 'skipped' ? 'x' : ''}" style="--c:${PROGRAM_TYPES[w.type].color}"></i>`).join('') + `</span>${(prog.extended || {})[k] ? `<span class="prog-muted">extended to ${escapeHtml(progShort(prog.extended[k]))}</span>` : ''}</div>`).join('') + `</div>`;
@@ -924,7 +959,7 @@ function programSavedRowHtml(p) {
 // Draft from a saved program, for Edit.
 function programDraftFrom(p) {
     const draft = Object.assign({ editId: p.id, name: p.name, phases: p.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: p.pattern.slice(),
-        liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals) }, programDayFields(p));
+        liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals), goalReps: Object.fromEntries(Object.keys(p.goals || {}).map(id => [id, (programGoal(p, id) || { reps: 1 }).reps])) }, programDayFields(p));
     if (p.status === 'active') Object.assign(draft, { from: PROGRAM_DOW.map((_, x) => x), baseline: Object.assign({}, p.baseline), startDate: p.startDate, plansWere: JSON.stringify(p.weekPlans || {}), orderWere: JSON.stringify(p.weekOrder || {}), weekFrom: programWeeks(p).map((_, k) => k) });
     programDraftReorder(draft, programSlots(draft)); // packed at the front
     return draft;
@@ -1047,17 +1082,18 @@ function programBegin(savedId) {
     if (!src) return;
     const startDate = programStartDates[savedId] || todayStr();
     const liftIds = (src.liftIds || []).filter(id => getExercises().some(e => e.id === id) && exerciseOneRm(id));
-    const baseline = {}, goals = {};
+    const baseline = {}, goals = {}; // goals: { weight, reps } by lift
     liftIds.forEach(id => {
         baseline[id] = Math.round(exerciseOneRm(id));
         // Run again: a goal that's been reached makes room for the next one.
-        const goal = Number((src.goals || {})[id]);
-        goals[id] = goal && (src.status === 'saved' || goal > baseline[id]) ? goal : roundToPlate(baseline[id] * 1.08);
+        const goal = programGoal(src, id);
+        goals[id] = goal && (src.status === 'saved' || programGoalMax(goal) > baseline[id]) ? goal : programNewGoal(baseline[id], goal ? goal.reps : 5);
     });
     const prog = {
         id: `prog-${Date.now()}`, name: src.name, startDate, status: 'active', sourceId: src.status === 'saved' ? src.id : src.sourceId || src.id,
-        phases: src.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: src.pattern.slice(), liftIds, goals, baseline, done: [], pins: {},
+        phases: src.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: src.pattern.slice(), liftIds, baseline, done: [], pins: {},
     };
+    programSetGoals(prog, goals);
     Object.assign(prog, programDayFields(src));
     if (src.perWeek) prog.perWeek = src.perWeek;
     // Any other active program ends (one at a time).
@@ -1105,7 +1141,7 @@ function programNewDraft(templateId) {
     const pattern = [null, null, null, null, null, null, null];
     // Up to 3 of your plans, in order, as a starting rotation.
     plans.slice(0, 3).forEach((p, k) => { pattern[k] = p.id; });
-    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {} };
+    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {}, goalReps: {} };
 }
 
 function programDraftLifts(draft) {
@@ -1156,11 +1192,14 @@ function programLiftSummary(d, base) {
     const sets = programWeeks(d).filter(w => PROGRAM_SCHEMES[w.type] && w.type !== 'off')
         .map(w => programWeekTarget(w.type, w.i, true, base, null).sets.filter(x => !x.warmup))
         .map(x => ({ scheme: `${x.length} \u00d7 ${x[0].reps}`, lb: x[0].weight }));
-    if (!sets.length) return `Max now ~${Math.round(base)}`;
+    if (!sets.length) return '';
     const first = sets[0], top = sets.reduce((m, x) => (x.lb > m.lb ? x : m), first);
     if (top.lb === first.lb) return `${first.scheme} at ${first.lb}`;
     return first.scheme === top.scheme ? `${first.scheme}, from ${first.lb} up to ${top.lb}` : `${first.scheme} at ${first.lb}, up to ${top.scheme} at ${top.lb}`;
 }
+
+// Next to a goal: what you can do now for as many reps.
+function programGoalNow(max, reps) { return `Now about ${Math.round(programRepWeight(max, reps))} lb \u00d7 ${reps}`; }
 
 // What the week colors mean, over the weeks. With a week open (type: its own), the same
 // spot has the buttons that change it.
@@ -1241,9 +1280,10 @@ function programBuilderHtml() {
     if (!order.length) return html;
     if (!cands.length) return html + section(title, '', `<p class="prog-muted prog-goal-hint">Log a few sets of these exercises first, then you can set a goal here.</p>`);
     return html + section(title, '', (ids.length ? `<div class="prog-goal-list">` + cands.filter(x => ids.includes(x.ex.id)).map(({ ex, base }) => {
-        const goal = d.goals[ex.id] ?? roundToPlate(base * 1.08);
-        return `<div class="prog-goal-row"><span class="prog-goal-name"><span>${escapeHtml(ex.name)}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></span>`
-            + `<label class="prog-goal-input"><span class="prog-muted">Goal</span><input type="number" inputmode="numeric" data-prog-goal="${ex.id}" value="${goal}" aria-label="${escapeHtml(ex.name)} goal"></label>`
+        const goal = programGoal(d, ex.id) || programNewGoal(base), name = escapeHtml(ex.name);
+        const input = (attr, value, label, says) => `<label><input type="number" inputmode="numeric" ${attr}="${ex.id}" value="${value}" min="1" aria-label="${name} goal, ${says}"><span>${label}</span></label>`;
+        return `<div class="prog-goal-row"><span class="prog-goal-name"><span>${name}</span><span class="prog-muted prog-small" data-prog-goalnow="${ex.id}" data-max="${base}">${programGoalNow(base, goal.reps)}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></span>`
+            + `<span class="prog-goal-input">${input('data-prog-goal', goal.weight, 'lb', 'weight')}<b aria-hidden="true">\u00d7</b>${input('data-prog-goalreps', goal.reps, 'reps', 'reps')}</span>`
             + `<button type="button" class="icon-btn danger-btn" data-prog-lift="${ex.id}" aria-label="Remove ${escapeHtml(ex.name)} goal">${ICON_X}</button></div>`;
     }).join('') + `</div>` : '')
         + (programLiftsOpen && rest.length
@@ -1338,7 +1378,7 @@ async function programCreateFromDraft() {
     if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = getPlans().length > 0; renderProgramPane(); return; }
     const goals = {};
     const liftIds = programDraftLiftIds(d, programDraftLifts(d));
-    liftIds.forEach(id => { goals[id] = Number(d.goals[id]) || roundToPlate(exerciseOneRm(id) * 1.08); });
+    liftIds.forEach(id => { goals[id] = programGoal(d, id) || programNewGoal(exerciseOneRm(id)); });
     let prev = d.editId ? findProgram(d.editId) : null;
     if (d.from) {
         const session = getActiveSession();
@@ -1354,8 +1394,9 @@ async function programCreateFromDraft() {
     }
     const prog = Object.assign({}, prev || {}, {
         id: prev ? prev.id : `prog-${Date.now()}`, name: (d.name || '').trim() || 'My program', status: 'saved',
-        phases: d.phases.filter(p => p.weeks > 0), pattern: d.pattern.slice(), liftIds, goals,
+        phases: d.phases.filter(p => p.weeks > 0), pattern: d.pattern.slice(), liftIds,
     });
+    programSetGoals(prog, goals);
     // Only what's in use: names of their own, and changes to weeks that exist.
     const weekCount = programWeeks(prog).length, plans = {};
     Object.entries(d.weekPlans || {}).forEach(([key, set]) => { if (Number(key.split('-')[0]) < weekCount) plans[key] = set; });
@@ -1887,7 +1928,7 @@ function programShownWeek(prog) {
 function programWeekLine(prog, wk) {
     const weeks = programWeeks(prog), w = weeks[wk], lifts = prog.liftIds || [];
     if (w.type === 'off') return 'Deload: an easy week, fewer sets';
-    if (w.type === 'test') return lifts.length ? 'Test: try for a new max' : 'Test week';
+    if (w.type === 'test') return !lifts.length ? 'Test week' : wk > 0 ? 'Test: try for your strength goal' : 'Test: find your starting max';
     const top = (k, id) => {
         const slot = programSlots(prog).find(x => programDayGoals(prog, x).includes(id));
         const t = slot == null ? null : programDayTarget(prog, { type: weeks[k].type, i: weeks[k].i, wk: k }, id, null);
@@ -1966,10 +2007,11 @@ function programOverviewHtml(prog) {
         lifts.forEach(({ id, ex }) => {
             const base = (prog.baseline || {})[id];
             const now = Math.round((prog.final || {})[id] || exerciseOneRm(id) || base || 0);
-            const goal = (prog.goals || {})[id];
-            const pct = base && goal && goal > base ? Math.max(0, Math.min(1, (now - base) / (goal - base))) : 0;
-            html += `<div class="prog-goal"><div class="prog-goal-top"><span>${escapeHtml(ex.name)} max</span><span><b>${now}</b>${goal ? `<span class="prog-muted"> / ${goal}</span>` : ''}</span></div>`
-                + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${pct * 100}%"></div></div>${base ? `<div class="prog-muted prog-small">Baseline ${base}</div>` : ''}</div>`;
+            // All three as a weight for the goal's reps.
+            const goal = programGoal(prog, id), reps = goal ? goal.reps : 1, at = max => Math.round(programRepWeight(max, reps));
+            const top = goal && programGoalMax(goal), pct = !base || !goal ? 0 : now >= top ? 1 : top > base ? Math.max(0, (now - base) / (top - base)) : 0;
+            html += `<div class="prog-goal"><div class="prog-goal-top"><span>${escapeHtml(ex.name)}</span><span><b>${at(now)}</b><span class="prog-muted">${goal ? ` / ${programGoalText(goal)}` : ' lb max'}</span></span></div>`
+                + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${pct * 100}%"></div></div>${base ? `<div class="prog-muted prog-small">Started at ${at(base)}</div>` : ''}</div>`;
         });
         if (prog.perWeek) {
             const elapsed = Math.max(1, Math.min(weeks.length, Math.ceil(progDaysBetween(prog.startDate, today) / 7)));
@@ -2673,7 +2715,13 @@ function programSyncDraftInputs() {
     if (!programDraft) return;
     const name = document.getElementById('prog-name');
     if (name) programDraft.name = name.value;
-    document.querySelectorAll('[data-prog-goal]').forEach(inp => { if (inp.value) programDraft.goals[inp.dataset.progGoal] = Number(inp.value); });
+    document.querySelectorAll('[data-prog-goal]').forEach(inp => { if (Number(inp.value) > 0) programDraft.goals[inp.dataset.progGoal] = Number(inp.value); });
+    document.querySelectorAll('[data-prog-goalreps]').forEach(inp => {
+        if (!inp.value) return;
+        const id = inp.dataset.progGoalreps, reps = programGoalReps(inp.value), now = document.querySelector(`[data-prog-goalnow="${CSS.escape(id)}"]`);
+        programDraft.goalReps[id] = reps;
+        if (now) now.textContent = programGoalNow(Number(now.dataset.max), reps);
+    });
 }
 
 initPrograms();

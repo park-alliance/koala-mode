@@ -135,11 +135,54 @@ test('a program whose workout was deleted can skip it and still finish', async (
     expect((await program(account)).done[3]).toEqual({ n: 3, date: TODAY, skipped: true });
 });
 
+test('a strength goal is a weight and reps, tested and tracked for those reps', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [running({ status: 'saved', liftIds: [], goals: {}, baseline: {}, phases: [{ type: 'work', weeks: 1 }, { type: 'test', weeks: 1 }] })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator('[data-prog-liftsopen]').click();
+    await page.locator(`.prog-pick-row[data-prog-lift="${SQUAT}"]`).click();
+    const now = page.locator(`[data-prog-goalnow="${SQUAT}"]`);
+    await expect(now).toContainText('\u00d7 5');
+    await page.locator(`[data-prog-goalreps="${SQUAT}"]`).fill('3');
+    await expect(now).toContainText('\u00d7 3');
+    await page.locator(`[data-prog-goal="${SQUAT}"]`).fill('300');
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).goalReps).toEqual({ [SQUAT]: 3 });
+    expect((await program(account)).goals).toEqual({ [SQUAT]: 300 });
+
+    // Started: the page tracks it for 3 reps, and the Test week asks for it.
+    await page.evaluate(() => programBegin('prog-run'));
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    expect((await account.saved('programs'))[1]).toMatchObject({ goals: { [SQUAT]: 300 }, goalReps: { [SQUAT]: 3 } });
+    await pane(page, 'program');
+    await expect(page.locator('.prog-goal').first()).toContainText('/ 300 lb \u00d7 3');
+    const last = await page.evaluate(id => { const p = activeProgram(), s = programSessions(p).find(x => x.type === 'test'); return programDayTarget(p, s, id, null).sets.pop(); }, SQUAT);
+    expect(last).toEqual({ weight: 300, reps: 3 });
+});
+
+test('a goal from before reps is a single, and opening it changes nothing', async ({ open }) => {
+    const old = running({ status: 'finished', startDate: '2026-11-01', finishedAt: '2026-12-12', final: { [SQUAT]: 320 }, done: [{ n: 0, date: '2026-12-12', sets: 3, prs: 1 }] });
+    const account = await makeAccount({ ...demo(), programs: [old, running({ id: 'mine', status: 'saved' })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="mine"]').click();
+    await page.locator('[data-prog-edit="mine"]').click();
+    await expect(page.locator(`[data-prog-goal="${SQUAT}"]`)).toHaveValue('315');
+    await expect(page.locator(`[data-prog-goalreps="${SQUAT}"]`)).toHaveValue('1');
+    await page.locator('[data-prog-home]').click(); // no "Leave without saving?"
+    await page.locator('[data-prog-past="prog-run"]').click();
+    await expect(page.locator('.prog-past-max')).toContainText('Goal 315 lb \u00d7 1, reached');
+    expect((await account.saved('programs'))[0]).toEqual(old);
+});
+
 test('week types give the right weights', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     const weights = await page.evaluate(() => {
         const target = (type, i, goal) => programWeekTarget(type, i, true, 300, null, goal).sets.map(s => `${s.weight}x${s.reps}${s.warmup ? 'w' : ''}`);
-        return { work1: target('work', 0), work3: target('work', 2), push1: target('push', 0), peak: target('peak', 0), off: target('off', 0), test: target('test', 0, 315) };
+        return { work1: target('work', 0), work3: target('work', 2), push1: target('push', 0), peak: target('peak', 0), off: target('off', 0), test: target('test', 0, { weight: 315, reps: 1 }),
+            reps: target('test', 0, { weight: 275, reps: 5 }), easy: target('test', 0, { weight: 200, reps: 5 }) };
     });
     expect(weights).toEqual({
         work1: ['150x5w', '210x5', '210x5', '210x5'],
@@ -148,6 +191,8 @@ test('week types give the right weights', async ({ open }) => {
         peak: ['150x5w', '270x2', '270x2', '270x2'],
         off: ['180x5', '180x5'],
         test: ['135x5w', '180x3w', '225x2w', '255x1w', '280x1', '300x1', '315x1'],
+        reps: ['140x5w', '195x3w', '235x1w', '275x5'],
+        easy: ['130x5w', '180x3w', '215x1w', '255x5'], // 300 is about 257 for 5 already
     });
     // After a deload, Work picks up at the last block's top week.
     const steps = await page.evaluate(() => programWeeks({ phases: [{ type: 'work', weeks: 3 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 2 }] }).map(w => `${w.type}${w.i}`));
