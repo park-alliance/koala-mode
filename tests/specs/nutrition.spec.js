@@ -185,7 +185,7 @@ test('a food from before logs again with one tap, with its latest numbers', asyn
     await page.locator('#food-add-btn').click();
     // 5:30 pm: dinners, the most eaten first, then old ones without a name.
     await expect(page.locator('#nutrition-meal-picker .selected')).toHaveText('Dinner');
-    await expect(page.locator('#food-list-title')).toHaveText('Your dinners');
+    await expect(page.locator('#food-tabs .selected')).toHaveText('Usual');
     await expect(page.locator('#food-results .food-row-name')).toHaveText(['Salmon and rice', 'Leftover chili', 'Thu, Dec 10']);
     await page.locator('#nutrition-meal-picker [data-meal="Breakfast"]').click();
     await expect(page.locator('#food-results .food-row-name')).toHaveText(['Oats and whey']);
@@ -200,7 +200,7 @@ test('a common food logs the amount typed', async ({ open }) => {
     const { account, page } = await openBody(open, withFoods());
     await type(page, '6 oz chicken');
     await expect(page.locator('#food-results .add-ex-section')).toHaveText('Common foods, for 6 oz');
-    await row(page, 'Chicken breast, cooked').locator('.food-row-main').click();
+    await row(page, 'Chicken breast, cooked').locator('.food-row-add').click();
     await expect.poll(() => added(account, withFoods().nutrition)).toEqual([food(expect.any(Number), TODAY, 'Dinner', '6 oz chicken breast, cooked', 281, 53, 6, 0)]);
 });
 
@@ -397,11 +397,14 @@ const addIngredient = async (page, line, name) => {
     await page.locator('#ingredient-results .food-row', { hasText: name }).first().click();
 };
 
+const newRecipe = async page => { await page.locator('[data-foods="recipes"]').click(); await page.locator('#recipe-new').click(); };
+const editRecipe = async page => { await page.locator('[data-foods="recipes"]').click(); await page.locator('#food-results [data-open]').click(); await page.locator('[data-edit]').click(); };
+
 test('make a recipe, eat a portion, change it later', async ({ open }) => {
     const { account, page } = await openBody(open, withFoods());
     const before = withFoods().nutrition;
     await page.locator('#food-add-btn').click();
-    await page.locator('#recipe-new').click();
+    await newRecipe(page);
     await page.locator('#recipe-save').click();
     await expect(page.locator('#toast')).toContainText('Give the recipe a name');
     await page.locator('#recipe-name').fill('chicken, rice and potatoes');
@@ -422,9 +425,9 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
     };
     await expect.poll(() => account.saved('recipes')).toEqual([recipe]);
 
-    // It's on top of the list; one tap is one portion.
+    // It opens in the list; one tap is one portion.
     await expect(page.locator('#food-results .food-row').first()).toContainText('Chicken, rice and potatoes');
-    await page.locator('#food-results [data-log="0"]').first().click();
+    await page.locator('#food-results [data-log-open]').click();
     const [{ id }] = await account.saved('recipes');
     const eaten = { ...food(expect.any(Number), TODAY, 'Dinner', 'Chicken, rice and potatoes', 484, 53, 6, 42), portions: 1, recipeId: id };
     await expect.poll(() => added(account, before)).toEqual([eaten]);
@@ -445,7 +448,7 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
     // Changing the recipe leaves the day alone.
     await settled(page);
     await page.locator('#food-add-btn').click();
-    await page.locator('[data-recipe]').click();
+    await editRecipe(page);
     await page.locator('#recipe-ingredients .food-row', { hasText: 'Magic sauce' }).click();
     await expect(page.locator('#ingredient-line')).toHaveValue('Magic sauce 240 cal 10 protein');
     await page.locator('#ingredient-remove').click();
@@ -458,7 +461,7 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
     expect((await added(account, before))[0].calories).toBe(1452);
 
     // So does deleting it.
-    await page.locator('[data-recipe]').click();
+    await page.locator('#food-results [data-edit]').click(); // still open
     await page.locator('#recipe-delete').click();
     await expect.poll(() => account.saved('recipes')).toEqual([]);
     await undo(page);
@@ -466,13 +469,124 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
     expect((await added(account, before))[0].calories).toBe(1452);
 });
 
+test('save a food, star it, and log some of it', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    const before = withFoods().nutrition;
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-foods="foods"]').click();
+    await expect(page.locator('#food-results')).toContainText('Foods you save go here');
+    await page.locator('#own-food-new').click();
+    await page.locator('#own-food-page .add-ex-done').click();
+    await expect(page.locator('#toast')).toContainText('Give the food a name');
+    await page.locator('#own-food-name').fill('protein bar');
+    await page.locator('#own-food-serving').fill('1 bar');
+    for (const [k, v] of [['protein', 20], ['fat', 7], ['carbs', 23]]) await page.locator(`#own-food-${k}`).fill(String(v));
+    await page.locator('#own-food-page .add-ex-done').click();
+    const bar = { id: expect.any(Number), name: 'Protein bar', serving: '1 bar', calories: 235, protein: 20, fat: 7, carbs: 23 };
+    await expect.poll(() => account.saved('foods')).toEqual([bar]);
+
+    // The same name twice isn't saved, and nothing is lost by saying so.
+    await page.locator('#own-food-new').click();
+    await page.locator('#own-food-name').fill('Protein Bar');
+    await page.locator('#own-food-calories').fill('1');
+    await page.locator('#own-food-page .add-ex-done').click();
+    await expect(page.locator('#toast')).toContainText('already have a food');
+    await page.locator('#own-food-cancel').click();
+    await confirmDialog(page);
+
+    await row(page, 'Protein bar').locator('[data-star]').click();
+    await expect.poll(() => account.saved('foods')).toEqual([{ ...bar, favorite: true }]);
+    await page.locator('[data-foods="favorites"]').click();
+    await expect(page.locator('#food-results .food-row-name')).toHaveText(['Protein bar']);
+    await expect(page.locator('#food-results .food-row-sub')).toContainText('1 bar · 235');
+    await page.locator('#food-results [data-open]').click();
+    await page.locator('[data-count="1.5"]').click();
+    await expect(page.locator('#food-results .food-row-sub')).toContainText('1½ portions · 353');
+    await page.locator('[data-count="other"]').click();
+    await page.locator('#food-results input').fill('');
+    await page.locator('[data-log-open]').click();
+    await expect(page.locator('#toast')).toContainText('Enter how much');
+    await page.locator('#food-results input').fill('2');
+    await page.locator('[data-log-open]').click();
+    await expect.poll(() => added(account, before)).toEqual([{ ...food(expect.any(Number), TODAY, 'Dinner', 'Protein bar', 470, 40, 14, 46), portions: 2 }]);
+
+    // Deleting it leaves the day alone, and can be undone.
+    await settled(page);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-foods="foods"]').click();
+    await page.locator('#food-results [data-open]').click();
+    await page.locator('[data-edit]').click();
+    await page.locator('#own-food-delete').click();
+    await expect.poll(() => account.saved('foods')).toEqual([]);
+    expect(await added(account, before)).toHaveLength(1);
+    await undo(page);
+    await expect.poll(() => account.saved('foods')).toEqual([{ ...bar, favorite: true }]);
+});
+
+test('a star keeps a logged food, a common food or a recipe, and comes off again', async ({ open }) => {
+    const recipe = { id: 401, name: 'Chili', portions: 4, ingredients: [{ name: 'Beans', amount: '1 can', calories: 400, protein: 20, fat: 4, carbs: 60 }] };
+    const { account, page } = await openBody(open, { ...withFoods(), recipes: [recipe] });
+    await page.locator('#food-add-btn').click();
+    const star = text => row(page, text).locator('[data-star]').click();
+    await star('Salmon and rice');
+    const salmon = { id: expect.any(Number), name: 'Salmon and rice', calories: 700, protein: 47, fat: 25, carbs: 71, favorite: true };
+    await expect.poll(() => account.saved('foods')).toEqual([salmon]);
+    await star('Salmon and rice'); // a slip leaves nothing behind
+    await expect.poll(() => account.saved('foods')).toEqual([]);
+    await star('Salmon and rice');
+    await page.locator('#food-line').fill('6 oz chicken');
+    await star('Chicken breast, cooked');
+    await expect(row(page, 'Chicken breast, cooked')).toHaveCount(1);
+    await page.locator('#food-line').fill('');
+    await page.locator('[data-foods="recipes"]').click();
+    await star('Chili');
+    await expect.poll(() => account.saved('recipes')).toEqual([{ ...recipe, favorite: true }]);
+    await page.locator('[data-foods="favorites"]').click();
+    await expect(page.locator('#food-results .food-row-name')).toHaveText(['Salmon and rice', '6 oz chicken breast, cooked', 'Chili']);
+
+    // Logged as the common food it is, so its amount can still be changed.
+    await row(page, 'chicken breast').locator('.food-row-add').click();
+    await settled(page);
+    await page.locator('#food-day-list .food-row').click();
+    await expect(page.locator('#food-amount input')).toHaveValue('6');
+    await expect(page.locator('#food-star')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#food-star').click();
+    await expect(page.locator('#food-star')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a common food can be measured before it is logged', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await type(page, 'chicken');
+    await row(page, 'Chicken breast, cooked').locator('[data-open]').click();
+    await page.locator('#food-results .food-amount-n').fill('8');
+    await expect(page.locator('.food-item.open .food-row-sub')).toContainText('8 oz · 374');
+    await page.locator('[data-unit="g"]').click();
+    await expect(page.locator('#food-results .food-amount-n')).toHaveValue('227');
+    await page.locator('[data-log-open]').click();
+    await expect.poll(async () => (await added(account, withFoods().nutrition)).map(e => e.name)).toEqual(['227 g chicken breast, cooked']);
+});
+
+test('several ingredients go in at once', async ({ open }) => {
+    const { page } = await openBody(open, withFoods());
+    await page.locator('#food-add-btn').click();
+    await newRecipe(page);
+    await page.locator('#recipe-add-ingredient').click();
+    await page.locator('#ingredient-line').fill('2 lb chicken, 5 cups rice, magic sauce');
+    await page.locator('#ingredient-add-all').click();
+    await expect(page.locator('#ingredient-line')).toHaveValue('magic sauce');
+    await page.locator('#ingredient-line').fill('magic sauce 240 cal');
+    await page.locator('#ingredient-results .food-row').click();
+    await expect(page.locator('#recipe-ingredients .food-row-name')).toHaveText(['Chicken breast, cooked', 'White rice, cooked', 'Magic sauce']);
+    await expect(page.locator('#recipe-ingredients .food-row-amount b')).toHaveText(['2 lb', '5 cups', '']);
+});
+
 test('leaving a recipe with changes asks first', async ({ open }) => {
     const { account, page } = await openBody(open, demo());
     await page.locator('#food-add-btn').click();
-    await page.locator('#recipe-new').click();
+    await newRecipe(page);
     await page.locator('#recipe-cancel').click(); // nothing in it yet
     await expect(page.locator('#food-page')).toBeVisible();
-    await page.locator('#recipe-new').click();
+    await newRecipe(page);
     await addIngredient(page, '2 eggs', '2 eggs, whole');
     await page.locator('#recipe-cancel').click();
     await expect(page.locator('.ios-dialog')).toContainText('Leave without saving?');
@@ -504,13 +618,13 @@ test('an account from before recipes opens with no signal after the update', asy
         await navigator.serviceWorker.ready;
         while (!navigator.serviceWorker.controller) await new Promise(r => setTimeout(r, 50));
         // As a phone that has never asked the server for this list.
-        const missing = JSON.parse(localStorage.getItem(missingDocsKey())).filter(k => k !== 'recipes');
+        const missing = JSON.parse(localStorage.getItem(missingDocsKey())).filter(k => k !== 'recipes' && k !== 'foods');
         localStorage.setItem(missingDocsKey(), JSON.stringify(missing));
     });
     await page.context().setOffline(true);
     await page.reload();
     await ready(page);
-    expect(await page.evaluate(() => getRecipes())).toEqual([]);
+    expect(await page.evaluate(() => [getRecipes(), getFoods()])).toEqual([[], []]);
 });
 
 test('the food you named comes first, and ".5 cup" is half a cup', async ({ open }) => {

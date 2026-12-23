@@ -370,7 +370,7 @@
                 <button type="button" class="bg-option" data-view="history">History</button>
             </div>
 
-            <!-- nutrition.js: one of these four shows at a time -->
+            <!-- nutrition.js: one of these five shows at a time -->
             <div id="body-log-view">
                 <div id="food-day">
                     <div class="food-day-nav">
@@ -398,6 +398,7 @@
                     <div class="add-ex-nav">
                         <button type="button" class="add-ex-navbtn" id="food-cancel">Cancel</button>
                         <h2 id="food-page-title"></h2>
+                        <button type="button" class="add-ex-navbtn food-star hidden" id="food-star"></button>
                     </div>
                     <div class="add-ex-pills" id="nutrition-meal-picker" role="group" aria-label="Meal">
                         <button type="button" class="bg-option add-ex-pill" data-meal="Breakfast">Breakfast</button>
@@ -442,12 +443,46 @@
                         </div>
                     </form>
                     <div id="food-list">
-                        <div class="food-list-head" id="food-list-head">
-                            <div class="add-ex-section" id="food-list-title"></div>
+                        <div id="food-list-head">
+                            <div class="cal-range-toggle" id="food-tabs" role="group" aria-label="Which foods">
+                                <button type="button" class="bg-option" data-foods="usual">Usual</button>
+                                <button type="button" class="bg-option" data-foods="favorites">Favorites</button>
+                                <button type="button" class="bg-option" data-foods="foods">My Foods</button>
+                                <button type="button" class="bg-option" data-foods="recipes">Recipes</button>
+                            </div>
+                            <button type="button" class="bg-option add-chip" id="own-food-new">+ New Food</button>
                             <button type="button" class="bg-option add-chip" id="recipe-new">+ New Recipe</button>
                         </div>
                         <div id="food-results"></div>
                     </div>
+                </div>
+
+                <div id="own-food-page" class="hidden">
+                    <div class="add-ex-nav">
+                        <button type="button" class="add-ex-navbtn" id="own-food-cancel">Cancel</button>
+                        <h2 id="own-food-title"></h2>
+                        <button type="submit" form="own-food-form" class="add-ex-navbtn add-ex-done">Save</button>
+                    </div>
+                    <form id="own-food-form" novalidate>
+                        <input type="text" id="own-food-name" class="food-line" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Name" aria-label="Food name">
+                        <label class="food-label" for="own-food-serving">One portion is (optional)</label>
+                        <input type="text" id="own-food-serving" class="food-line" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="Like 1 bar or 40 g">
+                        <div class="food-boxes">
+                            <label>Calories
+                                <input type="number" id="own-food-calories" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Protein (g)
+                                <input type="number" id="own-food-protein" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Fat (g)
+                                <input type="number" id="own-food-fat" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                            <label>Carbs (g)
+                                <input type="number" id="own-food-carbs" step="any" min="0" inputmode="decimal" placeholder="-">
+                            </label>
+                        </div>
+                    </form>
+                    <button type="button" id="own-food-delete" class="link-btn hidden">Delete Food</button>
                 </div>
 
                 <div id="recipe-page" class="hidden">
@@ -461,7 +496,7 @@
                     </form>
                     <div class="add-ex-section">Ingredients</div>
                     <div id="recipe-ingredients"></div>
-                    <button type="button" class="bg-option add-chip" id="recipe-add-ingredient">+ Add Ingredient</button>
+                    <button type="button" class="bg-option add-chip" id="recipe-add-ingredient">+ Add Ingredients</button>
                     <div class="recipe-portions">
                         <span id="recipe-portions-label">Portions it makes</span>
                         <span class="recipe-stepper">
@@ -480,7 +515,7 @@
                         <h2 id="ingredient-title"></h2>
                     </div>
                     <form id="ingredient-form" novalidate>
-                        <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken" aria-label="Amount and food">
+                        <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken, 5 cups rice" aria-label="Amounts and foods">
                     </form>
                     <div id="ingredient-results"></div>
                     <button type="button" id="ingredient-remove" class="link-btn hidden">Remove Ingredient</button>

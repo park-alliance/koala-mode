@@ -31,6 +31,7 @@ test('export has every set, cardio entry, weigh-in and meal', async ({ open }) =
     data.logs[1].comment = 'said "slow", then\nstopped';
     data.nutrition.push({ id: 202, date: '2026-12-09', meal: 'Lunch', name: 'Chili', portions: 1.5, recipeId: 401, calories: 600, protein: 45, fat: null, carbs: null });
     data.recipes = [{ id: 401, name: 'Chili', portions: 4, ingredients: [{ name: 'Ground turkey', amount: '2 lb', calories: 1300, protein: 110, fat: 70, carbs: 0 }, { name: 'Beans', amount: '', calories: 300, protein: 10, fat: null, carbs: 50 }] }];
+    data.foods = [{ id: 501, name: 'Protein bar', serving: '1 bar', calories: 210, protein: 20, fat: 7, carbs: 23, favorite: true }];
     const page = await open(await makeAccount(data));
     await openData(page);
     const { name, text } = await exportCsv(page);
@@ -38,7 +39,7 @@ test('export has every set, cardio entry, weigh-in and meal', async ({ open }) =
     const rows = await page.evaluate(t => parseCsvText(t), text);
     const at = h => rows[0].indexOf(h);
     const pick = (type, ...cols) => rows.slice(1).filter(r => r[0] === type).map(r => cols.map(c => r[at(c)]));
-    expect(rows).toHaveLength(1 + data.logs.length + data.bodyweight.length + data.nutrition.length + data.recipes.length);
+    expect(rows).toHaveLength(1 + data.logs.length + data.bodyweight.length + data.nutrition.length + data.recipes.length + data.foods.length);
     expect(pick('Set', 'Date', 'Exercise', 'Set', 'Weight (lb)', 'Reps', 'RPE (1-5)', 'Failed', 'Note')).toEqual([
         ['2026-12-07', 'Bench Press', '1', '185', '5', '', '', ''],
         ['2026-12-07', 'Bench Press', '2', '185', '4', '', '', 'said "slow", then\nstopped'],
@@ -54,6 +55,7 @@ test('export has every set, cardio entry, weigh-in and meal', async ({ open }) =
         ['2026-12-09', 'Lunch', 'Chili', '1.5', '600', '45', '', ''],
     ]);
     expect(pick('Recipe', 'Date', 'Food', 'Portions', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note')).toEqual([['', 'Chili', '4', '1600', '120', '70', '50', '2 lb Ground turkey; Beans']]);
+    expect(pick('Food', 'Date', 'Food', 'Portions', 'Calories', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Note')).toEqual([['', 'Protein bar', '1', '210', '20', '7', '23', '1 bar']]);
 });
 
 test('importing a CSV adds the sets, leaves the rest alone, and can be undone', async ({ open }) => {
