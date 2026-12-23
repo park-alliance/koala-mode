@@ -73,7 +73,7 @@ Food: 120 bytes with a short name (8,737 fit, and that count was saved in the te
 
 ### What Joseph has to do
 
-- Before Release 2: paste the new rules into Firebase console > Firestore Database > Rules and press Publish. Then test in the Rules Playground on that page: a signed-in "create" at `/users/<same id>/appData/logs-2` should say allowed, and `logs-10` denied.
+- Before Release 2: paste the new rules into Firebase console > Firestore Database > Rules and press Publish. Then test in the Rules Playground on that page: a signed-in "create" at `/users/<same id>/appData/logs-2` should say allowed, and `logs-16` denied.
 - Export from Tools > Data just before Release 1, and again before Release 2.
 - After each release, open the app once with signal on every device that is signed in (phone Home Screen icon, Safari, computer), closing it fully first.
 - Say yes or no to a 5-minute size test on a brand new, empty Firebase project (not Koala Mode's). It needs a Google account to create it.
