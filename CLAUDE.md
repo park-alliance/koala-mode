@@ -64,6 +64,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `manifest.json` - PWA manifest ("Koala Mode")
 - `icon-192.png` / `icon-512.png` - app icons
 - `link-preview.png` - the picture shown when the app's link is texted or posted (1200x630, `og:` tags in `index.html`)
+- `widget/` - the koala, fox and wombat pictures for Joseph's projects Home Screen widget (see its README); not used by the app
 - `icon-toolbox.png` - the Tools tab icon: the owner's own toolbox sketch (red fill, black outline, trimmed of spill), the only nav icon that's a PNG
 - `scripts/generate_icon.py` - one-off local helper script
 - `firestore.rules` / `firebase.json` - copy of the Firestore security rules (each user can only read/write `users/{their uid}/...`). The live rules are the ones published in the Firebase console: as of Dec 23, 2026 an older, looser version (see notes/data.md).
