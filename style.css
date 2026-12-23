@@ -5904,6 +5904,7 @@ button.prog-wk-row { border: 0; }
 
 /* Rows you can put in another order: drag by the three lines (initDragRows()). */
 .prog-drag-row, .plan-editor-item { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.prog-form-card > .log-list:last-child > .prog-drag-row:last-child { border-bottom: 0; }
 .prog-drag-row > .log-list-row, .plan-editor-item > .log-list-row { flex: 1; width: auto; min-width: 0; border-bottom: 0; }
 .plan-editor-item > .plan-editor-row { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 .plan-editor-item .plan-editor-row-name { white-space: normal; overflow-wrap: anywhere; }

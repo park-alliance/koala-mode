@@ -341,7 +341,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   Order is dragged by three lines at the right of a row, exercises and days
   alike (`initDragRows()` in app.js, arrow keys on the handle too), in place of
   up / down arrows. A finger is followed with touch events, not pointer events,
-  which iPhone Safari can lose (Dec 23). "Save to my workouts" on a day saves a copy under Workouts
+  which iPhone Safari can lose (Dec 23). One week's workouts can be dragged
+  too, in the builder and under Weeks on the running program; only that week
+  changes (`weekOrder`). A changed day just shows its exercises, no "Changed:
+  + Deadlift, no Squat" or "New" tag (Joseph, Dec 23). "Save to my workouts" on a day saves a copy under Workouts
   with a name of its own; the day takes that name. Back on a changed day asks
   first, and leaving a day goes back to where the page was scrolled.
 

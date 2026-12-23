@@ -217,7 +217,7 @@ test('a change for just one week is passed over by the next', async ({ open }) =
     await expect(page.locator('[data-prog-dayscope="1"]')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('[data-prog-daysave]').click();
     await expect.poll(async () => (await program(account)).weekPlans).toEqual({ '1-0': { exerciseIds: [BENCH], only: true } });
-    await expect(page.locator('[data-prog-day="1,0,plan"]')).toContainText('no Overhead Press');
+    await expect(page.locator('[data-prog-day="1,0,plan"]')).not.toContainText('Overhead Press');
     expect(await dayIds(page, 1)).toEqual([BENCH]);
     expect(await dayIds(page, 2)).toEqual([BENCH, PRESS]);
     // Until-changed instead reaches the weeks after it.
@@ -302,7 +302,6 @@ test('a workout planned inside a program keeps its sets, and the saved workout s
     await page.locator('#plan-editor [data-add-set]').click();
     await page.locator('#plan-save-btn').click();
     await page.locator('[data-prog-daysave]').click();
-    await expect(page.locator('[data-prog-day="1,0,draft"]')).toContainText('Changed');
     // Leaving asks first, since it isn't saved yet.
     await page.locator('#program-pane [data-prog-home]').click();
     await expect(page.locator('.ios-dialog-action')).toBeVisible();
@@ -401,7 +400,8 @@ test('exercises are dragged into another order, for every week or one', async ({
     await page.locator('[data-prog-day="1,0,draft"]').click();
     await dragRow(page, '#program-pane', 0, 1);
     await page.locator('[data-prog-daysave]').click();
-    await expect(page.locator('[data-prog-day="1,0,draft"]')).toContainText('Changed: order');
+    await expect(page.locator('[data-prog-day="1,0,draft"]')).toContainText('Bench Press, Overhead Press');
+    await expect(page.locator('[data-prog-day="1,0,draft"]')).not.toContainText('Changed');
     await page.locator('[data-prog-create]').click();
     await expect.poll(async () => (await account.saved('programs'))?.length).toBe(1);
     const [saved] = await account.saved('programs');
@@ -491,6 +491,56 @@ test('a finger drags a row, even when the browser loses the pointer', async ({ o
     const days = page.locator('#program-pane .prog-order-name'), before = await days.first().textContent();
     await swipe(0, 1);
     await expect(days.nth(1)).toHaveText(before);
+});
+
+test('workouts are dragged into another order for one week', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks6"]').click();
+    const days = page.locator('#program-pane .prog-order-name');
+    const week = n => page.locator(`[data-prog-planwk="${n}"]`).click();
+    await week(1);
+    await dragRow(page, '#program-pane', 1, 0);
+    await expect(days).toContainText(['Leg Day', 'Push Day']);
+    await week(2);
+    await expect(days).toContainText(['Push Day', 'Leg Day']);
+    // Every week turned around: week 2 keeps the order it was given.
+    await week('');
+    await dragRow(page, '#program-pane', 1, 0);
+    await expect(days).toContainText(['Leg Day', 'Push Day']);
+    await dragRow(page, '#program-pane', 1, 0);
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await account.saved('programs'))?.[0]?.weekOrder).toEqual({ 1: [1, 0] });
+    const [saved] = await account.saved('programs');
+    expect(saved.pattern.slice(0, 2)).toEqual(['plan-a', 'plan-b']);
+    await page.locator(`[data-prog-begin="${saved.id}"]`).click();
+    await expect.poll(async () => (await account.saved('programs'))[1]?.weekOrder).toEqual({ 1: [1, 0] });
+});
+
+test('moving a workout within a running week keeps what was done with its workout', async ({ open }) => {
+    const done = [...midway().done, { n: 2, date: '2026-12-15', sets: 5, prs: 0 }]; // week 2: Push Day done, Leg Day next
+    const account = await makeAccount({ ...demo(), programs: [running({ phases: [{ type: 'work', weeks: 3 }], done })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('#program-pane [data-prog-library="0"]').click();
+    if (!await page.locator('.prog-wk-open').count()) await page.locator('[data-prog-wk="1"]').click();
+    const days = page.locator('.prog-wk-open .prog-order-name');
+    await expect(days).toContainText(['Push Day', 'Leg Day']);
+    await page.locator('.prog-wk-open [data-drag-handle]').press('ArrowUp');
+    await expect(days).toContainText(['Leg Day', 'Push Day']);
+    await expect.poll(async () => (await program(account)).weekOrder).toEqual({ 1: [1, 0] });
+    expect((await program(account)).done.map(d => [d.n, d.sets])).toEqual([[0, 3], [1, 4], [3, 5]]);
+    const at = () => page.evaluate(() => [0, 1].map(slot => !!programDoneRecord(activeProgram(), 1, slot)));
+    expect(await at()).toEqual([true, false]);
+
+    // Editing the program afterwards, with its days turned around, keeps it too.
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await dragRow(page, '#program-pane', 1, 0);
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).pattern.slice(0, 2)).toEqual(['plan-b', 'plan-a']);
+    expect(await page.evaluate(() => activeProgram().done.map(d => { const s = programSessions(activeProgram())[d.n]; return [s.wk, s.planId, d.sets]; })
+        .sort((a, b) => a[2] - b[2]))).toEqual([[0, 'plan-a', 3], [0, 'plan-b', 4], [1, 'plan-a', 5]]);
 });
 
 test('tapping a week opens what it can change, tapping it again closes', async ({ open }) => {

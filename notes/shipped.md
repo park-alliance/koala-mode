@@ -121,3 +121,5 @@ What was built when, and which options were picked. Only needed when asking
   squares, so the program's week bars stand out, and no marks on upcoming days
 - Dragging rows works with touch events (Dec 23), after it failed on Joseph's
   iPhone. Tapping a week opens its changes; the "Change" button is gone
+- One week's workouts can be dragged into their own order, and a swapped
+  workout just shows its exercises (Dec 23)
