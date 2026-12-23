@@ -3769,7 +3769,7 @@ function summaryCardsHtml(session, s) {
         // Already there: exactly these exercises in this order. Nothing extra stored.
         const saved = getPlans().find(p => p.exerciseIds.join() === ids.join());
         html += saved ? `<p class="summary-saved">Saved to Workouts as "${escapeHtml(saved.name)}"</p>`
-            : card('Do this again?', 'Save it as a new workout', '<button type="button" class="primary-btn small-btn" id="summary-save-plan-btn">Save</button>');
+            : '<button type="button" class="bg-option summary-save-new" id="summary-save-plan-btn">Save as a New Workout</button>';
     }
     const match = typeof programSessionCount === 'function' ? programSessionCount(session) : null;
     if (match) html += card(`${match.counted ? 'Counts' : 'Count it'} for ${match.program}`, match.day,

@@ -4746,6 +4746,14 @@ label.data-row {
 .summary-count::after { content: ""; position: absolute; inset: -10px; } /* 44px to tap */
 .summary-count[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
 
+.summary-save-new {
+    width: 100%;
+    min-height: 44px;
+    margin: 10px 0 12px;
+    color: var(--accent);
+    font-weight: 600;
+}
+
 .summary-saved {
     color: var(--muted);
     margin: 0 0 16px;

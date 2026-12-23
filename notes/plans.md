@@ -228,8 +228,8 @@
 - Order (Dec 23, Joseph's ask): the three lines are always there on the Workouts
   page, for the workouts and for the exercises of an open one. No Reorder button
   anywhere.
-- "Do this again? Save" sits right under the numbers after Finish on the Log
-  (Dec 23, Joseph's ask); it was a link below all the sets.
+- "Save as a New Workout", one button, sits right under the numbers after Finish
+  on the Log (Dec 23, Joseph's ask); a "Do this again?" card came first.
 - A saved workout that's also this week's program day counts for the program by
   itself; one from the Log is offered (`programMatchSession()`). The check on the
   summary turns it on and off, also for one started from the program.
