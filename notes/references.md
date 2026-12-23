@@ -22,6 +22,7 @@ version; this file is a snapshot of the kept ones.
 
 ## Food and nutrition
 - [How the food apps compare, and what fits here](https://claude.ai/artifact/YRdgBrgb8c9s35VugjBQF1) (our own report, Dec 2026): What people like and complain about in food logging apps, with sources. **For Koala Mode:** Why Add Food leads with your own foods and one line, not a search box.
+- [Cronometer: features, screens, what people say](https://claude.ai/artifact/XdZ94ctUw1Bma1h3HYKFy8) (our own report, Dec 2026): Every way it logs food, free and paid. **For Koala Mode:** Where the list on Add Food comes from; next in line are copying a meal, usual meals and cooked weight for recipes.
 - [USDA FoodData Central](https://fdc.nal.usda.gov/) (US government, free to use): Lab-measured numbers for thousands of plain foods. **For Koala Mode:** Where the numbers in `food-presets.js` come from. Its free lookup also covers packaged foods, for a later online search.
 
 ## App design

@@ -35,12 +35,43 @@ The charts themselves are described in `history-charts.md`.
       `parseAmount()`), or the usual serving. Come with the app, so they work
       with no signal. Hidden once the line has its own calories. On a tie the food
       that is just what was typed comes first ("almonds" before almond milk).
+    - **Several foods on one line** (Dec 23, 2026: option A of
+      previews/nutrition/round-2, from the Cronometer research): "2 eggs, 2
+      slices wheat toast, 1 tbsp butter" puts a list where the boxes were
+      (`#food-items`, `readFoodItems()`), and one Log adds them all, with one
+      Undo. Tap an amount to change it, its measure, or which food it is. A
+      food it doesn't know says "Add calories", and Log waits for it.
+      `splitFoodLine()` decides what is a list: commas, or "and" / a new
+      amount ("two eggs two slices of toast") when every piece is a known
+      food. Numbers only at the end ("2 eggs and toast 320 calories") are a
+      total for one food. "toast" means bread (`FOOD_MEANT`).
+    - **Amount on Edit Food** (option D): a common food has an amount and its
+      measures, and the name and numbers follow. Read back from the name
+      ("6 oz chicken breast, cooked", `loggedCommonFood()`), so nothing new is
+      stored and older foods have it too; a renamed one doesn't.
+    - Not picked in round 2: tapping several then Log (B), a page to check
+      (C), plus and minus on the day (E), a pop-up of likely amounts (F).
+    - **Usual / Favorites / My Foods / Recipes** (Dec 23, 2026: tabs over the
+      list on Add Food, `#food-tabs`, pictures in previews/nutrition/round-3;
+      a Foods sub-tab and one long list were the other options). Usual is
+      what's eaten at this meal and always the one it opens on. The plus logs
+      right away; tapping the row opens it to pick how much (portions, or a
+      number and a measure for a common food or a saved one with a weight) and
+      to edit it. The star keeps a food in Favorites; on something only logged
+      or a common food it saves it in My Foods, and taking it straight off
+      again undoes that. Also at the top of Edit Food.
+    - **My Foods** (`#own-food-page`, key `foods`): "+ New Food" is a name, a
+      serving size and the numbers off the label.
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
-      Recipe" on Add Food: a name, ingredients typed as "2 lb chicken" (common
-      food, own food, or its own numbers), and how many portions it makes. It
-      then sits in the list; a tap logs 1 portion, and tapping it on the day
-      changes how many. A logged portion copies the numbers, so changing or
-      deleting a recipe never touches past days.
+      Recipe" under Recipes: a name, ingredients all on one line ("2 lb
+      chicken, 5 cups rice"), each checked and changed like foods on Add Food,
+      and how many portions it makes, which is asked for and not guessed. Meat
+      by weight is taken as raw here (cooked on Add Food), with the other one
+      a tap away. A logged portion copies the numbers, so changing or deleting
+      a recipe never touches past days.
+    - An amount that can't be worked out ("1 jar salsa") is asked for, never
+      swapped for a usual serving. Containers prefer the food that has one ("1
+      can black beans" is the canned ones, `commonFoodsFor()`).
     - Mocked and not picked: one big line on the day page (B2), a two-number
       page (B4). Later ideas (B3, B5, B6) are in `todo.md`.
   - **History**: chart-only, no list (`renderBodyweightChart()` /

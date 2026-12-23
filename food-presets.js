@@ -340,6 +340,7 @@ const COMMON_FOODS = [
     ['Apple pie', 265, 2.4, 12.5, 37.1, '1 slice', { slice: 155 }, ''],
     // Drinks
     ['Coffee, black', 1, 0.1, 0, 0, '1 cup', { cup: 237, oz: 29.6 }, ''],
+    ['Water', 0, 0, 0, 0, '1 cup', { cup: 237, can: 500, oz: 29.6 }, ''],
     ['Tea, unsweetened', 1, 0, 0, 0.3, '1 cup', { cup: 237, oz: 29.6 }, 'black'],
     ['Orange juice', 45, 0.7, 0.2, 10.4, '1 cup', { cup: 248, oz: 31 }, 'oj'],
     ['Apple juice', 46, 0.1, 0.1, 11.3, '1 cup', { cup: 248, oz: 31 }, ''],
