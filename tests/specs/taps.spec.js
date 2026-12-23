@@ -52,6 +52,16 @@ test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open
     for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-swap', '#session-current-gear']) await expectEasyToHit(page, control);
 });
 
+test('the tabs, stars and plus on Add Food are easy to hit', async ({ open }) => {
+    const page = await open(await makeAccount({ ...demo(), foods: [{ id: 501, name: 'Protein bar', calories: 210, protein: 20, fat: 7, carbs: 23 }] }));
+    await page.locator('.tab-btn[data-tab="body"]').click();
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-foods="foods"]').click();
+    await expectEasyToHit(page, '#food-results [data-star]', 38);
+    await expectEasyToHit(page, '#food-results .food-row-add', 33);
+    await expectEasyToHit(page, '[data-foods="recipes"]');
+});
+
 test('Finish on the Log is easy to hit', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await openExercise(page, 'Push', 'Bench Press');

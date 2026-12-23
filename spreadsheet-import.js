@@ -669,7 +669,7 @@ function importRecords() {
         const sheet = st.rowSheets ? st.rowSheets[rowIdx] : null;
         // Don't carry a date or exercise over from the previous sheet.
         if (sheet !== lastSheet) { lastDate = null; lastExercise = null; lastSheet = sheet; }
-        if (/^(bodyweight|nutrition|recipe)$/i.test(more(row, 'type'))) { otherRows++; return; }
+        if (/^(bodyweight|nutrition|recipe|food)$/i.test(more(row, 'type'))) { otherRows++; return; }
         const rawDate = get(row, 'date');
         const parsedDate = rawDate ? importParseDate(rawDate, dayFirst, true) : null;
         // A repeated header or note row, or a typo like "02/72/26".

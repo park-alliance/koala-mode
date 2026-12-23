@@ -9,7 +9,7 @@ rules_version = '2';
 // records the app uses (DATA_KEYS in app.js, plus 'seeded'), so one account
 // can't fill the storage everyone shares. A new key has to be added here and
 // published before the app saves to it. Everything else is denied, including
-// all access while signed out. ('recipes' is for the new Weight & Nutrition page.)
+// all access while signed out. ('recipes' and 'foods' are for Weight & Nutrition.)
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{uid}/appData/{key} {
