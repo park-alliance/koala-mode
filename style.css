@@ -2311,6 +2311,12 @@ input[type="number"]::-webkit-inner-spin-button {
     text-decoration: none;
 }
 
+/* No ring around a button the app focuses after a tap (see "FOCUS RING" in
+   app.js). :where() keeps this weak, so outlines that mean "picked" stay. */
+:where(html.by-touch) :focus-visible {
+    outline: none;
+}
+
 /* Focus ring in the theme color instead of the browser's black outline. */
 input:focus, select:focus, textarea:focus {
     outline: none;
@@ -5785,7 +5791,7 @@ button.prog-card { cursor: pointer; }
 }
 .ios-dialog-btn:active { background: var(--accent-tint); }
 .ios-dialog-btn:focus { outline: none; }
-.ios-dialog-btn:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: -3px; }
+html:not(.by-touch) .ios-dialog-btn:focus-visible { outline: 2px solid var(--accent-mid); outline-offset: -3px; }
 .ios-dialog-btn.danger { color: var(--berry); }
 .ios-dialog-sub { display: block; margin-top: 1px; font-size: 13px; font-weight: 400; color: var(--muted); }
 
@@ -5895,7 +5901,7 @@ button.prog-card { cursor: pointer; }
 .prog-week-strip button.light { color: var(--text); }
 .prog-week-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .prog-form-card .prog-week-strip { margin-top: 12px; }
-.prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
+html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
 .prog-form-card > .prog-week-days { margin-top: 12px; border-top: 1px solid var(--border); }
 .prog-week-foot .prog-small { padding-top: 12px; }
 .prog-week-foot .log-list-links { display: flex; justify-content: space-between; }
