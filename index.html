@@ -160,8 +160,10 @@
                     <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Workout name" aria-label="Workout name" autocomplete="off">
                     <button type="button" class="primary-btn plan-editor-save" id="plan-save-btn">Save</button>
                 </div>
+                <div id="plan-editor-sub" class="prog-muted plan-editor-sub hidden"></div>
                 <div id="plan-editor-exercise-list"></div>
                 <div class="button-group prog-pills plan-editor-add"><button type="button" class="bg-option add-chip" id="plan-editor-add">+ Add Exercises</button></div>
+                <div class="log-list-links"><button type="button" class="link-btn log-list-link hidden" id="plan-editor-copy">Save to my workouts</button></div>
                 <!-- + Add Exercises: a page of its own (openPickPage()) -->
                 <div id="plan-editor-pick" class="hidden"></div>
             </div>
@@ -691,6 +693,7 @@
     </nav>
 
     <div id="toast" class="hidden" role="status"></div>
+    <div id="drag-live" class="screen-reader-only" aria-live="polite"></div>
     <!-- Workout / program complete splash (splash.js): swipe, color, Share. -->
     <div id="splash" class="hidden" tabindex="-1" role="dialog" aria-modal="true" aria-label="Share"></div>
     <!-- Program finish story (programs.js): full-screen tap-through cards. -->

@@ -58,20 +58,18 @@ The charts and set list under the log form are in `history-charts.md`.
   page. This replaced a second page per category; categories as pills (2B),
   a 2-column tile grid, a grouped card list, stacked row cards and a list
   with last-set detail were previewed and not picked.
-- The exercise picker under a program day (a running workout and the workout
-  builder have the pick page, see `plans.md`) uses the Log rows: a `.log-list` of categories with chevrons, tap one for a
-  "<- Categories  Push" nav row and its exercises A to Z with a "+" at the
-  right (`renderExercisePickerButtons()`, open category kept per picker in
-  `pickerOpenCategory`). It stays in the category after a
-  pick. A search box on top finds any of your exercises (the open category's
-  first, others with their category beside the name), and a dashed
-  "+ New Exercise" chip under a category's list opens the Add Exercise page
-  (search text carried over); Done comes back with the new ones already in
-  the workout. This replaced
-  collapsible category labels over a 2-column grid of big tile buttons.
-  The plan's own exercises in the editor are the same hairline rows with
-  small up / down / x icons,; a planned workout's exercises are round pills
-  that wrap (see notes/plans.md).
+- Every place that picks exercises uses the pick page (`openPickPage()`): a
+  running workout, the workout builder and a program day. It starts on the
+  categories, which open in place like the Log's (Dec 22, Joseph: one long
+  list with filter pills was too much), and a search box on top finds any of
+  your exercises.
+- A search with no match offers `+ Add "Zercher Squat"` (`addSearchedExercise()`),
+  on the Log page and the pick page. It asks for the category unless one is
+  open. When the exercise library has something like it, that page opens
+  instead, so half a name doesn't become an exercise.
+- A tiny star in front of an exercise (`favorite: true`, only stored when on)
+  keeps it at the top of its category; the rest stay A to Z
+  (`byFavoriteThenName()`), in the Log and the pick page.
 - Add Exercise page (Dec 2026): "New" under a category's exercise list
   opens its own iOS-style page (`#log-step-add`, `openAddExercisePage()`):
   a "Cancel | Add to Legs | Done" bar, a rounded grey search bar with a

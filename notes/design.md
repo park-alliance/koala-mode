@@ -136,8 +136,8 @@ Read before changing anything visual.
   - Days read "Thu, Dec 17" (`formatHistoryDate()`), not 12/17/2026. The one
     exception is the exercise history list's date column: "12/17/26".
   - New things start from the dashed "+ New ..." chip (`.add-chip`); any small
-    Start button is solid navy (`.small-btn.primary-btn`); reorder arrows are
-    `ICON_ARROW_UP` / `ICON_ARROW_DOWN`.
+    Start button is solid navy (`.small-btn.primary-btn`); order is changed by
+    dragging `ICON_DRAG` (three lines, `dragHandleHtml()` + `initDragRows()`).
 - No em dashes in any generated text (UI copy, code strings, docs) - use a
   regular hyphen.
 - No build tooling - edit `app.js`/`style.css`/`index.html` directly and

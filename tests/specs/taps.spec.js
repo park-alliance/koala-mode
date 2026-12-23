@@ -40,6 +40,7 @@ test('the rest timer and the small links in Workouts are easy to hit', async ({ 
 
     await page.locator('[data-edit="plan-a"]').click();
     await expectEasyToHit(page, '#plan-editor-back');
+    await expectEasyToHit(page, '#plan-editor [data-drag-handle]');
 });
 
 test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open }) => {

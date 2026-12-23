@@ -43,6 +43,8 @@ before that. Never reused while the app is open, since Undo puts a deleted set
 back by id, and two devices logging at once don't pick the same one. Missing docs read as a fresh
 copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
+`exercises` = `[{ id, name, category, favorite? }]`; `favorite: true` only when starred.
+
 `plans` = `[{ id, name, exerciseIds, favorite?, targets? }]`. `targets`
 (optional, only stored when a plan has planned sets) =
 `{ [exerciseId]: { unit: 'lb' | 'pct', sets: [{ weight, reps, warmup? }] } }`
@@ -58,9 +60,9 @@ goals, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only? } }` (week from 0)
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name? } }` (week from 0)
 is a day changed for that week and the ones after it, or just that week with
-`only: true`. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`) only when the
+`only: true`. `name` is there only when it was typed. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
 workout ended up different from what was suggested. `programDay()` works out
 each day from these; all are left out when unused, so older programs read as before.
 The builder only saves (`status: 'saved'`: name, phases, pattern, liftIds,

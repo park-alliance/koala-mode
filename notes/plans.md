@@ -65,8 +65,8 @@
     (`editorTarget()`, `auto`); nothing is saved for it until one is
     changed. A blank next to a typed number also fills from last time.
     Cardio has no sets to plan. (A new exercise used to open a table of 1
-    blank warmup + 3 blank sets each time.) Move up/down and Remove live
-    in the opened exercise. Grouped warmup/working blocks and tappable set
+    blank warmup + 3 blank sets each time.) Remove (with Undo) lives
+    in the opened exercise; the order is dragged by the three lines on each row. Grouped warmup/working blocks and tappable set
     tiles with a bottom panel were previewed and not picked.
   - **Editor header** (`.plan-editor-header`): one row - back arrow, the
     plan name typed straight into a big 22px bold title line (no box, an
@@ -116,7 +116,7 @@
     Workout" sits under the form, above History (`syncSessionFinishRow()`);
     it used to squeeze in above the exercise name and push the boxes down.
     "+ Add" and Swap open a page of their own (`openPickPage()`: Cancel,
-    search, All + category pills, + rows; previews/streamline 3); adding stays
+    search, the categories opening in place, + rows; see `workout-log.md`); adding stays
     on the current exercise and says "X added". Any time during a
     planned workout, tapping another exercise's pill moves on, however
     many sets were logged (or planned); the checkbox by the name was
@@ -216,10 +216,12 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - Simple program defaults (Dec 2026): a "Work" week type (3 x 5 from
   70% of max, +2.5% a week up to 85%; a later Work phase after a deload picks
   up at the last one's top weight, see `programWeeks()`, so the heaviest week
-  comes right before the test. It was 4 x 5 at 75-85% and peaked in week 5), and two simple
-  templates listed first: "10-week simple" (Work 5, Deload, Work 3, Test) and
-  "Test to test" (Test, Work 6, Test, Deload). The Build / Push / Peak
-  templates stay below them. The "Off" week type now reads "Deload" (stored
+  comes right before the test. It was 4 x 5 at 75-85% and peaked in week 5), and three
+  starting points with one pattern in three lengths (Dec 22, Joseph's own): 8
+  weeks (Work 5, Test 2, Deload), 11 (Work 4, Deload, Work 4, Test 2) and 16
+  (Work 4, Deload, Work 4, Deload, Work 4, Test 2), plus Start from scratch.
+  They replaced the simple and Build / Push / Peak ones; those week types are
+  still in the builder. Test weeks in a row count as one test: the better max is kept. The "Off" week type now reads "Deload" (stored
   type is still `'off'`).
 - No fixed days (Dec 2026, option A of previews/refine/6-flexible-program-days;
   a "flexible week" option B was turned down): a program is an ordered list
@@ -255,9 +257,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Programs page (`programHomeHtml()`): with no program yet, one line on what a
-  program is and the 5 starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
-  running program's own page, your saved programs, "+ New Program" (the 5
-  starting points and the "How it's laid out" link, `programNewHtml()`), then
+  program is and the starting points right away (Dec 2026). Otherwise a "Running now" card that opens the
+  running program's own page, your saved programs, "+ New Program" (the
+  starting points; the "How it's laid out" page is hidden for now, `programNewHtml()`), then
   finished ones. The "A program is a run of weeks..." note was removed. Plans and
   programs stay on two pages: one shared Plans page was mocked and turned
   down. So were program cards with their own Start, and climbing bars for
@@ -282,11 +284,24 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   in the normal workout editor (`programEditDay()`, `openPlanEditor()` with
   `own`): name, exercises, sets, reps, weight. It's kept in the program
   (`dayPlans`), so the saved workout stays as it was. Pills on the card pick
-  "Every week" or one week; a week's day has "Edit sets" per exercise. The
-  arrows and remove are behind "Reorder or remove". Back asks when there are
+  "Every week" or one week; a week's day has "Edit sets" per exercise. "Remove"
+  shows an X on each day (with Undo). Back asks when there are
   unsaved changes. Replaced names typed in the row (a tap only renamed the
   day, which read as broken), arrows always showing, a "Plan week by week"
   link and tapping the W / D / T strip.
+
+- Names and dragging in a program (Dec 22): a day's name goes along with its
+  exercises until one is typed (`programDayName()`, `programAutoName()`). A
+  saved workout picked for a week brings its name, "Squat Day" with Leg Press
+  instead of Squat is "Leg Press Day", and "Push" with a Legs exercise added
+  is "Push + Legs" when Push is a category. A name like "Friday" stays unless
+  every exercise is replaced. It's worked out when shown; only typed names
+  are stored, for every week (`dayNames`) or one (`weekPlans[...].name`).
+  Order is dragged by three lines at the right of a row, exercises and days
+  alike (`initDragRows()` in app.js, arrow keys on the handle too), in place of
+  up / down arrows. "Save to my workouts" on a day saves a copy under Workouts
+  with a name of its own; the day takes that name. Back on a changed day asks
+  first, and leaving a day goes back to where the page was scrolled.
 
 ## Edge cases (Dec 22 bug hunt)
 

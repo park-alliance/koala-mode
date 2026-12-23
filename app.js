@@ -232,6 +232,137 @@ function deleteWithUndo({ get, save, id, ids = [id], message, after }) {
     });
 }
 
+// ============ DRAG TO REORDER ============
+// Rows with a three-line handle at the right. The page still scrolls anywhere
+// but on the handle. The list isn't touched during the drag: the row follows
+// the finger, the others make room, and letting go calls onMove once.
+let dragRowBusy = false; // a sync doesn't redraw a list while one of its rows is held
+
+function dragHandleHtml(name) {
+    return `<button type="button" class="drag-handle" data-drag-handle title="Drag to reorder" aria-label="Move ${escapeHtml(name)}. Drag, or press the up and down arrow keys.">${ICON_DRAG}</button>`;
+}
+
+// container stays put when its rows are redrawn. Rows carry data-drag-row and
+// are next to each other in one parent. onMove(from, to, row) saves the new order
+// and redraws.
+function initDragRows(container, onMove) {
+    const scroller = document.querySelector('main');
+    const rowsOf = row => [...row.parentElement.querySelectorAll(':scope > [data-drag-row]')];
+    let drag = null;
+
+    // Where the held row would land, and the others moved out of its way.
+    const place = () => {
+        const { rows, from, tops, heights, y0, scroll0 } = drag;
+        const dy = drag.y - y0 + scroller.scrollTop - scroll0;
+        const last = rows.length - 1;
+        const low = tops[0] - tops[from], high = tops[last] + heights[last] - tops[from] - heights[from];
+        const shift = Math.max(low, Math.min(high, dy));
+        const top = tops[from] + shift, bottom = top + heights[from];
+        let to = from;
+        rows.forEach((_, i) => {
+            const mid = tops[i] + heights[i] / 2;
+            if (i < from && top < mid) to = Math.min(to, i);
+            if (i > from && bottom > mid) to = i;
+        });
+        drag.to = to;
+        rows.forEach((row, i) => {
+            if (i === from) row.style.transform = `translateY(${shift}px)`;
+            else row.style.transform = i > from && i <= to ? `translateY(${-heights[from]}px)` : i < from && i >= to ? `translateY(${heights[from]}px)` : '';
+        });
+    };
+
+    // Near the top or bottom edge the page scrolls along.
+    const autoScroll = now => {
+        if (!drag || drag.done) return;
+        const box = scroller.getBoundingClientRect(), edge = 70;
+        const over = Math.max(-1.5, Math.min(1.5, drag.y < box.top + edge ? (drag.y - box.top - edge) / edge : drag.y > box.bottom - edge ? (drag.y - box.bottom + edge) / edge : 0));
+        if (over && drag.moved) {
+            scroller.scrollTop += over * 0.5 * Math.min(40, now - drag.time);
+            place();
+        }
+        drag.time = now;
+        drag.frame = requestAnimationFrame(autoScroll);
+    };
+
+    const finish = drop => {
+        if (!drag || drag.done) return;
+        const { rows, from, tops, heights, handle, pointerId } = drag;
+        const to = drop ? drag.to : from, row = rows[from];
+        drag.done = true;
+        cancelAnimationFrame(drag.frame);
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        const end = () => {
+            rows.forEach(r => { r.style.transform = ''; r.classList.remove('drag-held'); });
+            row.parentElement?.classList.remove('drag-list');
+            document.documentElement.classList.remove('dragging-row');
+            drag = null;
+            dragRowBusy = false;
+            if (to !== from && row.isConnected) onMove(from, to, row);
+        };
+        // Let it settle into its place first.
+        const rest = to > from ? tops[to] + heights[to] - heights[from] - tops[from] : tops[to] - tops[from];
+        if (!drag.moved || matchMedia('(prefers-reduced-motion: reduce)').matches) { end(); return; }
+        if (to === from) rows.forEach(r => { r.style.transform = ''; });
+        row.classList.add('drag-settling');
+        row.style.transform = `translateY(${rest}px)`;
+        setTimeout(() => { row.classList.remove('drag-settling'); end(); }, 140);
+    };
+
+    container.addEventListener('pointerdown', e => {
+        const handle = e.target.closest('[data-drag-handle]');
+        if (!handle || dragRowBusy || !e.isPrimary || e.button !== 0) return;
+        const row = handle.closest('[data-drag-row]'), rows = rowsOf(row);
+        if (rows.length < 2) return;
+        if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); // puts the keyboard away
+        const boxes = rows.map(r => r.getBoundingClientRect());
+        drag = {
+            handle, rows, from: rows.indexOf(row), to: rows.indexOf(row), tops: boxes.map(b => b.top), heights: boxes.map(b => b.height),
+            y0: e.clientY, y: e.clientY, scroll0: scroller.scrollTop, pointerId: e.pointerId, moved: false, time: performance.now(),
+        };
+        dragRowBusy = true;
+        handle.setPointerCapture(e.pointerId);
+        row.parentElement.classList.add('drag-list');
+        row.classList.add('drag-held');
+        document.documentElement.classList.add('dragging-row');
+        drag.frame = requestAnimationFrame(autoScroll);
+    });
+    container.addEventListener('pointermove', e => {
+        if (!drag || drag.done || e.pointerId !== drag.pointerId) return;
+        drag.y = e.clientY;
+        if (Math.abs(drag.y - drag.y0) > 3) drag.moved = true;
+        if (drag.moved) place();
+    });
+    container.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointerId) finish(true); });
+    ['pointercancel', 'lostpointercapture'].forEach(type => container.addEventListener(type, e => { if (drag && e.pointerId === drag.pointerId) finish(false); }));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag) finish(false); });
+
+    container.addEventListener('keydown', e => {
+        const handle = e.target.closest('[data-drag-handle]');
+        const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+        if (!handle || !step || dragRowBusy) return;
+        e.preventDefault();
+        const row = handle.closest('[data-drag-row]'), rows = rowsOf(row), from = rows.indexOf(row), to = from + step;
+        if (to < 0 || to >= rows.length) return;
+        const list = [...container.querySelectorAll('[data-drag-handle]')].indexOf(handle);
+        onMove(from, to, row);
+        const next = container.querySelectorAll('[data-drag-handle]')[list + step];
+        if (next) {
+            next.focus({ preventScroll: true });
+            next.closest('[data-drag-row]').scrollIntoView({ block: 'nearest' });
+        }
+        const live = document.getElementById('drag-live');
+        live.textContent = '';
+        setTimeout(() => { live.textContent = `Moved to place ${to + 1} of ${rows.length}`; }, 300);
+    });
+}
+
+// The list with one item moved to another place.
+function movedInList(list, from, to) {
+    const out = [...list];
+    out.splice(to, 0, ...out.splice(from, 1));
+    return out;
+}
+
 // ============ DIALOGS (iPhone style) ============
 // In-app versions of alert() / confirm() / prompt(). Two looks, like iOS:
 // a centered alert (a message, or a name field) and an action sheet that
@@ -416,6 +547,19 @@ function getExercises() { return cloudData.exercises; }
 function byExerciseName(a, b) {
     return a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
 }
+// Starred ones first, each part A to Z. `favorite: true` is only there when on.
+function byFavoriteThenName(a, b) { return !!b.favorite - !!a.favorite || byExerciseName(a, b); }
+function exerciseStarHtml(ex) {
+    const on = ex.favorite === true;
+    return `<button type="button" class="ex-star${on ? ' fav-on' : ''}" data-ex-star="${escapeHtml(ex.id)}" aria-pressed="${on}" aria-label="Keep ${escapeHtml(ex.name)} at the top">${ICON_STAR}</button>`;
+}
+function toggleFavoriteExercise(id) {
+    saveExercises(getExercises().map(e => {
+        if (e.id !== id) return e;
+        const { favorite, ...rest } = e;
+        return favorite ? rest : { ...rest, favorite: true };
+    }));
+}
 function saveExercises(v) { cloudData.exercises = v; syncWrite('exercises', v); }
 
 function getLogs() { return cloudData.logs; }
@@ -533,8 +677,7 @@ function escapeHtml(str) {
 const ICON_PENCIL = '<svg width="14" height="14" viewBox="3 2 18 20.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="currentColor" stroke-width="1.8"><path d="M4.6 19.4 L5.4 15.7 L16.9 3.6 C17.9 2.6 19.5 3.9 18.6 5.1 L7.2 17.8 Z"/><path d="M5.4 15.7 C6.3 16.2 6.9 16.9 7.2 17.8"/><path d="M15.6 5 C16.5 5.4 17.1 6 17.5 6.6"/><path d="M9.2 21.1 C10.1 20.4 10.7 21.5 11.6 20.8 C12.5 20.2 13.1 21.3 14.6 20.9" stroke-width="1.4"/></g></svg>';
 const ICON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 const ICON_PLUS_ROW = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-const ICON_ARROW_UP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg>';
-const ICON_ARROW_DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+const ICON_DRAG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
 const ICON_CHEVRON = '<svg class="log-list-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
 const ICON_GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="currentColor" stroke-width="1.7"><path d="M17.74 9.71 L21.66 10.04 L22.00 14.03 L17.57 14.23 L17.81 14.49 L20.34 17.53 L17.41 20.16 L14.49 17.79 L14.22 17.55 L14.00 21.85 L10.05 21.60 L9.77 17.58 L9.54 17.74 L6.29 20.61 L3.80 17.44 L6.39 14.41 L6.07 14.37 L1.79 14.07 L2.05 9.98 L6.22 9.69 L5.90 9.38 L3.85 6.59 L6.28 3.37 L9.57 6.35 L9.76 6.38 L10.05 2.36 L13.98 2.23 L14.42 5.94 L14.40 6.42 L17.61 3.53 L20.50 6.37 L17.71 9.55Z"/><ellipse cx="12.1" cy="11.9" rx="3.1" ry="2.8"/></g></svg>';
 // Favorite plan star - outline when off; filled via CSS (.fav-on) when on.
@@ -1039,8 +1182,7 @@ function computeBodyweightTrendPoints() {
 }
 
 // ============ SHARED EXERCISE PICKER ============
-// The program day editor's picker. A workout in progress and the workout
-// builder have the pick page below.
+// Search shared by the Log page and the pick page below.
 
 const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"></div>`;
 
@@ -1060,77 +1202,35 @@ function wireExerciseSearch(container, onInput) {
     return input;
 }
 
-const pickerOpenCategory = {}; // containerId -> category name drilled into, or null for the category list
-
-// Exercise picker under a program day: a plain one-column list of categories
-// (chevron rows), tap one to see its exercises A to Z with a "<- Categories
-// Push" nav row, tap an exercise to pick it. It stays inside the category
-// after a pick, so several can be added in a row.
-//
-// A search box on top finds any of your exercises (the open category's
-// first), and "+ New Exercise" under a category's list opens the Add
-// Exercise page, then comes back with what was added already picked.
-function resetExercisePicker(containerId) {
-    pickerOpenCategory[containerId] = null;
+// "+ Add "Zercher Squat"", when none of your exercises match a search.
+function addSearchedHtml(query) {
+    return `<button type="button" class="add-ex-create add-searched">${ICON_ADD_CIRCLE}<span>Add "<b>${escapeHtml(tidyExerciseName(query))}</b>"</span></button>`;
 }
 
-// opts.onClose: shows a "<- Back" link above the category list that closes
-// the picker, so a picker with its own exit has one back link at a time
-// instead of two stacked.
-function renderExercisePickerButtons(containerId, excludeIds, onPick, opts = {}) {
-    const container = document.getElementById(containerId);
-    const categories = getCategories();
-    const exercises = getExercises().filter(e => !excludeIds.includes(e.id)).sort(byExerciseName);
-    const rerender = () => renderExercisePickerButtons(containerId, excludeIds, onPick, opts);
-
-    let openCat = pickerOpenCategory[containerId] || null;
-    if (openCat && !categories.includes(openCat)) openCat = pickerOpenCategory[containerId] = null;
-
-    const exRow = (ex, showCat) => `<button type="button" class="log-list-row" data-id="${ex.id}"><span>${escapeHtml(ex.name)}${showCat ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${ICON_PLUS_ROW}</button>`;
-    const rowsHtml = query => {
-        const hits = searchExercises(query, exercises, openCat);
-        if (hits) {
-            if (hits.length) return hits.map(e => exRow(e, e.category !== openCat)).join('');
-            return `<p class="no-data">${openCat ? 'No matches.' : 'No matches. Open a category to add it as a new exercise.'}</p>`;
-        }
-        if (!openCat) return categories.map(cat =>
-            `<button type="button" class="log-list-row" data-cat="${escapeHtml(cat)}"><span>${escapeHtml(cat)}</span>${ICON_CHEVRON}</button>`).join('');
-        return exercises.filter(e => e.category === openCat).map(e => exRow(e)).join('')
-            || '<p class="no-data">Nothing left to add here.</p>';
-    };
-
-    const nav = openCat
-        ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-back">&larr; Categories</button><h2>${escapeHtml(openCat)}</h2></div>`
-        : opts.onClose ? `<div class="step-nav-row picker-nav-row"><button type="button" class="back-btn picker-close">&larr; Back</button></div>` : '';
-    container.innerHTML = nav
-        + EXERCISE_SEARCH_HTML()
-        + `<div class="log-list picker-list">${rowsHtml('')}</div>`
-        + (openCat ? `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip picker-new">+ New Exercise</button></div>` : '');
-
-    const listEl = container.querySelector('.picker-list');
-    const input = wireExerciseSearch(container, q => { listEl.innerHTML = rowsHtml(q); });
-    listEl.addEventListener('click', e => {
-        const row = e.target.closest('.log-list-row');
-        if (!row) return;
-        if (row.dataset.id) { onPick(row.dataset.id); return; }
-        pickerOpenCategory[containerId] = row.dataset.cat;
-        rerender();
-    });
-    if (openCat) {
-        container.querySelector('.picker-back').addEventListener('click', () => {
-            pickerOpenCategory[containerId] = null;
-            rerender();
-        });
-        container.querySelector('.picker-new').addEventListener('click', () =>
-            openAddExercisePage(openCat, { query: input.value, onDone: ids => ids.forEach(id => onPick(id)) }));
-    } else if (opts.onClose) {
-        container.querySelector('.picker-close').addEventListener('click', opts.onClose);
+// Asks for the category unless one is picked, then adds it and calls done(id).
+// With something like it in the library, that page opens instead, so half a
+// name doesn't become an exercise.
+async function addSearchedExercise(query, category, done) {
+    const name = tidyExerciseName(query), cats = getCategories();
+    if (!name) return;
+    const cat = category || (cats.length === 1 ? cats[0] : await chooseSheet(`Add ${name} to`, cats.map(c => ({ value: c, label: c }))));
+    if (!cat || !getCategories().includes(cat)) return;
+    const words = name.toLowerCase().split(' ');
+    if (allPresetExerciseNames().some(n => words.every(w => n.toLowerCase().includes(w)))) {
+        openAddExercisePage(cat, { query: name, single: true, onDone: ids => done(ids[0]) });
+        return;
     }
+    const exercises = getExercises(), id = uniqueExerciseId(cat, name);
+    exercises.push({ id, name, category: cat });
+    saveExercises(exercises);
+    refreshCategoryDependents();
+    showToast(`Added ${escapeHtml(name)} to ${escapeHtml(cat)}`, 2500);
+    done(id);
 }
 
 // A page for picking exercises over the view it was opened from (Dec 2026):
-// "Cancel | title | Done" bar, search, All + category pills, then rows with a
-// + circle, like the Add Exercise page. Used by + Add / Swap during a workout
+// "Cancel | title | Done" bar, search, then the categories, which open in place
+// like the Log page's, to rows with a + circle. Used by + Add / Swap during a workout
 // (one tap picks and closes) and by the workout builder (tick as many as you
 // like, then Done). The view gets .picking, which hides everything else in it.
 // opts: { title, exclude: ids to leave out, ticked: ids shown ticked (a tap
@@ -1140,12 +1240,11 @@ const pickPages = {}; // panel id -> opts, plus the open category
 
 function openPickPage(panelId, opts) {
     const panel = document.getElementById(panelId);
-    pickPages[panelId] = { ...opts, category: null }; // null = All
+    pickPages[panelId] = { ...opts, category: null }; // null = none open
     panel.innerHTML = `<div class="add-ex-nav"><button type="button" class="add-ex-navbtn pick-cancel">Cancel</button><h2>${escapeHtml(opts.title)}</h2>`
         + `${opts.ticked ? '<button type="button" class="add-ex-navbtn add-ex-done pick-done"></button>' : ''}</div>`
-        + EXERCISE_SEARCH_HTML() + `<div class="add-ex-pills pick-pills"></div><div class="pick-list"></div>`;
+        + EXERCISE_SEARCH_HTML() + `<div class="pick-list"></div>`;
     wireExerciseSearch(panel, () => renderPickPage(panelId));
-    initMouseDragScroll(panel.querySelector('.pick-pills'));
     renderPickPage(panelId);
     panel.classList.remove('hidden');
     panel.parentElement.classList.add('picking');
@@ -1164,21 +1263,34 @@ function renderPickPage(panelId) {
     const panel = document.getElementById(panelId);
     const categories = getCategories();
     if (!categories.includes(page.category)) page.category = null;
-    const exercises = getExercises().filter(e => !(page.exclude || []).includes(e.id)).sort(byExerciseName);
+    const exercises = getExercises().filter(e => !(page.exclude || []).includes(e.id)).sort(byFavoriteThenName);
     const hits = searchExercises(panel.querySelector('.picker-search').value, exercises, page.category);
-    const shown = hits || exercises.filter(e => !page.category || e.category === page.category);
-
-    const pills = panel.querySelector('.pick-pills');
-    pills.classList.toggle('hidden', !!hits);
-    pills.innerHTML = [null, ...categories].map(cat =>
-        `<button type="button" class="bg-option add-ex-pill${cat === page.category ? ' selected' : ''}" data-cat="${escapeHtml(cat ?? '')}">${escapeHtml(cat ?? 'All')}</button>`).join('');
-    const none = !hits ? 'Nothing left to add here.' : page.category ? 'No matches.' : 'No matches. Clear the search and pick a category to add a new exercise.';
-    panel.querySelector('.pick-list').innerHTML = (shown.map(ex => {
+    const row = ex => {
         const on = !!page.ticked && page.ticked.includes(ex.id);
-        return `<button type="button" class="add-ex-row" data-id="${ex.id}"${page.ticked ? ` aria-pressed="${on}"` : ''}><span>${escapeHtml(ex.name)}${ex.category !== page.category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${on ? ICON_ADDED_CIRCLE : ICON_ADD_CIRCLE}</button>`;
-    }).join('') || `<p class="no-data">${none}</p>`)
-        + (page.category ? `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip pick-new">+ New Exercise</button></div>` : '');
+        return `<div class="ex-star-row">${exerciseStarHtml(ex)}<button type="button" class="add-ex-row" data-id="${ex.id}"${page.ticked ? ` aria-pressed="${on}"` : ''}><span>${escapeHtml(ex.name)}${hits && ex.category !== page.category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${on ? ICON_ADDED_CIRCLE : ICON_ADD_CIRCLE}</button></div>`;
+    };
+    let html;
+    if (hits) {
+        const query = panel.querySelector('.picker-search').value;
+        // Found, but it's already in the workout.
+        const mine = !hits.length && searchExercises(query, getExercises(), null).length;
+        html = hits.map(row).join('') || (mine ? '<p class="no-data">Already in this workout.</p>' : `<p class="no-data">No matches.</p>${addSearchedHtml(query)}`);
+    } else {
+        html = categories.map(cat => {
+            const open = cat === page.category, own = exercises.filter(e => e.category === cat);
+            const n = page.ticked ? own.filter(e => page.ticked.includes(e.id)).length : 0;
+            return `<button type="button" class="log-list-row log-cat-row" data-cat="${escapeHtml(cat)}" aria-expanded="${open}"><span class="log-list-name">${escapeHtml(cat)}</span>${n ? `<span class="log-list-count">${n} added</span>` : ''}${ICON_CHEVRON}</button>`
+                + (open ? `<div class="log-cat-open">${own.map(row).join('') || '<p class="no-data">Nothing left to add here.</p>'}<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip pick-new">+ New Exercise</button></div></div>` : '');
+        }).join('');
+    }
+    panel.querySelector('.pick-list').innerHTML = html;
     if (page.ticked) panel.querySelector('.pick-done').textContent = page.ticked.length ? `Done (${page.ticked.length})` : 'Done';
+}
+
+// The list is drawn again after a star, so the focus goes back to it.
+function refocusStar(list, id) {
+    const star = [...list.querySelectorAll('[data-ex-star]')].find(b => b.dataset.exStar === id);
+    if (star) star.focus({ preventScroll: true });
 }
 
 function initPickPage(panelId) {
@@ -1193,7 +1305,16 @@ function initPickPage(panelId) {
         };
         if (btn.classList.contains('pick-cancel')) page.onCancel();
         else if (btn.classList.contains('pick-done')) page.onDone();
+        else if (btn.dataset.exStar) { toggleFavoriteExercise(btn.dataset.exStar); renderPickPage(panelId); refocusStar(panel, btn.dataset.exStar); }
         else if (btn.dataset.id) pick(btn.dataset.id);
+        else if (btn.classList.contains('add-searched')) {
+            const search = panel.querySelector('.picker-search');
+            addSearchedExercise(search.value, page.category, id => {
+                if (pickPages[panelId] !== page) return;
+                search.value = '';
+                pick(id);
+            });
+        }
         else if (btn.classList.contains('pick-new')) {
             openAddExercisePage(page.category, {
                 query: panel.querySelector('.picker-search').value, single: page.single,
@@ -1203,8 +1324,13 @@ function initPickPage(panelId) {
                 },
             });
         } else if (btn.dataset.cat != null) {
-            page.category = btn.dataset.cat || null;
+            // The one that was open closes, so keep the tapped row under the finger.
+            const cat = btn.dataset.cat, top = btn.getBoundingClientRect().top;
+            page.category = page.category === cat ? null : cat;
             renderPickPage(panelId);
+            const row = [...panel.querySelectorAll('[data-cat]')].find(b => b.dataset.cat === cat);
+            document.querySelector('main').scrollTop += row.getBoundingClientRect().top - top;
+            row.focus({ preventScroll: true });
         }
     });
 }
@@ -1980,14 +2106,14 @@ function renderLogListBody() {
     const body = document.getElementById('log-list-body');
     if (!body) return;
     const categories = getCategories();
-    const exercises = [...getExercises()].sort(byExerciseName);
+    const exercises = [...getExercises()].sort(byFavoriteThenName);
     const query = document.querySelector('#log-category-list .picker-search').value;
     const setsDone = new Map();
     directWorkoutLogs(logForDate || todayStr()).forEach(l => setsDone.set(l.exerciseId, (setsDone.get(l.exerciseId) || 0) + 1));
     const exRow = (ex, showCat) => {
         const n = setsDone.get(ex.id);
         const count = !n ? '' : `<span class="log-list-count">${ex.category === getCardioCategory() ? 'Done' : `${n} set${n === 1 ? '' : 's'}`}</span>`;
-        return `<button type="button" class="log-list-row" data-id="${ex.id}"><span class="log-list-name">${escapeHtml(ex.name)}${showCat ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${count}${ICON_CHEVRON}</button>`;
+        return `<div class="ex-star-row">${exerciseStarHtml(ex)}<button type="button" class="log-list-row" data-id="${ex.id}"><span class="log-list-name">${escapeHtml(ex.name)}${showCat ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${count}${ICON_CHEVRON}</button></div>`;
     };
     const links = (add, edit) => `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="${add}">New</button>`
         + `<button type="button" class="link-btn log-list-link" id="${edit}">Edit</button></div>`;
@@ -1996,8 +2122,8 @@ function renderLogListBody() {
     let html;
     if (hits) {
         html = `<div class="log-list">${hits.map(ex => exRow(ex, true)).join('')}</div>`;
-        if (!hits.length) html += `<p class="no-data">${logOpenCategory ? 'No matches.' : 'No matches. Open a category to add it as a new exercise.'}</p>`;
-        if (logOpenCategory) html += `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New in ${escapeHtml(logOpenCategory)}</button></div>`;
+        if (!hits.length) html += `<p class="no-data">No matches.</p>` + addSearchedHtml(query);
+        else if (logOpenCategory) html += `<div class="log-list-links"><button type="button" class="link-btn log-list-link" id="log-add-exercise-btn">New in ${escapeHtml(logOpenCategory)}</button></div>`;
     } else {
         html = `<div class="log-list">` + categories.map(cat => {
             const open = cat === logOpenCategory;
@@ -2016,7 +2142,11 @@ function initLogList() {
     document.getElementById('log-category-list').addEventListener('click', e => {
         const btn = e.target.closest('button');
         if (!btn) return;
-        if (btn.dataset.cat) {
+        if (btn.dataset.exStar) {
+            toggleFavoriteExercise(btn.dataset.exStar);
+            renderLogListBody();
+            refocusStar(document.getElementById('log-list-body'), btn.dataset.exStar);
+        } else if (btn.dataset.cat) {
             // The one that was open closes, so keep the tapped row under the finger.
             const cat = btn.dataset.cat;
             const top = btn.getBoundingClientRect().top;
@@ -2029,6 +2159,12 @@ function initLogList() {
             logListScroll = main.scrollTop;
             selectLogExercise(btn.dataset.id);
             main.scrollTop = 0;
+        } else if (btn.classList.contains('add-searched')) {
+            addSearchedExercise(document.querySelector('#log-category-list .picker-search').value, logOpenCategory, id => {
+                logListScroll = main.scrollTop;
+                selectLogExercise(id);
+                main.scrollTop = 0;
+            });
         } else if (btn.id === 'log-today-workout') {
             openDirectWorkoutSummary();
         } else if (btn.id === 'log-finish-workout') {
@@ -4484,16 +4620,21 @@ let planEditorOpenId = null;
 // onDone (optional): called with the saved plan, or null on Back, instead of
 // going to the Workouts list. The program builder uses it.
 let planEditorOnDone = null;
+let planEditorAutoName = null; // own only: the name as last filled in, not typed
 let planEditorOwn = null;    // a program's day being edited, not a saved workout (see openPlanEditor)
+let planEditorStart = '';    // own only: the list as opened, to tell if Back loses anything
 let planEditorActive = false; // opened and not yet saved or backed out of
 
 // own (optional): edit this list instead of a saved workout: { name, exerciseIds,
-// targets?, openId?, fixedName?, notes? }. Save saves nothing and hands
+// targets?, openId?, notes?, sub?, nameFor?, keep? }. Save saves nothing and hands
 // { name, exerciseIds, targets? } to onDone. notes: { exerciseId: text } for
-// exercises whose sets are set elsewhere, shown in place of the sets.
+// exercises whose sets are set elsewhere, shown in place of the sets. sub: a line
+// under the name. nameFor(exerciseIds): the name that goes with those exercises,
+// followed until a name is typed. keep: exercises that can't be removed here.
 function openPlanEditor(planId, onDone = null, own = null) {
     planEditorOnDone = onDone;
     planEditorOwn = own;
+    planEditorStart = '';
     planEditorActive = true;
     const plans = getPlans();
     const plan = own || (planId ? plans.find(p => p.id === planId) : null);
@@ -4511,11 +4652,27 @@ function openPlanEditor(planId, onDone = null, own = null) {
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.remove('hidden');
     document.getElementById('plan-name-input').value = plan ? plan.name : '';
-    document.getElementById('plan-name-input').readOnly = !!(own && own.fixedName);
+    planEditorAutoName = own ? own.name : null;
+    document.getElementById('plan-editor-copy').classList.toggle('hidden', !own);
+    const sub = document.getElementById('plan-editor-sub');
+    sub.textContent = (own && own.sub) || '';
+    sub.classList.toggle('hidden', !sub.textContent);
     document.getElementById('plan-save-btn').textContent = own ? 'Done' : 'Save';
 
     closePickPage('plan-editor-pick');
     renderPlanEditorExerciseList();
+    if (own) planEditorStart = planEditorSnapshot();
+}
+
+function planEditorSnapshot() {
+    return JSON.stringify([document.getElementById('plan-name-input').value.trim(), planEditorExerciseIds, cleanedPlanTargets()]);
+}
+
+// A program day's name goes along with its exercises until one is typed.
+function syncPlanEditorName() {
+    const input = document.getElementById('plan-name-input');
+    if (!planEditorOwn || !planEditorOwn.nameFor || input.value !== planEditorAutoName) return;
+    planEditorAutoName = input.value = planEditorOwn.nameFor(planEditorExerciseIds);
 }
 
 function parsePlanNum(v) {
@@ -4650,11 +4807,12 @@ function planEditorSetRowsHtml(exerciseId, t) {
 function renderPlanEditorExerciseList() {
     const container = document.getElementById('plan-editor-exercise-list');
     const exercises = getExercises();
+    syncPlanEditorName();
     if (planEditorExerciseIds.length === 0) {
         container.innerHTML = '';
         return;
     }
-    const last = planEditorExerciseIds.length - 1;
+    const handle = name => (planEditorExerciseIds.length > 1 ? dragHandleHtml(name) : '');
     container.innerHTML = `<div class="plan-editor-list">${planEditorExerciseIds.map((id, idx) => {
         const ex = exercises.find(e => e.id === id);
         const name = ex ? ex.name : '(deleted exercise)';
@@ -4665,26 +4823,27 @@ function renderPlanEditorExerciseList() {
         if (!open) {
             const sum = note || (isCardio ? '' : t ? planTargetSummary(t) : lastTimeSets(id, '9999').length ? 'same as last time' : '');
             return `
-            <button type="button" class="log-list-row plan-editor-row" data-open="${id}">
-                <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
-                <span class="plan-editor-row-sum">${escapeHtml(sum)}${ICON_CHEVRON}</span>
-            </button>`;
+            <div class="plan-editor-item" data-drag-row>
+                <button type="button" class="log-list-row plan-editor-row" data-open="${id}">
+                    <span class="plan-editor-row-name"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</span>
+                    <span class="plan-editor-row-sum">${escapeHtml(sum)}${ICON_CHEVRON}</span>
+                </button>${handle(name)}
+            </div>`;
         }
         const tt = editorTarget(id);
         return `
-        <div class="plan-editor-open">
+        <div class="plan-editor-open" data-drag-row>
             <div class="plan-editor-open-head">
                 <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
-                ${!isCardio && exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : ''}
+                ${!isCardio && exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : ''}${handle(name)}
             </div>
             ${isCardio ? '' : planEditorSetRowsHtml(id, tt)}
             <div class="plan-editor-open-links">
                 ${isCardio ? '' : `<button type="button" class="link-btn" data-add-set="1">+ Set</button>
                 <button type="button" class="link-btn" data-warmups="1">Add warmup</button>`}
                 <span class="plan-editor-open-move">
-                    <button type="button" class="icon-btn" data-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON_ARROW_UP}</button>
-                    <button type="button" class="icon-btn" data-down="${idx}" ${idx === last ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON_ARROW_DOWN}</button>
-                    <button type="button" class="link-btn danger-text" data-remove="${idx}">Remove</button>
+                    ${planEditorOwn && (planEditorOwn.keep || []).includes(id) ? '<span class="prog-tag">Goal lift, stays every week</span>'
+                : `<button type="button" class="link-btn danger-text" data-remove="${idx}">Remove</button>`}
                 </span>
             </div>
         </div>`;
@@ -4697,26 +4856,20 @@ function renderPlanEditorExerciseList() {
             renderPlanEditorExerciseList();
         });
     });
-    container.querySelectorAll('[data-up]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const i = parseInt(btn.dataset.up, 10);
-            [planEditorExerciseIds[i - 1], planEditorExerciseIds[i]] = [planEditorExerciseIds[i], planEditorExerciseIds[i - 1]];
-            renderPlanEditorExerciseList();
-        });
-    });
-    container.querySelectorAll('[data-down]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const i = parseInt(btn.dataset.down, 10);
-            [planEditorExerciseIds[i + 1], planEditorExerciseIds[i]] = [planEditorExerciseIds[i], planEditorExerciseIds[i + 1]];
-            renderPlanEditorExerciseList();
-        });
-    });
     container.querySelectorAll('[data-remove]').forEach(btn => {
         btn.addEventListener('click', () => {
-            const [removed] = planEditorExerciseIds.splice(parseInt(btn.dataset.remove, 10), 1);
+            const at = parseInt(btn.dataset.remove, 10);
+            const [removed] = planEditorExerciseIds.splice(at, 1);
+            const target = planEditorTargets[removed], list = planEditorExerciseIds;
             delete planEditorTargets[removed];
             if (planEditorOpenId === removed) planEditorOpenId = null;
             renderPlanEditorExerciseList();
+            showUndoToast(`${programExName(removed)} removed`, () => {
+                if (!planEditorActive || planEditorExerciseIds !== list || list.includes(removed)) return;
+                list.splice(Math.min(at, list.length), 0, removed);
+                if (target) planEditorTargets[removed] = target;
+                renderPlanEditorExerciseList();
+            });
         });
     });
 
@@ -4887,11 +5040,47 @@ function closePlanEditor(savedPlan = null) {
     renderLogPlanPickerList();
 }
 
+// "Save to my workouts" on a program's day: a copy under Workouts, with a name
+// of its own. Returns the name, or null when cancelled.
+async function saveCopyToWorkouts(name, exerciseIds, targets) {
+    for (let typed = name; ;) {
+        typed = await askName('Save to my workouts', typed);
+        if (!typed) return null;
+        const plans = getPlans();
+        if (plans.some(p => p.name.toLowerCase() === typed.toLowerCase())) {
+            await showAlert('Name already used', `You already have a workout called ${typed}. Give this one another name.`);
+            continue;
+        }
+        const plan = { id: `plan-${Date.now()}`, name: typed, exerciseIds: [...exerciseIds] };
+        if (Object.keys(targets).length) plan.targets = JSON.parse(JSON.stringify(targets));
+        plans.push(plan);
+        savePlans(plans);
+        showToast(`${escapeHtml(typed)} saved to your workouts`);
+        return typed;
+    }
+}
+
 function initPlanTab() {
     document.getElementById('new-plan-btn').addEventListener('click', () => openPlanEditor(null));
     initPickPage('plan-editor-pick');
     document.getElementById('plan-editor-add').addEventListener('click', openPlanEditorPick);
-    document.getElementById('plan-editor-back').addEventListener('click', () => closePlanEditor());
+    initDragRows(document.getElementById('plan-editor-exercise-list'), (from, to) => {
+        planEditorExerciseIds.splice(0, planEditorExerciseIds.length, ...movedInList(planEditorExerciseIds, from, to));
+        renderPlanEditorExerciseList();
+    });
+    document.getElementById('plan-editor-copy').addEventListener('click', async () => {
+        const own = planEditorOwn, input = document.getElementById('plan-name-input');
+        if (!planEditorExerciseIds.length) { showToast('Add at least one exercise.'); return; }
+        const name = await saveCopyToWorkouts(input.value.trim(), planEditorExerciseIds, cleanedPlanTargets());
+        if (name && planEditorActive && planEditorOwn === own) input.value = name; // the day goes by it too
+    });
+    document.getElementById('plan-editor-back').addEventListener('click', async () => {
+        const own = planEditorOwn;
+        // Back drops what was changed on a program's day, so ask first.
+        if (own && planEditorSnapshot() !== planEditorStart
+            && (!await confirmSheet('Leave without saving?', 'What you changed in this workout is lost.', 'Leave') || planEditorOwn !== own || !planEditorActive)) return;
+        closePlanEditor();
+    });
 
     document.getElementById('plan-save-btn').addEventListener('click', () => {
         const name = document.getElementById('plan-name-input').value.trim();
