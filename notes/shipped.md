@@ -115,3 +115,5 @@ What was built when, and which options were picked. Only needed when asking
 - Exercise history in two columns (Dec 22): date on the left, sets on the right,
   tighter rows, dates like 12/17/26, not bold. From Joseph's sketch,
   previews/history-columns
+- Import (Dec 23): about 50 sample files, more layouts, Paste workouts, and dumbbell / machine
+  versions from other apps kept apart from the barbell lift

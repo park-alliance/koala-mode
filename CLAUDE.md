@@ -52,6 +52,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `nutrition.js` - Weight & Nutrition > Log: the day page, Add Food, recipes (see notes/nutrition-calendar.md); loaded after `app.js`
 - `food-presets.js` - about 330 common foods with USDA numbers per 100 g (`COMMON_FOODS`); loaded before `app.js`, never stored
+- `import-layouts.js` - turns the different ways people lay out workouts, and typed notes, into one plain table for the import; loaded before `spreadsheet-import.js`
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `nutrition.js`, see notes/tools.md)
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
 - `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
