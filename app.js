@@ -381,14 +381,22 @@ function partsHaveRoom(key, extra) {
     return [...plan].every(([n, c]) => !c.add.length || size(n) <= PART_SIZES.editUpTo);
 }
 
-// For an import: makes as many new parts as it needs first. False when it
-// doesn't fit (or there's no signal to make them).
+// For an import: makes as many new parts as it needs first. Says 'ok', 'full', or
+// 'signal' when the server can't be reached in time: a phone can think it's
+// online when it isn't, and Firestore would wait for as long as that lasts.
+let roomTimeoutMs = 15000;
 async function makeRoomFor(key, extra) {
+    const late = new Promise(resolve => setTimeout(() => resolve('late'), roomTimeoutMs));
     while (!partsHaveRoom(key, extra)) {
-        if (preparingPart[key]) { await preparingPart[key]; if (partsHaveRoom(key, extra)) return true; }
-        if (navigator.onLine === false || !await prepareNextPart(key, true)) return false;
+        if (!startNewParts || Math.max(...listParts[key].keys()) >= MAX_PARTS) return 'full';
+        if (navigator.onLine === false) return 'signal';
+        const waiting = !!preparingPart[key]; // one already on its way may have been for something else
+        const made = await Promise.race([prepareNextPart(key, true), late]);
+        if (made === 'late') return 'signal';
+        if (!listParts[key]) return 'full'; // signed out meanwhile
+        if (!made && !waiting) return 'full';
     }
-    return true;
+    return 'ok';
 }
 
 function syncWrite(key, value) {

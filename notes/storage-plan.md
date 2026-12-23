@@ -9,12 +9,18 @@ long for one doc". What differs from the plan below:
   aren't published yet, they stay in the part before, which still has room for about 1,000
   more. So the switch can't cost anyone a set, whatever order things are published in.
 - **Undo** doesn't look for a set's old part: any part is right, since the app reads them all.
-- An import makes the parts it needs first, or says it doesn't fit.
+- An import makes the parts it needs first, or says it doesn't fit. With no signal, or no
+  answer in 15 seconds, it says so and imports nothing.
 - The "full" check before saving (step 1) isn't built: the parts make it rare.
 
 To switch on (Release 2): `startNewParts = true` in `app.js`, after the rules in
 `firestore.rules` are published and every device has opened Release 1 once. Never go back to a
 version before Release 1 once a real `logs-2` exists.
+
+**Where it stands:** Release 1 went live Dec 23, 2026 (v127), after a second, independent check.
+Release 2 is planned for about January 6, 2027, with Joseph's OK. Before it: the rules
+published, each device opened once, a fresh export. With it: change "about 8,000 sets in all"
+in the import's "Too many sets" message, the help page and `todo.md`.
 
 **How it was tested** (made-up accounts on the local copy): `tests/specs/parts.spec.js`; 77
 rounds of random adds, edits, deletes, Undos, lost signal and reloads on three devices
