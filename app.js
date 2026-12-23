@@ -4,7 +4,7 @@
 // listeners, and save*() updates the cache immediately (optimistic) then
 // writes through to Firestore in the background.
 
-const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile', 'programs', 'recipes'];
+const DATA_KEYS = ['categories', 'exercises', 'logs', 'bodyweight', 'nutrition', 'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory', 'nutritionGoals', 'profile', 'programs', 'recipes', 'foods'];
 const DEFAULT_REVIEW_QUESTIONS = [
     { id: 'activity', label: 'Activity level', options: ['Not Active', 'Light', 'Moderate', 'High'] },
     { id: 'workout', label: 'Workout', options: ['Rest', 'Bad', 'Average', 'Good'] },
@@ -36,6 +36,7 @@ const DATA_DEFAULTS = {
     profile: DEFAULT_PROFILE,
     programs: [],
     recipes: [],
+    foods: [],
 };
 
 // A fresh copy each time: callers push into these arrays, which must never
@@ -56,7 +57,7 @@ function userDoc(key) {
 // the saved list, so for these the doc also gets `order`: the ids (or category
 // names) in the order to show them. Everything else is always a whole-doc
 // overwrite.
-const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true, recipes: false };
+const MERGED_LISTS = { logs: false, bodyweight: false, nutrition: false, categories: true, exercises: true, plans: true, programs: true, recipes: false, foods: false };
 
 // The items of each merged list as last loaded, synced or written: what a
 // save is compared with. Kept as text because callers change items in place.
@@ -843,7 +844,7 @@ function noteMissingDoc(key, missing) {
 // Added to the app later: a phone that updated and was then opened with no
 // signal has never asked the server for it. Reads as its default; safe since
 // it's a merged list, so saving only adds to whatever the server has.
-const LATER_DOCS = ['recipes'];
+const LATER_DOCS = ['recipes', 'foods'];
 async function loadDoc(key) {
     let snap;
     try {
@@ -920,6 +921,9 @@ function saveNutrition(v) { cloudData.nutrition = v; syncWrite('nutrition', v); 
 
 function getRecipes() { return cloudData.recipes || []; }
 function saveRecipes(v) { cloudData.recipes = v; syncWrite('recipes', v); }
+
+function getFoods() { return cloudData.foods || []; }
+function saveFoods(v) { cloudData.foods = v; syncWrite('foods', v); }
 
 function getNutritionGoals() { return cloudData.nutritionGoals; }
 function saveNutritionGoals(v) { cloudData.nutritionGoals = v; syncWrite('nutritionGoals', v); }
@@ -7653,7 +7657,7 @@ function showTool(tool) {
 }
 
 // ---- Export ----
-// One CSV of everything: workout sets, cardio, bodyweight, nutrition and recipes,
+// One CSV of everything: workout sets, cardio, bodyweight, nutrition, recipes and saved foods,
 // one row each with a Type column, sorted by date. Columns that don't apply
 // to a row's type are left blank, so it filters cleanly in a spreadsheet.
 
@@ -7932,6 +7936,13 @@ function buildExportCsv() {
             ...blank(), 'Type': 'Recipe', 'Food': recipe.name, 'Portions': recipe.portions ?? '',
             'Calories': whole.calories ?? '', 'Protein (g)': whole.protein ?? '', 'Fat (g)': whole.fat ?? '', 'Carbs (g)': whole.carbs ?? '',
             'Note': (recipe.ingredients || []).map(x => [x.amount, x.name].filter(Boolean).join(' ')).join('; '),
+        } });
+    });
+    // Saved foods too, with the numbers for one portion.
+    getFoods().forEach(f => {
+        rows.push({ r: {
+            ...blank(), 'Type': 'Food', 'Food': f.name, 'Portions': 1,
+            'Calories': f.calories ?? '', 'Protein (g)': f.protein ?? '', 'Fat (g)': f.fat ?? '', 'Carbs (g)': f.carbs ?? '', 'Note': f.serving || '',
         } });
     });
     const lines = [EXPORT_CSV_HEADERS, ...rows.map(x => EXPORT_CSV_HEADERS.map(h => x.r[h]))];
