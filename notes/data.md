@@ -64,7 +64,7 @@ program, used in place of its saved workout every week.
 `weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today? } }` (week from 0)
 (`today`: `[{ id, was }]`, exercises there that week only; the weeks after have `was` instead, or nothing when it's null)
 is a day changed for that week and the ones after it, or just that week with
-`only: true`. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
+`only: true`. A planned set list in it may have `week` (from 0): typed for that very Deload week, so it isn't halved there. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
 order (`programWeekSlots()`); the slots themselves don't change, so goals,
 names and later weeks still follow the day. A `done` entry gets `exerciseIds` (and `planId?`, `targets?`, `name?`) only when the
 workout ended up different from what was suggested, `next` (exercise ids the weeks after start

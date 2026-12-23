@@ -4214,6 +4214,7 @@ function fillLogFormForSet(exerciseId) {
     const weight = document.getElementById('log-weight');
     if (plannedWeight != null) weight.value = plannedWeight;
     else if (from) weight.value = from.weight ?? '';
+    else if (planned && planned.warmup) weight.value = ''; // no warmup last time: not the working weight
     if (planned && planned.reps != null) setLogRepsSuggestion(planned.reps);
     else if (from) setLogRepsSuggestion(from.reps);
     setLogRpe((planned || from || {}).warmup ? RPE_WARMUP : null);
@@ -5020,17 +5021,30 @@ function parsePlanNum(v) {
 }
 
 // An exercise with no numbers of its own does the same sets as last time.
-// Opening it shows those sets with last time's numbers in grey (1 warmup + 3
-// working sets if never done), marked auto until something is changed: an
-// auto one isn't saved, so just looking doesn't pin the number of sets.
+// Opening it starts from 1 blank warmup + 3 blank working sets with suggested
+// numbers in grey, marked auto until something is changed: an auto one isn't
+// saved, so just looking doesn't pin anything.
 function editorTarget(exerciseId) {
     if (!planEditorTargets[exerciseId]) {
-        const last = lastTimeSets(exerciseId, '9999');
-        const sets = (last.length ? last : [{ warmup: true }, {}, {}, {}])
-            .map(s => ({ weight: null, reps: null, ...(s.warmup ? { warmup: true } : {}) }));
-        planEditorTargets[exerciseId] = { unit: 'lb', sets, auto: true };
+        const blank = () => ({ weight: null, reps: null });
+        planEditorTargets[exerciseId] = { unit: 'lb', sets: [{ ...blank(), warmup: true }, blank(), blank(), blank()], auto: true };
     }
     return planEditorTargets[exerciseId];
+}
+
+// The grey numbers in the set rows, one { weight, reps } per set: a share of
+// the estimated max that fits the week (planEditorOwn.week, from a program;
+// without one, a regular week). No max yet: last time's numbers, if any.
+const PLAN_SUGGEST_REGULAR = { warm: [50, 5], work: [[75, 5]] };
+function suggestedSets(exerciseId, sets) {
+    const max = exerciseOneRm(exerciseId);
+    if (!max) return matchLastSets(sets, lastTimeSets(exerciseId, '9999'));
+    const { warm, work } = (planEditorOwn && planEditorOwn.week) || PLAN_SUGGEST_REGULAR;
+    let n = 0;
+    return sets.map(s => {
+        const [pct, reps] = s.warmup ? warm : work[Math.min(n++, work.length - 1)];
+        return { weight: roundToPlate(max * pct / 100) || null, reps };
+    });
 }
 
 // Converting lb <-> % of Max (now only used to open old % plans in lb)
@@ -5105,7 +5119,7 @@ function planEditorSetRowsHtml(exerciseId, t) {
     const pct = t.unit === 'pct';
     const oneRm = exerciseOneRm(exerciseId);
     const chips = planEditorPctOn && !!oneRm;
-    const last = pct ? [] : matchLastSets(t.sets, lastTimeSets(exerciseId, '9999'));
+    const grey = pct ? [] : suggestedSets(exerciseId, t.sets);
     let workNum = 0;
     const rows = t.sets.map((s, i) => {
         const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
@@ -5119,8 +5133,8 @@ function planEditorSetRowsHtml(exerciseId, t) {
         return `
         <div class="plan-set-row${chips && planEditorPickIdx === i ? ' picked' : ''}" data-pick="${i}">
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
-            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="${last[i]?.weight ?? '-'}">
-            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="${last[i]?.reps ?? '-'}">
+            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="${grey[i]?.weight ?? '-'}">
+            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="${grey[i]?.reps ?? '-'}">
             <span class="plan-set-lb">${hint}</span>
             <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>
         </div>`;
@@ -5379,6 +5393,9 @@ function closePlanEditor(savedPlan = null) {
     renderLogPlanPickerList();
 }
 
+// A program week's planned sets as a saved workout keeps them: without the week they were typed for.
+const copyPlanTargets = targets => JSON.parse(JSON.stringify(targets, (key, v) => (key === 'week' ? undefined : v)));
+
 // "Save to my workouts" on a program's day: a copy under Workouts, with a name
 // of its own. Returns the name, or null when cancelled.
 async function saveCopyToWorkouts(name, exerciseIds, targets) {
@@ -5391,7 +5408,7 @@ async function saveCopyToWorkouts(name, exerciseIds, targets) {
             continue;
         }
         const plan = { id: `plan-${Date.now()}`, name: typed, exerciseIds: [...exerciseIds] };
-        if (Object.keys(targets).length) plan.targets = JSON.parse(JSON.stringify(targets));
+        if (Object.keys(targets).length) plan.targets = copyPlanTargets(targets);
         plans.push(plan);
         savePlans(plans);
         showToast(`${escapeHtml(typed)} saved to your workouts`);
