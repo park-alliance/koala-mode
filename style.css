@@ -4130,6 +4130,22 @@ label.data-row {
     overflow-wrap: anywhere;
 }
 
+/* 16px so an iPhone doesn't zoom in on it. */
+.import-paste {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
 .import-pills {
     display: flex;
     flex-wrap: wrap;

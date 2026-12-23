@@ -148,9 +148,50 @@ test('an export can be imported into an empty account', async ({ open }) => {
     await page.locator('#import-go').click();
     await expect.poll(async () => (await imported(to)).length).toBe(6);
     const names = Object.fromEntries((await to.saved('exercises')).map(e => [e.id, e.name]));
+    expect((await imported(to)).map(l => [l.rpe ?? null, l.failed ?? null])).toEqual([[null, null], [null, null], [3, null], [null, null], [null, null], [null, true]]);
     expect((await imported(to)).map(l => [l.date, names[l.exerciseId], l.set, l.weight, l.reps, l.comment])).toEqual([
         ['2026-12-07', 'Bench Press', 1, 185, 5, null], ['2026-12-07', 'Bench Press', 2, 185, 4, 'slow'],
         ['2026-12-09', 'Squat', 1, 250, 5, null], ['2026-12-09', 'Squat', 2, 250, 5, null],
         ['2026-12-14', 'Bench Press', 1, 190, 5, null], ['2026-12-14', 'Bench Press', 2, 190, 3, null],
     ]);
+});
+
+test('pasted notes come in, and Back keeps the text', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    await page.locator('#import-paste-btn').click();
+    await page.locator('#import-next').click();
+    await expect(page.locator('#import-paste-error')).toHaveText('Paste or type your workouts first.');
+    const text = '11/2/2026\nBench Press 135x10, 185x5\nSquat 3x5 @ 225\n';
+    await page.locator('#import-paste').fill(text);
+    await page.locator('#import-next').click();
+    // Nothing in it says whether 11/2 is Nov 2 or 11 Feb, so it asks.
+    await expect(page.locator('#import-date-pills .selected')).toHaveText('Nov 2');
+    await page.locator('#import-back').click();
+    await expect(page.locator('#import-paste')).toHaveValue(text);
+    await page.locator('#import-next').click();
+    await page.locator('#import-date-pills .bg-option', { hasText: 'Feb 11' }).click();
+    await page.locator('#import-next').click();
+    await page.locator('#import-next').click();
+    await page.locator('#import-go').click();
+    await expect.poll(async () => brief(await imported(account))).toEqual([
+        ['2026-02-11', BENCH, 1, 135, 10], ['2026-02-11', BENCH, 2, 185, 5],
+        ['2026-02-11', SQUAT, 1, 225, 5], ['2026-02-11', SQUAT, 2, 225, 5], ['2026-02-11', SQUAT, 3, 225, 5],
+    ]);
+    expect((await account.saved('logs')).filter(l => !l.importId)).toEqual(demo().logs);
+    await undo(page);
+    await expect.poll(() => account.saved('logs')).toEqual(demo().logs);
+});
+
+test('dumbbell and machine versions from Strong stay their own exercises', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    await toReview(page, 'strong.csv', 'Date,Exercise Name,Set Order,Weight,Reps\n'
+        + '2026-11-02,Bench Press (Barbell),1,185,5\n2026-11-02,Bench Press (Dumbbell),1,60,10\n2026-11-02,Squat (Smith Machine),1,135,10\n');
+    await page.locator('#import-go').click();
+    await expect.poll(async () => (await imported(account)).length).toBe(3);
+    const names = Object.fromEntries((await account.saved('exercises')).map(e => [e.id, e.name]));
+    expect((await imported(account)).map(l => [names[l.exerciseId], l.weight])).toEqual([['Bench Press', 185], ['Dumbbell Press', 60], ['Smith Machine Squat', 135]]);
 });

@@ -68,7 +68,9 @@
   Excel .xlsx (read with a small built-in zip/XML reader using
   `DecompressionStream`, no library; date-formatted cells come out
   YYYY-MM-DD) or CSV (comma / semicolon / tab). Google Sheets users download
-  as .xlsx or .csv first. Three screens in `#import-flow`, each a "<- Back"
+  as .xlsx or .csv first. **Paste workouts** (Dec 23, a row under it) takes the
+  same things as text, so notes or a copied table need no file; Back keeps the
+  text. Three screens in `#import-flow`, each a "<- Back"
   nav row: **Columns** (Date and Exercise required; Weight, Reps, Sets
   count, Set # and Notes optional; header guesses cover Strong and Hevy
   exports; a plain `<select>` per role with sample values; grey pills for
@@ -98,7 +100,21 @@
   removes those sets, any created exercise left with none, and any
   category those exercises leave empty. Tested against the owner's own
   multi-sheet tracker (not committed - the repo is public). Not yet:
-  cardio rows, a sheet per exercise, dates as columns, a Google picker.
+  cardio rows (counted and left out), a Google picker.
+  - **Layouts** (`import-layouts.js`, Dec 23): anything that isn't a plain table
+    is turned into one first: a column per set, exercises or dates across the
+    top, a sheet per exercise or day, a dated block per day, and typed notes
+    (which skip the column list). The aim is the common ones, not everything:
+    what can't be read is listed on Review or gets a message saying what to do,
+    never guessed. To add a layout, add its sample to `tests/import-samples.js` first.
+  - Dates: day or month first is worked out from the whole file; when nothing
+    tells, the Columns step asks ("11/2/2026 is: Nov 2 / Feb 11"). No year = the
+    last one that isn't in the future.
+  - Weights take a unit from the cell, a Unit column, or the lb / kg pills.
+  - "(Dumbbell)", "(Machine)" and so on keep the main barbell lifts apart
+    (`IMPORT_BARBELL_LIFTS`): "Bench Press (Dumbbell)" is Dumbbell Press. Before
+    Dec 23 it was added to Bench Press.
+  - Our own export keeps RPE, Failed and warmup. Other apps' RPE (6-10) is left out.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

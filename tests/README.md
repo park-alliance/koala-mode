@@ -18,6 +18,7 @@ blocked and fails the check.
 | `nutrition` | The day page, typed and spoken lines, the common foods, recipes and portions |
 | `tools` | 1RM: the answer from your log, trying other numbers, opening the set log |
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
+| `import-samples` | About 50 made-up files in `import-samples.js`: the ways people keep workouts, and other apps' exports |
 | `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall |
 | `files` | What `index.html` and `sw.js` load exists and matches |
 
