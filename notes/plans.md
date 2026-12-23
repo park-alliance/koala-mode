@@ -294,7 +294,13 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
   workouts in order and optional strength goals, each in a white card
   (`.prog-form-card`, option B of round 2), and Save. Tapping a
-  week opens what it can change, tapping it again closes (no "Change" button, Dec 23);
+  week opens it, tapping it again closes (no "Change" button, Dec 23): its type with
+  what that means in plain words, its own workouts, "+ Week after 6" and "Remove
+  week". Weeks are changed one by one (`programPhaseEdit()`, still stored as
+  blocks in `phases`), and what was planned for later weeks moves along
+  (`programMoveWeeks()`). In a running program, started weeks keep their type.
+  Changing a workout for every week asks about weeks that have their own
+  (`programAskOwnWeeks()`);
   a saved program's weeks go straight there too. "+ Add a workout" lists the saved ones, and under the list
   a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
   and comes back to the program with the new one added; it's saved under
@@ -323,7 +329,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`programDayEditorHtml()`): start from last time, an earlier week or a saved
   workout, add / remove, then "Week 4 and after" (default on the day) or
   "Just week 4" (default when planning ahead). The same screen plans any
-  week ahead: tap a week in the builder's strip or "Plan week by week". Saved workouts are never changed by
+  week ahead: tap a week in the builder's strip. Saved workouts are never changed by
   it. Lifts with a strength goal stay in their day every week, so the Test
   week has them. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).

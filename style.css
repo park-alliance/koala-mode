@@ -84,6 +84,7 @@ body {
     left: 50%;
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
+    width: max-content;
     max-width: calc(100% - 32px);
     background: var(--text);
     color: #fff;
@@ -5594,26 +5595,13 @@ label.data-row {
 .prog-ref { font-size: 12.5px; color: var(--accent); }
 .prog-start-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
 .prog-start-row input[type="date"] { font: inherit; font-size: 16px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--card-bg); color: var(--text); }
-.prog-strip { display: flex; gap: 3px; margin: 12px 0 3px; }
-.prog-strip button { position: relative; flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 5px; color: #fff; font: inherit; font-size: 11px; font-weight: 600; line-height: 1; cursor: pointer; padding: 0; }
-.prog-strip button::after { content: ''; position: absolute; inset: -5px -1.5px; } /* 44px to tap */
-.prog-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
-.prog-phase-list { margin-top: 10px; }
-.prog-phase-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
-.prog-phase-row.sel { background: var(--accent-tint); }
-.prog-phase-main { flex: 1; display: flex; align-items: center; gap: 10px; padding: 8px 2px; border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
-.prog-phase-main .prog-muted { display: block; }
 .prog-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.prog-stepper { display: inline-flex; align-items: center; height: 30px; border-radius: 999px; background: var(--chip-grey); flex: none; }
-.prog-stepper button { width: 30px; height: 30px; border: 0; background: none; color: var(--accent); font-size: 18px; cursor: pointer; }
-.prog-stepper b { min-width: 38px; text-align: center; font-size: 14px; }
 .prog-pills { flex-wrap: wrap; gap: 8px; }
 .prog-pills .bg-option { border: 1px solid var(--chip-grey); border-radius: 999px; background: var(--chip-grey); color: var(--text); }
 .prog-pills .bg-option.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: normal; }
 /* Builder: each section's white card */
 .prog-form-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 4px 14px; }
 .prog-form-card .log-list { margin: 0; border: 0; }
-.prog-form-card .prog-strip { margin-top: 10px; }
 .prog-form-card .prog-goal-list { margin: 0; }
 .prog-form-card .log-list-links { margin: 0; padding: 10px 0; }
 .prog-form-card .log-list-row:last-child,
@@ -5719,7 +5707,6 @@ button.prog-card { cursor: pointer; }
 
 /* Programs: saved program row, opened in place */
 .prog-saved-open { padding: 4px 2px 14px; border-bottom: 1px solid var(--border); }
-.prog-saved-open .prog-strip { margin-top: 6px; }
 .prog-saved-week { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 12px; font-size: 13.5px; }
 .prog-saved-week b { font-weight: 600; }
 .prog-saved-actions { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
@@ -5889,6 +5876,11 @@ button.prog-card { cursor: pointer; }
 .prog-week-strip button.past { background: color-mix(in srgb, var(--c) 22%, var(--card-bg)); color: var(--muted); }
 .prog-week-strip button.light { color: var(--text); }
 .prog-week-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.prog-form-card .prog-week-strip { margin-top: 12px; }
+.prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
+.prog-week-days { margin-top: 6px; border-top: 1px solid var(--border); }
+.prog-type-pills .link-btn { text-decoration: none; }
+.prog-week-gone { justify-content: flex-end; }
 .prog-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .prog-week-head h3 { margin: 0; font-size: 19px; color: var(--text); }
 .prog-week-head .link-btn { text-decoration: none; padding: 10px 0; margin: -10px 0; font-size: 14px; }
@@ -5924,10 +5916,7 @@ button.prog-ex-main { cursor: pointer; }
 .prog-order-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .prog-order-name { flex: 1; min-width: 0; }
 .prog-order-name .prog-small { display: block; }
-.prog-week-chips { gap: 6px; margin: 10px 0 4px; }
-.prog-week-chips .bg-option { min-width: 34px; min-height: 34px; padding: 0 11px; font-size: 14px; }
 .prog-day-sets { flex: none; margin: 0; padding: 10px 0; font-size: 14px; }
-.prog-changed { color: var(--accent); font-weight: 600; }
 /* A running or completed program's page */
 .prog-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .prog-name-row h2 { flex: 1; text-align: left; }
