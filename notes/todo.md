@@ -55,8 +55,7 @@ App Store and native iOS plans are in `app-store.md`.
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
   import, undo. Screens in project files, previews/import. Next ideas: a
-  Google Sheets picker (needs Google's app review), cardio rows, one sheet per
-  exercise layouts, JSON backup restore (old code in PR 15's first commit)
+  Google Sheets picker (needs Google's app review), cardio rows, JSON backup restore (old code in PR 15's first commit)
 - (Shelved, not a to-do: a "last
   time" line + next-weight suggestion on the set log was mocked up Dec 21 and
   shelved: the history plot already covers it. Mockups in project files,
@@ -69,7 +68,8 @@ App Store and native iOS plans are in `app-store.md`.
     until Joseph says to switch. The koala in it is a stand-in for his own
     drawings. Mockup and the code that draws it are in project files,
     previews/spring (option-BC3.png, source/spring.js)
-- Koala art: waiting on Joseph's hand-drawn versions of the reference set (see
+- Koala art: the splash uses stand-in drawings (`splash/*.webp`), replace them with
+  Joseph's. Otherwise waiting on his hand-drawn versions of the reference set (see
   `design.md`), then decide which screens get them
 - Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
   muscles turn red based on what was trained. Joseph likes the idea, but the
@@ -87,8 +87,6 @@ App Store and native iOS plans are in `app-store.md`.
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's
   history; screens in project files, previews/refine/built-progress.png
-- Import of the app's own export drops RPE, Failed and warmup tags, so a failed
-  set can come back as a PR. Needs columns for those in the import
 - Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
   Year when not selected, red Remove / Delete account text, green chart change
   (found Dec 22 with a scan; colors left alone)

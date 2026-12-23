@@ -419,7 +419,7 @@ function byExerciseName(a, b) {
 function saveExercises(v) { cloudData.exercises = v; syncWrite('exercises', v); }
 
 function getLogs() { return cloudData.logs; }
-function saveLogs(v) { cloudData.logs = v; syncWrite('logs', v); }
+function saveLogs(v) { cloudData.logs = v; syncWrite('logs', v); syncLogFinish(); }
 
 function getBodyweight() { return cloudData.bodyweight; }
 function saveBodyweight(v) { cloudData.bodyweight = v; syncWrite('bodyweight', v); }
@@ -563,13 +563,28 @@ function niceChartScale(min, max) {
 }
 
 // opts.trendDays: draw each point as a small pale dot and a navy line
-// through the average of the points in the trailing N days (weight: 7,
-// Est. 1RM: 21), so day-to-day noise doesn't hide the direction.
+// through the average of the points in the trailing N days (weight and
+// calories: 7), so day-to-day noise doesn't hide the direction.
+// opts.trendSpread (the exercise charts) averages the days on both sides
+// instead, near ones counting most (a bell curve this many days wide), so one
+// odd day bends the line instead of putting a spike in it.
 // Points carry .trend once this runs (used by chartChangeHtml()).
-function addTrendValues(points, days) {
+function addTrendValues(points, days, spread = 0) {
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     // Points are oldest first, one per day, so the window just slides along.
     const nums = points.map(p => dayNum(p.date));
+    if (spread) {
+        points.forEach((p, i) => {
+            let sum = 0, total = 0;
+            points.forEach((q, j) => {
+                const w = Math.exp(-0.5 * ((nums[j] - nums[i]) / spread) ** 2);
+                sum += w * q.value;
+                total += w;
+            });
+            p.trend = sum / total;
+        });
+        return points;
+    }
     let from = 0, sum = 0;
     points.forEach((p, i) => {
         sum += p.value;
@@ -577,6 +592,31 @@ function addTrendValues(points, days) {
         p.trend = sum / (i - from + 1);
     });
     return points;
+}
+
+// SVG path through [x, y] points as a curve instead of straight pieces. It
+// never swings above or below the points on either side (monotone cubic, the
+// Fritsch-Carlson slopes), so it can't invent a peak.
+function smoothPath(pts) {
+    const n = pts.length;
+    const at = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
+    if (n < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${at(x, y)}`).join('');
+    const slope = [];
+    for (let i = 0; i < n - 1; i++) slope.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+    const tan = pts.map((p, i) => {
+        if (i === 0) return slope[0];
+        if (i === n - 1) return slope[n - 2];
+        const a = slope[i - 1], b = slope[i];
+        if (a * b <= 0) return 0;
+        const before = p[0] - pts[i - 1][0], after = pts[i + 1][0] - p[0];
+        return 3 * (before + after) / ((2 * after + before) / a + (after + 2 * before) / b);
+    });
+    let d = `M${at(...pts[0])}`;
+    for (let i = 0; i < n - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], third = (x1 - x0) / 3;
+        d += `C${at(x0 + third, y0 + tan[i] * third)} ${at(x1 - third, y1 - tan[i + 1] * third)} ${at(x1, y1)}`;
+    }
+    return d;
 }
 
 // "Oct 12", with the year when it isn't this year.
@@ -599,6 +639,9 @@ function chartChangeHtml(points, unit = 'lb') {
     return `<div class="chart-change">${rounded === 0 ? 'No change' : `${arrow}<b>${rounded} ${unit}</b>`} since ${since}</div>`;
 }
 
+// Days, for the exercise charts' trendSpread.
+const LIFT_TREND_SPREAD = 21;
+
 function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
@@ -607,12 +650,12 @@ function buildTrendChartHTML(points, opts = {}) {
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
-    const trend = !!opts.trendDays;
+    const trend = !!(opts.trendDays || opts.trendSpread);
     // opts.quietTrend: the dots stay the strong mark (Heaviest, Most reps)
     // and the trend line goes light grey behind them.
     const quiet = trend && !!opts.quietTrend;
     const paleDots = trend && !quiet;
-    if (trend) addTrendValues(points, opts.trendDays);
+    if (trend) addTrendValues(points, opts.trendDays, opts.trendSpread);
     const values = points.map(p => p.value);
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
@@ -698,11 +741,11 @@ function buildTrendChartHTML(points, opts = {}) {
     // dots stay tappable), ending in a solid dot at the latest value.
     let trendLineHtml = '';
     if (trend) {
-        const tp = points.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.trend).toFixed(1)}`).join(' ');
+        const tp = smoothPath(points.map((p, i) => [xFor(i), yFor(p.trend)]));
         const last = points.length - 1;
         trendLineHtml = quiet
-            ? `<polyline pointer-events="none" points="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
-            : `<g pointer-events="none"><polyline points="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+            ? `<path pointer-events="none" d="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            : `<g pointer-events="none"><path d="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
               + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
     }
 
@@ -820,6 +863,11 @@ function wireTrendChart(containerEl, opts = {}) {
         });
     });
     svg.addEventListener('click', hide);
+    // The day panel's own plot: tap a set for its RPE.
+    tooltip.addEventListener('click', e => {
+        const hit = e.target.closest('.mini-set-hit');
+        if (hit) toggleMiniSetTag(hit);
+    });
     if (opts.onTooltipClick) {
         tooltip.addEventListener('click', e => opts.onTooltipClick(e, tooltip));
     }
@@ -840,6 +888,22 @@ function estimateOneRepMax(weight, reps) {
     if (weight == null || reps == null || reps <= 0) return null;
     if (reps === 1) return weight;
     return weight * (1 + reps / 30);
+}
+
+// Reps left in the tank at each RPE, on the app's 1-5 scale: 5 = nothing left,
+// 4 = 1 or 2 more, 3 = about 3, 2 = 4 or more (counted as 4, since guesses that
+// far from failure are loose). RPE 1 is a warmup, so it adds nothing.
+const RPE_REPS_LEFT = { 5: 0, 4: 1.5, 3: 3, 2: 4 };
+// Added reps stop here: the formula runs high past about 10-12.
+const RPE_MAX_REPS = 12;
+
+// A logged set's estimated 1RM. Reps you had left count as if you'd done
+// them: 185 x 5 at RPE 3 is read as 185 x 8. No RPE (every set from before
+// Dec 2026, and the old Warmup / Working / Max tags) = the plain formula.
+function setOneRepMax(l) {
+    const left = RPE_REPS_LEFT[setRpe(l)] || 0;
+    if (!left || !(l.reps > 0)) return estimateOneRepMax(l.weight, l.reps);
+    return estimateOneRepMax(l.weight, Math.max(l.reps, Math.min(l.reps + left, RPE_MAX_REPS)));
 }
 
 const HISTORY_METRICS = {
@@ -936,14 +1000,14 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
         // set, since high-rep sets inflate the estimate (149 x 20 -> 248)
         // and would hide a real heavy single like 225 x 1.
         const pool = metric === 'e1rm' && sets.some(l => l.reps <= 10) ? sets.filter(l => l.reps <= 10) : sets;
-        const score = l => metric === 'e1rm' ? (estimateOneRepMax(l.weight, l.reps) ?? -1)
+        const score = l => metric === 'e1rm' ? (setOneRepMax(l) ?? -1)
             : metric === 'heaviest' ? (l.weight ?? -1) * 10000 + l.reps   // ties broken by reps
             : l.reps * 10000 + (l.weight ?? 0);                          // ties broken by weight
         best = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
         if (metric === 'e1rm') {
-            value = estimateOneRepMax(best.weight, best.reps);
+            value = setOneRepMax(best);
             if (value == null) return null;
-            label = `${formatHistoryDate(date)}: ${setText(best)} (est. 1RM ${Math.round(value)})`;
+            label = `${formatHistoryDate(date)}: ${setText(best)}${setRpe(best) ? `, RPE ${setRpe(best)}` : ''} (est. 1RM ${Math.round(value)})`;
             // No rep labels on the Est. 1RM line, not even on tap - it's one
             // estimate per day, not a set.
         } else if (metric === 'heaviest') {
@@ -1910,10 +1974,11 @@ function renderLogCategoryStep() {
     }
     if (logOpenCategory && !categories.includes(logOpenCategory)) logOpenCategory = null;
     if (!document.getElementById('log-list-body')) {
-        container.innerHTML = EXERCISE_SEARCH_HTML() + '<div id="log-list-body"></div>';
+        container.innerHTML = `<div class="log-search-row">${EXERCISE_SEARCH_HTML()}<button type="button" class="link-btn session-finish-link log-finish hidden">Finish</button></div><div id="log-list-body"></div>`;
         wireExerciseSearch(container, renderLogListBody);
     }
     renderLogListBody();
+    syncLogFinish();
     syncLogCategoryGridVisibility();
 }
 
@@ -2096,6 +2161,7 @@ function populateDetailView(exerciseId, date = null) {
     }
 
     syncSessionFinishRow();
+    syncLogFinish();
 
     // No list/plot toggle until there's a set to show (renderHistoryControls
     // hides it too, but this runs after it).
@@ -2213,7 +2279,7 @@ function triggerPRBurst() {
 function renderLogPercentRow(exerciseId) {
     const row = document.getElementById('log-percent-row');
     const best = exerciseId ? recentBestOneRmSet(exerciseId) : null;
-    const oneRm = best ? estimateOneRepMax(best.weight, best.reps) : null;
+    const oneRm = best ? setOneRepMax(best) : null;
     if (!oneRm) { row.classList.add('hidden'); row.innerHTML = ''; return; }
     const typed = parseFloat(document.getElementById('log-weight').value);
     // Same percents as the Tools 1RM table (ONERM_PERCENTS), lightest first
@@ -2526,7 +2592,31 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
         svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
         svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
     });
+    // Tap a set for its RPE. The tap areas split the plot into one column per
+    // set, and the tag sits under the dot, or over its rep count when the dot
+    // is too low for that.
+    const colW = sets.length === 1 ? innerW : innerW / (sets.length - 1);
+    let hits = '';
+    sets.forEach((l, i) => {
+        const x = xFor(i), y = yFor(l.weight);
+        const rpe = setRpe(l), effort = setEffort(l);
+        const text = rpe ? `RPE ${rpe}` : effort ? EFFORT_LABELS[effort] : 'No RPE';
+        const w = text.length * 6 + 14, h = 17;
+        const left = Math.max(2, Math.min(width - w - 2, x - w / 2));
+        const top = y + 9 + h <= height - pad.bottom + 4 ? y + 9 : y - 21 - h;
+        svg += `<g class="mini-set-tag" data-set-i="${i}"><rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}" rx="${h / 2}"/>`
+            + `<text x="${(left + w / 2).toFixed(1)}" y="${(top + 12.2).toFixed(1)}" text-anchor="middle">${text}</text></g>`;
+        const from = Math.max(0, x - colW / 2), to = Math.min(width, x + colW / 2);
+        hits += `<rect class="mini-set-hit" data-set-i="${i}" x="${from.toFixed(1)}" y="0" width="${(to - from).toFixed(1)}" height="${height}" fill="transparent"/>`;
+    });
+    svg += hits;
     return `<svg class="day-mini-plot" viewBox="0 0 ${width} ${height}">${svg}</svg>`;
+}
+
+// One set's tag at a time; tapping the same set again hides it.
+function toggleMiniSetTag(hit) {
+    hit.closest('svg').querySelectorAll('.mini-set-tag').forEach(tag =>
+        tag.classList.toggle('visible', tag.dataset.setI === hit.dataset.setI && !tag.classList.contains('visible')));
 }
 
 // Panel body for a tapped day on an exercise chart: date, an optional
@@ -2649,10 +2739,10 @@ function renderHistoryChart(exerciseId, metrics, weightFilter = null) {
         chartEl.innerHTML = caption + '<p class="no-data">Nothing to plot yet.</p>';
         return;
     }
-    // Every line chart gets a 3-week trend line (about once-a-week lifts,
-    // so a 7-day average would just retrace the dots); Heaviest keeps its
+    // Every line chart gets a trend line spread over the weeks around each day
+    // (about once-a-week lifts, so 7 days would just retrace the dots); Heaviest keeps its
     // rep-band dot colors under it. All sets is a scatter, no trend.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 21, quietTrend: historyMetric !== 'e1rm' });
+    const chartHtml = buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD, quietTrend: historyMetric !== 'e1rm' });
     chartEl.innerHTML = caption + chartChangeHtml(points, historyMetric === 'reps' ? 'reps' : 'lb') + chartHtml;
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
@@ -3357,8 +3447,11 @@ function computeWorkoutSummary(session) {
     });
     // No "lb lifted" volume stat - it was tried and dropped.
     const lifts = logs.filter(l => l.reps != null);
+    const ms = session.startedAt ? Date.now() - session.startedAt : 0;
+    const duration = formatWorkoutDuration(ms);
     return {
-        duration: session.startedAt ? formatWorkoutDuration(Date.now() - session.startedAt) : null,
+        duration,
+        minutes: duration ? Math.max(1, Math.round(ms / 60000)) : null,
         setCount: lifts.length,
         exercises,
         prs: exercises.flatMap(e => e.prs),
@@ -3419,14 +3512,11 @@ function saveWorkoutAsPlan(name, exerciseIds) {
     document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved to Workouts as "${escapeHtml(name)}"</p>`;
 }
 
-// ============ SHARE IMAGE (WORKOUT SUMMARY) ============
-// "Share image" on the summary draws a 1080x1920 navy story image on a
-// canvas (option B of 3 mockups, project files previews/share-image) and
-// hands it to the share sheet, where iPhone offers Save Image, Messages,
-// Instagram... Only the file is shared - adding a title/text can hide
-// "Save Image" on iOS. Nothing is stored. The Christmas lights, snow and
-// Santa cap follow the app's seasonal header: they're only drawn while
-// .xmas-deco is in the page, so removing that header removes them here too.
+// ============ SHARE IMAGE HELPERS ============
+// Used by the splash (splash.js) and the program picture (programs.js):
+// 1080x1920 pictures handed to the share sheet, where iPhone offers Save
+// Image, Messages, Instagram... Only the file is shared - adding a title or
+// text can hide "Save Image" on iOS. Nothing is stored.
 
 let lastShareSummary = null;
 
@@ -3450,41 +3540,9 @@ function loadSvgImage(svg) {
     });
 }
 
-// The header's light-string tile (an SVG data URI in style.css).
-function xmasLightsTileUrl() {
-    const el = document.querySelector('.xmas-lights');
-    if (!el) return null;
-    const m = getComputedStyle(el).backgroundImage.match(/^url\("?(.*?)"?\)$/);
-    return m ? m[1] : null;
-}
-
-function shareDateTitle(iso) {
-    const [y, m, d] = iso.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    const wd = date.toLocaleDateString('en-US', { weekday: 'long' });
-    return `${wd}, ${CAL_MONTHS[m - 1].slice(0, 3)} ${d}${y !== new Date().getFullYear() ? `, ${y}` : ''}`;
-}
-
-// Right-hand text of an exercise row: "5 sets · top 205 lb", or the
-// cardio line ("30 min · 2 mi"), or "3 sets · top 12 reps" with no weight.
-function shareExerciseDetail(e) {
-    if (e.isCardio) {
-        const parts = [];
-        e.sets.forEach(l => { if (l.totalTime) parts.push(`${l.totalTime} min`); if (l.distance) parts.push(`${l.distance} mi`); });
-        return parts.slice(0, 2).join(' · ') || 'Logged';
-    }
-    const done = e.sets.filter(l => !l.failed);
-    const n = calPlural(done.length, 'set');
-    const weights = done.map(l => l.weight).filter(w => w != null);
-    if (weights.length) return `${n} · top ${formatLb(Math.max(...weights))} lb`;
-    const reps = done.map(l => l.reps).filter(r => r != null);
-    return reps.length ? `${n} · top ${Math.max(...reps)} reps` : n;
-}
-
 // The PR set to show for an exercise: the heaviest, then most reps.
-function sharePrText(e) {
-    const best = e.prs.slice().sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
-    return setText(best);
+function sharePrSet(e) {
+    return e.prs.slice().sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
 }
 
 // Shrinks the font until text fits maxWidth; returns the size used.
@@ -3528,203 +3586,33 @@ function roundRectPath(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-function drawShareTrophy(ctx, x, y, size, color) {
-    // ICON_TROPHY's paths, drawn at (x, y) top-left.
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size / 24, size / 24);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ['M8 21h8', 'M12 17v4', 'M7 4h10v5a5 5 0 0 1-10 0V4z', 'M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1', 'M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1']
-        .forEach(d => ctx.stroke(new Path2D(d)));
-    ctx.restore();
+function shareFileName(name, date = '') {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `koala-mode-${[slug || 'workout', date].filter(Boolean).join('-')}.png`;
 }
 
-async function buildShareImageBlob(session, s) {
-    const seasonal = !!document.querySelector('.xmas-deco');
-    const canvas = document.createElement('canvas');
-    canvas.width = SHARE_W;
-    canvas.height = SHARE_H;
-    const ctx = canvas.getContext('2d');
-    const NAVY = '#1e3a64', PALE = '#a8b9d3', BERRY = '#c8364b', INK = '#1b2530';
-    const PAD = 84;
-    const right = SHARE_W - PAD;
-
-    ctx.fillStyle = NAVY;
-    ctx.fillRect(0, 0, SHARE_W, SHARE_H);
-
-    if (seasonal) {
-        // A few faint snowflakes, then the light string across the top.
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        [[90, 185, 8], [905, 245, 6], [210, 455, 5], [965, 548, 9], [604, 125, 5], [785, 393, 5], [66, 785, 6], [1024, 905, 5], [140, 1000, 4], [990, 1150, 5]]
-            .forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
-        const tile = xmasLightsTileUrl();
-        if (tile) {
-            try {
-                const img = await loadSvgImage(decodeURIComponent(tile.replace(/^data:image\/svg\+xml,/, '')));
-                ctx.save();
-                ctx.filter = 'brightness(1.25)';
-                for (let x = 0; x < SHARE_W; x += 360) ctx.drawImage(img, x, 0, 360, 60);
-                ctx.restore();
-            } catch (err) { /* lights are decoration - skip */ }
+// Hands a picture to the share sheet, or downloads it where files can't be shared.
+// false: the phone wants a fresh tap first.
+async function shareImageFile(blob, name) {
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file] }); // file only: keeps "Save Image" on iOS
+            return;
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            if (err.name === 'NotAllowedError') return false; // too long after the tap: the caller asks for another
+            console.warn('Share failed, falling back to download:', err);
         }
     }
-
-    // A long workout gets a smaller koala and everything moves up, so more
-    // exercise rows fit (rows also tighten, see below).
-    const prEx = s.exercises.filter(e => e.prs.length);
-    const compact = s.exercises.length + Math.min(prEx.length, 4) > 9;
-    const up = compact ? 150 : 0;
-    const koala = await loadSvgImage(shareKoalaSvg(seasonal));
-    const ks = compact ? 170 : 280;
-    ctx.drawImage(koala, SHARE_W / 2 - ks / 2, compact ? 100 : 130, ks, ks);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = PALE;
-    ctx.font = `700 34px ${SHARE_FONT}`;
-    drawSpacedText(ctx, 'WORKOUT COMPLETE', SHARE_W / 2, 490 - up, 6);
-
-    ctx.fillStyle = '#fff';
-    fitFont(ctx, session.planName || 'Workout', 800, 120, SHARE_W - 2 * PAD, 56);
-    ctx.fillText(clipText(ctx, session.planName || 'Workout', SHARE_W - 2 * PAD), SHARE_W / 2, 630 - up);
-
-    ctx.fillStyle = PALE;
-    ctx.font = `400 40px ${SHARE_FONT}`;
-    ctx.fillText(shareDateTitle(session.date || todayStr()), SHARE_W / 2, 705 - up);
-
-    // Stats: time (if known), sets, PRs.
-    const stats = [];
-    if (s.duration) {
-        const m = s.duration.match(/^(\d+) min$/);
-        stats.push(m ? [m[1], 'MIN'] : [s.duration.replace(' min', ''), 'TIME']);
-    }
-    stats.push([String(s.setCount), s.setCount === 1 ? 'SET' : 'SETS']);
-    stats.push([String(s.prs.length), s.prs.length === 1 ? 'PR' : 'PRS']);
-    stats.forEach(([v, l], i) => {
-        const cx = SHARE_W * (i + 0.5) / stats.length;
-        ctx.fillStyle = '#fff';
-        fitFont(ctx, v, 800, 104, SHARE_W / stats.length - 40, 48);
-        ctx.fillText(v, cx, 875 - up);
-        ctx.fillStyle = PALE;
-        ctx.font = `500 34px ${SHARE_FONT}`;
-        drawSpacedText(ctx, l, cx, 945 - up, 4);
-    });
-
-    let y = 1020 - up;
-    // PR box: one row per exercise that hit one (max 4, then "+ N more").
-    if (prEx.length) {
-        const maxPr = compact ? 3 : 4;
-        const shown = prEx.slice(0, prEx.length > maxPr ? maxPr - 1 : maxPr);
-        const extra = prEx.length - shown.length;
-        const rows = shown.length + (extra ? 1 : 0);
-        const boxH = 120 + rows * 76;
-        ctx.fillStyle = '#fff';
-        roundRectPath(ctx, PAD, y, SHARE_W - 2 * PAD, boxH, 42);
-        ctx.fill();
-        drawShareTrophy(ctx, PAD + 50, y + 42, 42, BERRY);
-        ctx.fillStyle = BERRY;
-        ctx.font = `800 34px ${SHARE_FONT}`;
-        drawSpacedText(ctx, prEx.length === 1 && prEx[0].prs.length === 1 ? 'NEW PERSONAL RECORD' : 'NEW PERSONAL RECORDS', PAD + 110, y + 76, 5, 'left');
-        let ry = y + 160;
-        shown.forEach(e => {
-            const val = sharePrText(e);
-            ctx.font = `800 44px ${SHARE_FONT}`;
-            ctx.textAlign = 'right';
-            ctx.fillStyle = NAVY;
-            ctx.fillText(val, right - 50, ry);
-            const vw = ctx.measureText(val).width;
-            ctx.font = `700 44px ${SHARE_FONT}`;
-            ctx.textAlign = 'left';
-            ctx.fillStyle = INK;
-            ctx.fillText(clipText(ctx, e.ex ? e.ex.name : 'Deleted exercise', SHARE_W - 2 * PAD - 100 - vw - 30), PAD + 50, ry);
-            ry += 76;
-        });
-        if (extra) {
-            ctx.font = `500 38px ${SHARE_FONT}`;
-            ctx.fillStyle = '#63707c';
-            ctx.fillText(`+ ${extra} more`, PAD + 50, ry);
-        }
-        y += boxH + 50;
-    } else {
-        y += 10;
-    }
-
-    // Exercise rows: as many as fit above the footer, then "+ N more".
-    const footY = SHARE_H - 70;
-    // Rows shrink from 87px to 60px before any get cut.
-    const avail = footY - 70 - y;
-    const rowH = Math.max(60, Math.min(87, Math.floor(avail / Math.max(1, s.exercises.length))));
-    const rowFont = Math.round(rowH * 0.46);
-    const room = Math.max(1, Math.floor(avail / rowH));
-    const list = s.exercises.length > room ? s.exercises.slice(0, room - 1) : s.exercises;
-    const more = s.exercises.length - list.length;
-    ctx.textBaseline = 'middle';
-    list.forEach((e, i) => {
-        const cy = y + rowH * i + rowH / 2;
-        const detail = shareExerciseDetail(e);
-        ctx.font = `400 ${rowFont}px ${SHARE_FONT}`;
-        ctx.textAlign = 'right';
-        ctx.fillStyle = PALE;
-        ctx.fillText(detail, right, cy);
-        const dw = ctx.measureText(detail).width;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#fff';
-        ctx.fillText(clipText(ctx, e.ex ? e.ex.name : 'Deleted exercise', SHARE_W - 2 * PAD - dw - 36), PAD, cy);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillRect(PAD, y + rowH * (i + 1) - 1.5, SHARE_W - 2 * PAD, 3);
-    });
-    if (more) {
-        ctx.font = `400 ${rowFont}px ${SHARE_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = PALE;
-        ctx.fillText(`+ ${calPlural(more, 'more exercise')}`, PAD, y + rowH * list.length + rowH / 2);
-    }
-
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = PALE;
-    ctx.font = `500 34px ${SHARE_FONT}`;
-    drawSpacedText(ctx, 'KOALA MODE', SHARE_W / 2, footY, 6);
-
-    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-}
-
-async function shareWorkoutImage() {
-    if (!lastShareSummary) return;
-    const btn = document.getElementById('session-summary-share');
-    btn.disabled = true;
-    try {
-        const { session, summary } = lastShareSummary;
-        const blob = await buildShareImageBlob(session, summary);
-        const slug = (session.planName || 'workout').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workout';
-        const name = `koala-mode-${slug}-${session.date || todayStr()}.png`;
-        const file = new File([blob], name, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-                await navigator.share({ files: [file] }); // file only: keeps "Save Image" on iOS
-                return;
-            } catch (err) {
-                if (err.name === 'AbortError') return;
-                console.warn('Share failed, falling back to download:', err);
-            }
-        }
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-        console.error('Share image failed:', err);
-        showToast("Couldn't make the share image.");
-    } finally {
-        btn.disabled = false;
-    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Sets logged today straight from the Log tab, i.e. not part of the
@@ -3735,15 +3623,56 @@ function directWorkoutLogs(date = todayStr()) {
     return getLogs().filter(l => l.date === date && !inSession.has(l.id));
 }
 
-// "Today's workout" row on the Log tab: the summary for sets logged
-// without a plan. Nothing is stored - there's no "finished" state, so the
-// row stays for the rest of the day and always reflects the latest sets.
-function openDirectWorkoutSummary() {
-    const logs = directWorkoutLogs().slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+// The workout being logged straight from the Log tab: sets less than 4 hours
+// apart, up to now. A longer break starts a new workout, so a morning and an
+// evening one stay apart, and one that runs past midnight stays whole. A set's
+// id is when it was logged; sets typed in for another day don't belong to it.
+const WORKOUT_GAP_MS = 4 * 3600 * 1000;
+
+function currentWorkoutLogs() {
+    const inSession = new Set(activeSession ? sessionLogs(activeSession).map(l => l.id) : []);
+    const loggedOn = l => { const d = new Date(l.id); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+    const sets = [];
+    let after = Date.now();
+    for (const l of [...getLogs()].sort((a, b) => b.id - a.id)) {
+        if (after - l.id >= WORKOUT_GAP_MS) break;
+        if (inSession.has(l.id) || l.date !== loggedOn(l)) continue;
+        sets.unshift(l);
+        after = l.id;
+    }
+    return sets;
+}
+
+// Sets that were already finished, so the Log tab stops offering Finish. On
+// this phone only: at worst the button shows once more.
+const FINISHED_SETS_KEY = 'koala-mode-finished-sets';
+
+function finishedSetIds() {
+    try { return new Set(JSON.parse(localStorage.getItem(FINISHED_SETS_KEY)).ids); } catch (e) { return new Set(); }
+}
+
+function markSetsFinished(logs) {
+    const recent = [...finishedSetIds()].filter(id => Date.now() - id < 24 * 3600 * 1000);
+    try { localStorage.setItem(FINISHED_SETS_KEY, JSON.stringify({ ids: [...recent, ...logs.map(l => l.id)] })); } catch (e) { /* private mode */ }
+}
+
+// Finish, top right of the Log list and of an exercise opened from it. Stays
+// from the first set until it's tapped, and comes back with the next set. A
+// planned workout has its own.
+function syncLogFinish() {
+    const done = finishedSetIds();
+    const show = !activeSession && currentWorkoutLogs().some(l => !done.has(l.id));
+    document.querySelectorAll('.log-finish').forEach(b => b.classList.toggle('hidden', !show));
+}
+
+// The summary for sets logged without a plan: the "Today" row on the Log tab
+// shows the whole day, and stays for the rest of it.
+function openDirectWorkoutSummary(sets = directWorkoutLogs()) {
+    const logs = sets.slice().sort((a, b) => (a.id || 0) - (b.id || 0));
     if (!logs.length) return;
     const exerciseIds = [...new Set(logs.map(l => l.exerciseId))];
     const label = planCategoryLabel({ exerciseIds }, getExercises());
-    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: todayStr(), exerciseIds, logIds: logs.map(l => l.id) };
+    const session = { direct: true, planName: label === 'Uncategorized' ? 'Workout' : label, date: logs[0].date, exerciseIds, logIds: logs.map(l => l.id) };
     summaryReturnPane = 'log';
     ['log-step-category', 'log-step-exercise', 'log-step-detail'].forEach(id => document.getElementById(id).classList.add('hidden'));
     renderWorkoutSummary(session);
@@ -3751,22 +3680,35 @@ function openDirectWorkoutSummary() {
     document.querySelector('main').scrollTop = 0;
 }
 
+// Finish on the Log tab: the same share screen as a planned workout.
+function finishDirectWorkout() {
+    const logs = currentWorkoutLogs();
+    if (!logs.length) { syncLogFinish(); return; } // left open for hours
+    markSetsFinished(logs);
+    openDirectWorkoutSummary(logs);
+    openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
+}
+
 let summaryReturnPane = 'plan';
 
 // Finish: show the summary in place of the session, then end the session.
 function finishSession() {
     const session = activeSession;
+    markSetsFinished(sessionLogs(session));
     activeSession = null;
     saveActiveSession(null);
     summaryReturnPane = 'plan';
     ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    let programDone = false;
     if (session.program && typeof programSessionFinished === 'function') {
         summaryReturnPane = 'program';
-        programSessionFinished(session);
+        programDone = programSessionFinished(session);
     }
     renderWorkoutSummary(session);
     document.getElementById('log-session-summary').classList.remove('hidden');
     document.querySelector('main').scrollTop = 0;
+    // The last workout of a program gets the program's own splash instead.
+    if (!programDone && lastShareSummary.summary.exercises.length) openWorkoutSplash(session, lastShareSummary.summary);
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
@@ -4222,8 +4164,13 @@ function initSessionControls() {
     });
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
+    document.getElementById('tab-log').addEventListener('click', e => {
+        if (e.target.closest('.log-finish')) finishDirectWorkout();
+    });
     document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
-    document.getElementById('session-summary-share').addEventListener('click', shareWorkoutImage);
+    document.getElementById('session-summary-share').addEventListener('click', () => {
+        if (lastShareSummary) openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
+    });
 
     // Finish any time; asks first when some exercises aren't checked off.
     document.getElementById('session-finish-link').addEventListener('click', async () => {
@@ -4308,7 +4255,7 @@ function planTargetFor(plan, exerciseId) {
 
 function exerciseOneRm(exerciseId) {
     const best = recentBestOneRmSet(exerciseId);
-    return best ? estimateOneRepMax(best.weight, best.reps) : null;
+    return best ? setOneRepMax(best) : null;
 }
 
 // lb for a planned set: fixed weight as-is, % of Max resolved against the
@@ -7067,7 +7014,7 @@ function recentBestOneRmSet(exerciseId) {
     // a 20-rep set inflates it. Fall back to any set if that's all there is.
     const reliable = recent.filter(l => l.reps <= 10);
     return (reliable.length ? reliable : recent)
-        .reduce((best, l) => (!best || estimateOneRepMax(l.weight, l.reps) > estimateOneRepMax(best.weight, best.reps) ? l : best), null);
+        .reduce((best, l) => (!best || setOneRepMax(l) > setOneRepMax(best) ? l : best), null);
 }
 
 // What a chip opens on until you pick an exercise yourself: the lift's main
@@ -7081,7 +7028,7 @@ function defaultOneRmExercise(lift) {
     getLogs().forEach(l => {
         if (l.weight > 0 && l.reps > 0 && countsTowardStats(l) && !(lastDay[l.exerciseId] >= l.date)) lastDay[l.exerciseId] = l.date;
     });
-    const oneRm = e => { const best = recentBestOneRmSet(e.id); return estimateOneRepMax(best.weight, best.reps); };
+    const oneRm = e => setOneRepMax(recentBestOneRmSet(e.id));
     return (rest.length ? rest : withData).reduce((pick, e) => {
         if (!pick || (lastDay[e.id] || '') > (lastDay[pick.id] || '')) return e;
         return lastDay[e.id] === lastDay[pick.id] && oneRm(e) > oneRm(pick) ? e : pick;
@@ -7117,7 +7064,7 @@ function renderOneRmTool() {
     document.getElementById('onerm-back').classList.toggle('hidden', !open || !best);
     document.getElementById('onerm-change').classList.toggle('hidden', open);
     if (best) {
-        document.getElementById('onerm-source').textContent = `${best.weight} \u00d7 ${best.reps} on ${formatHistoryDate(best.date)}`;
+        document.getElementById('onerm-source').textContent = `${best.weight} \u00d7 ${best.reps}${setRpe(best) ? `, RPE ${setRpe(best)}` : ''} on ${formatHistoryDate(best.date)}`;
         document.getElementById('onerm-back').textContent = `Back to ${best.weight} \u00d7 ${best.reps}`;
     }
 
@@ -7128,7 +7075,7 @@ function renderOneRmTool() {
     chartEl.classList.toggle('hidden', points.length < 2);
     document.getElementById('onerm-change').innerHTML = '';
     if (points.length >= 2) {
-        chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 21 });
+        chartEl.innerHTML = buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD });
         document.getElementById('onerm-change').innerHTML = chartChangeHtml(points); // the trend line's change, so after the chart
         // Tap a point: that day's sets for the exercise, same panel and mini
         // plot as the Workout tab's history chart.
@@ -7144,7 +7091,9 @@ function renderOneRmTool() {
 function renderOneRmResult() {
     const weight = parseFloat(document.getElementById('onerm-weight').value);
     const reps = parseInt(document.getElementById('onerm-reps').value, 10);
-    const oneRm = weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
+    // Numbers typed by hand have no RPE; the set from your log keeps its own.
+    const best = oneRmTyped ? null : recentBestOneRmSet(oneRmExerciseByLift[oneRmLift]);
+    const oneRm = best ? setOneRepMax(best) : weight > 0 && reps > 0 ? estimateOneRepMax(weight, reps) : null;
     document.getElementById('onerm-result').innerHTML = oneRm ? `${Math.round(oneRm)}<small>lb</small>` : '-';
     // With "Enter manually" there's no set log to open, so the rows are only text.
     const canOpen = !!oneRmExerciseByLift[oneRmLift];
@@ -7514,6 +7463,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') return;
         handleDayRollover();
+        syncLogFinish();
         if (restTimerInterval) tickRestTimer();
         else if (restTimerRemaining <= 0) resetRestTimer(); // finished while away - back to the default, not 0:00
     });

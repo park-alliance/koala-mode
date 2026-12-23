@@ -30,7 +30,7 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   the weight field changes; the selection resets per exercise. In plot view, metric chips pick
   what's charted per day from that day's non-failed sets
   (`computeExerciseTrendPoints(exerciseId, metric, weightFilter)`):
-  Est. 1RM (default, Epley via `estimateOneRepMax()`; caption just
+  Est. 1RM (default, Epley plus RPE via `setOneRepMax()`, see below; caption just
   "Estimated 1 rep max"), Heaviest (hidden while exactly one weight is
   selected, since it'd be a flat line; caption "Heaviest set from
   workout"; its dots use the same rep-band colors and legend as All sets,
@@ -90,17 +90,33 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   colors, "x5" above each dot; a plain scatter, no connecting line). The mini plot always shows the whole day,
   every weight; sets outside the current weight filter are faded. All sets
   day columns are one fixed width centered on each day.
+- RPE in the estimate (Dec 22, 2026, `setOneRepMax()`): reps left in the tank
+  count as done, then Epley. RPE 5 = 0 left, 4 = 1.5, 3 = 3, 2 = 4
+  (`RPE_REPS_LEFT`), stopping at 12 reps in all (`RPE_MAX_REPS`). RPE 1
+  (warmup), no RPE and the old effort tags add nothing. Every estimate from a
+  logged set goes through it: this chart, Tools 1RM, % of Max, planned
+  percents, and a program's starting maxes, tests and story. PRs don't use it.
+  Nothing extra is stored, except that a program saves its starting and tested
+  maxes as before. The point's summary names the RPE ("185 x 5, RPE 3").
+- Tapping a set in the day panel's mini plot shows a small navy tag with its
+  RPE (`toggleMiniSetTag()`): "RPE 4", an old tag ("Warmup"), or "No RPE". One
+  at a time, tap again to hide.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition). The y axis is
   on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
   253) and the x axis shows month names at month starts over 50+ days,
   otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
-  dots with a navy trailing-average line over them (`addTrendValues()`),
+  dots with a navy average line over them (`addTrendValues()`),
   on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
   keep their rep-band colors - Most reps; on those two the dots stay
-  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use 21
-  days (lifts are ~weekly, so 7 would just retrace the dots); Weight and
-  Calories use 7. All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
+  full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use
+  `opts.trendSpread` (`LIFT_TREND_SPREAD`, 21 days, Joseph's pick): a bell-curve average of the
+  days on both sides, so one odd day barely moves the line, and
+  a past stretch can shift a little as new days come in. Weight and Calories use
+  the trailing 7 days. Every trend line is drawn as a curve (`smoothPath()`).
+  Until Dec 22, 2026 the lifts used a trailing 21-day average in straight
+  pieces; that average only rounded, and a 10-day spread, were mocked up
+  (previews/e1rm-rpe). All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the
   Tools 1RM trend) get a "▲ 19 lb since Oct 12" line above them
   (`chartChangeHtml()`, trend value when there is one); a big "253 lb"
   headline there was previewed and dropped. The Weight chart keeps a

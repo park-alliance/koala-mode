@@ -19,6 +19,7 @@ async function finishWorkout(page) {
     await expect(page.locator('.ios-dialog-action, #log-session-summary:not(.hidden)').first()).toBeVisible();
     if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
     await expect(page.locator('#log-session-summary')).toBeVisible();
+    await page.locator('#splash-done').click(); // the share screen is on top
 }
 
 test('building a program saves it, and starting it keeps the saved one', async ({ open }) => {
@@ -58,8 +59,8 @@ test('starting another program ends the running one, but not on one tap', async 
     await again.click();
     await expect.poll(async () => (await account.saved('programs')).map(p => p.status)).toEqual(['ended', 'saved', 'active']);
     expect(await program(account)).toEqual({ ...data.programs[0], status: 'ended' }); // its history stays
-    // Squat's best is 250 x 5, about 292.
-    expect((await account.saved('programs'))[2].baseline).toEqual({ [SQUAT]: 292 });
+    // Squat's best is 250 x 5 at RPE 3, read as 250 x 8: about 317.
+    expect((await account.saved('programs'))[2].baseline).toEqual({ [SQUAT]: 317 });
 });
 
 test('doing the next workout moves the program on, and reopening keeps its place', async ({ open }) => {

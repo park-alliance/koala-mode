@@ -360,13 +360,17 @@ function programSaveProgress(prog) {
         prog.finishedAt = todayStr();
     }
     saveProgram(prog);
-    if (finished) setTimeout(() => openProgramStory(prog.id), 400);
+    // The splash first, then the story from its second card (the first one
+    // says "Program complete" again; it's still there going back).
+    if (finished) setTimeout(() => openProgramSplash(prog, () => openProgramStory(prog.id, 1)), 400);
+    return finished;
 }
 
-// Called by app.js finishSession() for a program workout.
+// Called by app.js finishSession() for a program workout. True when that was
+// the program's last one.
 function programSessionFinished(session) {
     const prog = findProgram(session.program.id);
-    if (!prog) return;
+    if (!prog) return false;
     const n = session.program.n;
     const sessions = programSessions(prog);
     const s = sessions[n];
@@ -393,14 +397,14 @@ function programSessionFinished(session) {
         (prog.liftIds || []).forEach(id => {
             const sets = logs.filter(l => l.exerciseId === id);
             if (!sets.length) return;
-            const today = Math.round(Math.max(...sets.map(l => estimateOneRepMax(l.weight, l.reps))));
+            const today = Math.round(Math.max(...sets.map(l => setOneRepMax(l))));
             record.tests[id] = today;
             const best = Math.max(today, ...sameWeek.map(d => d.tests[id] || 0));
             if (firstTest) { prog.baseline = prog.baseline || {}; prog.baseline[id] = best; }
             else { prog.final = prog.final || {}; prog.final[id] = best; }
         });
     }
-    programSaveProgress(prog);
+    return programSaveProgress(prog);
 }
 
 // ---- views ----
@@ -1091,7 +1095,7 @@ function programStats(prog) {
         getLogs().forEach(l => {
             if (l.exerciseId !== id || l.date < prog.startDate || l.date > to || !countsTowardStats(l) || l.weight == null || !(l.reps > 0) || l.reps > 10) return;
             const wk = Math.floor(progDaysBetween(prog.startDate, l.date) / 7);
-            byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(estimateOneRepMax(l.weight, l.reps)));
+            byWeek[wk] = Math.max(byWeek[wk] || 0, Math.round(setOneRepMax(l)));
         });
         const pts = Object.keys(byWeek).map(Number).sort((x, y) => x - y).map(wk => ({ wk, value: byWeek[wk] }));
         return { id, name: ex.name, before, after, pts };
@@ -1115,9 +1119,9 @@ let storyProgramId = null;
 let storyIndex = 0;
 let storyShareBlob = null;
 
-function openProgramStory(id) {
+function openProgramStory(id, start = 0) {
     storyProgramId = id;
-    storyIndex = 0;
+    storyIndex = start;
     storyShareBlob = null;
     renderProgramStory();
     document.getElementById('program-story').classList.remove('hidden');
@@ -1326,19 +1330,7 @@ async function buildProgramShareBlob(prog, st) {
 async function shareProgramImage(prog) {
     try {
         const blob = storyShareBlob || await buildProgramShareBlob(prog, programStats(prog));
-        const slug = prog.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'program';
-        const file = new File([blob], `koala-mode-${slug}.png`, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
-        }
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (await shareImageFile(blob, shareFileName(prog.name)) === false) showToast('Tap Share again.');
     } catch (err) {
         console.error('Share image failed:', err);
         showToast("Couldn't make the share image.");

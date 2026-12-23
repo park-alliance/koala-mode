@@ -147,4 +147,5 @@ Important behaviors:
   backgrounded/closed and reopened - see `saveRestTimerState()`/
   `loadRestTimerState()`; a timer that already ran out comes back at its
   default, 2:00 unless changed in the picker, not 0:00) and the Review tab's one-time gear-icon hint
-  banner (`koala-mode-review-gear-hint-dismissed`).
+  banner (`koala-mode-review-gear-hint-dismissed`), and which recent
+  sets were finished (`koala-mode-finished-sets`).

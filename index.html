@@ -113,7 +113,7 @@
                         <h2>About you</h2>
                         <button type="button" class="add-ex-navbtn add-ex-done" id="setup-done-btn">Done</button>
                     </div>
-                    <p class="setup-intro">Optional. Sets a starting daily calorie goal on Weight &amp; Nutrition.</p>
+                    <p class="setup-intro">Optional. Sets a starting daily calorie goal on Weight &amp; Nutrition, and which koala lifts when you finish a workout.</p>
                     <label class="setup-profile-question-label">Sex</label>
                     <div class="button-group" id="setup-profile-sex-picker">
                         <button type="button" class="bg-option" data-sex="female">Female</button>
@@ -230,6 +230,7 @@
                 <div class="step-nav-row">
                     <button class="back-btn" id="log-back-to-exercise">&larr; Exercises</button>
                     <h2 id="log-detail-exercise-name"></h2>
+                    <button type="button" class="link-btn session-finish-link log-finish hidden">Finish</button>
                 </div>
 
                 <form id="log-set-form" novalidate>
@@ -597,7 +598,7 @@
             <div id="tool-data" class="hidden">
                 <div class="log-list data-list" id="data-export-list"></div>
                 <div class="log-list data-list" id="data-import-rows"></div>
-                <input type="file" id="data-import-file" class="data-file-input" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                <input type="file" id="data-import-file" class="data-file-input" accept=".xlsx,.xls,.numbers,.csv,.tsv,.txt,.md,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
                 <div id="import-flow" class="import-flow hidden"></div>
                 <!-- Account: who's signed in, privacy/support links, Sign Out and
                      Delete account (renderAccountSection() in app.js). -->
@@ -691,6 +692,8 @@
     </nav>
 
     <div id="toast" class="hidden" role="status"></div>
+    <!-- Workout / program complete splash (splash.js): swipe, color, Share. -->
+    <div id="splash" class="hidden" tabindex="-1" role="dialog" aria-modal="true" aria-label="Share"></div>
     <!-- Program finish story (programs.js): full-screen tap-through cards. -->
     <div id="program-story" class="hidden"></div>
     </div>
@@ -703,8 +706,10 @@
     <script src="food-presets.js"></script>
     <script src="app.js"></script>
     <script src="nutrition.js"></script>
+    <script src="import-layouts.js"></script>
     <script src="spreadsheet-import.js"></script>
     <script src="programs.js"></script>
+    <script src="splash.js"></script>
     <script src="tour.js"></script>
 </body>
 </html>

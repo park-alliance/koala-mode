@@ -92,7 +92,7 @@ body {
     font-size: 13px;
     text-align: center;
     box-shadow: var(--shadow);
-    z-index: 20;
+    z-index: 1100; /* above the splash and the program story */
 }
 
 #toast svg {
@@ -1489,6 +1489,30 @@ input, select {
     height: auto;
 }
 
+/* Tap a set in the day's plot: a small tag with its RPE. */
+.mini-set-hit {
+    cursor: pointer;
+}
+
+.mini-set-tag {
+    display: none;
+    pointer-events: none;
+}
+
+.mini-set-tag.visible {
+    display: inline;
+}
+
+.mini-set-tag rect {
+    fill: var(--accent);
+}
+
+.mini-set-tag text {
+    font-size: 10px;
+    font-weight: 600;
+    fill: #fff;
+}
+
 /* "All sets" day tooltip: the day's sets wrap instead of running off screen. */
 .tooltip-sets {
     white-space: normal;
@@ -2442,6 +2466,11 @@ input:focus, select:focus, textarea:focus {
     margin: 0;
     font-size: 17px;
 }
+
+/* The Log's own Finish sits at the right end of its top line. */
+.log-search-row { display: flex; align-items: center; gap: 14px; margin: 2px 0 12px; }
+.log-search-row .add-ex-search { flex: 1; min-width: 0; margin: 0; }
+.log-finish { flex: none; margin-left: auto; }
 
 /* Small koala inside the Log Set button, left of the label. */
 .log-set-btn {
@@ -4132,6 +4161,22 @@ label.data-row {
 .import-file-name {
     margin: 0 0 4px;
     overflow-wrap: anywhere;
+}
+
+/* 16px so an iPhone doesn't zoom in on it. */
+.import-paste {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    resize: vertical;
 }
 
 .import-pills {
@@ -5909,3 +5954,37 @@ button.food-row-main, .food-row-add { cursor: pointer; }
     #log-nutrition-form .food-boxes label { font-size: 12px; }
     .food-boxes input { padding: 0 8px; }
 }
+
+/* ===== Splash: workout / program complete (splash.js) ===== */
+/* Crayon lettering, SIL Open Font License (splash/OFL.txt). */
+@font-face { font-family: "Darumadrop One"; src: url("splash/darumadrop-one.woff2") format("woff2"); font-display: block; }
+#splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--card-bg); padding: env(safe-area-inset-top, 0px) 0 calc(6px + env(safe-area-inset-bottom, 0px)); animation: ios-fade 0.18s ease-out; }
+#splash.hidden { display: none; }
+#splash:focus { outline: none; }
+.splash-done { flex: none; align-self: flex-end; min-width: 64px; min-height: 44px; margin-right: 6px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+/* A deck of 9:16 cards, as tall as the space allows. #splash-cards is what the
+   finger scrolls, one stop per card; the deck itself stays put and
+   syncSplashPage() moves the cards. */
+.splash-cards { --card-h: min(100dvh - 226px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px), 143vw, 720px); --card-w: calc(var(--card-h) * 9 / 16); flex: none; margin-top: auto; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; position: relative; }
+.splash-cards::-webkit-scrollbar { display: none; }
+.splash-track { display: flex; height: calc(var(--card-h) + 28px); }
+.splash-stop { flex: 1; scroll-snap-align: start; scroll-snap-stop: always; }
+.splash-deck { position: sticky; left: 0; z-index: 1; flex: none; width: 100vw; margin-right: -100vw; overflow: hidden; }
+.splash-card { position: absolute; top: 12px; left: calc(50% - var(--card-w) / 2); width: var(--card-w); height: var(--card-h); border-radius: var(--radius-panel); overflow: hidden; box-shadow: 0 0 0 3px #fff, 0 3px 14px 2px rgba(20, 35, 60, 0.28); cursor: pointer; will-change: transform; animation: splash-deal 0.24s ease-out backwards; }
+.splash-card + .splash-card { animation: splash-fan 0.26s ease-out 0.04s backwards; }
+@keyframes splash-deal { from { translate: 0 50px; opacity: 0; } }
+@keyframes splash-fan { from { translate: -9% 50px; rotate: -4deg; opacity: 0; } }
+.splash-card canvas { display: block; width: 100%; height: 100%; }
+.splash-pages { flex: none; display: flex; justify-content: center; gap: 7px; height: 8px; margin: 10px 0 4px; }
+.splash-pages i { width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+.splash-pages i.on { background: var(--accent); }
+.splash-bar { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 420px; margin: auto auto 0; padding: 4px 20px 0; box-sizing: border-box; }
+/* Messages sit above the color buttons, not on them. */
+body:has(#splash:not(.hidden)) #toast { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+.splash-colors { display: flex; }
+.splash-color:active { opacity: 0.6; }
+.splash-color { width: 52px; height: 46px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.splash-color i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+.splash-color.selected i { box-shadow: 0 0 0 3px var(--card-bg), 0 0 0 5.5px var(--accent); }
+.splash-bar .primary-btn { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { #splash, .splash-card, .splash-card + .splash-card { animation: none; } }

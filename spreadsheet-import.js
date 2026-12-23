@@ -25,16 +25,13 @@
 // column matching (their headers are in the guesses) instead of their own
 // parsers, and JSON backup restore was left out.
 //
-// Messy cells handled: "3x5 @ 225" (sets x reps @ weight) in the weight or
-// reps cell, "225x5" in the weight cell, "3x5" or "5, 5, 4" in the reps cell,
-// a Sets column, "BW" for no weight, and a date or exercise only filled in on
-// the first row of a block (carried down). Not handled yet: one sheet per
-// exercise with no exercise column, dates as column headers, cardio
-// (time / distance) rows.
+// Layouts other than a plain table (a set per column, exercises or dates
+// across the top, a sheet per exercise or day, typed notes) are turned into
+// one first: see import-layouts.js. Not handled yet: cardio (time / distance)
+// rows, which are counted and left out.
 
 const IMPORT_CATEGORY = 'Imported';
 const IMPORT_KG_TO_LB = 2.20462;
-const IMPORT_MAX_SETS_PER_ROW = 20;
 
 const IMPORT_ROLES = [
     { key: 'date', label: 'Date', required: true },
@@ -49,10 +46,10 @@ const IMPORT_ROLES = [
 // Header guesses, tried in this order per role; the first column whose
 // (lowercased, trimmed) header matches wins and isn't reused by later roles.
 const IMPORT_HEADER_GUESSES = {
-    date: [/^(date|day|workout date|start_time|start time|when)$/, /date/],
-    exercise: [/^(exercise|exercise name|exercise_title|lift|movement|exercise title)$/, /exercise|lift|movement/],
-    weight: [/^(weight|weight_lbs|weight \(lbs?\)|lbs?|load|weight_kg|weight \(kg\)|kg)$/, /^(?!.*body).*(weight|load|lbs\b)/],
-    reps: [/^(reps?|repetitions|rep count)$/, /\breps?\b/],
+    date: [/^(date|datum|workout date|start_time|start time)$/, /date/, /^(day|when|time)$/],
+    exercise: [/^(exercises?|exercise name|exercise_title|lifts?|movements?|exercise title)$/, /^(?!.*(type|category|muscle|group|note|number|#|\bid\b)).*(exercise|\blift\b|movement)/],
+    weight: [/^(weight|wt|wgt|weight_lbs|weight \(lbs?\)|lbs?|load|weight_kg|weight \(kg\)|kg)$/, /^(?!.*(body|unit|target|goal|planned|total|volume|1rm|top|max)).*(weight|load|lbs\b)/],
+    reps: [/^(reps?|repetitions|rep count)$/, /^(?!.*(target|goal|planned|total|top|max)).*\breps?\b/],
     sets: [/^(sets|# ?sets|no\.? ?of sets|number of sets|set count)$/],
     setNum: [/^(set|set order|set_index|set #|set number|set no\.?)$/],
     notes: [/^(notes?|comments?|exercise_notes|exercise notes)$/, /note|comment/],
@@ -75,6 +72,10 @@ const IMPORT_ALIASES = {
     'skull crusher': 'Skull Crushers', 'leg extension': 'Quad Extension Machine', 'leg extension machine': 'Quad Extension Machine',
     'leg curl': 'Seated Leg Curl', 'leg ext': 'Quad Extension Machine', 'leg extensions': 'Quad Extension Machine', 'dip': 'Tricep Dips', 'triceps pushdown': 'Tricep Pushdown', 'tricep push down': 'Tricep Pushdown',
     'hip thrust barbell': 'Hip Thrust', 'pushup': 'Push-ups', 'push up': 'Push-ups', 'shrug': 'Shrugs',
+    'flat barbell bench press': 'Bench Press', 'dumbbell bench press': 'Dumbbell Press', 'dumbbell bench': 'Dumbbell Press', 'flat dumbbell bench press': 'Dumbbell Press',
+    'incline dumbbell bench press': 'Incline Dumbbell Press', 'incline dumbbell bench': 'Incline Dumbbell Press', 'incline dumbbell': 'Incline Dumbbell Press',
+    'smith machine shoulder press': 'Smith Machine Shoulder Press', 'dumbbell shoulder press': 'Seated Dumbbell Press', 'dumbbell overhead press': 'Seated Dumbbell Press',
+    'dumbbell romanian deadlift': 'Dumbbell RDL', 'machine chest press': 'Machine Chest Press', 'machine squat': 'Smith Machine Squat', 'cable row': 'Seated Cable Row', 'trap bar': 'Trap Bar Deadlift',
     'lateral raise dumbbell': 'Lateral Raise', 'side raise': 'Lateral Raise', 'face pull': 'Face Pulls',
 };
 
@@ -89,19 +90,33 @@ function initImportTool() {
         e.target.value = '';
         if (!file) return;
         try {
-            const sheets = await readSpreadsheetFile(file);
-            if (!sheets.length) throw new Error('That file has no rows to import.');
-            importState = { fileName: file.name, sheets, sheetIdx: 0, unit: 'lb', step: 'columns', choices: {} };
-            importState.canAll = sameLayoutSheets().length > 1;
-            const tables = sheets.map(sheetTable);
-            const biggest = tables.reduce((best, t, i) => (t.body.length > tables[best].body.length ? i : best), 0);
-            importLoadSheet(importState.canAll ? -1 : biggest);
-            renderImportFlow();
+            openImport(file.name, await readSpreadsheetFile(file));
         } catch (err) {
             console.error('Import failed to read:', err);
             showToast(escapeHtml(err.userMessage || err.message || "Couldn't read that file."), 6000);
         }
     });
+}
+
+// Starts the flow on the sheets of a file, or on pasted text.
+function openImport(fileName, sheets, pasted = '') {
+    const nothing = "Couldn't find any workouts in that. Each one needs a date, an exercise, and weight or reps.";
+    const withRows = sheets.filter(s => s.rows.length);
+    withRows.forEach(s => { s.several = withRows.length > 1; });
+    if (!withRows.length) throw new Error(nothing);
+    const tables = withRows.map(sheetTable);
+    // Nothing to match by hand either: not one date, weight or rep in it.
+    const usable = t => {
+        const m = guessImportColumns(t.headers, t.body);
+        return t.headers.length > 1 && t.body.length && (m.date >= 0 || m.weight >= 0 || m.reps >= 0);
+    };
+    if (!tables.some(usable)) throw new Error(nothing);
+    importState = { fileName, sheets: withRows, sheetIdx: 0, unit: 'lb', step: 'columns', choices: {}, pasted };
+    const score = t => (t.complete ? 1e6 : 0) + t.body.length;
+    const best = tables.reduce((b, t, i) => (score(t) > score(tables[b]) ? i : b), 0);
+    importState.canAll = sameLayoutSheets().length > 1;
+    importLoadSheet(importState.canAll ? -1 : best);
+    renderImportFlow();
 }
 
 // Rows under the Export row on the Data page: the upload row and, after an
@@ -110,9 +125,12 @@ function renderImportTool() {
     const el = document.getElementById('data-import-rows');
     if (!el) return;
     const last = lastImportSummary();
+    const chevron = `${ICON_CHEVRON}`;
     const uploadIcon = '<svg class="log-list-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
     el.innerHTML = `<label class="log-list-row data-row" for="data-import-file"><span class="data-row-text"><span>Import from a spreadsheet</span><span class="card-sub">Excel or CSV - from Google Sheets, use File &gt; Download</span></span>${uploadIcon}</label>`
+        + `<button type="button" class="log-list-row data-row" id="import-paste-btn"><span class="data-row-text"><span>Paste workouts</span><span class="card-sub">From your notes, a message or a spreadsheet</span></span>${chevron}</button>`
         + (last ? `<button type="button" class="log-list-row data-row" id="import-undo-btn"><span class="data-row-text"><span>Undo last import</span><span class="card-sub">${escapeHtml(plural(last.count, 'set'))} imported ${escapeHtml(last.when)}</span></span><span class="log-list-chev">${ICON_X}</span></button>` : '');
+    document.getElementById('import-paste-btn').addEventListener('click', () => openImportPaste());
     // Two taps instead of confirm() (blocked in the preview iframe).
     const undo = document.getElementById('import-undo-btn');
     if (undo) undo.addEventListener('click', () => {
@@ -133,14 +151,39 @@ function closeImportFlow() {
     renderImportTool();
 }
 
+// Typing or pasting instead of picking a file. `text` is kept for coming back.
+function openImportPaste(text = '') {
+    importState = { step: 'paste', text };
+    renderImportFlow();
+    if (!text) document.getElementById('import-paste').focus();
+}
+
+function renderImportPaste(el) {
+    el.innerHTML = `${importNavRow('Data', 'Paste workouts')}
+        <textarea id="import-paste" class="import-paste" rows="12" autocapitalize="off" spellcheck="false" aria-label="Your workouts" placeholder="11/2/2026&#10;Bench Press 135x10, 185x5, 185x5&#10;Squat 3x5 @ 225&#10;&#10;11/4/2026&#10;Deadlift 315x5"></textarea>
+        <p class="import-warning hidden" id="import-paste-error" role="alert"></p>
+        <div class="import-actions"><button type="button" class="primary-btn" id="import-next">Next</button></div>`;
+    const box = document.getElementById('import-paste');
+    box.value = importState.text;
+    document.getElementById('import-back').addEventListener('click', closeImportFlow);
+    document.getElementById('import-next').addEventListener('click', () => {
+        const text = box.value;
+        try {
+            openImport('Pasted text', readImportText('Pasted text', text), text);
+        } catch (err) {
+            const line = document.getElementById('import-paste-error');
+            line.textContent = text.trim() ? err.message : 'Paste or type your workouts first.';
+            line.classList.remove('hidden');
+        }
+    });
+}
+
 // ---- reading files ----
 
 async function readSpreadsheetFile(file) {
     const name = file.name || '';
     const userError = msg => Object.assign(new Error(msg), { userMessage: msg });
-    if (/\.(xls|numbers|ods)$/i.test(name)) {
-        throw userError('That file type can\'t be read here. Save it as Excel (.xlsx) or CSV first.');
-    }
+    if (/\.numbers$/i.test(name)) throw userError('In Numbers, tap Share > Export > Excel, then pick that file here.');
     const buf = await file.arrayBuffer();
     const head = new Uint8Array(buf.slice(0, 4));
     const isZip = head[0] === 0x50 && head[1] === 0x4b;
@@ -148,17 +191,37 @@ async function readSpreadsheetFile(file) {
         if (typeof DecompressionStream === 'undefined') throw userError('This browser can\'t open Excel files. Save it as CSV and try again.');
         return readXlsx(buf);
     }
-    const text = new TextDecoder().decode(buf);
-    return [{ name: name.replace(/\.[^.]+$/, '') || 'Sheet', rows: parseCsvText(text) }];
+    // An older .xls, or an Excel file with a password.
+    if ((head[0] === 0xd0 && head[1] === 0xcf) || /\.(xls|ods|pdf|docx?)$/i.test(name)) throw userError('That kind of file can\'t be read. Save it as Excel (.xlsx, no password) or CSV and pick it again.');
+    return readImportText(name, decodeImportText(buf));
+}
+
+// UTF-8, or what Excel writes for "Unicode Text" (UTF-16) and older CSVs.
+function decodeImportText(buf) {
+    const head = new Uint8Array(buf.slice(0, 2));
+    if (head[0] === 0xff && head[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf);
+    if (head[0] === 0xfe && head[1] === 0xff) return new TextDecoder('utf-16be').decode(buf);
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+        return new TextDecoder('windows-1252').decode(buf);
+    }
+}
+
+function readImportText(name, text) {
+    return [{ name: name.replace(/\.[^.]+$/, '') || 'Sheet', rows: parseCsvText(text), text }];
 }
 
 // RFC 4180-ish: quoted fields, "" escapes, CRLF/LF, a leading BOM, and
-// comma, semicolon (Strong in some locales) or tab delimiters.
+// comma, semicolon (Strong in some locales), tab or | (a Markdown table)
+// between the cells - whichever most of the first lines have.
 function parseCsvText(text) {
     text = text.replace(/^\uFEFF/, '');
-    const firstLine = text.slice(0, text.search(/\r?\n|$/));
-    const count = ch => (firstLine.split(ch).length - 1);
-    const delim = [',', ';', '\t'].reduce((best, d) => (count(d) > count(best) ? d : best), ',');
+    const sep = text.match(/^sep=(.)\r?\n/i); // Excel's own hint
+    if (sep) text = text.slice(sep[0].length);
+    const firstLines = text.replace(/"[^"]*"/g, '').split(/\r?\n/).filter(l => l.trim()).slice(0, 20);
+    const lines = ch => firstLines.filter(l => l.includes(ch)).length;
+    const delim = sep ? sep[1] : ['\t', ';', '|'].find(d => lines(d) > firstLines.length / 2) || ',';
     const rows = [];
     let row = [], field = '', inQuotes = false;
     for (let i = 0; i < text.length; i++) {
@@ -175,7 +238,11 @@ function parseCsvText(text) {
         } else field += c;
     }
     if (field !== '' || row.length) { row.push(field); rows.push(row); }
-    return rows.map(r => r.map(v => v.trim())).filter(r => r.some(v => v !== ''));
+    const clean = rows.map(r => r.map(v => v.trim())).filter(r => r.some(v => v !== ''));
+    if (delim !== '|') return clean;
+    // | a | b | has an empty cell at each end, and a |---|---| line.
+    const edge = clean.every(r => r[0] === '');
+    return clean.filter(r => !r.every(v => /^:?-*:?$/.test(v))).map(r => (edge ? r.slice(1) : r));
 }
 
 // Minimal .xlsx reader: an .xlsx is a zip of XML files. Reads the zip's
@@ -216,10 +283,10 @@ async function readXlsx(buf) {
         const text = await readEntry(path);
         return text ? new DOMParser().parseFromString(text, 'application/xml') : null;
     };
-    const tags = (node, tag) => Array.from(node.getElementsByTagName(tag));
+    const tags = (node, tag) => Array.from(node.getElementsByTagNameNS('*', tag)) /* some apps write <x:row> */;
 
     const workbook = await xml('xl/workbook.xml');
-    if (!workbook) throw new Error('Not a valid .xlsx file.');
+    if (!workbook) throw new Error('That isn\'t an Excel file. Save it as Excel (.xlsx) or CSV and pick it again.');
     const rels = await xml('xl/_rels/workbook.xml.rels');
     const targets = {};
     if (rels) tags(rels, 'Relationship').forEach(r => { targets[r.getAttribute('Id')] = r.getAttribute('Target'); });
@@ -227,7 +294,7 @@ async function readXlsx(buf) {
 
     const shared = [];
     const sst = await xml('xl/sharedStrings.xml');
-    if (sst) tags(sst, 'si').forEach(si => shared.push(tags(si, 't').filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('')));
+    if (sst) tags(sst, 'si').forEach(si => shared.push(tags(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')));
 
     // Which cell styles are dates: built-in date formats, or custom formats
     // with a d or y in them (after dropping quoted text and [colors]).
@@ -254,7 +321,7 @@ async function readXlsx(buf) {
 
     const sheets = [];
     for (const s of tags(workbook, 'sheet')) {
-        const rid = s.getAttribute('r:id');
+        const rid = (Array.from(s.attributes).find(a => a.localName === 'id' && a.prefix) || {}).value;
         let target = targets[rid] || '';
         if (!target) continue;
         target = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
@@ -301,16 +368,29 @@ function excelSerialToIso(serial, date1904 = false) {
 
 // ---- columns ----
 
-// The header row is the first of the top 15 rows with 2+ filled cells that
-// are mostly text (so a title row above the table, or blank rows, are skipped).
+// How many of the main columns a row names, to tell a header from a workout.
+function importRolesNamed(row) {
+    return ['date', 'exercise', 'weight', 'reps', 'sets'].filter(k => row.some(v => v.length < 40 && !/\d{2}/.test(v)
+        && IMPORT_HEADER_GUESSES[k].slice(0, 2).some(re => re.test(v.toLowerCase())))).length;
+}
+
+// The header row is the first of the top 15 rows that names an exercise, date,
+// weight or reps column (two of them), else the first with 2+ filled cells
+// that are mostly text. So a title above the table is skipped. -1 = no header,
+// the table starts with a workout.
 function findHeaderRow(rows) {
-    for (let i = 0; i < Math.min(rows.length, 15); i++) {
-        const filled = rows[i].filter(v => v !== '');
+    const top = rows.slice(0, 15);
+    const filledOf = r => r.filter(v => v !== '');
+    const named = top.findIndex(r => importRolesNamed(r) > 1);
+    if (named >= 0) return named;
+    for (let i = 0; i < top.length; i++) {
+        const filled = filledOf(top[i]);
         if (filled.length < 2) continue;
-        const texty = filled.filter(v => !Number.isFinite(Number(v)) && !importParseDate(v)).length;
+        const texty = filled.filter(v => !Number.isFinite(Number(v)) && !importIsDate(v) && !readSetsText(v)).length;
         if (texty >= Math.ceil(filled.length * 0.6)) return i;
+        if (filled.some(v => importIsDate(v))) return -1;
     }
-    return 0;
+    return rows.length && filledOf(rows[0]).some(v => /^\d/.test(v)) ? -1 : 0;
 }
 
 function columnLetter(i) {
@@ -320,11 +400,8 @@ function columnLetter(i) {
 }
 
 function sheetTable(sheet) {
-    const rows = sheet.rows;
-    const h = findHeaderRow(rows);
-    const width = rows.reduce((m, r) => Math.max(m, r.length), 0);
-    const headers = Array.from({ length: width }, (_, i) => (rows[h] && rows[h][i]) || `Column ${columnLetter(i)}`);
-    return { name: sheet.name, headers, body: rows.slice(h + 1), key: headers.join('|').toLowerCase() };
+    if (!sheet.table) sheet.table = readImportSheet(sheet);
+    return sheet.table;
 }
 
 // Sheets laid out the same way (one per year, month or muscle group is
@@ -338,7 +415,8 @@ function sameLayoutSheets() {
         groups.get(t.key).push(t);
     });
     const rowCount = g => g.reduce((n, t) => n + t.body.length, 0);
-    return [...groups.values()].sort((a, b) => b.length - a.length || rowCount(b) - rowCount(a))[0] || [];
+    const complete = g => (g[0].complete ? 1 : 0);
+    return [...groups.values()].sort((a, b) => complete(b) - complete(a) || b.length - a.length || rowCount(b) - rowCount(a))[0] || [];
 }
 
 // In a file with several sheets, a sheet's name ("Legs", "Chest") is
@@ -346,7 +424,7 @@ function sameLayoutSheets() {
 // Generic names ("Sheet1", "2024 log") don't count.
 function sheetCategoryName(sheetName) {
     const st = importState;
-    if (!st || st.sheets.length < 2 || !sheetName) return null;
+    if (!st || st.sheets.length < 2 || !sheetName || st.sheetIsExercise) return null;
     const name = sheetName.trim();
     if (/^sheet\s*\d*$/i.test(name) || /\d/.test(name) || name.length > 30) return null;
     const existing = getCategories().find(c => c.toLowerCase() === name.toLowerCase());
@@ -361,42 +439,90 @@ function importLoadSheet(idx) {
         st.headers = tables[0].headers;
         st.body = tables.flatMap(t => t.body);
         st.rowSheets = tables.flatMap(t => t.body.map(() => t.name));
+        st.sheetIsExercise = !!tables[0].sheetIsExercise;
+        st.notes = !!tables[0].notes;
     } else {
         const t = sheetTable(st.sheets[idx]);
         st.headers = t.headers;
         st.body = t.body;
         st.rowSheets = t.body.map(() => t.name);
+        st.sheetIsExercise = !!t.sheetIsExercise;
+        st.notes = !!t.notes;
     }
     st.map = guessImportColumns(st.headers, st.body);
-    st.unit = /kg/i.test(st.headers[st.map.weight] || '') ? 'kg' : 'lb';
+    st.extra = importExtraColumns(st.headers);
+    // From the header, else from how most of the weights are written.
+    const cells = st.body.map(r => [r[st.map.weight], r[st.map.reps]].join(' '));
+    const kg = cells.filter(c => /\d\s*kg/i.test(c)).length;
+    st.unit = /kg/i.test(st.headers[st.map.weight] || '') || kg > cells.length / 2 ? 'kg' : 'lb';
+    st.dayFirst = null;
     st.choices = {};
+}
+
+// Columns used when they're there, without asking: warmup, failed and unit
+// (our own export, Hevy, Fitbod, FitNotes), and time or distance, which
+// tells a cardio row from one with its reps missing.
+function importExtraColumns(headers) {
+    const find = re => headers.findIndex(h => re.test(h.trim().toLowerCase()));
+    return {
+        effort: find(/^(set_type|set type|effort|is_?warm-?up|warm-?up\??)$/),
+        failed: find(/^failed$/),
+        rpe: find(/^rpe \(1-5\)$/),
+        unit: find(/^(weight )?units?$/),
+        cardio: headers.map((h, i) => i).filter(i => /distance(?!.*unit)|^seconds$|duration_seconds|duration ?\(s\)|^time\b|^minutes$/i.test(headers[i])),
+    };
 }
 
 function guessImportColumns(headers, body) {
     const map = {};
     const used = new Set();
     const lower = headers.map(h => h.trim().toLowerCase());
-    IMPORT_ROLES.forEach(({ key }) => {
-        map[key] = -1;
-        for (const re of IMPORT_HEADER_GUESSES[key] || []) {
-            const i = lower.findIndex((h, j) => !used.has(j) && re.test(h));
-            if (i >= 0) { map[key] = i; used.add(i); break; }
-        }
-    });
-    // No header match: fall back to what the values look like.
     const sample = body.slice(0, 40);
     const share = (col, test) => {
         const vals = sample.map(r => r[col] || '').filter(v => v !== '');
         return vals.length ? vals.filter(test).length / vals.length : 0;
     };
+    IMPORT_ROLES.forEach(({ key }) => {
+        map[key] = -1;
+        for (const re of IMPORT_HEADER_GUESSES[key] || []) {
+            // "Day" is often Monday or Push, so a date column has to hold dates.
+            const i = lower.findIndex((h, j) => !used.has(j) && re.test(h) && (key !== 'date' || share(j, v => !!importParseDate(v) || importIsDate(v, true)) >= 0.5));
+            if (i >= 0) { map[key] = i; used.add(i); break; }
+        }
+    });
+    // No header match: fall back to what the values look like.
     const free = () => headers.map((_, i) => i).filter(i => !used.has(i));
-    if (map.date < 0) {
-        const i = free().find(c => share(c, v => !!importParseDate(v)) >= 0.6);
-        if (i !== undefined) { map.date = i; used.add(i); }
-    }
+    const best = (test, min) => {
+        const col = free().map(c => [c, share(c, test)]).sort((a, b) => b[1] - a[1])[0];
+        return col && col[1] >= min ? col[0] : -1;
+    };
+    const take = (key, col) => { if (map[key] < 0 && col >= 0) { map[key] = col; used.add(col); } };
+    if (map.date < 0) take('date', best(v => importIsDate(v), 0.6));
     if (map.exercise < 0) {
-        const i = free().find(c => share(c, v => /[a-z]{3}/i.test(v) && !importParseDate(v)) >= 0.6);
-        if (i !== undefined) { map.exercise = i; used.add(i); }
+        // The column with the most names we know, else the first with words in it.
+        const known = best(v => importKnownExercise(v), 0.3);
+        take('exercise', known >= 0 ? known : (free().find(c => share(c, v => /[a-z]{3}/i.test(v) && !importIsDate(v) && !readSetsText(v)) >= 0.6) ?? -1));
+    }
+    // Whole sets in one cell ("135x10, 185x5"), whatever the column is called.
+    if (map.reps < 0 && map.weight < 0) {
+        const col = headers.map((_, i) => i).find(c => c !== map.date && c !== map.exercise && c !== map.notes && share(c, v => !!readSetsText(v)) >= 0.6);
+        if (col !== undefined) {
+            Object.keys(map).forEach(k => { if (map[k] === col) map[k] = -1; });
+            map.reps = col;
+            used.add(col);
+        }
+    }
+    // No headers at all: weight is the bigger number, then sets before reps.
+    if (map.reps < 0 && map.weight < 0 && headers.every(h => /^Column [A-Z]+$/.test(h))) {
+        const mean = c => sample.reduce((n, r) => n + (parseFloat(r[c]) || 0), 0);
+        const nums = free().filter(c => share(c, v => /^\d+([.,]\d+)?\s*(kgs?|lbs?)?$/i.test(v)) >= 0.8);
+        if (nums.length > 1) {
+            const heavy = nums.reduce((a, b) => (mean(b) > mean(a) ? b : a));
+            const rest = nums.filter(c => c !== heavy);
+            take('weight', heavy);
+            if (rest.length > 1) take('sets', rest[0]);
+            take('reps', rest[rest.length > 1 ? 1 : 0]);
+        }
     }
     return map;
 }
@@ -408,8 +534,9 @@ const IMPORT_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, 
 // Returns YYYY-MM-DD or null. ISO ("2026-12-21", with or without a time),
 // "21 Dec 2026", "Dec 21, 2026", "Monday, Dec 21, 2026", slashes or dashes
 // ("12/21/2026", "12/21/26"; dayFirst flips to 21/12/2026), and an Excel
-// day number (a date column saved as plain numbers).
-function importParseDate(raw, dayFirst = false) {
+// day number (a date column saved as plain numbers). With `loose`, for a cell
+// known to be a date, "11/2" and "Nov 2" too: the last one that isn't in the future.
+function importParseDate(raw, dayFirst = false, loose = false) {
     let s = String(raw || '').trim();
     if (!s) return null;
     const pad = n => String(n).padStart(2, '0');
@@ -423,15 +550,28 @@ function importParseDate(raw, dayFirst = false) {
         const n = parseFloat(s);
         return n > 25000 && n < 80000 ? excelSerialToIso(n) : null;
     }
-    s = s.replace(/^[A-Za-z]+day,?\s+/i, '');
+    s = s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, '');
     let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
     if (m) return ok(m[1], m[2], m[3]);
     m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]{3})[A-Za-z]*\.?,?[\s-]+(\d{2,4})\b/);
     if (m && IMPORT_MONTHS[m[2].toLowerCase()]) return ok(m[3], IMPORT_MONTHS[m[2].toLowerCase()], m[1]);
     m = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})\b/);
     if (m && IMPORT_MONTHS[m[1].toLowerCase()]) return ok(m[3], IMPORT_MONTHS[m[1].toLowerCase()], m[2]);
-    m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/);
-    if (m) return dayFirst ? ok(m[3], m[2], m[1]) : ok(m[3], m[1], m[2]);
+    m = s.match(/^(\d{1,2})([/.-])(\d{1,2})[/.-](\d{2,4})\b/);
+    if (m) return dayFirst || m[2] === '.' ? ok(m[4], m[3], m[1]) : ok(m[4], m[1], m[3]);
+    if (!loose) return null;
+    const recent = (month, day) => {
+        const today = todayStr();
+        const year = Number(today.slice(0, 4));
+        const date = ok(year, month, day);
+        return date && date <= today ? date : ok(year - 1, month, day);
+    };
+    m = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+    if (m) return dayFirst ? recent(m[2], m[1]) : recent(m[1], m[2]);
+    m = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?$/);
+    if (m && IMPORT_MONTHS[m[1].toLowerCase()]) return recent(IMPORT_MONTHS[m[1].toLowerCase()], m[2]);
+    m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[A-Za-z]*\.?$/);
+    if (m && IMPORT_MONTHS[m[2].toLowerCase()]) return recent(IMPORT_MONTHS[m[2].toLowerCase()], m[1]);
     return null;
 }
 
@@ -442,48 +582,71 @@ function importNum(raw) {
     return Number.isFinite(n) ? n : null;
 }
 
-// One spreadsheet row -> zero or more sets, each { weight, reps }, before
-// unit conversion. Understands the shorthand listed at the top of the file.
+// "60kg" -> { value: 60, unit: 'kg' }; unit is null when the cell has none.
+function importWeight(raw) {
+    const s = String(raw ?? '').trim().toLowerCase().replace(/^(bw|body ?weight)\s*\+?\s*/, '');
+    const pair = s.match(/^2\s*x\s*(\d.*)$/); // "2x45", a pair of dumbbells
+    const value = importNum(pair ? pair[1] : s);
+    const unit = s.match(/\d\s*(kg|lb)s?\b/);
+    return { value: value > 0 ? value : null, unit: unit ? unit[1] : null };
+}
+
+// One spreadsheet row -> its sets, each { weight, unit, reps, warmup, failed,
+// note }, before unit conversion, or why it can't be read. Understands one
+// number per cell, lists ("135, 185" and "10, 5") and sets written as text.
 function expandImportRow(weightRaw, repsRaw, setsRaw) {
     const w = String(weightRaw || '').trim();
     const r = String(repsRaw || '').trim();
-    const X = '\\s*[x\u00d7*]\\s*';
-    const NUM = '(\\d+(?:[.,]\\d+)?)';
-    const repeat = (n, set) => Array.from({ length: Math.min(Math.max(n, 1), IMPORT_MAX_SETS_PER_ROW) }, () => ({ ...set }));
-    const noWeight = v => /^(bw|body ?weight|-|n\/a)$/i.test(v);
-
-    // "3x5 @ 225" / "3 x 5 at 225lb" in either cell
-    for (const cell of [r, w]) {
-        const m = cell.match(new RegExp(`(\\d+)${X}(\\d+)\\s*(?:@|at)\\s*${NUM}`, 'i'));
-        if (m) return repeat(parseInt(m[1], 10), { weight: importNum(m[3]), reps: parseInt(m[2], 10) });
+    const fail = error => ({ sets: [], error });
+    const weights = /^\d+(\.\d+)?(\s*[,/;]\s*\d+(\.\d+)?)+$/.test(w) && !/^\d{1,3},\d{1,2}$/.test(w) && !/^1,\d{3}$/.test(w)
+        ? w.split(/\s*[,/;]\s*/).map(importWeight) : null;
+    if (/^\d{4}-\d\d-\d\d/.test(r)) return fail('the reps were turned into a date by the spreadsheet');
+    if (/^\d+\s*(-|\u2013|to)\s*\d+$/.test(r)) return fail(`"${r}" is a range, not a rep count`);
+    if (!r) {
+        const text = readSetsText(w);
+        return text ? { sets: text.map(s => ({ ...s, weight: importWeight(s.weight).value, unit: importWeight(s.weight).unit })) } : fail('no reps');
     }
-    let weight = noWeight(w) ? null : importNum(w);
-    let reps = null;
-    let count = importNum(setsRaw);
-    // "225x5" (weight x reps) in the weight cell, when there's no reps cell
-    const wm = w.match(new RegExp(`^${NUM}\\s*(?:lbs?|kg)?${X}(\\d+)$`, 'i'));
-    if (wm && !r) { weight = importNum(wm[1]); reps = parseInt(wm[2], 10); }
-    // "3x5" (sets x reps) in the reps cell
-    const rm = r.match(new RegExp(`^(\\d+)${X}(\\d+)$`));
-    if (rm) return repeat(parseInt(rm[1], 10), { weight, reps: parseInt(rm[2], 10) });
-    // "5, 5, 4" / "5/5/4" - one set per number
-    if (/^\d+(\s*[,/;]\s*\d+)+$/.test(r)) return r.split(/\s*[,/;]\s*/).map(n => ({ weight, reps: parseInt(n, 10) }));
-    if (reps === null) reps = importNum(r);
-    if (reps === null) return [];
-    return repeat(count ? Math.round(count) : 1, { weight, reps });
+    const text = /^\d+([.,]0+)?$/.test(r) ? [{ weight: null, reps: Math.round(importNum(r)) }] : readSetsText(r, { bare: true, weighted: w !== '' });
+    if (!text) return fail(`"${r}" can't be read as reps`);
+    if (weights && text.length > 1 && weights.length !== text.length) return fail('a different number of weights and reps');
+    const count = Math.round(importNum(setsRaw) || 1);
+    const repeat = (list, n) => (list.length === 1 && n > 1 ? Array.from({ length: Math.min(n, IMPORT_MAX_SETS_PER_ROW) }, () => ({ ...list[0] })) : list);
+    const list = repeat(text, weights ? weights.length : count);
+    const own = importWeight(w);
+    const words = own.value === null && /[a-z]{3}|^-\d/i.test(w) && !/^(bw|body ?weight|n\/a|none)$/i.test(w) ? w : null; // "red band"
+    return {
+        sets: list.map((s, i) => {
+            const from = s.weight !== null ? importWeight(s.weight) : weights ? weights[i] : own;
+            return { ...s, weight: from.value, unit: from.unit, note: [s.note, i ? null : words].filter(Boolean).join(', ') || null };
+        }),
+    };
+}
+
+// Whether "11/2/2026" is Nov 2 or 11 Feb. A number over 12 settles it (most of
+// them, so one typo doesn't flip the file), then dates that would be in the
+// future. `sure` is false when nothing tells, and the Columns step asks.
+function importDateOrder(values) {
+    const pairs = values.map(v => v.replace(/^[a-z]+\.?,?\s+/i, '').match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?\b/)).filter(Boolean);
+    const over = i => pairs.filter(m => m[i] > 12 && m[i] <= 31 && m[3 - i] <= 12).length;
+    if (over(1) !== over(2)) return { dayFirst: over(1) > over(2), sure: true };
+    if (!pairs.length) return { dayFirst: false, sure: true };
+    const future = dayFirst => pairs.filter(m => m[3] && importParseDate(m[0], dayFirst) > todayStr()).length;
+    if (future(false) !== future(true)) return { dayFirst: future(true) < future(false), sure: true };
+    const example = pairs.find(m => m[1] !== m[2]);
+    return { dayFirst: false, sure: !example, example: example && example[0] };
 }
 
 // Turns the mapped columns into flat set records:
-// { date, exercise, weight (lb), reps, setNum, warmup, comment }.
+// { date, exercise, weight (lb), reps, setNum, warmup, failed, rpe, comment }.
 function importRecords() {
     const st = importState;
     const { map } = st;
     const get = (row, key) => (map[key] >= 0 ? (row[map[key]] || '').trim() : '');
-    // A column of slash dates is day-first if any first number is over 12.
-    const dayFirst = map.date >= 0 && st.body.some(row => {
-        const m = get(row, 'date').match(/^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/);
-        return m && parseInt(m[1], 10) > 12;
-    });
+    const order = importDateOrder(st.body.map(row => get(row, 'date')).filter(Boolean));
+    const dayFirst = st.dayFirst ?? order.dayFirst;
+    const extra = st.extra || {};
+    const more = (row, key) => (extra[key] >= 0 ? (row[extra[key]] || '').trim() : '');
+    let cardioRows = 0;
     const records = [];
     let skipped = 0;
     let lastDate = null, lastExercise = null;
@@ -503,10 +666,10 @@ function importRecords() {
         // Don't carry a date or exercise over from the previous sheet.
         if (sheet !== lastSheet) { lastDate = null; lastExercise = null; lastSheet = sheet; }
         const rawDate = get(row, 'date');
-        const parsedDate = rawDate ? importParseDate(rawDate, dayFirst) : null;
+        const parsedDate = rawDate ? importParseDate(rawDate, dayFirst, true) : null;
         // A repeated header or note row, or a typo like "02/72/26".
         if (rawDate && !parsedDate) {
-            if (/\d/.test(rawDate)) {
+            if (/\d/.test(rawDate) && !/^(total|sum|average|week)/i.test(rawDate)) {
                 badDates++;
                 if (!badDateExample) badDateExample = rawDate;
                 problem(row, sheet, `date "${rawDate}" can't be read`);
@@ -521,22 +684,32 @@ function importRecords() {
         const setRaw = get(row, 'setNum');
         // Strong puts "Rest Timer" rows between sets.
         if (setRaw && !/^(\d+|w\w*|d|f)$/i.test(setRaw)) { skipped++; return; }
-        const sets = expandImportRow(get(row, 'weight'), get(row, 'reps'), get(row, 'sets'))
-            .filter(s => s.reps > 0 || s.weight);
-        if (!sets.length) { skipped++; problem(row, sheet, get(row, 'reps') ? 'reps can\'t be read' : 'no reps'); return; }
-        const warmup = /^w/i.test(setRaw);
+        const { sets: read, error } = expandImportRow(get(row, 'weight'), get(row, 'reps'), get(row, 'sets'));
+        const sets = read.filter(s => s.reps > 0 || s.weight);
+        if (!sets.length) {
+            // A run or a plank: time or distance, and no reps.
+            if ((extra.cardio || []).some(i => /[1-9]/.test(row[i] || '')) && !importNum(get(row, 'reps'))) { cardioRows++; return; }
+            skipped++;
+            problem(row, sheet, error || 'no reps');
+            return;
+        }
+        const warmup = /^w/i.test(setRaw) || /^(warm.?up|true|yes|1)$/i.test(more(row, 'effort'));
+        const rowFailed = /^(yes|true|1)$/i.test(more(row, 'failed'));
+        const rpe = more(row, 'rpe') ? Number(more(row, 'rpe')) : null;
+        const rowUnit = (more(row, 'unit').toLowerCase().match(/^(kg|lb)/) || [])[1];
         const setNum = /^\d+$/.test(setRaw) ? parseInt(setRaw, 10) + (/set_index/i.test(st.headers[map.setNum] || '') ? 1 : 0) : null;
         sets.forEach((s, i) => {
             let weight = s.weight;
-            if (weight !== null && st.unit === 'kg') weight = Math.round(weight * IMPORT_KG_TO_LB * 10) / 10;
+            if (weight !== null && (s.unit || rowUnit || st.unit) === 'kg') weight = Math.round(weight * IMPORT_KG_TO_LB * 10) / 10;
             records.push({
                 date, exercise, sheet, weight: weight || null, reps: s.reps,
                 setNum: setNum !== null && sets.length === 1 ? setNum : null,
-                warmup, comment: i === 0 ? (get(row, 'notes') || null) : null,
+                warmup: warmup || !!s.warmup, failed: rowFailed || !!s.failed, rpe: RPE_OPTIONS.includes(rpe) ? rpe : null,
+                comment: [i === 0 ? get(row, 'notes') : '', s.note].filter(Boolean).join(', ') || null,
             });
         });
     });
-    return { records, skipped, badDates, badDateExample, problems };
+    return { records, skipped, badDates, badDateExample, problems, cardioRows, dateOrder: order };
 }
 
 // ---- exercise matching ----
@@ -570,6 +743,10 @@ function withoutEquipment(name) {
     return String(name).replace(/\s*\((barbell|dumbbell|machine|cable|smith machine|bodyweight|body weight|kettlebell|band|ez bar|assisted|weighted|plate loaded)\b[^)]*\)\s*$/i, '');
 }
 
+// "Bench Press (Dumbbell)" is another lift than the barbell one, so these
+// keep their equipment when it isn't a barbell.
+const IMPORT_BARBELL_LIFTS = /^((incline|decline|close grip|flat) )?(bench press|bench)$|^((back|front) )?squat$|deadlift$|^(overhead|shoulder|military|strict) press$|^(bent over )?row$|^hip thrust$|^shrug$/;
+
 // Best guess for one name from the file: 'ex:<id>' (an exercise the user
 // already has), 'lib:<preset name>' (created on import) or 'new'.
 function guessImportExercise(name) {
@@ -580,10 +757,18 @@ function guessImportExercise(name) {
     if (own) return `ex:${own.id}`;
     const presets = importPresetByNorm();
     const aliasKeys = Object.fromEntries(Object.entries(IMPORT_ALIASES).map(([k, v]) => [importNorm(k), v]));
-    const preset = presets.get(key) || aliasKeys[key]
+    const known = k => presets.get(k) || aliasKeys[k];
+    const short = importNorm(withoutEquipment(name));
+    const equipment = key.slice(short.length + 1).split(' ')[0];
+    const other = short !== key && equipment !== 'barbell'; // "(Dumbbell)", "(Machine)"
+    // "Bench Press (Dumbbell)" -> "dumbbell bench press"
+    const swapped = other && known(`${key.slice(short.length + 1)} ${short}`);
+    // The user's own "Dumbbell Bench Press", before a library name.
+    const ownSwapped = other && byNorm(`${key.slice(short.length + 1)} ${short}`);
+    if (ownSwapped) return `ex:${ownSwapped.id}`;
+    const preset = known(key) || swapped
         || presets.get(key.replace(/^barbell /, '')) || presets.get(key.replace(/ barbell$/, ''))
-        || presets.get(importNorm(withoutEquipment(name)))
-        || aliasKeys[importNorm(withoutEquipment(name))];
+        || (other && IMPORT_BARBELL_LIFTS.test(short) ? null : known(short));
     if (preset) {
         const ownPreset = byNorm(importNorm(preset));
         return ownPreset ? `ex:${ownPreset.id}` : `lib:${preset}`;
@@ -616,7 +801,7 @@ function importChoiceFor(name) {
 // reps - counted one-for-one, so importing the same file twice adds nothing
 // but a day with two identical sets keeps both.
 function planSpreadsheetImport() {
-    const { records, skipped, badDates, badDateExample, problems } = importRecords();
+    const { records, skipped, badDates, badDateExample, problems, cardioRows: timedRows } = importRecords();
     noteSheetOf(records);
     const importId = `imp-${Date.now()}`;
     const exercises = getExercises().map(e => ({ ...e }));
@@ -658,7 +843,7 @@ function planSpreadsheetImport() {
     let nextId = nextLogId();
 
     const added = [];
-    let duplicates = 0, skippedByChoice = 0, cardioRows = 0;
+    let duplicates = 0, skippedByChoice = 0, cardioRows = timedRows;
     const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
     sorted.forEach(r => {
         const ex = resolve(r.exercise);
@@ -671,6 +856,8 @@ function planSpreadsheetImport() {
         entry.set = r.setNum && r.setNum > (maxSet.get(k) || 0) ? r.setNum : (maxSet.get(k) || 0) + 1;
         maxSet.set(k, entry.set);
         if (r.warmup) entry.effort = 'warmup';
+        if (r.failed) entry.failed = true;
+        if (r.rpe) entry.rpe = r.rpe;
         entry.importId = importId;
         entry.id = nextId++;
         added.push(entry);
@@ -759,7 +946,8 @@ function renderImportFlow() {
     const st = importState;
     if (!st) { el.innerHTML = ''; renderImportTool(); return; }
     renderImportTool();
-    if (st.step === 'columns') renderImportColumns(el);
+    if (st.step === 'paste') renderImportPaste(el);
+    else if (st.step === 'columns') renderImportColumns(el);
     else if (st.step === 'exercises') renderImportExercises(el);
     else renderImportReview(el);
     el.scrollIntoView({ block: 'start' });
@@ -786,22 +974,31 @@ function renderImportColumns(el) {
         </div>`;
     }).join('');
     const missing = IMPORT_ROLES.filter(r => r.required && st.map[r.key] < 0).map(r => r.label);
+    const undated = st.notes && st.map.date < 0;
+    const order = st.map.date >= 0 ? importDateOrder(st.body.map(r => r[st.map.date] || '').filter(Boolean)) : null;
+    const dayFirst = st.dayFirst ?? (order && order.dayFirst);
+    const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const noSets = st.map.weight < 0 && st.map.reps < 0;
-    el.innerHTML = `${importNavRow('Data', 'Import')}
+    el.innerHTML = `${importNavRow(st.pasted ? 'Paste' : 'Data', 'Import')}
         <p class="card-sub import-file-name">${escapeHtml(st.fileName)} - ${escapeHtml(plural(st.body.length, 'row'))}</p>
         ${sheetPills}
-        <p class="plan-editor-section">Columns</p>
-        <div class="import-col-list">${rows}</div>
+        ${st.notes ? '' : `<p class="plan-editor-section">Columns</p><div class="import-col-list">${rows}</div>`}
         <p class="plan-editor-section">Weights are in</p>
         <div class="view-toggle import-pills" id="import-unit-pills">
             <button type="button" class="bg-option${st.unit === 'lb' ? ' selected' : ''}" data-unit="lb">lb</button>
             <button type="button" class="bg-option${st.unit === 'kg' ? ' selected' : ''}" data-unit="kg">kg</button>
         </div>
-        ${missing.length ? `<p class="import-warning">Pick the ${missing.join(' and ')} column${missing.length > 1 ? 's' : ''}.</p>` : ''}
+        ${order && !order.sure ? `<p class="plan-editor-section">${escapeHtml(order.example)} is</p>
+        <div class="view-toggle import-pills" id="import-date-pills">${[false, true].map(d => `<button type="button" class="bg-option${dayFirst === d ? ' selected' : ''}" data-day-first="${d ? 1 : ''}">${escapeHtml(dayLabel(importParseDate(order.example, d, true)))}</button>`).join('')}</div>` : ''}
+        ${undated ? '<p class="import-warning">Go back and put the date above each workout, like 11/2/2026.</p>' : missing.length ? `<p class="import-warning">Pick the ${missing.join(' and ')} column${missing.length > 1 ? 's' : ''}.</p>` : ''}
         ${!missing.length && noSets ? '<p class="import-warning">Pick a Weight or Reps column.</p>' : ''}
         <div class="import-actions"><button type="button" class="primary-btn" id="import-next"${missing.length || noSets ? ' disabled' : ''}>Next</button></div>`;
 
-    document.getElementById('import-back').addEventListener('click', closeImportFlow);
+    document.getElementById('import-back').addEventListener('click', () => (st.pasted ? openImportPaste(st.pasted) : closeImportFlow()));
+    el.querySelectorAll('#import-date-pills .bg-option').forEach(b => b.addEventListener('click', () => {
+        st.dayFirst = !!b.dataset.dayFirst;
+        renderImportFlow();
+    }));
     el.querySelectorAll('#import-sheet-pills .bg-option').forEach(b => b.addEventListener('click', () => {
         importLoadSheet(parseInt(b.dataset.sheet, 10));
         renderImportFlow();
@@ -867,7 +1064,7 @@ function renderImportExercises(el) {
             <span class="import-ex-text"><span class="import-ex-name">${escapeHtml(n)}</span><span class="card-sub">${escapeHtml(plural(counts.get(n), 'set'))} - <span class="import-ex-note">${escapeHtml(importChoiceNote(st.choices[n], n))}</span></span></span>
             <select class="import-ex-select" data-idx="${i}">${selectHtml}</select>
         </div>`).join('');
-    el.innerHTML = `${importNavRow('Columns', 'Exercises')}
+    el.innerHTML = `${importNavRow(st.notes ? 'Import' : 'Columns', 'Exercises')}
         <p class="card-sub import-file-name">${escapeHtml(plural(names.length, 'exercise'))} in the file, ${matched} already in your list. Change any match below.</p>
         <div class="import-ex-list">${rows}</div>
         <div class="import-actions"><button type="button" class="primary-btn" id="import-next">Next</button></div>`;
@@ -899,16 +1096,18 @@ function renderImportResult(plan) {
     el.innerHTML = `<div class="step-nav-row"><h2>Import done</h2></div>
         <p class="import-big">${escapeHtml(plural(plan.added.length, 'set'))} imported</p>
         ${importProblemsHtml(plan.problems, 'didn\'t come in')}
-        <p class="card-sub import-result-hint">Keep what came in and log the rest by hand, or undo this import, fix the sheet and upload it again.</p>
+        <p class="card-sub import-result-hint">Keep what came in and log the rest by hand, or undo this import, fix those rows and import again.</p>
         <div class="import-actions">
             <button type="button" class="link-btn" id="import-undo-retry">Undo and try again</button>
             <button type="button" class="primary-btn" id="import-keep">Keep</button>
         </div>`;
     document.getElementById('import-keep').addEventListener('click', closeImportFlow);
     document.getElementById('import-undo-retry').addEventListener('click', () => {
+        const { pasted } = importState;
         undoImport(plan.importId);
         closeImportFlow();
-        document.getElementById('data-import-file').click();
+        if (pasted) openImportPaste(pasted);
+        else document.getElementById('data-import-file').click();
     });
     el.scrollIntoView({ block: 'start' });
 }
@@ -928,7 +1127,7 @@ function renderImportReview(el) {
     if (plan.newCategories.length) lines.push(`New ${plan.newCategories.length === 1 ? 'category' : 'categories'}: ${plan.newCategories.map(escapeHtml).join(', ')}`);
     if (plan.duplicates) lines.push(`${escapeHtml(plural(plan.duplicates, 'set'))} already logged, skipped`);
     if (plan.skippedByChoice) lines.push(`${escapeHtml(plural(plan.skippedByChoice, 'set'))} from skipped exercises`);
-    if (plan.cardioRows) lines.push(`${escapeHtml(plural(plan.cardioRows, 'cardio row'))} skipped (cardio import isn't supported yet)`);
+    if (plan.cardioRows) lines.push(`${escapeHtml(plural(plan.cardioRows, 'cardio or timed row'))} left out (only weight and reps come in for now)`);
     const otherSkipped = plan.skipped + plan.badDates - plan.problems.length;
     if (otherSkipped > 0) lines.push(`${escapeHtml(plural(otherSkipped, 'blank or header row'))} skipped`);
     el.innerHTML = `${importNavRow('Exercises', 'Review')}

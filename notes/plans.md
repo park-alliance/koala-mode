@@ -155,20 +155,51 @@
   name field prefilled with that label, `saveWorkoutAsPlan()`) that saves
   the exercises in the order they were done. Once a plan with exactly
   those exercises in that order exists, the link is replaced by "Saved as
-  plan ..." (checked live, nothing stored). There's no finished state, so
-  the row stays all day and always shows the latest sets.
-- Share image (Dec 2026): an outlined "Share Image" button above Done on
-  the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
-  draws a 1080x1920 navy story image on a canvas - koala, "Workout
-  complete", plan name, date, big time / sets / PRs, a white PR box (max 4
-  rows, then "+ N more") and one row per exercise ("5 sets - top 205 lb",
-  cardio "30 min - 2 mi"; long workouts get a smaller koala and tighter
-  rows, then "+ N more exercises") - and shares only the file through the
-  share sheet (a title/text can hide iOS "Save Image"); download where
-  sharing files isn't supported. Lights, snow and the Santa cap are drawn
-  only while `.xmas-deco` is in the page, so the seasonal header controls
-  them. Option B of 3 mockups (project files, previews/share-image);
-  a white card and a set-dots card weren't picked. Nothing is stored.
+  plan ..." (checked live, nothing stored). The row stays all day and always
+  shows the latest sets. The summary
+  after Finish shows only the sets of that workout.
+- Finish on the Log (`syncLogFinish()`, Dec 22, Joseph's ask): the same
+  "Finish" as in a planned workout, at the right end of the search line and of
+  an open exercise's title line. It shows from the first set, opens the splash
+  and goes away; another set brings it back. It collects the sets logged less
+  than 4 hours apart (`currentWorkoutLogs()`, by when they were logged, which is
+  the set's id), so two workouts in one day stay apart, one past midnight
+  stays whole, and sets typed in for another day are left out. After 4 hours
+  without a set it's gone. Which sets were finished is kept on that phone only
+  (`koala-mode-finished-sets` in localStorage). Hidden while a planned workout
+  is running. It replaced a big "Finish workout" button under "Today".
+- Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
+  a workout (planned, or Finish on the Log) or a whole program is finished, nowhere else. Swipe between two
+  cards (or tap the one behind), pick a color, Share; Done goes to the summary. The summary's "Share
+  Image" button opens it again (also from the "Today" row).
+  - Three color buttons under the cards: dark blue, light blue, pink. The last
+    one picked is kept in localStorage (`koalaSplashColor`), on that phone only.
+  - First card: the high five. Second: your own koala lifting, the girl for "Female" in the setup, else the guy
+    (also when setup was skipped; there's no other place to set it yet).
+  - Workout: "Workout complete" with time, sets, PRs. With PRs the lifting
+    card shows them instead: one PR has its weight big; more make a list (3,
+    then "+ N more"), heaviest PR per exercise.
+  - Program: "Program complete" on both. The last workout shows only this
+    one, then the finish story from its second card.
+  - The cards are 1080x1920 canvases and are shared exactly as shown, file only
+    (a title or text can hide iOS "Save Image"); download where sharing files
+    isn't supported. The crayon look is done pixel by pixel
+    (`splashCrayon()`), since Safari has no canvas filters.
+  - The two cards are a deck: the one behind sticks out, slightly tilted, and a
+    swipe slides the front one out and in behind it, like stacked photos in
+    iMessage (Joseph's ask). It follows the finger (`syncSplashPage()`); with
+    reduced motion on they just change places.
+  - Colors centered above a full-width Share (Joseph's pick over colors on the
+    left and Share on the right), Done at the top, no heading. One button, since the phone's own menu already has
+    Instagram, Messages, Save Image and Copy.
+  - A picture can't be tapped, so Share also copies the website's address to
+    paste in a text or Instagram's link sticker, as Strava does.
+  - Drawings are `splash/*.webp`, see-through, drawn at their own size:
+    replace a file to replace the art. Lettering is Darumadrop One (SIL OFL).
+  - Replaced the navy share image with one row per exercise. Paused: yellow
+    and eucalyptus green backgrounds, the group looking at the camera, the
+    see-through picture. Turned down: middle blues, gradient or brighter rays
+    on dark blue. Six cards to swipe, one per color and drawing, was too many.
 
 ## Programs
 

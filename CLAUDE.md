@@ -19,6 +19,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/workout-log.md` | Exercise pickers, Add Exercise, logging sets, effort, PRs |
 | `notes/history-charts.md` | Exercise history list and every chart |
 | `notes/plans.md` | Plan Workout, planned sessions, summary, share image, Programs |
+| `notes/finish-and-share.md` | The koala art and finish screen: what was decided, turned down, and is still open |
 | `notes/tools.md` | 1RM, Plates, export, import, account, rest timer |
 | `notes/nutrition-calendar.md` | Weight & Nutrition, Calendar |
 | `notes/sign-in-setup.md` | Sign-in, Sign in with Apple, first-run setup |
@@ -52,8 +53,10 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `firebase-init.js` - Firebase config + `auth`/`db` init
 - `nutrition.js` - Weight & Nutrition > Log: the day page, Add Food, recipes (see notes/nutrition-calendar.md); loaded after `app.js`
 - `food-presets.js` - about 330 common foods with USDA numbers per 100 g (`COMMON_FOODS`); loaded before `app.js`, never stored
+- `import-layouts.js` - turns the different ways people lay out workouts, and typed notes, into one plain table for the import; loaded before `spreadsheet-import.js`
 - `spreadsheet-import.js` - Tools > Data spreadsheet import (loaded after `nutrition.js`, see notes/tools.md)
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
+- `splash.js` - share screen after a workout or program is finished (see notes/plans.md); its drawings and lettering are in `splash/`
 - `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first, saved copy when offline or after 5s; also caches the Firebase scripts, so keep their version in step with `index.html`)
