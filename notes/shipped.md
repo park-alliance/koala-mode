@@ -119,3 +119,5 @@ What was built when, and which options were picked. Only needed when asking
   versions from other apps kept apart from the barbell lift
 - Calendar Month (Dec 23): a tiny green check on workout days instead of navy
   squares, so the program's week bars stand out, and no marks on upcoming days
+- Dragging rows works with touch events (Dec 23), after it failed on Joseph's
+  iPhone. Tapping a week opens its changes; the "Change" button is gone

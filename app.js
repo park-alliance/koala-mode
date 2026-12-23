@@ -290,7 +290,7 @@ function initDragRows(container, onMove) {
         const to = drop ? drag.to : from, row = rows[from];
         drag.done = true;
         cancelAnimationFrame(drag.frame);
-        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        if (pointerId !== null && handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
         const end = () => {
             rows.forEach(r => { r.style.transform = ''; r.classList.remove('drag-held'); });
             row.parentElement?.classList.remove('drag-list');
@@ -308,30 +308,59 @@ function initDragRows(container, onMove) {
         setTimeout(() => { row.classList.remove('drag-settling'); end(); }, 140);
     };
 
-    container.addEventListener('pointerdown', e => {
-        const handle = e.target.closest('[data-drag-handle]');
-        if (!handle || dragRowBusy || !e.isPrimary || e.button !== 0) return;
+    const grab = (handle, y, pointerId) => {
         const row = handle.closest('[data-drag-row]'), rows = rowsOf(row);
-        if (rows.length < 2) return;
+        if (rows.length < 2) return false;
         if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur(); // puts the keyboard away
         const boxes = rows.map(r => r.getBoundingClientRect());
         drag = {
             handle, rows, from: rows.indexOf(row), to: rows.indexOf(row), tops: boxes.map(b => b.top), heights: boxes.map(b => b.height),
-            y0: e.clientY, y: e.clientY, scroll0: scroller.scrollTop, pointerId: e.pointerId, moved: false, time: performance.now(),
+            y0: y, y, scroll0: scroller.scrollTop, pointerId, moved: false, time: performance.now(),
         };
         dragRowBusy = true;
-        handle.setPointerCapture(e.pointerId);
         row.parentElement.classList.add('drag-list');
         row.classList.add('drag-held');
         document.documentElement.classList.add('dragging-row');
         drag.frame = requestAnimationFrame(autoScroll);
-    });
-    container.addEventListener('pointermove', e => {
-        if (!drag || drag.done || e.pointerId !== drag.pointerId) return;
-        drag.y = e.clientY;
+        return true;
+    };
+    const moveTo = y => {
+        drag.y = y;
         if (Math.abs(drag.y - drag.y0) > 3) drag.moved = true;
         if (drag.moved) place();
+    };
+
+    // A finger uses touch events: they always stay with the handle, and
+    // preventDefault keeps the page still. iPhone Safari can lose pointer events
+    // that start on something inside the handle (WebKit bug 203364).
+    container.addEventListener('touchstart', e => {
+        const handle = e.target.closest('[data-drag-handle]');
+        // Not cancelable: the page is still scrolling from a flick.
+        if (!handle || dragRowBusy || e.touches.length !== 1 || !e.cancelable) return;
+        const touch = e.changedTouches[0];
+        if (!grab(handle, touch.clientY, null)) return;
+        e.preventDefault();
+        const mine = ev => [...ev.changedTouches].find(t => t.identifier === touch.identifier);
+        const stop = new AbortController(), on = { passive: false, signal: stop.signal };
+        handle.addEventListener('touchmove', ev => {
+            if (ev.cancelable) ev.preventDefault();
+            const t = mine(ev);
+            if (t && drag && !drag.done) moveTo(t.clientY);
+        }, on);
+        ['touchend', 'touchcancel'].forEach(type => handle.addEventListener(type, ev => {
+            if (!mine(ev)) return;
+            stop.abort();
+            finish(type === 'touchend');
+        }, on));
+    }, { passive: false });
+
+    // A mouse or pen uses pointer events.
+    container.addEventListener('pointerdown', e => {
+        const handle = e.target.closest('[data-drag-handle]');
+        if (!handle || dragRowBusy || e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return;
+        if (grab(handle, e.clientY, e.pointerId)) handle.setPointerCapture(e.pointerId);
     });
+    container.addEventListener('pointermove', e => { if (drag && !drag.done && e.pointerId === drag.pointerId) moveTo(e.clientY); });
     container.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointerId) finish(true); });
     ['pointercancel', 'lostpointercapture'].forEach(type => container.addEventListener(type, e => { if (drag && e.pointerId === drag.pointerId) finish(false); }));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag) finish(false); });
