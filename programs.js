@@ -50,12 +50,12 @@ const PROGRAM_SCHEMES = {
     peak: { sets: 3, reps: 2, pcts: [90] },
     off: { sets: 2, reps: 5, pcts: [60] },
 };
-// One pattern in three lengths (Dec 2026): Work blocks with a deload between
-// them, then two weeks of testing. Build / Push / Peak are still in the builder.
+// One pattern in three lengths (Dec 2026): Work 5 with a deload between the
+// blocks, then a test week. Build / Push / Peak are still in the builder.
 const PROGRAM_TEMPLATES = [
-    { id: 'weeks8', name: '8 weeks', sub: 'Work 5, Test 2, Deload', phases: [['work', 5], ['test', 2], ['off', 1]] },
-    { id: 'weeks11', name: '11 weeks', sub: 'Work 4, Deload, Work 4, Test 2', phases: [['work', 4], ['off', 1], ['work', 4], ['test', 2]] },
-    { id: 'weeks16', name: '16 weeks', sub: 'Work 4, Deload, Work 4, Deload, Work 4, Test 2', phases: [['work', 4], ['off', 1], ['work', 4], ['off', 1], ['work', 4], ['test', 2]] },
+    { id: 'weeks6', name: '6 weeks', sub: 'Work 5, Test', phases: [['work', 5], ['test', 1]] },
+    { id: 'weeks12', name: '12 weeks', sub: 'Work 5, Deload, Work 5, Test', phases: [['work', 5], ['off', 1], ['work', 5], ['test', 1]] },
+    { id: 'weeks18', name: '18 weeks', sub: 'Work 5, Deload, Work 5, Deload, Work 5, Test', phases: [['work', 5], ['off', 1], ['work', 5], ['off', 1], ['work', 5], ['test', 1]] },
     { id: 'custom', name: 'Start from scratch', sub: 'Pick your own weeks', phases: [['work', 4], ['off', 1]] },
 ];
 const PROGRAM_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

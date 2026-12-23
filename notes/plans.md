@@ -217,9 +217,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   70% of max, +2.5% a week up to 85%; a later Work phase after a deload picks
   up at the last one's top weight, see `programWeeks()`, so the heaviest week
   comes right before the test. It was 4 x 5 at 75-85% and peaked in week 5), and three
-  starting points with one pattern in three lengths (Dec 22, Joseph's own): 8
-  weeks (Work 5, Test 2, Deload), 11 (Work 4, Deload, Work 4, Test 2) and 16
-  (Work 4, Deload, Work 4, Deload, Work 4, Test 2), plus Start from scratch.
+  starting points with one pattern in three lengths (Dec 22, Joseph picked A, E and G
+  of previews/program-splits): 6 weeks (Work 5, Test), 12 (Work 5, Deload,
+  Work 5, Test) and 18 (Work 5, Deload, Work 5, Deload, Work 5, Test), plus
+  Start from scratch.
   They replaced the simple and Build / Push / Peak ones; those week types are
   still in the builder. Test weeks in a row count as one test: the better max is kept. The "Off" week type now reads "Deload" (stored
   type is still `'off'`).

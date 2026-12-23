@@ -26,12 +26,12 @@ test('building a program saves it, and starting it keeps the saved one', async (
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program'); // none yet: the starting points show right away
-    await page.locator('[data-prog-template="weeks11"]').click();
-    await page.locator('#prog-name').fill('My "eleven" weeks');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    await page.locator('#prog-name').fill('My "twelve" weeks');
     await page.locator('[data-prog-create]').click();
     await expect.poll(() => account.saved('programs')).toEqual([{
-        id: expect.any(String), name: 'My "eleven" weeks', status: 'saved', perWeek: 2, liftIds: [], goals: {},
-        phases: [{ type: 'work', weeks: 4 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 4 }, { type: 'test', weeks: 2 }],
+        id: expect.any(String), name: 'My "twelve" weeks', status: 'saved', perWeek: 2, liftIds: [], goals: {},
+        phases: [{ type: 'work', weeks: 5 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 5 }, { type: 'test', weeks: 1 }],
         pattern: ['plan-a', 'plan-b', null, null, null, null, null],
     }]);
     const [saved] = await account.saved('programs');
@@ -234,7 +234,7 @@ test('day names and planned weeks follow a day when it is moved, and start with 
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program'); // none yet: the starting points show right away
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     await page.locator('[data-prog-editday="0"]').click();
     await page.locator('#plan-name-input').fill('Push');
     await page.locator('#plan-save-btn').click();
@@ -283,7 +283,7 @@ test('a workout planned inside a program keeps its sets, and the saved workout s
     const page = await open(account);
     const before = await account.saved('plans');
     await pane(page, 'program');
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     // Every week: Push Day is bench at 200 only.
     await page.locator('[data-prog-editday="0"]').click();
     await page.locator(`#plan-editor [data-open="${PRESS}"]`).click();
@@ -329,7 +329,7 @@ test("a day's name goes along with its exercises until one is typed", async ({ o
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program');
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     // Every week: plan-b (Leg Day) with Bench Press in place of Squat.
     const legs = page.locator('#program-pane [data-prog-editday="1"]');
     await legs.click();
@@ -382,7 +382,7 @@ test('exercises are dragged into another order, for every week or one', async ({
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program');
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     await page.locator('[data-prog-editday="0"]').click();
     await dragRow(page, '#plan-editor-exercise-list', 1, 0);
     await expect(page.locator('#plan-editor [data-open]').first()).toContainText('Overhead Press');
@@ -411,7 +411,7 @@ test('a day of a program is saved to my workouts under a new name', async ({ ope
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program');
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     await page.locator('[data-prog-editday="0"]').click();
     await dragRow(page, '#plan-editor-exercise-list', 1, 0);
     await page.locator('#plan-editor-copy').click();
@@ -429,7 +429,7 @@ test('a day of a program is saved to my workouts under a new name', async ({ ope
 test('removing a day from a program can be undone', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await pane(page, 'program');
-    await page.locator('[data-prog-template="weeks11"]').click();
+    await page.locator('[data-prog-template="weeks12"]').click();
     await page.locator('[data-prog-removing]').click();
     await page.locator('[data-prog-dayx="0"]').click();
     await expect(page.locator('[data-prog-dayx]')).toHaveCount(1);
