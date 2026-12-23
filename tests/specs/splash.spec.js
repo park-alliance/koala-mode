@@ -7,6 +7,8 @@ const cards = page => page.locator('.splash-card').evaluateAll(list => list.map(
 const HIGH_FIVE = 'Workout complete, high five';
 const ADD_PHOTO = 'Workout complete, add your photo';
 
+const toCard = (page, i) => page.locator('#splash-cards').evaluate((row, i) => row.scrollTo({ left: i * row.clientWidth, behavior: 'instant' }), i);
+
 // Does Leg Day with one set of this weight and finishes it.
 async function legDay(page, weight, reps = 5) {
     await pane(page, 'plan');
@@ -230,18 +232,19 @@ test('Photo puts your picture in the frame, shared like the others and saved now
         x.fillRect(0, 0, w, h);
         return c.toDataURL('image/png').split(',')[1];
     }, [w, h])), 'base64');
-    const pick = async buffer => {
+    const pick = async (buffer, first = false) => {
         const chooser = page.waitForEvent('filechooser');
-        await page.locator('#splash-photo').click();
+        await page.locator(first ? '#splash-share' : '#splash-photo').click();
         await (await chooser).setFiles({ name: 'me.png', mimeType: 'image/png', buffer });
     };
     const middle = () => page.locator('.splash-card').nth(2).locator('canvas').evaluate(c => [...c.getContext('2d').getImageData(540, 900, 1, 1).data.slice(0, 3)]);
 
-    await pick(Buffer.from('not a picture'));
+    await toCard(page, 2);
+    await pick(Buffer.from('not a picture'), true);
     await expect(page.locator('#toast')).toContainText("Couldn't open that photo");
     expect((await cards(page))[2]).toBe(ADD_PHOTO);
 
-    await pick(await green(1500, 2000));
+    await pick(await green(1500, 2000), true);
     await expect.poll(() => cards(page)).toEqual([HIGH_FIVE, 'Your PRs, guy koala lifting', 'Workout complete, your photo']);
     await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(3);
     expect(await page.evaluate(() => splashState.index)).toBe(2); // on top right away
@@ -249,6 +252,9 @@ test('Photo puts your picture in the frame, shared like the others and saved now
     const download = page.waitForEvent('download');
     await page.locator('#splash-share').click();
     expect(fs.readFileSync(await (await download).path()).length).toBe(await page.evaluate(() => splashState.blobs[2].size));
+    await toCard(page, 1);
+    await expect(page.locator('#splash-photo')).toBeHidden(); // only on the photo card
+    await toCard(page, 2);
 
     await page.locator('.splash-color[data-color="pink"]').click(); // the photo stays
     await expect.poll(() => page.evaluate(() => splashState.blobs.filter(Boolean).length)).toBe(3);
@@ -262,13 +268,16 @@ test('Photo puts your picture in the frame, shared like the others and saved now
     expect((await cards(page))[2]).toBe(ADD_PHOTO); // gone after Done
 });
 
-test('the empty photo frame is for adding a photo, not for sharing', async ({ open }) => {
+test('the camera only shows on the photo card, which is for adding a photo until it has one', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     await legDay(page, 300);
     const main = page.locator('#splash-share');
-    await expect(main).toHaveText('Share');
-    await expect(page.locator('#splash-photo')).toBeVisible();
-    await page.locator('#splash-cards').evaluate(row => row.scrollTo({ left: 2 * row.clientWidth, behavior: 'instant' }));
+    for (const i of [0, 1]) {
+        await toCard(page, i);
+        await expect(main).toHaveText('Share');
+        await expect(page.locator('#splash-photo')).toBeHidden();
+    }
+    await toCard(page, 2);
     await expect(main).toHaveText('Add photo');
     await expect(page.locator('#splash-photo')).toBeHidden();
     for (const spot of [main, page.locator('.splash-card').nth(2)]) {
@@ -276,7 +285,8 @@ test('the empty photo frame is for adding a photo, not for sharing', async ({ op
         await spot.click();
         await chooser;
     }
-    await page.locator('#splash-cards').evaluate(row => row.scrollTo({ left: 0, behavior: 'instant' }));
+    // Neither forces the camera, so the phone offers its photo library too.
+    await expect(page.locator('#splash-photo-file')).not.toHaveAttribute('capture');
+    await toCard(page, 0);
     await expect(main).toHaveText('Share');
-    await expect(page.locator('#splash-photo')).toBeVisible();
 });
