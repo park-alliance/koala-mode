@@ -68,7 +68,8 @@ App Store and native iOS plans are in `app-store.md`.
     until Joseph says to switch. The koala in it is a stand-in for his own
     drawings. Mockup and the code that draws it are in project files,
     previews/spring (option-BC3.png, source/spring.js)
-- Koala art: waiting on Joseph's hand-drawn versions of the reference set (see
+- Koala art: the splash uses stand-in drawings (`splash/*.webp`), replace them with
+  Joseph's. Otherwise waiting on his hand-drawn versions of the reference set (see
   `design.md`), then decide which screens get them
 - Muscle map (tabled Dec 21): a cute sketched body, front and back, whose
   muscles turn red based on what was trained. Joseph likes the idea, but the

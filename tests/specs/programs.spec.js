@@ -19,6 +19,7 @@ async function finishWorkout(page) {
     await expect(page.locator('.ios-dialog-action, #log-session-summary:not(.hidden)').first()).toBeVisible();
     if (await page.locator('.ios-dialog-action').isVisible()) await confirmDialog(page);
     await expect(page.locator('#log-session-summary')).toBeVisible();
+    await page.locator('#splash-done').click(); // the share screen is on top
 }
 
 test('building a program saves it, and starting it keeps the saved one', async ({ open }) => {

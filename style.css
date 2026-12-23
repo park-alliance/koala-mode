@@ -92,7 +92,7 @@ body {
     font-size: 13px;
     text-align: center;
     box-shadow: var(--shadow);
-    z-index: 20;
+    z-index: 1100; /* above the splash and the program story */
 }
 
 #toast svg {
@@ -5945,3 +5945,29 @@ button.food-row-main, .food-row-add { cursor: pointer; }
     #log-nutrition-form .food-boxes label { font-size: 12px; }
     .food-boxes input { padding: 0 8px; }
 }
+
+/* ===== Splash: workout / program complete (splash.js) ===== */
+/* Crayon lettering, SIL Open Font License (splash/OFL.txt). */
+@font-face { font-family: "Darumadrop One"; src: url("splash/darumadrop-one.woff2") format("woff2"); font-display: block; }
+#splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--card-bg); padding: env(safe-area-inset-top, 0px) 0 calc(6px + env(safe-area-inset-bottom, 0px)); animation: ios-fade 0.18s ease-out; }
+#splash.hidden { display: none; }
+#splash:focus { outline: none; }
+.splash-head { position: relative; flex: none; padding: 13px 90px 9px; text-align: center; }
+.splash-head h2 { margin: 0; font-size: 17px; }
+.splash-done { position: absolute; right: 6px; top: 0; bottom: 0; min-width: 64px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+/* Cards are 9:16 and as tall as the space allows; the next one peeks in. */
+.splash-cards { --card-h: min(100dvh - 232px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px), 146vw, 720px); --card-w: calc(var(--card-h) * 9 / 16); flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; padding: 0 calc((100% - var(--card-w)) / 2); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; position: relative; }
+.splash-cards::-webkit-scrollbar { display: none; }
+.splash-card { flex: none; width: var(--card-w); height: var(--card-h); border-radius: var(--radius-panel); overflow: hidden; scroll-snap-align: center; }
+.splash-card canvas { display: block; width: 100%; height: 100%; }
+.splash-pages { flex: none; display: flex; justify-content: center; gap: 7px; height: 8px; margin: 10px 0 4px; }
+.splash-pages i { width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+.splash-pages i.on { background: var(--accent); }
+.splash-colors { flex: none; display: flex; justify-content: center; }
+.splash-color { width: 46px; height: 46px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.splash-color i { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+.splash-color.selected i { box-shadow: 0 0 0 3px var(--card-bg), 0 0 0 5.5px var(--accent); }
+.splash-actions { flex: none; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 420px; margin: 4px auto 0; padding: 0 20px; box-sizing: border-box; }
+.splash-actions .primary-btn { width: 100%; }
+.splash-actions .link-btn { min-height: 44px; padding: 0 20px; }
+@media (prefers-reduced-motion: reduce) { #splash { animation: none; } }

@@ -157,18 +157,28 @@
   those exercises in that order exists, the link is replaced by "Saved as
   plan ..." (checked live, nothing stored). There's no finished state, so
   the row stays all day and always shows the latest sets.
-- Share image (Dec 2026): an outlined "Share Image" button above Done on
-  the workout summary (`shareWorkoutImage()` / `buildShareImageBlob()`)
-  draws a 1080x1920 navy story image on a canvas - koala, "Workout
-  complete", plan name, date, big time / sets / PRs, a white PR box (max 4
-  rows, then "+ N more") and one row per exercise ("5 sets - top 205 lb",
-  cardio "30 min - 2 mi"; long workouts get a smaller koala and tighter
-  rows, then "+ N more exercises") - and shares only the file through the
-  share sheet (a title/text can hide iOS "Save Image"); download where
-  sharing files isn't supported. Lights, snow and the Santa cap are drawn
-  only while `.xmas-deco` is in the page, so the seasonal header controls
-  them. Option B of 3 mockups (project files, previews/share-image);
-  a white card and a set-dots card weren't picked. Nothing is stored.
+- Splash / share screen (Dec 22, `splash.js`, `#splash`): opens by itself when
+  a workout or a whole program is finished, nowhere else. Swipe between cards,
+  tap a dot for the color, Share, or Copy link; Done goes to the summary. The
+  summary's "Share Image" button opens it again (also from the "Today" row).
+  - Workout: "Workout complete" (high five; time, sets, PRs), then, only with
+    a PR, the PR card twice: him lifting and her lifting. One PR shows its
+    weight big; more make a list (3, then "+ N more"), heaviest PR per exercise.
+  - Program: "Program complete" with each of the three drawings. The last
+    workout shows only this one, then the finish story from its second card.
+  - "Female" in the setup puts the girl koala first, else the guy. The color
+    and koala last shared are kept in localStorage (`koalaSplash`), on that
+    phone only; nothing goes in the account.
+  - The cards are 1080x1920 canvases and are shared exactly as shown, file only
+    (a title or text can hide iOS "Save Image"); download where sharing files
+    isn't supported. The crayon look is done pixel by pixel
+    (`splashCrayon()`), since Safari has no canvas filters.
+  - A picture can't be tapped, so Copy link gives the website's address to
+    paste in a text or Instagram's link sticker, as Strava does.
+  - Drawings are `splash/*.webp`, see-through, drawn at their own size:
+    replace a file to replace the art. Lettering is Darumadrop One (SIL OFL).
+  - Replaced the navy share image with one row per exercise. Paused: yellow
+    and eucalyptus green backgrounds, the group looking at the camera, the see-through picture.
 
 ## Programs
 

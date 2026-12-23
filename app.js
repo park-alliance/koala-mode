@@ -3440,8 +3440,11 @@ function computeWorkoutSummary(session) {
     });
     // No "lb lifted" volume stat - it was tried and dropped.
     const lifts = logs.filter(l => l.reps != null);
+    const ms = session.startedAt ? Date.now() - session.startedAt : 0;
+    const duration = formatWorkoutDuration(ms);
     return {
-        duration: session.startedAt ? formatWorkoutDuration(Date.now() - session.startedAt) : null,
+        duration,
+        minutes: duration ? Math.max(1, Math.round(ms / 60000)) : null,
         setCount: lifts.length,
         exercises,
         prs: exercises.flatMap(e => e.prs),
@@ -3502,14 +3505,11 @@ function saveWorkoutAsPlan(name, exerciseIds) {
     document.querySelector('.summary-save-plan').innerHTML = `<p class="summary-saved">Saved to Workouts as "${escapeHtml(name)}"</p>`;
 }
 
-// ============ SHARE IMAGE (WORKOUT SUMMARY) ============
-// "Share image" on the summary draws a 1080x1920 navy story image on a
-// canvas (option B of 3 mockups, project files previews/share-image) and
-// hands it to the share sheet, where iPhone offers Save Image, Messages,
-// Instagram... Only the file is shared - adding a title/text can hide
-// "Save Image" on iOS. Nothing is stored. The Christmas lights, snow and
-// Santa cap follow the app's seasonal header: they're only drawn while
-// .xmas-deco is in the page, so removing that header removes them here too.
+// ============ SHARE IMAGE HELPERS ============
+// Used by the splash (splash.js) and the program picture (programs.js):
+// 1080x1920 pictures handed to the share sheet, where iPhone offers Save
+// Image, Messages, Instagram... Only the file is shared - adding a title or
+// text can hide "Save Image" on iOS. Nothing is stored.
 
 let lastShareSummary = null;
 
@@ -3533,41 +3533,9 @@ function loadSvgImage(svg) {
     });
 }
 
-// The header's light-string tile (an SVG data URI in style.css).
-function xmasLightsTileUrl() {
-    const el = document.querySelector('.xmas-lights');
-    if (!el) return null;
-    const m = getComputedStyle(el).backgroundImage.match(/^url\("?(.*?)"?\)$/);
-    return m ? m[1] : null;
-}
-
-function shareDateTitle(iso) {
-    const [y, m, d] = iso.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    const wd = date.toLocaleDateString('en-US', { weekday: 'long' });
-    return `${wd}, ${CAL_MONTHS[m - 1].slice(0, 3)} ${d}${y !== new Date().getFullYear() ? `, ${y}` : ''}`;
-}
-
-// Right-hand text of an exercise row: "5 sets · top 205 lb", or the
-// cardio line ("30 min · 2 mi"), or "3 sets · top 12 reps" with no weight.
-function shareExerciseDetail(e) {
-    if (e.isCardio) {
-        const parts = [];
-        e.sets.forEach(l => { if (l.totalTime) parts.push(`${l.totalTime} min`); if (l.distance) parts.push(`${l.distance} mi`); });
-        return parts.slice(0, 2).join(' · ') || 'Logged';
-    }
-    const done = e.sets.filter(l => !l.failed);
-    const n = calPlural(done.length, 'set');
-    const weights = done.map(l => l.weight).filter(w => w != null);
-    if (weights.length) return `${n} · top ${formatLb(Math.max(...weights))} lb`;
-    const reps = done.map(l => l.reps).filter(r => r != null);
-    return reps.length ? `${n} · top ${Math.max(...reps)} reps` : n;
-}
-
 // The PR set to show for an exercise: the heaviest, then most reps.
-function sharePrText(e) {
-    const best = e.prs.slice().sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
-    return setText(best);
+function sharePrSet(e) {
+    return e.prs.slice().sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
 }
 
 // Shrinks the font until text fits maxWidth; returns the size used.
@@ -3611,203 +3579,31 @@ function roundRectPath(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-function drawShareTrophy(ctx, x, y, size, color) {
-    // ICON_TROPHY's paths, drawn at (x, y) top-left.
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size / 24, size / 24);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ['M8 21h8', 'M12 17v4', 'M7 4h10v5a5 5 0 0 1-10 0V4z', 'M7 4H4a1 1 0 0 0-1 1v1a3 3 0 0 0 3 3h1', 'M17 4h3a1 1 0 0 1 1 1v1a3 3 0 0 1-3 3h-1']
-        .forEach(d => ctx.stroke(new Path2D(d)));
-    ctx.restore();
+function shareFileName(name, date = '') {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `koala-mode-${[slug || 'workout', date].filter(Boolean).join('-')}.png`;
 }
 
-async function buildShareImageBlob(session, s) {
-    const seasonal = !!document.querySelector('.xmas-deco');
-    const canvas = document.createElement('canvas');
-    canvas.width = SHARE_W;
-    canvas.height = SHARE_H;
-    const ctx = canvas.getContext('2d');
-    const NAVY = '#1e3a64', PALE = '#a8b9d3', BERRY = '#c8364b', INK = '#1b2530';
-    const PAD = 84;
-    const right = SHARE_W - PAD;
-
-    ctx.fillStyle = NAVY;
-    ctx.fillRect(0, 0, SHARE_W, SHARE_H);
-
-    if (seasonal) {
-        // A few faint snowflakes, then the light string across the top.
-        ctx.fillStyle = 'rgba(255,255,255,0.18)';
-        [[90, 185, 8], [905, 245, 6], [210, 455, 5], [965, 548, 9], [604, 125, 5], [785, 393, 5], [66, 785, 6], [1024, 905, 5], [140, 1000, 4], [990, 1150, 5]]
-            .forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); });
-        const tile = xmasLightsTileUrl();
-        if (tile) {
-            try {
-                const img = await loadSvgImage(decodeURIComponent(tile.replace(/^data:image\/svg\+xml,/, '')));
-                ctx.save();
-                ctx.filter = 'brightness(1.25)';
-                for (let x = 0; x < SHARE_W; x += 360) ctx.drawImage(img, x, 0, 360, 60);
-                ctx.restore();
-            } catch (err) { /* lights are decoration - skip */ }
+// Hands a picture to the share sheet, or downloads it where files can't be shared.
+async function shareImageFile(blob, name) {
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file] }); // file only: keeps "Save Image" on iOS
+            return;
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            console.warn('Share failed, falling back to download:', err);
         }
     }
-
-    // A long workout gets a smaller koala and everything moves up, so more
-    // exercise rows fit (rows also tighten, see below).
-    const prEx = s.exercises.filter(e => e.prs.length);
-    const compact = s.exercises.length + Math.min(prEx.length, 4) > 9;
-    const up = compact ? 150 : 0;
-    const koala = await loadSvgImage(shareKoalaSvg(seasonal));
-    const ks = compact ? 170 : 280;
-    ctx.drawImage(koala, SHARE_W / 2 - ks / 2, compact ? 100 : 130, ks, ks);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = PALE;
-    ctx.font = `700 34px ${SHARE_FONT}`;
-    drawSpacedText(ctx, 'WORKOUT COMPLETE', SHARE_W / 2, 490 - up, 6);
-
-    ctx.fillStyle = '#fff';
-    fitFont(ctx, session.planName || 'Workout', 800, 120, SHARE_W - 2 * PAD, 56);
-    ctx.fillText(clipText(ctx, session.planName || 'Workout', SHARE_W - 2 * PAD), SHARE_W / 2, 630 - up);
-
-    ctx.fillStyle = PALE;
-    ctx.font = `400 40px ${SHARE_FONT}`;
-    ctx.fillText(shareDateTitle(session.date || todayStr()), SHARE_W / 2, 705 - up);
-
-    // Stats: time (if known), sets, PRs.
-    const stats = [];
-    if (s.duration) {
-        const m = s.duration.match(/^(\d+) min$/);
-        stats.push(m ? [m[1], 'MIN'] : [s.duration.replace(' min', ''), 'TIME']);
-    }
-    stats.push([String(s.setCount), s.setCount === 1 ? 'SET' : 'SETS']);
-    stats.push([String(s.prs.length), s.prs.length === 1 ? 'PR' : 'PRS']);
-    stats.forEach(([v, l], i) => {
-        const cx = SHARE_W * (i + 0.5) / stats.length;
-        ctx.fillStyle = '#fff';
-        fitFont(ctx, v, 800, 104, SHARE_W / stats.length - 40, 48);
-        ctx.fillText(v, cx, 875 - up);
-        ctx.fillStyle = PALE;
-        ctx.font = `500 34px ${SHARE_FONT}`;
-        drawSpacedText(ctx, l, cx, 945 - up, 4);
-    });
-
-    let y = 1020 - up;
-    // PR box: one row per exercise that hit one (max 4, then "+ N more").
-    if (prEx.length) {
-        const maxPr = compact ? 3 : 4;
-        const shown = prEx.slice(0, prEx.length > maxPr ? maxPr - 1 : maxPr);
-        const extra = prEx.length - shown.length;
-        const rows = shown.length + (extra ? 1 : 0);
-        const boxH = 120 + rows * 76;
-        ctx.fillStyle = '#fff';
-        roundRectPath(ctx, PAD, y, SHARE_W - 2 * PAD, boxH, 42);
-        ctx.fill();
-        drawShareTrophy(ctx, PAD + 50, y + 42, 42, BERRY);
-        ctx.fillStyle = BERRY;
-        ctx.font = `800 34px ${SHARE_FONT}`;
-        drawSpacedText(ctx, prEx.length === 1 && prEx[0].prs.length === 1 ? 'NEW PERSONAL RECORD' : 'NEW PERSONAL RECORDS', PAD + 110, y + 76, 5, 'left');
-        let ry = y + 160;
-        shown.forEach(e => {
-            const val = sharePrText(e);
-            ctx.font = `800 44px ${SHARE_FONT}`;
-            ctx.textAlign = 'right';
-            ctx.fillStyle = NAVY;
-            ctx.fillText(val, right - 50, ry);
-            const vw = ctx.measureText(val).width;
-            ctx.font = `700 44px ${SHARE_FONT}`;
-            ctx.textAlign = 'left';
-            ctx.fillStyle = INK;
-            ctx.fillText(clipText(ctx, e.ex ? e.ex.name : 'Deleted exercise', SHARE_W - 2 * PAD - 100 - vw - 30), PAD + 50, ry);
-            ry += 76;
-        });
-        if (extra) {
-            ctx.font = `500 38px ${SHARE_FONT}`;
-            ctx.fillStyle = '#63707c';
-            ctx.fillText(`+ ${extra} more`, PAD + 50, ry);
-        }
-        y += boxH + 50;
-    } else {
-        y += 10;
-    }
-
-    // Exercise rows: as many as fit above the footer, then "+ N more".
-    const footY = SHARE_H - 70;
-    // Rows shrink from 87px to 60px before any get cut.
-    const avail = footY - 70 - y;
-    const rowH = Math.max(60, Math.min(87, Math.floor(avail / Math.max(1, s.exercises.length))));
-    const rowFont = Math.round(rowH * 0.46);
-    const room = Math.max(1, Math.floor(avail / rowH));
-    const list = s.exercises.length > room ? s.exercises.slice(0, room - 1) : s.exercises;
-    const more = s.exercises.length - list.length;
-    ctx.textBaseline = 'middle';
-    list.forEach((e, i) => {
-        const cy = y + rowH * i + rowH / 2;
-        const detail = shareExerciseDetail(e);
-        ctx.font = `400 ${rowFont}px ${SHARE_FONT}`;
-        ctx.textAlign = 'right';
-        ctx.fillStyle = PALE;
-        ctx.fillText(detail, right, cy);
-        const dw = ctx.measureText(detail).width;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#fff';
-        ctx.fillText(clipText(ctx, e.ex ? e.ex.name : 'Deleted exercise', SHARE_W - 2 * PAD - dw - 36), PAD, cy);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fillRect(PAD, y + rowH * (i + 1) - 1.5, SHARE_W - 2 * PAD, 3);
-    });
-    if (more) {
-        ctx.font = `400 ${rowFont}px ${SHARE_FONT}`;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = PALE;
-        ctx.fillText(`+ ${calPlural(more, 'more exercise')}`, PAD, y + rowH * list.length + rowH / 2);
-    }
-
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = PALE;
-    ctx.font = `500 34px ${SHARE_FONT}`;
-    drawSpacedText(ctx, 'KOALA MODE', SHARE_W / 2, footY, 6);
-
-    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-}
-
-async function shareWorkoutImage() {
-    if (!lastShareSummary) return;
-    const btn = document.getElementById('session-summary-share');
-    btn.disabled = true;
-    try {
-        const { session, summary } = lastShareSummary;
-        const blob = await buildShareImageBlob(session, summary);
-        const slug = (session.planName || 'workout').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workout';
-        const name = `koala-mode-${slug}-${session.date || todayStr()}.png`;
-        const file = new File([blob], name, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-                await navigator.share({ files: [file] }); // file only: keeps "Save Image" on iOS
-                return;
-            } catch (err) {
-                if (err.name === 'AbortError') return;
-                console.warn('Share failed, falling back to download:', err);
-            }
-        }
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-        console.error('Share image failed:', err);
-        showToast("Couldn't make the share image.");
-    } finally {
-        btn.disabled = false;
-    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Sets logged today straight from the Log tab, i.e. not part of the
@@ -3843,13 +3639,16 @@ function finishSession() {
     saveActiveSession(null);
     summaryReturnPane = 'plan';
     ['log-session-view', 'log-step-detail', 'log-plan-picker'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    let programDone = false;
     if (session.program && typeof programSessionFinished === 'function') {
         summaryReturnPane = 'program';
-        programSessionFinished(session);
+        programDone = programSessionFinished(session);
     }
     renderWorkoutSummary(session);
     document.getElementById('log-session-summary').classList.remove('hidden');
     document.querySelector('main').scrollTop = 0;
+    // The last workout of a program gets the program's own splash instead.
+    if (!programDone && lastShareSummary.summary.exercises.length) openWorkoutSplash(session, lastShareSummary.summary);
 }
 
 // ============ WORKOUT TAB SUB-PAGES ============
@@ -4306,7 +4105,9 @@ function initSessionControls() {
 
     document.getElementById('session-finish-btn').addEventListener('click', finishSession);
     document.getElementById('session-summary-done').addEventListener('click', () => showWorkoutPane(summaryReturnPane));
-    document.getElementById('session-summary-share').addEventListener('click', shareWorkoutImage);
+    document.getElementById('session-summary-share').addEventListener('click', () => {
+        if (lastShareSummary) openWorkoutSplash(lastShareSummary.session, lastShareSummary.summary);
+    });
 
     // Finish any time; asks first when some exercises aren't checked off.
     document.getElementById('session-finish-link').addEventListener('click', async () => {
