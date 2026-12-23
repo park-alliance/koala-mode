@@ -264,8 +264,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   and the refine / organize plan (shorter builder, who sets each weight): https://claude.ai/artifact/5GAM3wikqrMVfhNvhuBHAe
 - One-screen builder (Dec 2026, previews/plans-page): name, then week strip,
   workouts in order and optional strength goals, each in a white card
-  (`.prog-form-card`, option B of round 2), and Save. "Change" opens the
-  week details. "+ Add a workout" lists the saved ones, and under the list
+  (`.prog-form-card`, option B of round 2), and Save. Tapping a
+  week opens what it can change, tapping it again closes (no "Change" button, Dec 23);
+  a saved program's weeks go straight there too. "+ Add a workout" lists the saved ones, and under the list
   a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
   and comes back to the program with the new one added; it's saved under
   Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
@@ -339,7 +340,11 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   are stored, for every week (`dayNames`) or one (`weekPlans[...].name`).
   Order is dragged by three lines at the right of a row, exercises and days
   alike (`initDragRows()` in app.js, arrow keys on the handle too), in place of
-  up / down arrows. "Save to my workouts" on a day saves a copy under Workouts
+  up / down arrows. A finger is followed with touch events, not pointer events,
+  which iPhone Safari can lose (Dec 23). One week's workouts can be dragged
+  too, in the builder and under Weeks on the running program; only that week
+  changes (`weekOrder`). A changed day just shows its exercises, no "Changed:
+  + Deadlift, no Squat" or "New" tag (Joseph, Dec 23). "Save to my workouts" on a day saves a copy under Workouts
   with a name of its own; the day takes that name. Back on a changed day asks
   first, and leaving a day goes back to where the page was scrolled.
 
