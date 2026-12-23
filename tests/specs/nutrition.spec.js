@@ -984,12 +984,12 @@ test('deleting a food that is open in grams can be undone', async ({ open }) => 
 });
 
 test('a few grams keep their portion size', async ({ open }) => {
-    const chili = { id: 401, name: 'Chili', portions: 8, cookedWeight: '2720 g', ingredients: [{ name: 'All', amount: '', calories: 3360, protein: 296, fat: 112, carbs: 288 }] };
+    const chili = { id: 401, name: 'Turkey chili', portions: 8, cookedWeight: '2720 g', ingredients: [{ name: 'All', amount: '', calories: 3360, protein: 296, fat: 112, carbs: 288 }] };
     const { page } = await openBody(open, { ...demo(), recipes: [chili] });
-    await type(page, '5 g chili');
-    await row(page, /^\s*Chili\s/).first().locator('[data-log]').click();
+    await type(page, '5 g turkey chili');
+    await row(page, 'Turkey chili').locator('[data-log]').click();
     await settled(page);
-    await page.locator('#food-day-list .food-row', { hasText: 'Chili' }).click();
+    await page.locator('#food-day-list .food-row', { hasText: 'Turkey chili' }).click();
     await page.locator('#food-amount [data-unit="portion"]').click();
     await page.locator('#food-amount input').fill('1');
     // From the 6 cal it was logged with, so within a rounding of the recipe's 420.
