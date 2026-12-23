@@ -130,3 +130,6 @@ What was built when, and which options were picked. Only needed when asking
   this week with everything changed in place, a workout from a past day
 - Part 3 (Dec 23): in the builder, tap a week to change it, add one after it or
   take it out
+- Part 4 (Dec 23): swap arrows on every workout, one workouts list in the builder that
+  stays put from week to week, changed ones can go to the Workouts list, sets start as
+  1 warmup + 3 working with suggestions for the week

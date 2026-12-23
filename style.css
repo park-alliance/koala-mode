@@ -5878,9 +5878,17 @@ button.prog-card { cursor: pointer; }
 .prog-week-strip button.sel { outline: 2px solid var(--text); outline-offset: 1px; }
 .prog-form-card .prog-week-strip { margin-top: 12px; }
 .prog-form-card .prog-week-strip button:not(.sel):focus-visible { outline: 2px solid var(--accent-mid); outline-offset: 1px; }
-.prog-week-days { margin-top: 6px; border-top: 1px solid var(--border); }
+.prog-form-card > .prog-week-days { margin-top: 12px; border-top: 1px solid var(--border); }
+/* Every week's and one week's are as tall as each other, so what's below stays put. */
+.prog-week-foot { display: flex; flex-direction: column; justify-content: space-between; min-height: 128px; padding-top: 12px; }
+.prog-week-foot .prog-type-pills { margin-top: 0; }
+.prog-week-foot .log-list-links { display: flex; justify-content: space-between; }
 .prog-type-pills .link-btn { text-decoration: none; }
-.prog-week-gone { justify-content: flex-end; }
+.prog-draft-card { border-bottom: 1px solid var(--border); }
+.prog-draft-head { display: flex; align-items: center; }
+.prog-draft-head > .log-list-row { flex: 1; width: auto; min-width: 0; border-bottom: 0; }
+.prog-draft-open { padding-left: 32px; }
+.prog-draft-open .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .prog-week-head h3 { margin: 0; font-size: 19px; color: var(--text); }
 .prog-week-head .link-btn { text-decoration: none; padding: 10px 0; margin: -10px 0; font-size: 14px; }
@@ -5897,6 +5905,7 @@ button.prog-card { cursor: pointer; }
 .prog-ex { display: flex; align-items: center; border-top: 1px solid var(--border); }
 .prog-ex-main { flex: 1; min-width: 0; min-height: 52px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 6px 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text); text-align: left; }
 button.prog-ex-main { cursor: pointer; }
+.prog-day-head > .prog-ex-swap { margin-right: -10px; }
 .prog-ex-swap { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-add { text-align: center; }
