@@ -94,3 +94,105 @@ test('an older account with a 6-character password still signs in', async ({ ope
     await page.locator('#auth-submit-btn').click();
     await ready(page);
 });
+
+test('a second tap while an account is being made does nothing, and signing out leads to Sign In', async ({ open }) => {
+    const page = await open(null);
+    await page.route('**/accounts:signUp**', async route => { await new Promise(r => setTimeout(r, 1200)); await route.continue(); });
+    await page.locator('#auth-toggle-mode-btn').click();
+    await page.locator('#auth-email').fill(`slow-${process.pid}-${Date.now()}@example.com`);
+    await page.locator('#auth-password').fill(PASSWORD);
+    const button = page.locator('#auth-submit-btn');
+    await button.click();
+    await expect(button).toHaveText('Creating account...');
+    await expect(button).toBeDisabled();
+    await page.locator('#auth-password').press('Enter');
+    await ready(page);
+    await expect(page.locator('#auth-error')).toBeHidden();
+    await tab(page, 'tools');
+    await page.locator('#tools-subtabs [data-tool="data"]').click();
+    await page.locator('#account-sign-out').click();
+    await expect(page.locator('#auth-screen')).toBeVisible();
+    await expect(button).toHaveText('Sign In');
+    await expect(button).toBeEnabled();
+});
+
+test('a new account gets goals that add up, and About you changes them', async ({ open }) => {
+    const data = demo();
+    const account = await makeAccount({
+        ...data, nutritionGoals: { calorieTarget: 2200, protein: 150, fat: 70, carbs: 200 },
+        profile: { sex: 'female', heightIn: 63 }, bodyweight: [{ id: 1, date: TODAY, weight: 130, comment: null }],
+    });
+    const page = await open(account);
+    await tab(page, 'body');
+    const bars = page.locator('#nutrition-today-bars');
+    await expect(bars).toContainText('A starting guess from your height and weight.');
+    await expect.poll(() => account.saved('nutritionGoals')).toEqual({ calorieTarget: 1535, protein: 113, fat: 53, carbs: 151, estimated: true });
+
+    await tab(page, 'tools');
+    await page.locator('[data-tool="data"]').click();
+    await expect(page.locator('#account-about-btn')).toContainText('Female, 5 ft 3 in');
+    await page.locator('#account-about-btn').click();
+    await expect(page.locator('#export-all-btn')).toBeHidden();
+    await page.locator('#about-height-in').fill('6');
+    await page.locator('#about-back').click();
+    await expect(page.locator('#account-about-btn')).toContainText('Female, 5 ft 6 in');
+    await expect.poll(() => account.saved('profile')).toEqual({ sex: 'female', heightIn: 66 });
+    await expect.poll(async () => (await account.saved('nutritionGoals')).calorieTarget).toBe(1592);
+
+    // Once a goal is typed by hand, the line goes and About you leaves the goals alone.
+    await tab(page, 'body');
+    await bars.locator('[data-key="protein"]').click();
+    await page.locator('#nutrition-goal-edit-input').fill('140');
+    await page.keyboard.press('Enter');
+    await expect(bars).not.toContainText('A starting guess');
+    await tab(page, 'tools');
+    await page.locator('#account-about-btn').click();
+    await page.locator('#about-sex-picker [data-sex="male"]').click();
+    await expect.poll(() => account.saved('profile')).toEqual({ sex: 'male', heightIn: 66 });
+    expect(await account.saved('nutritionGoals')).toMatchObject({ calorieTarget: 1592, protein: 140 });
+});
+
+test('goals from before are left alone', async ({ open }) => {
+    const goals = { calorieTarget: 2153, protein: 150, fat: 70, carbs: 200 };
+    const account = await makeAccount({ ...demo(), nutritionGoals: goals });
+    const page = await open(account);
+    await tab(page, 'body');
+    await expect(page.locator('#nutrition-today-bars')).not.toContainText('A starting guess');
+    await tab(page, 'tools');
+    await page.locator('[data-tool="data"]').click();
+    await page.locator('#account-about-btn').click();
+    await page.locator('#about-sex-picker [data-sex="female"]').click();
+    await expect.poll(async () => (await account.saved('profile')).sex).toBe('female');
+    expect(await account.saved('nutritionGoals')).toEqual(goals);
+});
+
+test('Data says when changes are waiting for signal', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await tab(page, 'tools');
+    await page.locator('[data-tool="data"]').click();
+    const waiting = page.locator('#account-waiting');
+    await page.waitForTimeout(2300);
+    await expect(waiting).toBeHidden();
+    await page.context().setOffline(true);
+    await tab(page, 'body');
+    await page.locator('#bw-weight').fill('181');
+    await page.locator('#bw-submit').click();
+    await tab(page, 'tools');
+    await expect(waiting).toBeVisible();
+    await page.context().setOffline(false);
+    await expect(waiting).toBeHidden({ timeout: 20000 });
+});
+
+test('the Home Screen card shows in iPhone browsers only', async ({ open }) => {
+    const iphone = version => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
+    const page = await open(null);
+    await expect(page.locator('#auth-email')).toBeVisible();
+    await expect(page.locator('#home-screen-tip')).toBeHidden();
+    for (const [name, shown, dots] of [[iphone('26.0'), true, true], [iphone('18.6'), true, false], [iphone('26.0').replace('Safari/604.1', 'Instagram'), false, false]]) {
+        // Set after loading: Firebase fetches Google's script right away on a real iPhone name.
+        await page.evaluate(ua => { Object.defineProperty(navigator, 'userAgent', { value: ua, configurable: true }); showHomeScreenTip(); }, name);
+        await expect(page.locator('#home-screen-tip')).toBeVisible({ visible: shown });
+        await expect(page.locator('#home-screen-tip-more')).toBeVisible({ visible: shown && dots });
+    }
+});

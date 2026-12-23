@@ -177,6 +177,8 @@ async function openExercise(page, category, name) {
 }
 
 async function logSet(page, weight, reps) {
+    // With nothing typed, a tap this soon after the last set is taken for a double tap.
+    if (weight === null && reps === null) await page.waitForTimeout(500);
     if (weight !== null) await page.locator('#log-weight').fill(String(weight));
     if (reps !== null) await page.locator('#log-reps').fill(String(reps));
     await page.locator('.log-set-btn').click();

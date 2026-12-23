@@ -195,3 +195,22 @@ test('dumbbell and machine versions from Strong stay their own exercises', async
     const names = Object.fromEntries((await account.saved('exercises')).map(e => [e.id, e.name]));
     expect((await imported(account)).map(l => [names[l.exerciseId], l.weight])).toEqual([['Bench Press', 185], ['Dumbbell Press', 60], ['Smith Machine Squat', 135]]);
 });
+
+test('importing our own export names what it leaves out, and keeps categories', async ({ open }) => {
+    const data = demo();
+    data.categories.push('Odd Lifts');
+    data.exercises.push({ id: 'odd__zercher', name: 'Zercher Thing', category: 'Odd Lifts' });
+    data.logs.push({ id: 8, date: '2026-12-11', exerciseId: 'odd__zercher', set: 1, weight: 95, reps: 8, comment: null });
+    const [from, to] = await Promise.all([makeAccount(data), makeAccount({ categories: ['Push', 'Legs', 'Cardio'], exercises: [], logs: [] })]);
+    const source = await open(from);
+    await openData(source);
+    const { text } = await exportCsv(source);
+    const page = await open(to);
+    await openData(page);
+    await toReview(page, 'koala-mode.csv', text);
+    await expect(page.locator('.import-summary')).toContainText('3 weigh-in, food or recipe rows left out');
+    await expect(page.locator('.import-summary')).not.toContainText('blank or header');
+    await page.locator('#import-go').click();
+    await expect.poll(async () => Object.fromEntries((await to.saved('exercises')).map(e => [e.name, e.category])))
+        .toEqual({ 'Bench Press': 'Push', Squat: 'Legs', 'Zercher Thing': 'Odd Lifts' });
+});

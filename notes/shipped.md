@@ -119,6 +119,13 @@ What was built when, and which options were picked. Only needed when asking
   versions from other apps kept apart from the barbell lift
 - Calendar Month (Dec 23): a tiny green check on workout days instead of navy
   squares, so the program's week bars stand out, and no marks on upcoming days
+- Overnight bug fixes (Dec 23): about 30, found by a check of everything outside
+  Workouts and Programs. No layout changes; 17 new automatic checks
+- From Joseph's markups (Dec 23, previews/overnight-improve): starting goals
+  whose macros add up to the calories, with one line saying they're a guess
+  (option A; an activity question was not picked); About you, "Changes waiting
+  for signal" and clearer export wording on Tools > Data; a Home Screen card at
+  the top of sign-in on iPhones
 - Dragging rows works with touch events (Dec 23), after it failed on Joseph's
   iPhone. Tapping a week opens its changes; the "Change" button is gone
 - One week's workouts can be dragged into their own order, and a swapped

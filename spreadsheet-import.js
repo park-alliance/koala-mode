@@ -73,7 +73,7 @@ const IMPORT_ALIASES = {
     'leg curl': 'Seated Leg Curl', 'leg ext': 'Quad Extension Machine', 'leg extensions': 'Quad Extension Machine', 'dip': 'Tricep Dips', 'triceps pushdown': 'Tricep Pushdown', 'tricep push down': 'Tricep Pushdown',
     'hip thrust barbell': 'Hip Thrust', 'pushup': 'Push-ups', 'push up': 'Push-ups', 'shrug': 'Shrugs',
     'flat barbell bench press': 'Bench Press', 'dumbbell bench press': 'Dumbbell Press', 'dumbbell bench': 'Dumbbell Press', 'flat dumbbell bench press': 'Dumbbell Press',
-    'incline dumbbell bench press': 'Incline Dumbbell Press', 'incline dumbbell bench': 'Incline Dumbbell Press', 'incline dumbbell': 'Incline Dumbbell Press',
+    'incline dumbbell bench press': 'Incline Dumbbell Press', 'dumbbell incline bench press': 'Incline Dumbbell Press', 'incline dumbbell bench': 'Incline Dumbbell Press', 'incline dumbbell': 'Incline Dumbbell Press',
     'smith machine shoulder press': 'Smith Machine Shoulder Press', 'dumbbell shoulder press': 'Seated Dumbbell Press', 'dumbbell overhead press': 'Seated Dumbbell Press',
     'dumbbell romanian deadlift': 'Dumbbell RDL', 'machine chest press': 'Machine Chest Press', 'machine squat': 'Smith Machine Squat', 'cable row': 'Seated Cable Row', 'trap bar': 'Trap Bar Deadlift',
     'lateral raise dumbbell': 'Lateral Raise', 'side raise': 'Lateral Raise', 'face pull': 'Face Pulls',
@@ -469,6 +469,10 @@ function importExtraColumns(headers) {
         failed: find(/^failed$/),
         rpe: find(/^rpe \(1-5\)$/),
         unit: find(/^(weight )?units?$/),
+        // Only our own export has all of these: what each row is, and the
+        // category its exercise was in.
+        ...(['type', 'category', 'rpe (1-5)', 'effort'].every(h => headers.some(x => x.trim().toLowerCase() === h))
+            ? { type: find(/^type$/), category: find(/^category$/) } : {}),
         cardio: headers.map((h, i) => i).filter(i => /distance(?!.*unit)|^seconds$|duration_seconds|duration ?\(s\)|^time\b|^minutes$/i.test(headers[i])),
     };
 }
@@ -646,7 +650,7 @@ function importRecords() {
     const dayFirst = st.dayFirst ?? order.dayFirst;
     const extra = st.extra || {};
     const more = (row, key) => (extra[key] >= 0 ? (row[extra[key]] || '').trim() : '');
-    let cardioRows = 0;
+    let cardioRows = 0, otherRows = 0;
     const records = [];
     let skipped = 0;
     let lastDate = null, lastExercise = null;
@@ -665,6 +669,7 @@ function importRecords() {
         const sheet = st.rowSheets ? st.rowSheets[rowIdx] : null;
         // Don't carry a date or exercise over from the previous sheet.
         if (sheet !== lastSheet) { lastDate = null; lastExercise = null; lastSheet = sheet; }
+        if (/^(bodyweight|nutrition|recipe)$/i.test(more(row, 'type'))) { otherRows++; return; }
         const rawDate = get(row, 'date');
         const parsedDate = rawDate ? importParseDate(rawDate, dayFirst, true) : null;
         // A repeated header or note row, or a typo like "02/72/26".
@@ -702,14 +707,14 @@ function importRecords() {
             let weight = s.weight;
             if (weight !== null && (s.unit || rowUnit || st.unit) === 'kg') weight = Math.round(weight * IMPORT_KG_TO_LB * 10) / 10;
             records.push({
-                date, exercise, sheet, weight: weight || null, reps: s.reps,
+                date, exercise, sheet, category: more(row, 'category') || null, weight: weight || null, reps: s.reps,
                 setNum: setNum !== null && sets.length === 1 ? setNum : null,
                 warmup: warmup || !!s.warmup, failed: rowFailed || !!s.failed, rpe: RPE_OPTIONS.includes(rpe) ? rpe : null,
                 comment: [i === 0 ? get(row, 'notes') : '', s.note].filter(Boolean).join(', ') || null,
             });
         });
     });
-    return { records, skipped, badDates, badDateExample, problems, cardioRows, dateOrder: order };
+    return { records, skipped, badDates, badDateExample, problems, cardioRows, otherRows, dateOrder: order };
 }
 
 // ---- exercise matching ----
@@ -776,10 +781,12 @@ function guessImportExercise(name) {
     return 'new';
 }
 
-// Where a library or new exercise lands: the category named by its sheet
-// (see sheetCategoryName()), else the user's category whose preset groups
+// Where a library or new exercise lands: the category it had in our own
+// export, else the one named by its sheet (see sheetCategoryName()), else the user's category whose preset groups
 // include it ("Bench Press" -> "Push"), else "Imported".
 function importCategoryFor(presetName, fileName) {
+    const had = fileName && importState && importState.categoryOf && importState.categoryOf.get(fileName);
+    if (had) return getCategories().find(c => c.toLowerCase() === had.toLowerCase()) || had;
     const fromSheet = fileName && importState && importState.sheetOf ? sheetCategoryName(importState.sheetOf.get(fileName)) : null;
     if (fromSheet) return fromSheet;
     if (!presetName) return IMPORT_CATEGORY;
@@ -801,7 +808,7 @@ function importChoiceFor(name) {
 // reps - counted one-for-one, so importing the same file twice adds nothing
 // but a day with two identical sets keeps both.
 function planSpreadsheetImport() {
-    const { records, skipped, badDates, badDateExample, problems, cardioRows: timedRows } = importRecords();
+    const { records, skipped, badDates, badDateExample, problems, cardioRows: timedRows, otherRows } = importRecords();
     noteSheetOf(records);
     const importId = `imp-${Date.now()}`;
     const exercises = getExercises().map(e => ({ ...e }));
@@ -871,7 +878,7 @@ function planSpreadsheetImport() {
     const keptCats = newCategories.filter(c => keptNew.some(e => e.category === c));
     const finalCategories = categories.filter(c => !newCategories.includes(c) || keptCats.includes(c));
     return {
-        importId, added, duplicates, skipped, skippedByChoice, cardioRows, badDates, badDateExample, problems,
+        importId, added, duplicates, skipped, skippedByChoice, cardioRows, otherRows, badDates, badDateExample, problems,
         newExercises: keptNew, newCategories: keptCats,
         exercises: finalExercises, categories: finalCategories,
     };
@@ -1036,10 +1043,14 @@ function importExerciseSelectHtml() {
         + (own ? `<optgroup label="Your exercises">${own}</optgroup>` : '') + lib;
 }
 
-// Which sheet each exercise name first appears on.
+// Which sheet, and which category in our own export, each exercise name first has.
 function noteSheetOf(records) {
     importState.sheetOf = new Map();
-    records.forEach(r => { if (!importState.sheetOf.has(r.exercise)) importState.sheetOf.set(r.exercise, r.sheet); });
+    importState.categoryOf = new Map();
+    records.forEach(r => {
+        if (!importState.sheetOf.has(r.exercise)) importState.sheetOf.set(r.exercise, r.sheet);
+        if (r.category && !importState.categoryOf.has(r.exercise)) importState.categoryOf.set(r.exercise, r.category);
+    });
 }
 
 function importChoiceNote(choice, name) {
@@ -1128,6 +1139,7 @@ function renderImportReview(el) {
     if (plan.duplicates) lines.push(`${escapeHtml(plural(plan.duplicates, 'set'))} already logged, skipped`);
     if (plan.skippedByChoice) lines.push(`${escapeHtml(plural(plan.skippedByChoice, 'set'))} from skipped exercises`);
     if (plan.cardioRows) lines.push(`${escapeHtml(plural(plan.cardioRows, 'cardio or timed row'))} left out (only weight and reps come in for now)`);
+    if (plan.otherRows) lines.push(`${escapeHtml(plural(plan.otherRows, 'weigh-in, food or recipe row'))} left out (only sets come in for now)`);
     const otherSkipped = plan.skipped + plan.badDates - plan.problems.length;
     if (otherSkipped > 0) lines.push(`${escapeHtml(plural(otherSkipped, 'blank or header row'))} skipped`);
     el.innerHTML = `${importNavRow('Exercises', 'Review')}

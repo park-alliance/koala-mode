@@ -3,11 +3,14 @@
 App Store and native iOS plans are in `app-store.md`.
 
 - **IMPORTANT: room for more than about 8,000 sets** (Joseph, Dec 22: on the
-  list as important, not started). All sets are in one Firestore doc, `logs`,
+  list as important; Dec 23: fix it before going live. Not started). All sets are in one Firestore doc, `logs`,
   which fills up at about 8,000 sets, roughly 2 years at 80 sets a week. Once
   it is full the app says so and new sets don't save. To see how close an
-  account is: Tools > Data > Export and count the Set and Cardio rows. Plan (it
-  replaces an earlier idea to split the history by year):
+  account is: Tools > Data > Export and count the Set and Cardio rows.
+  **Read `storage-plan.md` first** (Dec 23): it measured the limit and found that
+  step 4 below isn't safe as written, since a version that only reads `logs-2`
+  copies those sets back into `logs`. The outline (it replaces an earlier idea to
+  split the history by year):
   1. Old sets never move. When `logs` is nearly full, new sets go into a second
      doc, `logs-2`, then `logs-3` and so on.
   2. The app reads them all into the same `getLogs()` list, so no screen changes.
@@ -50,7 +53,7 @@ App Store and native iOS plans are in `app-store.md`.
   - [x] Saved workouts, programs, exercises and categories: an edit made offline
         no longer erases one added on another device (Dec 22)
   - [ ] Deleting an account while a second device is open: that device can save
-        a set back to the server afterwards
+        a set back to the server afterwards (a fix to try is further down)
 - Spreadsheet import, first pass (shipped Dec 21): Tools > Data (was
   "Export") > "Import from a spreadsheet". Excel or CSV, read in the browser;
   match columns, match exercise names to your list or the library, review,
@@ -93,6 +96,16 @@ App Store and native iOS plans are in `app-store.md`.
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's
   history; screens in project files, previews/refine/built-progress.png
-- Text contrast a little under the usual 4.5 to 1: corner timer time, 3 Mo /
-  Year when not selected, red Remove / Delete account text, green chart change
-  (found Dec 22 with a scan; colors left alone)
+- From the overnight look at everything outside Workouts and Programs (Dec 23;
+  reports in project files, overnight-audit). Not started, each needs a yes:
+  - Opening the app waits for the server every time, though the history is on the
+    phone. Reading the phone's copy first opened it about 3 times faster in tests
+    (a tried patch is with the reports). Needs a guard so the setup wizard can't
+    flash, and a check of a workout finished on another device
+  - Importing thousands of sets freezes the app for several seconds (Firebase
+    compares every set with every other); same patch file
+  - Deleting an account with a second device open (above): a rules-only fix was
+    tried on the local copy. In `allow create, update`, also require `key ==
+    'seeded' || resource != null || existsAfter(.../appData/seeded)`
+  - Importing before the setup wizard is done puts every lift in "Imported"
+  - A set can't be moved to another day; bodyweight lifts never get a PR; 1RM drops the RPE once you change a number

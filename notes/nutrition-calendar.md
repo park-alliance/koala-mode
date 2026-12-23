@@ -33,7 +33,8 @@ The charts themselves are described in `history-charts.md`.
     - **Common foods** (`food-presets.js`, about 330, USDA numbers): show up
       while typing, for the amount typed ("6 oz chicken", "2 eggs",
       `parseAmount()`), or the usual serving. Come with the app, so they work
-      with no signal. Hidden once the line has its own calories.
+      with no signal. Hidden once the line has its own calories. On a tie the food
+      that is just what was typed comes first ("almonds" before almond milk).
     - **Recipes** (`#recipe-page`, `#ingredient-page`): for meal prep. "+ New
       Recipe" on Add Food: a name, ingredients typed as "2 lb chicken" (common
       food, own food, or its own numbers), and how many portions it makes. It
@@ -87,7 +88,8 @@ The charts themselves are described in `history-charts.md`.
       date chip shows it. In memory only; leaving the Log page, starting a
       planned workout or signing out goes back to today. It does not tick off
       a program workout. A "Logging for Sun, Dec 13 / Done" bar was built and
-      crossed out.
+      crossed out. Opening an exercise from a past day keeps that day for the next
+      ones too (Dec 23).
     - "Today" shows at the left of the timer row when this month isn't in view.
     - Not picked: names inside the squares (long names like "Shoulders" get
       cut), planning workouts on future days, weight and food in the day.
