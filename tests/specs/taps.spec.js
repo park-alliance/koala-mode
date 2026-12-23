@@ -49,7 +49,7 @@ test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open
     await expectEasyToHit(page, '[data-start="plan-a"]');
     await page.locator('[data-start="plan-a"]').click();
     await expect(page.locator('#log-session-view')).toBeVisible();
-    for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-gear']) await expectEasyToHit(page, control);
+    for (const control of ['#log-session-exit', '#session-finish-link', '#session-current-swap', '#session-current-gear']) await expectEasyToHit(page, control);
 });
 
 test('Finish on the Log is easy to hit', async ({ open }) => {
