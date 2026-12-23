@@ -21,6 +21,30 @@ than `firestore.rules` and let an account write any of its own records. Where th
 says to publish first, that no longer applies. To stop it, set
 `startNewParts` to false; never go back to a version before Release 1.
 
+**The automatic backup** (Dec 23, 2026, v130; Joseph: nobody should have to export by hand, and the
+result is not for users to see, so nothing about it is in Tools > Data). `app.js`, "The automatic backup".
+
+- When a list passes `prepareAt` (about 5,400 sets), every record except `activeSession` is read
+  from the server and copied to `backup-<record>` (`backup-logs`, `backup-plans`...). It is made
+  again once a day until sets go into `logs-2`, then never again. A shorter list never replaces a longer one.
+- `logs-2` is only made once that backup is there. If it can't be made, sets stay in `logs` up to
+  `editUpTo` (about 700 more), then `logs-2` starts anyway. An import that needs a new record
+  makes the backup first.
+- After the first sets went into `logs-2`, and once more on the next opening, all parts are read from
+  the server and compared with the backup by id (an edited set counts as there), and with what
+  this device last saved.
+- The result is in the `backup` record: Firebase console > Firestore > users > the account >
+  appData > backup > `value.logs.result`, such as "All 6,155 sets are there". Next to it: `checks` (2 = done),
+  `total`, `missing`, `doubled` (saved in two records; shown once), `items` (sets in the backup).
+- Only when some are missing does the person see anything: a message, then Put them back / I deleted
+  them / Not now (asked again on the next opening). Nothing is put back without that tap.
+- An account that already has sets in `logs-2` without a backup gets one of all its parts.
+- Food works the same, with its own `value.nutrition`.
+- It guards against mistakes by the app, not against losing the Firebase project. There is no restore
+  button for the other records; their copies are there to be put back by hand.
+- Tested: `tests/specs/backup.spec.js`, and at real size: 5,300 to 6,155 sets on two devices, and
+  7,000 sets with 2,000 removed on the server and put back. Not tried: a real iPhone, the live project.
+
 **How it was tested** (made-up accounts on the local copy): `tests/specs/parts.spec.js`; 77
 rounds of random adds, edits, deletes, Undos, lost signal and reloads on three devices
 (about 5,400 steps, in half of them one device on the version before this), checking that no

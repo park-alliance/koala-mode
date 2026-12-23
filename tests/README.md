@@ -15,6 +15,7 @@ blocked and fails the check.
 | `programs` | Building, starting, moving on, finishing, skipping, week weights |
 | `splash` | The share screen after a workout or program: which cards, colors, the picture, the link |
 | `parts` | A history or food list too long for one record: the next one, two devices, imports, no signal |
+| `backup` | The automatic backup of a long account, the check after it, putting missing sets back |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |
 | `account` | Sign-up and setup, weight and food, deleting an account |
 | `nutrition` | The day page, typed and spoken lines, the common foods, recipes and portions |

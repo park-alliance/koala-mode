@@ -146,3 +146,5 @@ What was built when, and which options were picked. Only needed when asking
 - Bigger set history, first half (Dec 23): the app can read and save sets and food across up
   to 15 records, but doesn't start a second one yet. See `storage-plan.md`
 - Bigger set history switched on: a second record starts by itself when one is nearly full
+- Automatic backup before the second record starts, and a check of every set after (Dec 23).
+  See `storage-plan.md`

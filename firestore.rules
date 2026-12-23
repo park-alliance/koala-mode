@@ -19,7 +19,11 @@ service cloud.firestore {
                    'reviews', 'reviewQuestions', 'plans', 'activeSession', 'cardioCategory',
                    'nutritionGoals', 'profile', 'programs', 'recipes']
             // Where a long history or food list carries on (logs-2 to logs-15).
-            || key.matches('(logs|nutrition)-([2-9]|1[0-5])'));
+            || key.matches('(logs|nutrition)-([2-9]|1[0-5])')
+            // The automatic backup: what it holds, and a copy of each record.
+            || key == 'backup'
+            || key.matches('backup-(logs|nutrition)(-([2-9]|1[0-5]))?')
+            || key.matches('backup-(categories|exercises|bodyweight|reviews|reviewQuestions|plans|cardioCategory|nutritionGoals|profile|programs|recipes)'));
     }
   }
 }
