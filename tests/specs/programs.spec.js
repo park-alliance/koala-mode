@@ -1692,6 +1692,58 @@ test('ready-made workouts add the exercises you lack, and Undo brings your own w
     expect(await page.evaluate(() => getPlans().map(p => p.name))).toEqual(before[0]);
 });
 
+test('a new program starts right from its own page, asking first when one is running', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    await page.locator('[data-prog-createstart]').click();
+    await expect.poll(async () => (await account.saved('programs') || []).map(p => p.status)).toEqual(['saved', 'active']);
+    const [saved, active] = await account.saved('programs');
+    expect(active).toMatchObject({ sourceId: saved.id, name: '12-week strength', startDate: TODAY, pattern: saved.pattern, done: [] });
+    await expect(page.locator('[data-prog-edit]')).toBeVisible();
+    await expect(page.locator('[data-prog-start]').first()).toBeVisible();
+    // Another one: Cancel goes back to the page with nothing saved.
+    await page.evaluate(() => { programOpenBuilder(programNewDraft('size6')); renderProgramPane(); });
+    await page.locator('[data-prog-createstart]').click();
+    await expect(page.locator('.ios-dialog')).toContainText('12-week strength is still running');
+    await page.locator('.ios-dialog-cancel').click();
+    await expect(page.locator('[data-prog-createstart]')).toBeVisible();
+    expect(await page.evaluate(() => getPrograms().length)).toBe(2);
+    await page.locator('[data-prog-createstart]').click();
+    await confirmDialog(page);
+    await expect.poll(async () => (await account.saved('programs')).filter(p => p.status === 'active').map(p => p.name)).toEqual(['6-week hypertrophy']);
+    // Changing one that exists still says Save.
+    await page.evaluate(() => { programOpenBuilder(programDraftFrom(activeProgram())); renderProgramPane(); });
+    await expect(page.locator('[data-prog-create]')).toHaveText('Save');
+    await expect(page.locator('[data-prog-createstart]')).toHaveCount(0);
+});
+
+test('workouts done outside a running program use its reps, until you type your own', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [{ ...midway(), style: 'strength' }] });
+    const page = await open(account);
+    const [plan, id, typed] = await page.evaluate(() => {
+        const cardio = getCardioCategory(), all = getExercises(), ids = all.filter(e => e.category !== cardio && !PROGRAM_SMALL_LIFT.test(e.name)).slice(0, 2).map(e => e.id);
+        savePlans(getPlans().concat({ id: 'plan-x', name: 'Extra', exerciseIds: ids, targets: { [ids[1]]: { unit: 'lb', sets: [{ weight: 100, reps: 9 }] } } }));
+        return ['plan-x', ...ids];
+    });
+    await pane(page, 'plan');
+    await page.locator(`#plan-list [data-toggle="${plan}"]`).click();
+    const row = x => page.locator(`#plan-list [data-prog-exsets="saved,${plan},${x}"]`);
+    await expect(row(id)).toContainText('3 \u00d7 3-5 @ RPE 3-4');
+    await expect(row(typed)).toContainText('1 \u00d7 9 @ 100');
+    // Looking at them saves nothing.
+    await row(id).click();
+    await row(id).click();
+    expect(await page.evaluate(() => Object.keys(getPlans().find(p => p.id === 'plan-x').targets).length)).toBe(1);
+    await page.locator(`#plan-list [data-start="${plan}"]`).click();
+    const work = x => page.evaluate(ex => sessionTargetFor(ex).sets.filter(s => !s.warmup).map(s => [s.reps, s.repsMax ?? null, s.weight]), x);
+    const got = await work(id);
+    expect(got.length).toBeGreaterThan(1);
+    expect(got.every(([low, high, weight]) => low === 3 && high === 5 && weight == null)).toBe(true);
+    expect(await work(typed)).toEqual([[9, null, 100]]);
+});
+
 test('one ready-made workout can be added next to your own, also in a running program', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);

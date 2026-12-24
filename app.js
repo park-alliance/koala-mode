@@ -4957,10 +4957,12 @@ function lastTimeSets(exerciseId, date, skip = []) {
 // this workout; the Set N counter goes on from an earlier one the same day.
 function sessionTargetFor(exerciseId) {
     if (!activeSession || (getExercises().find(e => e.id === exerciseId) || {}).category === getCardioCategory()) return null;
-    const planned = activeSession.planId ? planTargetFor(getPlans().find(p => p.id === activeSession.planId), exerciseId) : null;
+    const plan = activeSession.planId ? getPlans().find(p => p.id === activeSession.planId) : null, planned = planTargetFor(plan, exerciseId);
     // A program day: the week type (Build / Push / Off / Test...) reshapes it.
     const inProgram = activeSession.program && typeof programSessionTarget === 'function';
-    const target = inProgram ? programSessionTarget(activeSession.program, exerciseId, planned) : planned;
+    // Any other workout while a program runs: its reps, where you typed none.
+    const target = inProgram ? programSessionTarget(activeSession.program, exerciseId, planned)
+        : planned || (plan ? programDefaultTarget({ ...plan, exerciseIds: activeSession.exerciseIds }, exerciseId, true) : null);
     if (target) return target;
     // A deload is lighter on purpose, so it isn't what to repeat next.
     const sets = lastTimeSets(exerciseId, activeSession.date, inProgram ? programDeloadDates(activeSession.program) : []);
@@ -5634,6 +5636,8 @@ function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
             const more = planToolsText(planTargetRaw(p, id), supersetWith(programKnown(p.exerciseIds), id, x => planTargetRaw(p, x)));
             if (t) return planTargetSummary(t) + more;
             if ((exercises.find(e => e.id === id) || {}).category === getCardioCategory()) return '';
+            const usual = programDefaultTarget(p, id);
+            if (usual) return planTargetSummary(usual) + more;
             return (lastTimeSets(id, '9999').length ? 'Same as last time' : 'Not done yet') + more;
         };
         body = `<div class="prog-draft-open">${programCardBodyHtml('saved', key, programKnown(p.exerciseIds), [], text)}</div>`;

@@ -538,6 +538,17 @@ function programExTarget(prog, s, day, exerciseId, planTarget) {
     return target;
 }
 
+// A workout under Workouts, with nothing typed for this exercise: the running program's reps
+// and RPE count there too (Joseph, Dec 24: "default rep ranges based on program selected but
+// you can manually edit still"). now: as this week does them, for a workout being done.
+function programDefaultTarget(plan, exerciseId, now = false) {
+    const prog = activeProgram(), next = prog && programNext(programSchedule(prog));
+    if (!next || !plan) return null;
+    const slot = programSlots(prog).find(x => prog.pattern[x] === plan.id), day = slot == null ? null : programDay(prog, next.wk, slot);
+    const style = programStyleId(prog, day), s = now ? { ...programWeeks(prog)[next.wk], wk: next.wk } : { every: true, wk: 0 };
+    return PROGRAM_STYLES[style] ? programExTarget({ ...prog, style, liftIds: [] }, s, { exerciseIds: plan.exerciseIds }, exerciseId, null) : null;
+}
+
 function programDayTarget(prog, s, exerciseId, planTarget) {
     const isLift = (prog.liftIds || []).includes(exerciseId);
     // Typed for this very Deload week: done as typed, not halved.
@@ -1122,10 +1133,13 @@ function programDraftReorder(draft, slots) {
 
 // Start / End ask in a sheet, like starting a workout over another one. Data is
 // read again after the answer, since a sync can land while the sheet is open.
+function programAskStartOver(name, running) {
+    return confirmSheet(`Start ${name}?`, `${running.name} is still running, and this ends it. Sets you logged stay saved.`, 'Start Program', false);
+}
 async function programConfirmBegin(savedId) {
     const src = findProgram(savedId), running = activeProgram();
     if (!src) return;
-    if (running && !await confirmSheet(`Start ${src.name}?`, `${running.name} is still running, and this ends it. Sets you logged stay saved.`, 'Start Program', false)) return;
+    if (running && !await programAskStartOver(src.name, running)) return;
     programBegin(savedId);
     renderProgramPane();
     renderProgramUpNext();
@@ -1536,7 +1550,9 @@ function programBuilderHtml() {
         + `${extra}<div class="log-list-links"><button type="button" class="link-btn log-list-link" ${cancelAttr}>Cancel</button></div>`;
     let html = `<div class="plan-editor-header"><button type="button" class="back-btn plan-editor-back" data-prog-home aria-label="Back">&larr;</button>`
         + `<input type="text" class="plan-name-title" id="prog-name" placeholder="Program name" value="${escapeHtml(d.name)}" autocomplete="off" aria-label="Program name">`
-        + `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`
+        // A new one starts right here (Joseph, Dec 24); another day, or a saved one, starts from its row.
+        + (d.editId ? `<button type="button" class="primary-btn plan-editor-save" data-prog-create>Save</button></div>`
+            : `<button type="button" class="primary-btn plan-editor-save" data-prog-createstart>Start</button></div><div class="prog-later"><button type="button" class="link-btn" data-prog-create>Save for later</button></div>`)
         + (d.from ? `<div class="prog-muted plan-editor-sub">Running now. What you finished stays as it was.</div>` : '');
 
     // Tap a week to change just that one; tap it again for every week.
@@ -1636,9 +1652,14 @@ function programNewWorkout(still, done) {
     });
 }
 
-async function programCreateFromDraft() {
+async function programCreateFromDraft(start = false) {
     const d = programDraft;
     if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = true; renderProgramPane(); return; }
+    if (start) {
+        const running = activeProgram();
+        if (running && !await programAskStartOver((d.name || '').trim() || 'My program', running)) return;
+        if (programDraft !== d || programView !== 'builder') return;
+    }
     const goals = {};
     const liftIds = programDraftLiftIds(d, programDraftLifts(d));
     liftIds.forEach(id => { goals[id] = programDraftGoals(d, id, exerciseOneRm(id)); });
@@ -1707,9 +1728,10 @@ async function programCreateFromDraft() {
     programView = 'home';
     programShowLibrary = !d.from;
     if (!d.from) programOpenSavedId = prog.id;
+    if (start) programBegin(prog.id);
     renderProgramPane();
-    if (d.from) renderProgramUpNext();
-    showToast(`${escapeHtml(prog.name)} saved`);
+    if (d.from || start) renderProgramUpNext();
+    if (!start) showToast(`${escapeHtml(prog.name)} saved`);
     programOfferWorkouts(workouts);
 }
 
@@ -2436,11 +2458,11 @@ function programSetScope(key, only) {
 }
 
 // An exercise's sets as they open to change: t is what's typed, week the grey numbers.
-function programEditSets({ d, wk, slot, at, day }, id) {
+function programEditSets({ d, wk, slot, at, day, saved }, id) {
     let t = programPlannedSets(d, slot, day, id);
     const more = programPlannedSets(d, slot, day, id, true) || {};
     // As that week does them. A style's own sets are grey: its numbers, until something is typed.
-    const s = wk == null ? { every: true, wk: 0 } : { ...programWeeks(d)[wk], wk }, usual = programExTarget(d, s, day, id, null);
+    const s = wk == null ? { every: true, wk: 0 } : { ...programWeeks(d)[wk], wk }, usual = saved ? programDefaultTarget(saved, id) : programExTarget(d, s, day, id, null);
     const styled = !targetHasRule(t) && targetHasRpe(usual) ? usual : null, byWeek = !!t && t.byWeek && targetHasRpe(usual);
     if (t && wk != null) t = programDayTarget(d, s, id, t);
     t = styled ? { unit: 'lb', auto: true, sets: styled.sets.map(x => ({ weight: null, reps: null, ...(x.warmup ? { warmup: true } : {}) })) } : t ? cleanedTarget(t) || blankTarget() : blankTarget();
@@ -3210,12 +3232,13 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-repeat],[data-prog-flag],[data-prog-typical],[data-prog-newstyle],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-weights],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-ready],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-readyopen],[data-prog-readyone],[data-prog-week],[data-prog-copyweek],[data-prog-copycancel],[data-prog-copygo],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-repeat],[data-prog-flag],[data-prog-typical],[data-prog-newstyle],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-weights],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-ready],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-readyopen],[data-prog-readyone],[data-prog-week],[data-prog-copyweek],[data-prog-copycancel],[data-prog-copygo],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-createstart],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (document.activeElement.matches(PROGRAM_TYPING)) document.activeElement.blur(); // iPhone leaves it in the box
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
         // Another workout or page: the open sets close. In the same one they stay.
+        if ('progCreatestart' in d) { programCloseSets(); programCreateFromDraft(true); return; }
         if ('progCreate' in d) { programCloseSets(); programCreateFromDraft(); return; }
         if (programTapSets(d, d.progExadd || d.progPen || !el.closest('[data-draft-card],[data-prog-card]') || d.draftOpen || d.progDayopen || d.progVersion || d.progRepeat || d.progFlag || d.progWeek)) { /* done */ }
         else if (d.progSetallgo) { programSetAllGo(d.progSetallgo); return; }
