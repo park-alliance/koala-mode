@@ -230,8 +230,14 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   - "Copy week" under an open week: tap the weeks that get its workouts, then Copy (`programCopyWeek()`, Undo).
     Their type stays.
   - One set of week buttons, the strip on top. An open workout that isn't weekly has its weeks
-    outlined there, and that's what a change goes to. A week that isn't outlined goes to what that week has, an
-    outlined one is changed on its own, a second tap goes back (`programTapWeek()`).
+    outlined there, and that's what a change goes to. A tap picks one week, more taps pick more, and what
+    changes under them goes to all of them (Dec 24, Joseph: "tap and select multiple weeks to group edit"):
+    `programOpenWeeks()`, `programGroupWeeks()`. A second tap lets a week go; with none left it's every week again.
+    Where the weeks differ, the first one shows, a line says so, and each keeps what else it has. Weeks
+    that aren't picked don't change (`programKeepAfter()`). Their type and Remove are for all of them too.
+  - A week changed back to match is Weekly again (Dec 24, Joseph): `programSameAsUsual()` compares what
+    you see (numbers typed back count as the grey ones), after each change and when a program is opened to edit
+    (`programTidyWeeks()`). An exercise taken out and added again goes back to its place.
   - Turned down: outlines that touch, a second row of week buttons in the workout, pills per version,
     "Make every week like this" (now Every Week in the sheet, with Undo).
 - The New program page lists them once, 6, 12 and 18 weeks, with Strength / Hypertrophy / Hybrid
