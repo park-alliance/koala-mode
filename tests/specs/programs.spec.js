@@ -223,6 +223,11 @@ test('the graph next to a strength goal shows the way to it, and follows what is
     await expect(plot.locator('.trend-goal-label')).toHaveText(['300 \u00d7 5', '315 \u00d7 1']); // 300 for 5 takes a 350 max
     await plot.locator('.trend-point').last().click();
     await expect(plot.locator('.trend-tooltip')).toHaveClass(/visible/);
+    // All of the history, and a chip for less of it.
+    const range = plot.locator('[data-prog-goalrange]'), shown = await plot.locator('.trend-point').count();
+    expect(shown).toBe(await page.evaluate(id => computeExerciseTrendPoints(id).length, SQUAT));
+    for (const text of ['1Y', '3M', 'All']) { await range.click(); await expect(range).toHaveText(text); }
+    await expect(plot.locator('.trend-point')).toHaveCount(shown);
     await page.locator('[data-prog-goal]').first().fill('365');
     await expect(plot.locator('.trend-goal-label')).toHaveText(['365 \u00d7 1', '300 \u00d7 5']);
     await expect(page.locator('[data-prog-goal]').first()).toBeFocused();

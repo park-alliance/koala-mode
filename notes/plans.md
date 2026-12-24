@@ -334,7 +334,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   315 x 5 (Dec 24, Joseph's ask): "+ Another goal" under it in the builder, a bar
   for each on the program's page, and a Test week that ends with a set for each,
   fewest reps first. The graph button next to a goal's exercise turns on its
-  estimated max over the last 6 months, with a dashed line to each goal at the
+  estimated max over your whole history (Dec 24, Joseph: it was 6 months; the All / 1Y / 3M
+  chip narrows it, for all of them at once), with a dashed line to each goal at the
   program's last day (`programGoalPlotHtml()`, Dec 24, Joseph's ask). It follows
   what is typed, and which ones are on isn't saved. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
