@@ -157,19 +157,8 @@
                     <button type="button" class="bg-option add-chip" id="new-plan-btn">+ New</button>
                 </div>
                 <div id="plan-list"></div>
-            </div>
-
-            <div id="plan-editor" class="hidden">
-                <div class="plan-editor-header">
-                    <button type="button" class="back-btn plan-editor-back" id="plan-editor-back" title="Back" aria-label="Back">&larr;</button>
-                    <input type="text" id="plan-name-input" class="plan-name-title" placeholder="Workout name" aria-label="Workout name" autocomplete="off">
-                    <button type="button" class="primary-btn plan-editor-save" id="plan-save-btn">Save</button>
-                </div>
-                <div id="plan-editor-exercise-list"></div>
-                <div class="button-group prog-pills plan-editor-add"><button type="button" class="bg-option add-chip" id="plan-editor-add">+ Add Exercises</button></div>
-                <div id="plan-editor-past"></div>
-                <!-- + Add Exercises: a page of its own (openPickPage()) -->
-                <div id="plan-editor-pick" class="hidden"></div>
+                <!-- Exercises for a workout: a page of its own (openPickPage()) -->
+                <div id="plan-pick" class="hidden"></div>
             </div>
 
             <div id="log-session-view" class="hidden">

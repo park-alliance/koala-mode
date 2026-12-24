@@ -616,11 +616,10 @@ test('a running program keeps a saved workout that is deleted, or changed just t
     const page = await open(account);
     await pane(page, 'plan');
     await page.locator('[data-toggle="plan-a"]').click();
-    await page.locator('[data-edit="plan-a"]').click();
-    await page.locator('#plan-editor-exercise-list [data-open]').nth(1).click();
-    await page.locator('#plan-editor-exercise-list [data-remove]').click();
-    await page.locator('#plan-save-btn').click();
-    await page.locator('.ios-dialog-action', { hasText: 'Just This Saved Workout' }).click();
+    await page.locator('[data-saved-exremove]').nth(1).click();
+    const here = page.locator('#plan-list [data-plan-scope="here"]');
+    await expect(here).toHaveAttribute('aria-pressed', 'false'); // the program has it too, until you say
+    await here.click();
     const { exerciseIds, targets } = demo().plans[0];
     await expect.poll(async () => (await program(account)).dayPlans?.[0]).toEqual({ exerciseIds, targets });
     await expect.poll(async () => (await account.saved('plans'))[0].exerciseIds).toEqual([BENCH]);
@@ -880,14 +879,13 @@ test('a finger drags a row, even when the browser loses the pointer', async ({ o
     };
     await pane(page, 'plan');
     await page.locator('[data-toggle="plan-a"]').click();
-    await page.locator('[data-edit="plan-a"]').click();
-    const first = page.locator('#plan-editor [data-open]').first();
+    await page.locator('[data-toggle="plan-b"]').waitFor();
+    const first = page.locator('#plan-list .prog-ex-main').first();
     await expect(first).toContainText('Bench Press');
     await swipe(0, 1, 'touchCancel'); // a call comes in: nothing moves
     await expect(first).toContainText('Bench Press');
     await swipe(0, 1);
     await expect(first).toContainText('Overhead Press');
-    await page.locator('#plan-save-btn').click();
     await expect.poll(async () => (await account.saved('plans')).find(p => p.id === 'plan-a').exerciseIds).toEqual([PRESS, BENCH]);
 
     await pane(page, 'program');
@@ -1440,7 +1438,6 @@ test('a workout of a running program is changed right on its page: sets, names, 
     await press.click();
     await expect(boxes).toHaveCount(0);
     await expect(press).toContainText('6 @ RPE 3');
-    await expect(page.locator('#plan-editor')).toBeHidden();
     // A goal lift says where its sets come from.
     await page.locator(`[data-prog-exsets="0,0,${BENCH}"]`).click();
     await expect(page.locator('.prog-ex-sets')).toContainText('strength goal sets these');

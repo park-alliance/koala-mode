@@ -2559,7 +2559,6 @@ input:focus, select:focus, textarea:focus {
    height is fixed, not added to the text's own, which changes with the font.
    --tap-l / --tap-r reach out to the sides, clear of the control beside it. */
 .plan-fav-btn,
-.plan-open-actions .link-btn,
 .plan-editor-back,
 .log-session-header-row .session-exit-btn,
 .session-finish-link,
@@ -2577,7 +2576,6 @@ input:focus, select:focus, textarea:focus {
 }
 
 .plan-fav-btn::after,
-.plan-open-actions .link-btn::after,
 .plan-editor-back::after,
 .log-session-header-row .session-exit-btn::after,
 .session-finish-link::after,
@@ -2601,7 +2599,6 @@ input:focus, select:focus, textarea:focus {
 }
 
 .plan-fav-btn { --tap-l: 16px; --tap-r: 2px; }
-.plan-open-actions .link-btn { --tap-l: 8px; --tap-r: 8px; }
 .plan-editor-back { --tap-l: 16px; --tap-r: 4px; }
 .log-session-header-row .session-exit-btn { --tap-l: 12px; --tap-r: 8px; }
 .session-finish-link { --tap-l: 8px; --tap-r: 16px; }
@@ -3284,41 +3281,6 @@ input:focus, select:focus, textarea:focus {
 
 /* A plan's own exercises in the editor: list rows, not tappable as a
    whole, with small icon actions at the right. */
-.plan-editor-list {
-    margin-top: 0;
-    margin-bottom: 16px;
-}
-
-.plan-editor-row {
-    cursor: default;
-    gap: 8px;
-}
-
-.plan-editor-row:active {
-    background: transparent;
-}
-
-.plan-editor-row-name {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.plan-editor-row-num {
-    color: var(--muted);
-    font-size: 13px;
-    min-width: 12px;
-}
-
-.plan-editor-row .icon-btn:disabled {
-    opacity: 0.3;
-    cursor: default;
-}
-
 .log-list-link svg {
     width: 15px;
     height: 15px;
@@ -3348,7 +3310,7 @@ main {
 }
 #session-picker-panel .add-ex-nav,
 #prog-day-pick .add-ex-nav,
-#plan-editor-pick .add-ex-nav {
+#plan-pick .add-ex-nav {
     top: -30px !important; /* the same, with the taller padding */
 }
 
@@ -4287,23 +4249,19 @@ label.data-row {
 
 /* + Add / Swap in a planned workout: a page of its own over the workout. */
 #log-session-view.picking > :not(#session-picker-panel),
-#plan-editor.picking > :not(#plan-editor-pick),
+#log-plan-picker.picking > :not(#plan-pick),
 #program-pane.picking > :not(#prog-day-pick) {
     display: none;
 }
 #session-picker-panel .add-ex-nav,
 #prog-day-pick .add-ex-nav,
-#plan-editor-pick .add-ex-nav {
+#plan-pick .add-ex-nav {
     grid-template-columns: 84px 1fr 84px; /* room for "Done (12)" */
     position: sticky; /* Done stays in reach down a long list */
     top: -16px; /* up into main's own top padding */
     z-index: 2;
     background: var(--bg);
 }
-.plan-editor-add {
-    margin-top: 14px;
-}
-
 /* "Finish Workout" under the set form, once every exercise is checked off. */
 #session-finish-row {
     margin: 20px 0;
@@ -4384,90 +4342,11 @@ label.data-row {
     opacity: 0.5;
 }
 
-.plan-open-body {
-    padding: 0 0 14px 24px;
-}
-
-.plan-open-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 36px;
-    font-size: 14px;
-}
-.plan-open-row > span:first-child { flex: 1; min-width: 0; }
-.plan-open-row .drag-handle { height: 36px; }
-
-.plan-open-target {
-    color: var(--muted);
-    text-align: right;
-}
-
-.plan-open-actions {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-top: 14px;
-}
-
 .prog-card .primary-btn.small-btn {
     padding: 7px 18px;
 }
 
-.plan-open-actions .link-btn {
-    font-size: 14px;
-}
-
-.plan-delete-link {
-    margin-left: auto;
-}
-
 /* ===== Plan editor: planned sets per exercise ===== */
-.plan-editor-row {
-    cursor: pointer;
-}
-
-.plan-editor-row:active {
-    background: var(--accent-tint);
-}
-
-.plan-editor-row-sum {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex-shrink: 0;
-    color: var(--muted);
-    font-size: 13px;
-}
-
-.plan-editor-open {
-    padding: 10px 2px 12px;
-    border-bottom: 1px solid var(--border);
-}
-
-.plan-editor-open-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.plan-editor-open-name {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    min-width: 0;
-}
-
 .plan-unit-chips {
     display: flex;
     gap: 6px;
@@ -4591,13 +4470,6 @@ label.data-row {
 
 .plan-editor-open-links .link-btn {
     font-size: 14px;
-}
-
-.plan-editor-open-move {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
 }
 
 /* ===== Planned workout: targets + set dots in the exercise list ===== */
@@ -4827,20 +4699,8 @@ label.data-row {
     color: var(--muted);
 }
 
-#plan-editor .plan-editor-list {
-    border-top: 1px solid var(--border);
-}
-
 /* Tighter set table: 32px fields. */
 /* 16px font keeps iOS Safari from zooming in on focus. */
-#plan-editor .plan-set-input {
-    height: 32px;
-}
-
-#plan-editor .plan-set-label {
-    height: 32px;
-}
-
 /* Round pills: the Plan Workout filters, the 1RM lift
    chips and the timer presets. Grey fill with no outline, solid navy when
    selected, all one 34px height. The set log's chips stay square. Tinted,
@@ -5978,9 +5838,20 @@ button.prog-ex-main { cursor: pointer; }
 .prog-style-name { margin: 24px 0 2px; font-size: 18px; color: var(--text); }
 .prog-style-name + .prog-small { margin-bottom: 6px; }
 .prog-scratch { margin-top: 22px; }
-.rpe-grid .plan-set-row { grid-template-columns: 28px 1.7fr 1fr 24px 24px; }
+.rpe-grid .plan-set-row { grid-template-columns: 28px 1.7fr 1fr 24px; }
 .plan-set-range { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+.rpe-grid.with-weights .plan-set-row { grid-template-columns: 24px 1.1fr 1.8fr .8fr 24px; }
+.rpe-grid.with-weights.with-pct .plan-set-row { grid-template-columns: 24px 1.1fr 1.8fr .8fr 34px 24px; }
+.rpe-grid:not(.with-pct) .plan-set-lb, .rpe-grid:not(.with-pct) .plan-set-headrow > span:nth-last-child(2) { display: none; }
 .rpe-grid .plan-set-input { padding: 0 4px; text-align: center; }
+@media (max-width: 359px) {
+    .rpe-grid.with-weights.with-pct .plan-set-row { grid-template-columns: 18px 1.5fr 2.3fr .8fr 30px 24px; gap: 4px; }
+    .rpe-grid.with-weights .plan-set-input { padding: 0 2px; font-size: 16px; }
+    #plan-list .plan-pct-chips { gap: 3px; }
+    #plan-list .plan-pct-chips .log-percent-chip { padding: 0; font-size: 12px; min-width: 0; }
+    #plan-list .prog-draft-open .log-list-links { gap: 4px; }
+    #plan-list .prog-draft-open .log-list-links .link-btn { font-size: 13px; }
+}
 .rpe-grid .plan-set-head { text-align: center; }
 .prog-sets-note { margin-top: 10px; }
 .prog-all { padding: 12px 0; border-top: 1px solid var(--border); }
@@ -6033,12 +5904,9 @@ button.prog-ex-main { cursor: pointer; }
 .plan-editor-sub { margin: 0 0 8px 28px; font-size: 13px; }
 
 /* Rows you can put in another order: drag by the three lines (initDragRows()). */
-.prog-drag-row, .plan-editor-item { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
+.prog-drag-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
 .prog-form-card > .log-list:last-child > .prog-drag-row:last-child { border-bottom: 0; }
-.prog-drag-row > .log-list-row, .plan-editor-item > .log-list-row { flex: 1; width: auto; min-width: 0; border-bottom: 0; }
-.plan-editor-item > .plan-editor-row { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
-.plan-editor-item .plan-editor-row-name { white-space: normal; overflow-wrap: anywhere; }
-.plan-editor-open-head .plan-unit-chips { margin-left: auto; }
+.prog-drag-row > .log-list-row { flex: 1; width: auto; min-width: 0; border-bottom: 0; }
 .drag-handle { flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: flex-end; width: 44px; height: 44px; margin: 0; padding: 0 2px 0 0; border: 0; background: none; color: var(--muted); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .drag-handle svg { pointer-events: none; }
 .drag-handle:active { color: var(--accent); }

@@ -354,8 +354,8 @@ test('a starred exercise stays at the top of its category, in the Log and when p
     await expect.poll(async () => (await account.saved('exercises')).filter(e => e.favorite).length).toBe(1);
     await pane(page, 'plan');
     await page.locator('#new-plan-btn').click();
-    await page.locator('#plan-editor-add').click();
-    const picker = page.locator('#plan-editor-pick');
+    await page.locator('.ios-dialog-action', { hasText: 'Pick Exercises' }).click();
+    const picker = page.locator('#plan-pick');
     await picker.locator('[data-cat="Push"]').click();
     await expect(picker.locator('[data-id]').first()).toContainText(top);
     await picker.locator('[data-ex-star]').first().click();

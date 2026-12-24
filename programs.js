@@ -317,11 +317,13 @@ function programDay(prog, wk, slot, usual) {
 
 function programSameDay(a, b) { return !!a && !!b && a.planId === b.planId && a.exerciseIds.join() === b.exerciseIds.join(); }
 
-// An exercise's planned sets: the day's own, else its saved workout's.
+// An exercise's planned sets: the day's own, else its saved workout's. A program with a
+// style has reps and RPEs of its own, so a saved workout's don't count in it.
 function programPlannedSets(prog, slot, day, exerciseId) {
     if (day.targets) return planTargetFor(day, exerciseId);
-    const other = day.planId !== prog.pattern[slot] && getPlans().find(p => p.id === day.planId);
-    return (other && planTargetFor(other, exerciseId)) || planTargetFor(programDayPlan(prog, slot), exerciseId);
+    const saved = plan => { const t = plan && planTargetFor(plan, exerciseId); return t && PROGRAM_STYLES[prog.style] && targetHasRpe(t) ? null : t; };
+    const other = day.planId !== prog.pattern[slot] && getPlans().find(p => p.id === day.planId), own = prog.dayPlans && prog.dayPlans[slot];
+    return (other && saved(other)) || (own ? planTargetFor(own, exerciseId) : saved(programDayPlan(prog, slot)));
 }
 
 // Planned sets as text, to tell whether two are the same.
@@ -458,7 +460,7 @@ function programWeekTarget(type, i, isLift, base, planTarget, goals = []) {
 }
 
 // The grey numbers the set planner suggests in a week, as [% of max, reps, RPE]
-// (suggestedSets in app.js): easy in a Deload, up to a heavy single in a Test
+// (suggestedRpeSets in app.js): easy in a Deload, up to a heavy single in a Test
 // week, else what that week asks of a goal lift.
 function programSuggestSets(w) {
     if (w.type === 'test') return { warm: [60, 3], work: [[80, 2, 3], [90, 1, 4], [100, 1, 5]] };
@@ -726,12 +728,15 @@ function programUsingWorkout(plan) {
 // Before a saved workout is changed or deleted: programs built on it (or just one)
 // keep it as it is now, as a day of their own. Returns how to take that back.
 function programKeepWorkout(plan, onlyId = null) {
-    const before = new Map(), copy = JSON.stringify(plan.targets ? { exerciseIds: plan.exerciseIds, targets: plan.targets } : { exerciseIds: plan.exerciseIds });
+    const before = new Map(), copy = p => {
+        const sets = Object.entries(plan.targets || {}).filter(([, t]) => !(PROGRAM_STYLES[p.style] && targetHasRpe(t))); // see programPlannedSets()
+        return JSON.stringify(sets.length ? { exerciseIds: plan.exerciseIds, targets: Object.fromEntries(sets) } : { exerciseIds: plan.exerciseIds });
+    };
     savePrograms(getPrograms().map(p => {
         if ((onlyId && p.id !== onlyId) || !programUsesWorkout(p, plan.id)) return p;
         const next = { ...p, dayPlans: p.dayPlans ? p.dayPlans.slice() : PROGRAM_DOW.map(() => null), dayNames: p.dayNames ? p.dayNames.slice() : PROGRAM_DOW.map(() => null) };
         programSlots(p).filter(slot => p.pattern[slot] === plan.id && !next.dayPlans[slot]).forEach(slot => {
-            next.dayPlans[slot] = JSON.parse(copy);
+            next.dayPlans[slot] = JSON.parse(copy(p));
             if (!next.dayNames[slot]) next.dayNames[slot] = plan.name;
         });
         before.set(p.id, { was: [p.dayPlans, p.dayNames], now: JSON.stringify([next.dayPlans, next.dayNames]) });
@@ -772,6 +777,10 @@ function renderProgramViews() {
     if (pane && pane.querySelector(':active') && !dragRowBusy) { clearTimeout(programRedrawTimer); programRedrawTimer = setTimeout(renderProgramViews, 60); return; }
     const typing = pane && pane.contains(document.activeElement) && document.activeElement.matches(PROGRAM_TYPING);
     if (pane && !pane.classList.contains('hidden') && !programPicking && !typing && !dragRowBusy) renderProgramPane();
+    // The Workouts list has the same cards.
+    const list = document.getElementById('plan-list');
+    if (list.querySelector(':active') && !dragRowBusy) { clearTimeout(programRedrawTimer); programRedrawTimer = setTimeout(renderProgramViews, 60); return; }
+    if (!document.getElementById('log-plan-picker').classList.contains('hidden')) renderPlanList();
 }
 
 // The Up next card (Log tab top). "Do X instead"
@@ -1359,14 +1368,23 @@ function programGoalNotes(prog) {
     return Object.fromEntries((prog.liftIds || []).filter(id => programBase(prog, id)).map(id => [id, 'set by its goal']));
 }
 
-// "+ New Workout" under the add list: the normal workout editor, then back to this
-// draft with the new workout added (Back changes nothing).
+// "+ New Workout" under the add list: pick its exercises and name it, then it's in this
+// draft and under Workouts.
 function programBuildWorkout() {
-    document.getElementById('program-pane').classList.add('hidden');
-    document.querySelector('main').scrollTop = 0;
-    openPlanEditor(null, plan => {
-        if (plan && programDraft) programDraftAddWorkout(plan.id);
-        showWorkoutPane('program');
+    const d = programDraft;
+    programNewWorkout(() => programDraft === d && programView === 'builder', plan => {
+        programDraftAddWorkout(plan.id);
+        programVersionKey = null;
+        programDraftOpen = d.pattern.lastIndexOf(plan.id);
+        renderProgramPane();
+    });
+}
+function programNewWorkout(still, done) {
+    pickNewWorkout(async ids => {
+        if (!ids.length) return;
+        const suggested = planCategoryLabel({ exerciseIds: ids }, getExercises()), typed = await askName('Name this workout', suggested);
+        const plan = planSaveNew(ids, typed || null);
+        if (still()) done(plan);
     });
 }
 
@@ -1630,7 +1648,7 @@ function programSameEveryWeek(key) {
     });
 }
 
-const programDraftKey = key => { const [wk, slot, ...id] = key.split(','); return { wk: wk === 'every' ? null : Number(wk), slot: Number(slot), id: id.join(',') }; };
+const programDraftKey = key => { const [wk, slot, ...id] = key.split(','); return { wk: wk === 'every' ? null : wk === 'saved' ? wk : Number(wk), slot: wk === 'saved' ? slot : Number(slot), id: id.join(',') }; };
 
 // What a workout holds every week, kept in the program; the saved one doesn't change.
 function programDraftSetDay(d, slot, day) {
@@ -1675,13 +1693,16 @@ function programDraftSay(wk, slot, name) {
 // The exercise list in place of the page: opts as for openPickPage(), with done(ids or id).
 let programPicking = false;
 function programPickExercises(opts, done) {
+    const saved = !document.getElementById('log-plan-picker').classList.contains('hidden'), id = saved ? 'plan-pick' : 'prog-day-pick';
     const pane = document.getElementById('program-pane'), main = document.querySelector('main'), back = main.scrollTop;
-    if (programView === 'builder') programSyncDraftInputs();
-    programPicking = true;
-    pane.innerHTML = '<div id="prog-day-pick"></div>';
-    const close = () => { closePickPage('prog-day-pick'); renderProgramPane(); main.scrollTop = back; };
-    initPickPage('prog-day-pick');
-    openPickPage('prog-day-pick', { onPick: id => { close(); done(id); }, onCancel: close, onDone: () => { close(); done(opts.ticked); }, ...opts });
+    if (!saved) {
+        if (programView === 'builder') programSyncDraftInputs();
+        programPicking = true;
+        pane.innerHTML = '<div id="prog-day-pick"></div>';
+        initPickPage(id);
+    }
+    const close = () => { closePickPage(id); if (saved) renderPlanList(); else renderProgramPane(); main.scrollTop = back; };
+    openPickPage(id, { onPick: ex => { close(); done(ex); }, onCancel: close, onDone: () => { close(); done(opts.ticked); }, ...opts });
 }
 
 function programDraftRemoveExercise(wk, slot, was) {
@@ -1734,14 +1755,7 @@ async function programPickWorkout(name, day, sub, still, done, choices = []) {
         if (plan) done(plan);
         return;
     }
-    const scrolled = document.querySelector('main').scrollTop;
-    document.getElementById('program-pane').classList.add('hidden');
-    document.querySelector('main').scrollTop = 0;
-    openPlanEditor(null, plan => {
-        showWorkoutPane('program');
-        document.querySelector('main').scrollTop = scrolled;
-        if (plan && still()) done(plan);
-    });
+    programNewWorkout(still, done);
 }
 
 // A saved workout brings its own sets; one from another week keeps that week's.
@@ -1892,20 +1906,24 @@ function programSetsText(prog, wk, slot, exerciseId, day, every = false) {
 // but the lists to pick from.
 const PROGRAM_TYPING = '.prog-ex-sets input, .prog-name-box';
 
-// The workout a card is about, by its key ("wk,slot", or "every,slot" in the builder).
+// The workout a card is about, by its key ("wk,slot", "every,slot" in the builder, or
+// "saved,its id" in the Workouts list).
 // at: the week it's shown as, or null for every week of a new program.
 function programCard(key) {
     const { wk, slot } = programDraftKey(key), draft = programView === 'builder', d = draft ? programDraft : activeProgram();
+    if (wk === 'saved') return planCard(slot);
     if (!d) return null;
     const at = wk ?? (d.from ? programFromWeek(d, slot) : null);
     return { d, draft, wk, slot, at, day: at == null ? programDay(d, 0, slot, true) : programDay(d, at, slot), name: at == null ? programDayName(d, slot) : programDayName(d, slot, at) };
 }
 function programCardChange(key, change, quiet) {
     const { wk, slot } = programDraftKey(key);
+    if (wk === 'saved') return planChange(slot, change, quiet);
     return programView === 'builder' ? programDraftChange(wk, slot, change, quiet) : programChangeDay(wk, slot, change, quiet);
 }
 
-// An open workout's exercises and what's under them. kind: 'draft' or 'prog', for the buttons.
+// An open workout's exercises and what's under them. kind: 'draft', 'prog' or 'saved' (the
+// Workouts list), for the buttons.
 function programCardBodyHtml(kind, key, ids, goals, text) {
     const card = programCard(key);
     const rows = ids.map(id => {
@@ -1922,8 +1940,8 @@ function programCardBodyHtml(kind, key, ids, goals, text) {
     }).join('');
     const link = (attr, words) => `<button type="button" class="link-btn log-list-link" ${attr}>${words}</button>`;
     const all = programSetAll && programSetAll.key === key, canAll = programSetAllIds(card).length > 0;
-    return `<div>${rows}</div>` + (all && canAll ? programSetAllHtml(key, card) : '') + programScopeHtml(key, card)
-        + `<div class="log-list-links">${link(`data-prog-exadd="${key}"`, '+ Add')}${canAll ? link(`data-prog-setall="${key}" aria-expanded="${!!all}"`, 'Reps / RPE') : ''}${ids.length ? link(`data-prog-savecopy="${key}"`, 'Save as new') : ''}</div>`;
+    return `<div>${rows}</div>` + (all && canAll ? programSetAllHtml(key, card) : '') + (card.saved ? planInProgramHtml(card.saved.id) : programScopeHtml(key, card))
+        + `<div class="log-list-links">${link(`data-prog-exadd="${key}"`, '+ Add')}${canAll ? link(`data-prog-setall="${key}" aria-expanded="${!!all}"`, 'Reps / RPE') : ''}${ids.length ? link(`data-prog-savecopy="${key}"`, 'Save as new') : ''}${card.saved ? `<button type="button" class="link-btn log-list-link danger-text" data-delete="${card.saved.id}">Delete</button>` : ''}</div>`;
 }
 function programPenHtml(key, name) { return `<button type="button" class="icon-btn prog-pen" data-prog-pen="${key}" title="Change the name" aria-label="Change the name ${escapeHtml(name)}">${ICON_PENCIL}</button>`; }
 function programNameBoxHtml(key, name) { return `<input type="text" class="prog-name-box prog-name-main" data-prog-namebox="${key}" value="${escapeHtml(name)}" autocomplete="off" enterkeyhint="done" aria-label="Workout name">`; }
@@ -1965,7 +1983,7 @@ function programEditSets({ d, wk, slot, at, day }, id) {
 // empty. With no RPE typed it stays the program's own, week by week (byWeek).
 function programOwnSets({ d, wk }, { t, week }) {
     const grey = suggestedRpeSets(t.sets, week);
-    const own = cleanedTarget({ ...t, sets: t.sets.map((s, i) => ({ ...s, reps: s.reps ?? grey[i].reps, repsMax: s.reps != null ? s.repsMax : s.repsMax ?? grey[i].repsMax, rpe: s.rpe ?? grey[i].rpe })) });
+    const own = cleanedTarget({ ...t, sets: t.sets.map((s, i) => ({ ...s, reps: s.reps ?? grey[i].reps, repsMax: s.reps != null ? s.repsMax : s.repsMax ?? grey[i].repsMax, rpe: s.rpe ?? (s.weight != null ? null : grey[i].rpe) })) });
     if (!own) return null;
     if (PROGRAM_STYLES[d.style] && t.sets.every(s => s.warmup || s.rpe == null)) own.byWeek = true;
     if (wk != null && programWeeks(d)[wk].type === 'off') own.week = wk; // typed for a Deload: not halved again
@@ -1984,31 +2002,70 @@ function programPutSets(key, { d, wk, slot, day }, own) {
     }, true);
 }
 
+// What a tap does to the open sets, "Reps / RPE" and names of a card, in a program or the
+// Workouts list; true when that's all it does. closes: it goes somewhere else.
+function programTapSets(d, closes) {
+    if (d.progExsets) { const { wk, slot, id } = programDraftKey(d.progExsets); programToggleSets(`${wk ?? 'every'},${slot}`, id); }
+    else if (d.progSetall) { const same = programSetAll && programSetAll.key === d.progSetall; programCloseSets(); programSetAll = same ? null : { key: d.progSetall }; }
+    else if (closes) programCloseSets();
+    else programSaveSets();
+    programNaming = d.progPen || null;
+    return !!(d.progExsets || d.progSetall || d.progPen || d.progWeights);
+}
+function programFocusName(pane, all) {
+    const box = pane.querySelector('.prog-name-box');
+    if (!box) return;
+    box.focus();
+    box.setSelectionRange(all ? 0 : box.value.length, box.value.length);
+}
+// Typing in the cards of a page.
+function programWireCards(pane) {
+    pane.addEventListener('focusout', programLeaveBox);
+    pane.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        if (e.target.matches('.prog-name-box')) e.target.blur();
+        else if (e.target.matches('[data-prog-all]')) pane.querySelector('[data-prog-setallgo]').click();
+    });
+    pane.addEventListener('input', e => {
+        const field = e.target.dataset.progAll;
+        if (!field || !programSetAll) return;
+        programSetAll[field] = parsePlanNum(e.target.value);
+        if (field === 'reps') pane.querySelector('[data-prog-all="repsMax"]').placeholder = ''; // one number is the target
+    });
+}
+
 // Tap an exercise: its sets open under it, saved as you type.
 function programToggleSets(key, id) {
     const was = programSetsEdit, card = programCard(key);
     programCloseSets();
     if (!card || !card.day || (was && was.key === key && was.id === id)) return;
     programSetsEdit = { key, id, ...programEditSets(card, id) };
+    programSetsEdit.weights = !!card.saved && programSetsEdit.t.sets.some(s => s.weight != null);
     resetPlanEditorPick(programSetsEdit.t);
 }
-function programSetsHtml({ d, draft }, id) {
-    const { t, week } = programSetsEdit;
+function programSetsHtml({ d, draft, saved }, id) {
+    const { t, week, weights } = programSetsEdit;
     if (programGoalNotes(d)[id]) return `<div class="prog-ex-sets prog-muted prog-small">Its strength goal sets these. Change the goal ${draft ? 'below' : 'with Edit at the top'}.</div>`;
-    const typed = t.sets.some(s => s.weight != null);
-    return `<div class="prog-ex-sets" data-prog-sets>${planEditorSetRowsHtml(id, t, week, true)}<div class="plan-editor-open-links"><button type="button" class="link-btn" data-add-set="1">+ Set</button><button type="button" class="link-btn" data-warmups="1">+ Warmup</button></div>`
-        + `<div class="prog-muted prog-small prog-sets-note">${typed ? 'It has weights typed before. They stay until you change these sets.' : exerciseOneRm(id) ? 'You get a weight for this on the day, from your estimated max.' : 'Log it once, and you get a weight for this from then on.'}</div></div>`;
+    const typed = !saved && t.sets.some(s => s.weight != null), max = exerciseOneRm(id);
+    const own = !saved ? '' : !weights ? '<button type="button" class="link-btn" data-prog-weights="1">+ Weight</button>'
+        : max ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : '';
+    return `<div class="prog-ex-sets" data-prog-sets>${planEditorSetRowsHtml(id, t, week, weights)}<div class="plan-editor-open-links"><button type="button" class="link-btn" data-add-set="1">+ Set</button><button type="button" class="link-btn" data-warmups="1">+ Warmup</button>${own}</div>`
+        + `<div class="prog-muted prog-small prog-sets-note">${typed ? 'It has weights typed before. They stay until you change these sets.' : weights ? (max ? 'Leave a weight empty to get the grey one, from your estimated max.' : 'Leave a weight empty to decide on the day.') : max ? 'You get a weight for this on the day, from your estimated max.' : 'Log it once, and you get a weight for this from then on.'}</div></div>`;
 }
 function programWireSets(pane) {
     const box = pane.querySelector('[data-prog-sets]'), e = programSetsEdit;
     if (!box || !e) return;
-    wireSetRows(box, e.id, e.t, () => { programSaveSets(); renderProgramPane(); }, () => {
-        e.t.unit = 'lb';
-        e.t.sets.forEach(s => { s.weight = null; }); // a program has no weights of its own
+    const saved = e.key.startsWith('saved,'), redraw = saved ? renderPlanList : renderProgramPane;
+    box.querySelector('[data-prog-weights]')?.addEventListener('click', () => { e.weights = true; });
+    wireSetRows(box, e.id, e.t, () => { programSaveSets(); redraw(); }, () => {
+        if (!saved) {
+            e.t.unit = 'lb';
+            e.t.sets.forEach(s => { s.weight = null; }); // a program has no weights of its own
+        }
         e.dirty = true;
         clearTimeout(e.timer);
         e.timer = setTimeout(programSaveSets, 700);
-    }, true);
+    });
 }
 function programSaveSets() {
     const e = programSetsEdit, card = e && e.dirty && programCard(e.key);
@@ -2052,7 +2109,7 @@ function programSetAllGo(key) {
     const sets = num(all.sets, 10), rpe = num(all.rpe, 5), [low, high] = [num(all.reps, 100), num(all.repsMax, 100)].filter(Boolean).sort((a, b) => a - b);
     if (!card || !card.day) return;
     if (!sets && !rpe && !low) { document.querySelector('[data-prog-all="reps"]')?.focus(); return; }
-    const ids = programSetAllIds(card), own = {}, { d, draft } = card;
+    const ids = programSetAllIds(card), own = {}, { d, draft, saved } = card;
     ids.forEach(id => {
         const e = programEditSets(card, id), warm = e.t.sets.filter(s => s.warmup), work = e.t.sets.filter(s => !s.warmup);
         while (sets && work.length < sets) work.push({ ...(work[work.length - 1] || {}) });
@@ -2061,19 +2118,21 @@ function programSetAllGo(key) {
             if (low) { s.reps = low; s.repsMax = high; }
             if (rpe) s.rpe = rpe;
         });
-        e.t = { unit: 'lb', sets: [...warm, ...work].map(s => ({ ...s, weight: null })) };
+        // Your own weights in a saved workout stay, unless an RPE is to pick them.
+        e.t = card.saved && !rpe ? { unit: e.t.unit, sets: [...warm, ...work] } : { unit: 'lb', sets: [...warm, ...work].map(s => ({ ...s, weight: null })) };
         own[id] = programOwnSets(card, e);
     });
     // Keys in order: a saved program can come back from the account with them moved around.
     const sorted = (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
-    const parts = x => JSON.stringify(draft ? programDayParts(x) : { weekPlans: x.weekPlans || {} }, sorted), before = parts(d);
+    const parts = x => JSON.stringify(saved ? { targets: x.targets || {} } : draft ? programDayParts(x) : { weekPlans: x.weekPlans || {} }, sorted), before = parts(saved || d);
     if (!programPutSets(key, card, own)) return;
     programSetAll = null;
     renderProgramViews();
-    const current = () => (draft ? programDraft : activeProgram()), after = parts(current());
+    const current = () => (saved ? getPlans().find(p => p.id === saved.id) : draft ? programDraft : activeProgram()), after = parts(current());
     showUndoToast(`${ids.length === 1 ? '1 exercise' : `${ids.length} exercises`} set`, () => {
         const x = current();
-        if (!x || x.id !== d.id || parts(x) !== after) { showToast('The program has changed since.'); return; }
+        if (!x || x.id !== d.id || parts(x) !== after) { showToast(`The ${saved ? 'workout' : 'program'} has changed since.`); return; }
+        if (saved) { planChange(x.id, day => { day.targets = JSON.parse(before).targets; }); return; }
         Object.assign(x, JSON.parse(before));
         if (!draft) saveProgram(x);
         renderProgramViews();
@@ -2084,6 +2143,7 @@ function programSetAllGo(key) {
 function programRename(key, typed) {
     const card = programCard(key), name = typed.trim();
     if (!card || name === card.name) return;
+    if (card.saved) { planRename(card.saved.id, typed); return; }
     if (card.at != null) { programCardChange(key, day => { day.name = name || null; }, true); return; }
     const { d, slot } = card;
     d.dayNames = d.dayNames || PROGRAM_DOW.map(() => null);
@@ -2110,12 +2170,13 @@ async function programSaveCopy(key) {
     day.exerciseIds.forEach(id => { const t = programPlannedSets(d, slot, day, id); if (t) targets[id] = t; });
     const saved = await saveCopyToWorkouts(name, day.exerciseIds, targets), now = saved && programCard(key);
     if (!now || now.d.id !== d.id) return;
+    if (now.saved) { planListOpenId = getPlans().find(p => p.name === saved).id; planInProgram = null; renderPlanList(); return; }
     programRename(key, saved); // it goes by that name here too
     renderProgramViews();
 }
 
 function programAddExercises(key) {
-    const { d, draft, wk, slot, day } = programCard(key), was = day ? day.exerciseIds : [], ticked = was.slice();
+    const { d, draft, saved, wk, slot, day } = programCard(key), was = day ? day.exerciseIds : [], ticked = was.slice();
     programPickExercises({
         title: 'Add exercises', ticked,
         onPick: id => {
@@ -2127,7 +2188,7 @@ function programAddExercises(key) {
         const now = programCard(key), added = ids.filter(id => !was.includes(id));
         if (!now || now.draft !== draft || now.d.id !== d.id || !ids.length || ids.join() === was.join()) return;
         if (!programCardChange(key, x => { x.exerciseIds = ids; })) return;
-        if (!draft && added.length) programSayWeek(wk, slot, added.length === 1 ? programExName(added[0]) : `${added.length} exercises added`, added.map(id => ({ id, was: null })));
+        if (!draft && !saved && added.length) programSayWeek(wk, slot, added.length === 1 ? programExName(added[0]) : `${added.length} exercises added`, added.map(id => ({ id, was: null })));
     });
 }
 
@@ -2588,21 +2649,15 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-sameweek],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-sameweek],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-weights],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (document.activeElement.matches(PROGRAM_TYPING)) document.activeElement.blur(); // iPhone leaves it in the box
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
         // Another workout or page: the open sets close. In the same one they stay.
         if ('progCreate' in d) { programCloseSets(); programCreateFromDraft(); return; }
-        if (d.progExsets) { const { wk, slot, id } = programDraftKey(d.progExsets); programToggleSets(`${wk ?? 'every'},${slot}`, id); }
-        else if (d.progSetall) { const same = programSetAll && programSetAll.key === d.progSetall; programCloseSets(); programSetAll = same ? null : { key: d.progSetall }; }
-        else if (d.progExadd || d.progPen || !el.closest('[data-draft-card],[data-prog-card]') || d.draftOpen || d.progDayopen || d.progVersion || d.progSameweek) programCloseSets();
-        else programSaveSets();
-        if (!d.progPen) programNaming = null;
-        if (d.progExsets || d.progSetall) { /* above */ }
+        if (programTapSets(d, d.progExadd || d.progPen || !el.closest('[data-draft-card],[data-prog-card]') || d.draftOpen || d.progDayopen || d.progVersion || d.progSameweek)) { /* done */ }
         else if (d.progSetallgo) { programSetAllGo(d.progSetallgo); return; }
-        else if (d.progPen) programNaming = d.progPen;
         else if (d.progVersion) programVersionKey = d.progVersion;
         else if (d.progSameweek) { programSameEveryWeek(d.progSameweek); return; }
         else if (d.progExadd) { programAddExercises(d.progExadd); return; }
@@ -2732,25 +2787,13 @@ function initPrograms() {
         else if (d.progBegin) { programConfirmBegin(d.progBegin); return; }
         renderProgramPane();
         renderProgramUpNext();
-        const box = d.progPen && pane.querySelector('.prog-name-box');
-        if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+        if (d.progPen) programFocusName(pane);
     });
     // Keep the draft in step while typing: a sync or a trip to another page redraws the form.
     pane.addEventListener('input', e => {
         if (programView === 'builder') programSyncDraftInputs();
     });
-    pane.addEventListener('focusout', programLeaveBox);
-    pane.addEventListener('keydown', e => {
-        if (e.key !== 'Enter') return;
-        if (e.target.matches('.prog-name-box')) e.target.blur();
-        else if (e.target.matches('[data-prog-all]')) pane.querySelector('[data-prog-setallgo]').click();
-    });
-    pane.addEventListener('input', e => {
-        const field = e.target.dataset.progAll;
-        if (!field || !programSetAll) return;
-        programSetAll[field] = parsePlanNum(e.target.value);
-        if (field === 'reps') pane.querySelector('[data-prog-all="repsMax"]').placeholder = ''; // one number is the target
-    });
+    programWireCards(pane);
     document.addEventListener('visibilitychange', programSaveSets);
     initDragRows(pane, (from, to, row) => {
         if (programView === 'builder' && programDraft) {
