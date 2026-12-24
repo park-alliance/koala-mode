@@ -244,7 +244,7 @@ test('a saved workout has rep ranges and RPEs, and gives the weight on the day',
     await expect.poll(async () => (await sets())[1]).toEqual({ weight: null, reps: 10, rpe: 3 });
     await undo(page);
     await expect.poll(async () => (await sets())[1]).toEqual({ weight: null, reps: 6, repsMax: 8, rpe: 4 });
-    const weight = await page.evaluate(id => recommendedWeight(id, { reps: 6, repsMax: 8, rpe: 4 }), SQUAT);
+    const weight = await page.evaluate(id => recommendedWeight({ sets: [{ rpe: 4 }] }, { reps: 6, repsMax: 8, rpe: 4 }, id), SQUAT);
     await start(page, 'plan-b');
     await logSet(page, 135, 5);
     await expect(page.locator('#log-weight')).toHaveValue(String(weight));

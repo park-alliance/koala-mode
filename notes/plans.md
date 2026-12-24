@@ -18,13 +18,12 @@
   one or use "Save as plan" under Today's workout. A star before each plan name toggles an optional `favorite: true`
   on the plan (only stored when on; `isFavoritePlan()`), favorites sort
   first, and a "Favorites" chip leads the filter row (ANDed with the
-  category chips). The plan editor spreads the existing plan on save so
+  category chips). Every change spreads the existing workout, so
   `favorite` survives an edit. One flat list, no group headers: each plan's category label (e.g.
   "Push + Legs" for a plan mixing those) sits in small muted text right
   after its name, and the list is sorted by that label then name - see
   `planCategoryLabel()` in `app.js`. Nothing is stored
-  for this; it's computed live so it can't go stale. Picking "New"/"Edit"
-  opens the full plan editor as its own screen. Opening the plan picker
+  for this; it's computed live so it can't go stale. Opening the plan picker
   closes any open Log step (category grid, exercise list, or set
   log form) - the two are never shown at once; backing out of the picker
   returns to the Log category grid.
@@ -33,58 +32,33 @@
     name says it, with when it was last done (`planLastDone()`, Dec 23), chevron, and a bold "Start" at the
     right, `.plan-start-link`; it was a button inside the opened row until
     Dec 2026, previews/streamline 4). Tapping the name opens it
-    in place - each exercise with its planned sets ("2w + 3 x 5 @ 225",
-    `planTargetSummary()`), then Edit / Copy / Delete. One open at
+    in place, and that's also where it's changed (see the next point). One open at
     a time. Previewed against a tap-through plan page and an "Up next"
     suggestion on top.
-  - **Planned sets** (optional `targets` on a plan, see `data.md`):
-    the editor lists exercises as rows with their summary; tapping one
-    opens a set table (Set | lb | Reps | hint | x), each set its own
-    `.plan-set-row`. The set label is a number, or a "W" tag for a warmup -
-    tap it to switch. A "% of Max" chip next to the exercise name (only when
-    the exercise has a recent-best 1RM) shows the set log's % of Max chips
-    (".8 - 240") under the sets (`planEditorPctOn`, not stored): tap a set
-    (it highlights, `planEditorPickIdx`), tap a chip, and it fills that
-    set's weight (rounded to 5 lb) and estimated reps
-    (`presetRepsForPercent()`; a warmup gets 8) and moves to the next set,
-    so ".6, .8, .8, .8" plans 1 warmup + 3 working sets. While on, a grey
-    "80%" hint shows what each weight works out to. Sets are still stored
-    in lb - the chips only help pick a weight. An lb / % of Max unit switch
-    came first and was dropped; old plans saved in % open in lb when
-    there's a 1RM to convert through (`setEditorTargetUnit()`), otherwise
-    stay in % (the `'pct'` unit is still read everywhere). Preset chips
-    ("60 / 70 / 100" filling a whole exercise), a typed % box, one chip row
-    per set and a mini set-log form were mocked (project files,
-    previews/plan-pct) and not picked.
-    "+ Set" copies the last set, "Add warmup" inserts one warmup set at
-    60% of the first working weight x 8 (a 3-set 50/70/85% ramp came
-    first and was too many). Typing in a working set fills later working
-    sets that still match its old value, so straight sets are typed once.
-    Numbers are optional (Dec 2026, previews/streamline 5): an exercise
-    with none reads "same as last time" and does last time's sets on the
-    day. Opening it always starts from 1 blank warmup + 3 blank working sets
-    (Dec 23; it was last time's number of sets), with suggested numbers in
-    grey (`editorTarget()`, `suggestedSets()`): a share of the estimated max
-    that fits the week when it's opened from a program (lighter in a Deload, up
-    to a single at the max in a Test week, `programSuggestSets()`), 75% x 5
-    otherwise, last time's numbers when there's no max yet. Nothing is saved
-    until one is changed, and what's left blank fills from last time on the
-    day. Sets typed for one Deload week are done as typed, the usual ones
-    halved. Cardio has no sets to plan. Remove (with Undo) lives
-    in the opened exercise; the order is dragged by the three lines on each row. Grouped warmup/working blocks and tappable set
-    tiles with a bottom panel were previewed and not picked.
-  - **Editor header** (`.plan-editor-header`): one row - back arrow, the
-    plan name typed straight into a big 22px bold title line (no box, an
-    underline; grey "Plan name" placeholder, `.plan-name-title`), and a
-    solid Save at the right. Under it the exercises, then "+ Add
-    Exercises", which opens the pick page: tick as many as you like, "Done
-    (5)" stays on screen, Cancel puts it back (`openPlanEditorPick()`). It
-    replaced a picker under the list that moved down with every add. Replaced "<- Plans", a
-    labeled "Plan name" box and a Save Plan button under the exercises.
-    Set fields are 32px tall with "-" placeholders and "lb / % of Max" chips.
-    A missing name or no exercises shows a toast instead of an alert.
-    Previewed against a "<- Plans | Save" row with the title under it,
-    and that plus one-line set rows.
+  - **Changing a workout** (Dec 24, Joseph: "they should be the same"): there's no Edit page.
+    The open workout is the same card as in a program (`programCardBodyHtml('saved', ...)`,
+    `planCard()`): a pen, swap arrows, x and three lines on each exercise, then + Add,
+    Reps / RPE, Save as new and Delete. Everything is saved as you go
+    (`planChange()`), a remove and "Set all" have Undo. Picked from three
+    (previews/workouts-programs-overnight/round-2, W1; "clean rows" with the buttons
+    inside the exercise, and boxes on each row, were not picked).
+    When the running program uses the workout, two pills come up after a change: "In
+    <program> too" (as it was) or "Just this workout" (`planInProgramHtml()`).
+  - **+ New** asks Pick Exercises or Copy one of the last 3 days (`planNew()`), only picks
+    when there's nothing to copy, and the workout lands in the list with its name ready to type (`planAdd()`).
+  - **Planned sets** (optional `targets` on a plan, see `data.md`): tap an exercise and its
+    sets open under it: reps (one number or a range) and RPE 1-5. The weight on the day then
+    comes from the estimated max. "+ Weight" adds a column for typing your own (only
+    here, a program has none), and with a max "% of Max" shows the set log's chips
+    (".8 - 240") under the sets (`planEditorPctOn`, not stored): tap a set, tap a chip, and it
+    fills that set's weight and reps and moves on. The set label is a number, or a "W" tag for a
+    warmup, tap to switch. Old workouts saved in % open in lb when there's a 1RM
+    (`setEditorTargetUnit()`); `'pct'` is still read everywhere.
+    "+ Set" copies the last set, "+ Warmup" puts one before the working sets. Typing in a working
+    set fills the later ones that still match its old value.
+    An exercise with nothing planned reads "Same as last time" and does that on the
+    day. It opens with 1 warmup and 3 working sets in grey; nothing is saved
+    until something is typed. Cardio has no sets to plan.
   - **During the workout** (layout reworked Dec 2026, "planned workout
     take 2", previews/refine/3-planned-workout-chips-v2.png, option A):
     one header line - back arrow (exit, asks first), plan name, minutes so
@@ -319,9 +293,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`programMoveWeeks()`). In a running program, started weeks keep their type.
   Changing a workout leaves weeks that have their own alone;
   a saved program's weeks go straight there too. "+ Add a workout" lists the saved ones, and under the list
-  a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
-  and comes back to the program with the new one added; it's saved under
-  Workouts too. With no saved workouts it opens the editor directly. Work / Deload / Test show first, Build / Push / Peak behind
+  a dashed "+ New Workout" chip (just "+ New" on the Workouts page) picks its exercises, asks for a name
+  (`programBuildWorkout()`) and comes back with the new one added; it's saved under
+  Workouts too. With no saved workouts it goes straight there. Work / Deload / Test show first, Build / Push / Peak behind
   "More". "+ Set a strength goal"
   picks a lift from a plain list (pills were tried there and looked off; none
   picked by default, `liftIds` empty). Only lifts with a goal follow
@@ -393,7 +367,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - A workout in a program is edited in place (Dec 24, Joseph: "it shouldn't take you to
   a whole new page"), the same in the builder and on the running program's page
   (`programCardBodyHtml()`). Tap an exercise and its sets open under it, one at a time
-  (`programToggleSets()`, the plan editor's own rows through `wireSetRows()`); they're
+  (`programToggleSets()`, `wireSetRows()`); they're
   saved while you type. A pen on the open workout and on each exercise turns that one
   name into a box; tap away or Enter keeps it (Joseph drew them in, they replaced an
   "Edit names" link). An exercise's new name shows everywhere. "Save as new" adds a copy
@@ -406,18 +380,26 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   could do for those reps plus the ones left over at that RPE (`RPE_REPS_LEFT`), a range
   counts as its middle. No max yet: no weight, log it once. Goal lifts keep the
   weights worked out from the goal. Weights typed before this stay until those sets are
-  changed. Workouts outside programs keep their weights.
+  changed. A saved workout can have weights, reps and RPE or nothing. In a program with a `style`, a saved
+  workout's own RPE sets don't count, the program's do (`programPlannedSets()`).
 - Reps and RPE for a whole workout (Dec 24, Joseph: "chest days maybe i go lower reps but
   legs i go higher"): "Reps / RPE" under an open workout opens one line, Sets, Reps from - to
   and RPE, and "Set all 5" puts it on every exercise (with Undo). Goal lifts and cardio
   keep theirs, a box left empty changes nothing. One exercise: tap it. With no RPE typed,
   the reps are yours and the RPE stays the program's, week by week (`byWeek`).
-- "Every week" and a week of its own (Dec 24, Joseph): a workout that's the same all along
-  says Weekly; once a week is changed it says Varies ("Changed" on that week), and the
-  "All weeks" view has a pill per version ("Weeks 1, 2, 4-12" / "Week 3",
-  `programVersions()`), each edited on its own. "Make every week like this" goes
-  back to one (with Undo). Editing a version leaves the other weeks alone, so the old "Change week 3
-  too?" question is gone.
+- How often a workout is the same (Dec 24, Joseph; previews round-2 A4 and round-3 S1): a tag under
+  its name says Weekly, Every other week or Varies (`programRepeatHtml()`), and a tap
+  changes it (`programAskRepeat()`). It's worked out from the weeks, not stored
+  (`programVersions()`, `programTurns()`).
+  - Every other week: another workout on the other weeks, or nothing ("4 workouts one week, 3 the
+    next": `off: true` on those weeks, `programIsOff()`; they're not counted and never come up). Both
+    show as two tabs with their weeks; tap or slide between them. Added, moved and removed weeks keep the turns
+    (`programKeepTurns()`).
+  - One set of week buttons, the strip on top. An open workout that isn't weekly has its weeks
+    outlined there, and that's what a change goes to. A week that isn't outlined goes to what that week has, an
+    outlined one is changed on its own, a second tap goes back (`programTapWeek()`).
+  - Turned down: outlines that touch, a second row of week buttons in the workout, pills per version,
+    "Make every week like this" (now Every Week in the sheet, with Undo).
 - Nine starting points (Dec 24, Joseph): strength, hypertrophy and hybrid, each 6, 12 or
   18 weeks, plus from scratch. The program's `style` picks the sets (`PROGRAM_STYLES`,
   `programExTarget()`) for any exercise with no RPE typed in the program. The first two
@@ -489,9 +471,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 
 ## Edge cases (Dec 22 bug hunt)
 
-- A workout being built or edited stays open under its own page when you look
-  at another sub-tab (`planEditorActive`); only Back or Save closes it. From
-  the program builder it stays under Programs.
+- Picking exercises for a new workout stays open when you look at another sub-tab;
+  only Cancel or Done closes it.
 - A workout keeps the date it started on, even past midnight. One left open
   with nothing logged moves to today when reopened
   (`moveUntouchedSessionToToday()`); one with sets keeps its day, shown in the

@@ -8,7 +8,7 @@ Read before changing anything visual.
 - Consistent flow across tabs; plain list rows over big tiles or cards
 - Round grey pills for choices/filters (plan filters, meals, 1RM lifts, timer
   presets, % of Max, RPE, Filter/Plot, edit-set RPE,
-  plan editor % Max, setup wizard)
+  a saved workout's % of Max, setup wizard)
 - Pills are only for chips you pick from. Every action button is a rounded
   rectangle, sign-in included (option B of 3, Dec 22, previews/button-shapes)
 - Square chips for annotations/labels: set-log Attributes (Set, date, Note,
@@ -114,7 +114,7 @@ Read before changing anything visual.
   On the set log, % of Max, RPE, the History list/plot toggle, Filter
   and Plot are the same grey pills, while Attributes (Set N / date / Note
   / Failed) stay square. The edit-set form's RPE 1-5, the
-  plan editor's lb / % of Max and the setup wizard's Female / Male are grey
+  setup wizard's Female / Male are grey
   pills too (edit-set Failed stays square). The list/plot toggle sits on the History line
   (`.history-head`); moving the Filter weights up there too, as a
   sideways-scrolling row, was previewed and not picked. Previewed and not picked: tinted /
