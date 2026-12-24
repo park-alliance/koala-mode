@@ -5750,25 +5750,16 @@ let planEditorOpenId = null;
 // onDone (optional): called with the saved plan, or null on Back, instead of
 // going to the Workouts list. The program builder uses it.
 let planEditorOnDone = null;
-let planEditorAutoName = null; // own only: the name as last filled in, not typed
-let planEditorOwn = null;    // a program's day being edited, not a saved workout (see openPlanEditor)
 let planEditorStart = '';    // the list as opened, to tell if Back loses anything
 let planEditorActive = false; // opened and not yet saved or backed out of
 
-// own (optional): edit this list instead of a saved workout: { name, exerciseIds,
-// targets?, openId?, notes?, sub?, nameFor? }. Save saves nothing and hands
-// { name, exerciseIds, targets? } to onDone. notes: { exerciseId: text } for
-// exercises whose sets are set elsewhere, shown in place of the sets. sub: a line
-// under the name. nameFor(exerciseIds): the name that goes with those exercises,
-// followed until a name is typed.
-function openPlanEditor(planId, onDone = null, own = null) {
+function openPlanEditor(planId, onDone = null) {
     planEditorOnDone = onDone;
-    planEditorOwn = own;
     planEditorStart = '';
     planEditorActive = true;
     const plans = getPlans();
-    const plan = own || (planId ? plans.find(p => p.id === planId) : null);
-    planEditorId = plan && !own ? plan.id : null;
+    const plan = planId ? plans.find(p => p.id === planId) : null;
+    planEditorId = plan ? plan.id : null;
     planEditorExerciseIds = plan ? [...plan.exerciseIds] : [];
     planEditorTargets = plan && plan.targets ? JSON.parse(JSON.stringify(plan.targets)) : {};
     // Plans saved in % of Max (the old lb / % switch) open in lb when
@@ -5776,18 +5767,12 @@ function openPlanEditor(planId, onDone = null, own = null) {
     Object.keys(planEditorTargets).forEach(id => {
         if (planEditorTargets[id].unit === 'pct' && exerciseOneRm(id)) setEditorTargetUnit(id, 'lb');
     });
-    planEditorOpenId = (own && own.openId) || null;
+    planEditorOpenId = null;
     resetPlanEditorPick();
 
     document.getElementById('log-plan-picker').classList.add('hidden');
     document.getElementById('plan-editor').classList.remove('hidden');
     document.getElementById('plan-name-input').value = plan ? plan.name : '';
-    planEditorAutoName = own ? own.name : null;
-    document.getElementById('plan-editor-copy').classList.toggle('hidden', !own);
-    const sub = document.getElementById('plan-editor-sub');
-    sub.textContent = (own && own.sub) || '';
-    sub.classList.toggle('hidden', !sub.textContent);
-    document.getElementById('plan-save-btn').textContent = own ? 'Done' : 'Save';
 
     closePickPage('plan-editor-pick');
     renderPlanEditorExerciseList();
@@ -5796,13 +5781,6 @@ function openPlanEditor(planId, onDone = null, own = null) {
 
 function planEditorSnapshot() {
     return JSON.stringify([document.getElementById('plan-name-input').value.trim(), planEditorExerciseIds, cleanedPlanTargets()]);
-}
-
-// A program day's name goes along with its exercises until one is typed.
-function syncPlanEditorName() {
-    const input = document.getElementById('plan-name-input');
-    if (!planEditorOwn || !planEditorOwn.nameFor || input.value !== planEditorAutoName) return;
-    planEditorAutoName = input.value = planEditorOwn.nameFor(planEditorExerciseIds);
 }
 
 function parsePlanNum(v) {
@@ -5816,21 +5794,22 @@ function parsePlanNum(v) {
 // numbers in grey, marked auto until something is changed: an auto one isn't
 // saved, so just looking doesn't pin anything.
 function editorTarget(exerciseId) {
-    if (!planEditorTargets[exerciseId]) {
-        const blank = () => ({ weight: null, reps: null });
-        planEditorTargets[exerciseId] = { unit: 'lb', sets: [{ ...blank(), warmup: true }, blank(), blank(), blank()], auto: true };
-    }
+    if (!planEditorTargets[exerciseId]) planEditorTargets[exerciseId] = blankTarget();
     return planEditorTargets[exerciseId];
+}
+function blankTarget() {
+    const blank = () => ({ weight: null, reps: null });
+    return { unit: 'lb', sets: [{ ...blank(), warmup: true }, blank(), blank(), blank()], auto: true };
 }
 
 // The grey numbers in the set rows, one { weight, reps } per set: a share of
-// the estimated max that fits the week (planEditorOwn.week, from a program;
-// without one, a regular week). No max yet: last time's numbers, if any.
+// the estimated max that fits the week (week: a program's, see
+// programSuggestSets(); without one, a regular week). No max yet: last time's numbers, if any.
 const PLAN_SUGGEST_REGULAR = { warm: [50, 5], work: [[75, 5]] };
-function suggestedSets(exerciseId, sets) {
+function suggestedSets(exerciseId, sets, week) {
     const max = exerciseOneRm(exerciseId);
     if (!max) return matchLastSets(sets, lastTimeSets(exerciseId, '9999'));
-    const { warm, work } = (planEditorOwn && planEditorOwn.week) || PLAN_SUGGEST_REGULAR;
+    const { warm, work } = week || PLAN_SUGGEST_REGULAR;
     let n = 0;
     return sets.map(s => {
         const [pct, reps] = s.warmup ? warm : work[Math.min(n++, work.length - 1)];
@@ -5841,8 +5820,7 @@ function suggestedSets(exerciseId, sets) {
 // Converting lb <-> % of Max (now only used to open old % plans in lb)
 // converts the typed weights through the
 // exercise's recent best 1RM when there is one; otherwise they're cleared.
-function setEditorTargetUnit(exerciseId, unit) {
-    const t = editorTarget(exerciseId);
+function setEditorTargetUnit(exerciseId, unit, t = editorTarget(exerciseId)) {
     if (t.unit === unit) return;
     const oneRm = exerciseOneRm(exerciseId);
     t.sets.forEach(s => {
@@ -5856,8 +5834,7 @@ function setEditorTargetUnit(exerciseId, unit) {
 // "Add warmup": one warmup set at 60% of the first working set's weight,
 // x 8, inserted before the working sets (replacing any existing warmups).
 // A 3-set 50/70/85% ramp came first and was too many.
-function addEditorWarmups(exerciseId) {
-    const t = editorTarget(exerciseId);
+function addEditorWarmups(exerciseId, t) {
     const firstWork = t.sets.find(s => !s.warmup && s.weight != null);
     let base = firstWork ? firstWork.weight : null;
     if (base == null && t.unit === 'lb') {
@@ -5888,9 +5865,8 @@ let planEditorPickIdx = null;
 let planEditorLastPct = null;
 
 // Opening another exercise picks its first set with no weight yet.
-function resetPlanEditorPick() {
+function resetPlanEditorPick(t = planEditorOpenId ? editorTarget(planEditorOpenId) : null) {
     planEditorLastPct = null;
-    const t = planEditorOpenId ? editorTarget(planEditorOpenId) : null;
     if (!t || !t.sets.length) { planEditorPickIdx = null; return; }
     const firstBlank = t.sets.findIndex(s => s.weight == null);
     planEditorPickIdx = firstBlank >= 0 ? firstBlank : 0;
@@ -5906,11 +5882,11 @@ function plannedSetPercent(t, s, oneRm) {
     return `${chip ?? Math.round(s.weight / oneRm * 100)}%`;
 }
 
-function planEditorSetRowsHtml(exerciseId, t) {
+function planEditorSetRowsHtml(exerciseId, t, week) {
     const pct = t.unit === 'pct';
     const oneRm = exerciseOneRm(exerciseId);
     const chips = planEditorPctOn && !!oneRm;
-    const grey = pct ? [] : suggestedSets(exerciseId, t.sets);
+    const grey = pct ? [] : suggestedSets(exerciseId, t.sets, week);
     let workNum = 0;
     const rows = t.sets.map((s, i) => {
         const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
@@ -5950,8 +5926,7 @@ function planEditorSetRowsHtml(exerciseId, t) {
 function renderPlanEditorExerciseList() {
     const container = document.getElementById('plan-editor-exercise-list');
     const exercises = getExercises();
-    syncPlanEditorName();
-    document.getElementById('plan-editor-past').innerHTML = planEditorExerciseIds.length || planEditorOwn || planEditorId ? '' : pastDaysHtml();
+    document.getElementById('plan-editor-past').innerHTML = planEditorExerciseIds.length || planEditorId ? '' : pastDaysHtml();
     if (planEditorExerciseIds.length === 0) {
         container.innerHTML = '';
         return;
@@ -5960,12 +5935,11 @@ function renderPlanEditorExerciseList() {
     container.innerHTML = `<div class="plan-editor-list">${planEditorExerciseIds.map((id, idx) => {
         const ex = exercises.find(e => e.id === id);
         const name = ex ? ex.name : '(deleted exercise)';
-        const note = planEditorOwn && planEditorOwn.notes ? planEditorOwn.notes[id] : null;
-        const isCardio = !!note || (!!ex && ex.category === getCardioCategory()); // no sets to plan
+        const isCardio = !!ex && ex.category === getCardioCategory(); // no sets to plan
         const t = planEditorTargets[id] && planEditorTargets[id].sets.length && !planEditorTargets[id].auto ? planEditorTargets[id] : null;
         const open = planEditorOpenId === id;
         if (!open) {
-            const sum = note || (isCardio ? '' : t ? planTargetSummary(t) : lastTimeSets(id, '9999').length ? 'same as last time' : '');
+            const sum = isCardio ? '' : t ? planTargetSummary(t) : lastTimeSets(id, '9999').length ? 'same as last time' : '';
             return `
             <div class="plan-editor-item" data-drag-row>
                 <button type="button" class="log-list-row plan-editor-row" data-open="${id}">
@@ -6016,14 +5990,18 @@ function renderPlanEditorExerciseList() {
         });
     });
 
-    const openId = planEditorOpenId;
-    if (!openId) return;
-    const t = editorTarget(openId);
+    if (planEditorOpenId) wireSetRows(container, planEditorOpenId, editorTarget(planEditorOpenId), renderPlanEditorExerciseList);
+}
+
+// The boxes and buttons of planEditorSetRowsHtml(), here and in a program's workouts.
+// changed: called after each change to t. redraw: after one that changes the rows.
+function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
+    const redraw = () => { changed(); redrawRows(); };
     const pctToggle = container.querySelector('[data-pct-toggle]');
     if (pctToggle) pctToggle.addEventListener('click', () => {
         planEditorPctOn = !planEditorPctOn;
-        if (planEditorPctOn) resetPlanEditorPick();
-        renderPlanEditorExerciseList();
+        if (planEditorPctOn) resetPlanEditorPick(t);
+        redrawRows();
     });
     // Picking a set for the % chips: tap its row, or focus one of its boxes
     // (no re-render then, so the keyboard stays up).
@@ -6051,7 +6029,7 @@ function renderPlanEditorExerciseList() {
             s.reps = s.warmup ? 8 : presetRepsForPercent(p);
             planEditorLastPct = p;
             planEditorPickIdx = planEditorPickIdx + 1 < t.sets.length ? planEditorPickIdx + 1 : null;
-            renderPlanEditorExerciseList();
+            redraw();
         });
     });
     // Typing updates the state in place without a re-render, so the
@@ -6089,6 +6067,7 @@ function renderPlanEditorExerciseList() {
                 });
             }
             if (input.dataset.field === 'weight') refreshHint(i);
+            changed();
         });
     });
     container.querySelectorAll('[data-warm]').forEach(btn => {
@@ -6096,7 +6075,7 @@ function renderPlanEditorExerciseList() {
             const s = t.sets[parseInt(btn.dataset.warm, 10)];
             delete t.auto;
             if (s.warmup) delete s.warmup; else s.warmup = true;
-            renderPlanEditorExerciseList();
+            redraw();
         });
     });
     container.querySelectorAll('[data-rm]').forEach(btn => {
@@ -6108,7 +6087,7 @@ function renderPlanEditorExerciseList() {
                 if (planEditorPickIdx > i) planEditorPickIdx--;
                 if (planEditorPickIdx >= t.sets.length) planEditorPickIdx = null;
             }
-            renderPlanEditorExerciseList();
+            redraw();
         });
     });
     container.querySelector('[data-add-set]')?.addEventListener('click', () => {
@@ -6117,11 +6096,11 @@ function renderPlanEditorExerciseList() {
         const lastSet = t.sets[t.sets.length - 1];
         t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps } : { weight: null, reps: null });
         if (planEditorPctOn) planEditorPickIdx = t.sets.length - 1;
-        renderPlanEditorExerciseList();
+        redraw();
     });
     container.querySelector('[data-warmups]')?.addEventListener('click', () => {
-        addEditorWarmups(openId);
-        renderPlanEditorExerciseList();
+        addEditorWarmups(openId, t);
+        redraw();
     });
 }
 
@@ -6155,18 +6134,21 @@ function openPlanEditorPick() {
 function cleanedPlanTargets() {
     const out = {};
     planEditorExerciseIds.forEach(id => {
-        const t = planEditorTargets[id];
-        if (!t || !t.sets.length || t.auto) return;
-        out[id] = {
-            unit: t.unit === 'pct' ? 'pct' : 'lb',
-            sets: t.sets.map(s => {
-                const set = { weight: s.weight ?? null, reps: s.reps ?? null };
-                if (s.warmup) set.warmup = true;
-                return set;
-            }),
-        };
+        const t = cleanedTarget(planEditorTargets[id]);
+        if (t) out[id] = t;
     });
     return out;
+}
+function cleanedTarget(t) {
+    if (!t || !t.sets.length || t.auto) return null;
+    return {
+        unit: t.unit === 'pct' ? 'pct' : 'lb',
+        sets: t.sets.map(s => {
+            const set = { weight: s.weight ?? null, reps: s.reps ?? null };
+            if (s.warmup) set.warmup = true;
+            return set;
+        }),
+    };
 }
 
 function closePlanEditor(savedPlan = null) {
@@ -6227,18 +6209,8 @@ function initPlanTab() {
         planEditorExerciseIds.splice(0, planEditorExerciseIds.length, ...movedInList(planEditorExerciseIds, from, to));
         renderPlanEditorExerciseList();
     });
-    document.getElementById('plan-editor-copy').addEventListener('click', async () => {
-        const own = planEditorOwn, input = document.getElementById('plan-name-input');
-        if (!planEditorExerciseIds.length) { showToast('Add at least one exercise.'); return; }
-        const name = await saveCopyToWorkouts(input.value.trim(), planEditorExerciseIds, cleanedPlanTargets());
-        if (name && planEditorActive && planEditorOwn === own) input.value = name; // the day goes by it too
-    });
     document.getElementById('plan-editor-back').addEventListener('click', async () => {
-        const own = planEditorOwn;
-        // Back drops what was changed on a program's day, so ask first.
-        if (own && planEditorSnapshot() !== planEditorStart
-            && (!await confirmSheet('Leave without saving?', 'What you changed in this workout is lost.', 'Leave') || planEditorOwn !== own || !planEditorActive)) return;
-        if (!own && planEditorSnapshot() !== planEditorStart) {
+        if (planEditorSnapshot() !== planEditorStart) {
             const list = planEditorExerciseIds, name = document.getElementById('plan-name-input').value.trim();
             const pick = await chooseSheet(`Save ${name || 'this workout'}?`, [
                 { value: 'save', label: 'Save Workout' },
@@ -6258,13 +6230,6 @@ function initPlanTab() {
             return;
         }
         if (planEditorExerciseIds.length === 0) { showToast('Add at least one exercise.'); return; }
-
-        if (planEditorOwn) {
-            const res = { name, exerciseIds: [...planEditorExerciseIds] }, sets = cleanedPlanTargets();
-            if (Object.keys(sets).length) res.targets = sets;
-            closePlanEditor(res);
-            return;
-        }
 
         // A running program built on this workout would change with it.
         const old = getPlans().find(p => p.id === planEditorId), prog = old && programUsingWorkout(old);
@@ -6387,20 +6352,18 @@ async function deleteExercise(id) {
 
 async function renameExercise(id) {
     const before = getExercises().find(e => e.id === id);
-    if (!before) return;
-
-    const trimmed = await askName('Rename exercise', before.name);
-    const exercises = getExercises();
-    const exercise = exercises.find(e => e.id === id);
-    if (!trimmed || !exercise || trimmed === exercise.name) return;
-
-    if (exercises.some(e => e.category === exercise.category && e.id !== id && e.name.toLowerCase() === trimmed.toLowerCase())) {
+    if (before) setExerciseName(id, await askName('Rename exercise', before.name));
+}
+function setExerciseName(id, typed) {
+    const name = (typed || '').trim(), exercises = getExercises(), exercise = exercises.find(e => e.id === id);
+    if (!name || !exercise || name === exercise.name) return;
+    if (exercises.some(e => e.category === exercise.category && e.id !== id && e.name.toLowerCase() === name.toLowerCase())) {
         showAlert('Name already used', 'This category already has an exercise with that name.');
         return;
     }
 
     // Only the display name changes; id stays the same, so all logged history stays linked.
-    exercise.name = trimmed;
+    exercise.name = name;
     saveExercises(exercises);
     renderCategoryManager();
     refreshCategoryDependents();
