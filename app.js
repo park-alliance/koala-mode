@@ -5024,7 +5024,7 @@ function fillLogFormForSet(exerciseId) {
     if (plannedWeight != null) weight.value = plannedWeight;
     else if (from) weight.value = from.weight ?? '';
     else if (planned && planned.warmup) weight.value = ''; // no warmup last time: not the working weight
-    if (planned && planned.reps != null) setLogRepsSuggestion(planned.reps);
+    if (planned && planned.reps != null) setLogRepsSuggestion(planReps(planned));
     else if (from) setLogRepsSuggestion(from.reps);
     setLogRpe((planned || from || {}).warmup ? RPE_WARMUP : null);
 }
@@ -5310,7 +5310,7 @@ function sessionContinueCardHtml() {
     if (at >= 0) {
         const id = session.exerciseIds[at], target = sessionTargetFor(id), set = target && target.sets[sessionSetsDone(id)];
         const lb = set ? resolvePlannedWeight(target, set, id) : null;
-        next = `Next: ${(getExercises().find(e => e.id === id) || {}).name || 'next exercise'}${set && set.reps ? `, ${lb != null ? `${lb} \u00d7 ${set.reps}` : `${set.reps} reps`}` : ''}`;
+        next = `Next: ${(getExercises().find(e => e.id === id) || {}).name || 'next exercise'}${set && set.reps ? `, ${lb != null ? `${lb} \u00d7 ${planRepsText(set)}` : `${planRepsText(set)} reps`}` : ''}`;
     }
     return `<div class="prog-card"><div class="prog-card-row"><div><div class="prog-card-title">${escapeHtml(session.planName || 'Workout')}</div>`
         + `<div class="prog-muted prog-small">${escapeHtml(since)}</div><div class="prog-muted prog-small">${escapeHtml(next)}</div></div>`
@@ -5410,6 +5410,9 @@ let planEditorExerciseIds = [];
 // up as you get stronger). `warmup: true` is only stored when on. A plan
 // can't hold the same exercise twice (the picker hides added ones), so the
 // exercise id is a safe key.
+// In a program a set has no weight but how hard it should be: `rpe`, 1-5 as in the log,
+// (Dec 2026), and its reps can be a range: `reps` to `repsMax`. Its weight is worked
+// out when the workout is done.
 function planTargetFor(plan, exerciseId) {
     const t = plan && plan.targets ? plan.targets[exerciseId] : null;
     return t && Array.isArray(t.sets) && t.sets.length ? t : null;
@@ -5423,10 +5426,27 @@ function exerciseOneRm(exerciseId) {
 // lb for a planned set: fixed weight as-is, % of Max resolved against the
 // current recent-best 1RM. null = nothing planned / no 1RM yet.
 function resolvePlannedWeight(target, set, exerciseId) {
-    if (!set || set.weight == null || set.weight === '') return null;
+    if (!set) return null;
+    if (set.weight == null || set.weight === '') return recommendedWeight(target, set, exerciseId);
     if (target.unit !== 'pct') return set.weight;
     const oneRm = exerciseOneRm(exerciseId);
     return oneRm ? roundToPlate(oneRm * set.weight / 100) : null;
+}
+
+// A range counts as its middle: 8-12 is a weight and a suggestion for 10.
+const planReps = s => (s.repsMax > s.reps ? Math.round((s.reps + s.repsMax) / 2) : s.reps);
+const planRepsText = s => (s.repsMax > s.reps ? `${s.reps}-${s.repsMax}` : `${s.reps ?? '-'}`);
+const targetHasRpe = t => !!t && t.sets.some(s => s.rpe != null);
+// For reps at an RPE: what your max says you could do for the reps plus the ones left
+// over (10 at RPE 3 is a weight you could do 13 times). Warmups before such sets climb
+// from half your max. null without a max yet.
+function recommendedWeight(target, set, exerciseId) {
+    const oneRm = targetHasRpe(target) ? exerciseOneRm(exerciseId) : null;
+    if (!oneRm) return null;
+    if (set.rpe != null && set.reps > 0) return roundToPlate(oneRm / estimateOneRepMax(1, planReps(set) + (RPE_REPS_LEFT[set.rpe] ?? 5))) || null;
+    if (!set.warmup) return null;
+    const warm = target.sets.filter(s => s.warmup), at = warm.indexOf(set);
+    return roundToPlate(oneRm * (0.5 + (warm.length > 1 ? 0.2 * at / (warm.length - 1) : 0))) || null;
 }
 
 function plannedWeightLabel(target, w) {
@@ -5434,23 +5454,27 @@ function plannedWeightLabel(target, w) {
 }
 
 // Short summary for a plan row: "2w + 3 x 5 @ 225", "3 x 6 @ 75%",
-// "3 sets", or "225x5, 235x3, 245x1" when the working sets differ.
-function planTargetSummary(target) {
+// "3 sets", or "225x5, 235x3, 245x1" when the working sets differ. weights: false
+// leaves them out (a program has none, only "3 x 10 @ RPE 3").
+function planTargetSummary(target, weights = true) {
     if (!target) return '';
     const warm = target.sets.filter(s => s.warmup);
     const work = target.sets.filter(s => !s.warmup);
     const parts = [];
     if (warm.length) parts.push(`${warm.length}w`);
     if (work.length) {
-        const same = work.every(s => s.weight === work[0].weight && s.reps === work[0].reps);
-        if (same) {
-            const s = work[0];
-            let str = s.reps != null ? `${work.length} \u00d7 ${s.reps}` : `${work.length} sets`;
-            if (s.weight != null) str += ` @ ${plannedWeightLabel(target, s.weight)}`;
+        const all = key => work.every(s => (s[key] ?? null) === (work[0][key] ?? null)), { weight, reps, rpe } = work[0];
+        const effort = target.rpeText || rpe;
+        const lb = weights && work.some(s => s.weight != null), hard = targetHasRpe(target) && !lb;
+        if (all('reps') && all('repsMax') && (!lb || all('weight')) && (!hard || all('rpe'))) {
+            let str = reps != null ? `${work.length} \u00d7 ${planRepsText(work[0])}` : `${work.length} sets`;
+            if (lb) str += ` @ ${plannedWeightLabel(target, weight)}`;
+            else if (hard) str += ` @ RPE ${effort}`;
             parts.push(str);
         } else {
-            const each = work.map(s => `${s.weight != null ? plannedWeightLabel(target, s.weight) : '-'}\u00d7${s.reps ?? '-'}`);
-            parts.push(each.length > 4 ? `${each.slice(0, 3).join(', ')}, +${each.length - 3}` : each.join(', '));
+            const each = work.map(s => (lb ? `${s.weight != null ? plannedWeightLabel(target, s.weight) : '-'}\u00d7${planRepsText(s)}` : `${planRepsText(s)}${hard && !all('rpe') ? ` @ ${s.rpe ?? '-'}` : ''}`));
+            const list = each.length > 4 ? `${each.slice(0, 3).join(', ')}, +${each.length - 3}` : each.join(', ');
+            parts.push(lb ? list : hard ? (all('rpe') ? `${list} @ RPE ${rpe}` : `RPE: ${list}`) : `${list} reps`);
         }
     }
     return parts.join(' + ');
@@ -5805,7 +5829,7 @@ function blankTarget() {
 // The grey numbers in the set rows, one { weight, reps } per set: a share of
 // the estimated max that fits the week (week: a program's, see
 // programSuggestSets(); without one, a regular week). No max yet: last time's numbers, if any.
-const PLAN_SUGGEST_REGULAR = { warm: [50, 5], work: [[75, 5]] };
+const PLAN_SUGGEST_REGULAR = { warm: [50, 5], work: [[75, 5, 4]] }; // [% of max, reps, RPE]
 function suggestedSets(exerciseId, sets, week) {
     const max = exerciseOneRm(exerciseId);
     if (!max) return matchLastSets(sets, lastTimeSets(exerciseId, '9999'));
@@ -5834,7 +5858,13 @@ function setEditorTargetUnit(exerciseId, unit, t = editorTarget(exerciseId)) {
 // "Add warmup": one warmup set at 60% of the first working set's weight,
 // x 8, inserted before the working sets (replacing any existing warmups).
 // A 3-set 50/70/85% ramp came first and was too many.
-function addEditorWarmups(exerciseId, t) {
+function addEditorWarmups(exerciseId, t, rpe) {
+    if (rpe) { // its weight comes later, so there can be more than one
+        t.sets.splice(t.sets.filter(s => s.warmup).length, 0, { weight: null, reps: null, warmup: true });
+        t.sets.sort((a, b) => !!b.warmup - !!a.warmup);
+        delete t.auto;
+        return;
+    }
     const firstWork = t.sets.find(s => !s.warmup && s.weight != null);
     let base = firstWork ? firstWork.weight : null;
     if (base == null && t.unit === 'lb') {
@@ -5882,26 +5912,36 @@ function plannedSetPercent(t, s, oneRm) {
     return `${chip ?? Math.round(s.weight / oneRm * 100)}%`;
 }
 
-function planEditorSetRowsHtml(exerciseId, t, week) {
+// rpe: the sets have reps and an RPE, and no weight.
+function suggestedRpeSets(sets, week) {
+    const { warm, work } = week || PLAN_SUGGEST_REGULAR;
+    let n = 0;
+    return sets.map(s => {
+        const [, reps, rpe, repsMax] = s.warmup ? warm : work[Math.min(n++, work.length - 1)];
+        return s.warmup ? { reps } : { reps, rpe, repsMax };
+    });
+}
+
+function planEditorSetRowsHtml(exerciseId, t, week, rpe = targetHasRpe(t)) {
     const pct = t.unit === 'pct';
     const oneRm = exerciseOneRm(exerciseId);
-    const chips = planEditorPctOn && !!oneRm;
-    const grey = pct ? [] : suggestedSets(exerciseId, t.sets, week);
+    const chips = planEditorPctOn && !!oneRm && !rpe;
+    const grey = rpe ? suggestedRpeSets(t.sets, week) : pct ? [] : suggestedSets(exerciseId, t.sets, week);
     let workNum = 0;
     const rows = t.sets.map((s, i) => {
         const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
         let hint = '';
-        if (pct) {
+        if (pct && !rpe) {
             const lb = resolvePlannedWeight(t, s, exerciseId);
             hint = lb != null ? `${lb} lb` : '';
         } else if (chips) {
             hint = plannedSetPercent(t, s, oneRm);
         }
+        const box = (field, step) => `<input type="number" inputmode="${field.startsWith('reps') ? 'numeric' : 'decimal'}" step="${step}" class="plan-set-input" data-field="${field}" data-i="${i}" value="${s[field] ?? ''}" placeholder="${field === 'repsMax' && s.reps != null ? '' : grey[i]?.[field] ?? (field === 'repsMax' ? '' : '-')}" aria-label="Set ${i + 1} ${{ weight: 'weight', reps: 'reps', repsMax: 'reps, up to', rpe: 'RPE' }[field]}">`;
         return `
         <div class="plan-set-row${chips && planEditorPickIdx === i ? ' picked' : ''}" data-pick="${i}">
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
-            <input type="number" inputmode="decimal" step="any" class="plan-set-input" data-field="weight" data-i="${i}" value="${s.weight ?? ''}" placeholder="${grey[i]?.weight ?? '-'}">
-            <input type="number" inputmode="numeric" step="1" class="plan-set-input" data-field="reps" data-i="${i}" value="${s.reps ?? ''}" placeholder="${grey[i]?.reps ?? '-'}">
+            ${rpe ? '' : box('weight', 'any')}${rpe && !s.warmup ? `<span class="plan-set-range">${box('reps', '1')}<span aria-hidden="true">-</span>${box('repsMax', '1')}</span>` : box('reps', '1')}${rpe ? (s.warmup ? '<span></span>' : box('rpe', '1')) : ''}
             <span class="plan-set-lb">${hint}</span>
             <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>
         </div>`;
@@ -5917,8 +5957,8 @@ function planEditorSetRowsHtml(exerciseId, t, week) {
         }).join('') + `</div>`;
     }
     return `
-        <div class="plan-set-grid">
-            <div class="plan-set-row plan-set-headrow"><span class="plan-set-head"></span><span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span><span class="plan-set-head">Reps</span><span></span><span></span></div>
+        <div class="plan-set-grid${rpe ? ' rpe-grid' : ''}">
+            <div class="plan-set-row plan-set-headrow"><span class="plan-set-head"></span>${rpe ? '' : `<span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span>`}<span class="plan-set-head">Reps</span>${rpe ? '<span class="plan-set-head">RPE</span>' : ''}<span></span><span></span></div>
             ${rows}
         </div>${chipRow}`;
 }
@@ -5953,7 +5993,7 @@ function renderPlanEditorExerciseList() {
         <div class="plan-editor-open" data-drag-row>
             <div class="plan-editor-open-head">
                 <button type="button" class="plan-editor-open-name" data-open="${id}"><span class="plan-editor-row-num">${idx + 1}</span>${escapeHtml(name)}</button>
-                ${!isCardio && exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : ''}${handle(name)}
+                ${!isCardio && exerciseOneRm(id) && !targetHasRpe(tt) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : ''}${handle(name)}
             </div>
             ${isCardio ? '' : planEditorSetRowsHtml(id, tt)}
             <div class="plan-editor-open-links">
@@ -5995,7 +6035,7 @@ function renderPlanEditorExerciseList() {
 
 // The boxes and buttons of planEditorSetRowsHtml(), here and in a program's workouts.
 // changed: called after each change to t. redraw: after one that changes the rows.
-function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
+function wireSetRows(container, openId, t, redrawRows, changed = () => {}, rpe = targetHasRpe(t)) {
     const redraw = () => { changed(); redrawRows(); };
     const pctToggle = container.querySelector('[data-pct-toggle]');
     if (pctToggle) pctToggle.addEventListener('click', () => {
@@ -6045,6 +6085,8 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
             h.textContent = plannedSetPercent(t, t.sets[j], exerciseOneRm(openId));
         }
     };
+    // One number typed is the target, not the start of the grey range.
+    const noGreyMax = j => { const el = container.querySelector(`.plan-set-input[data-field="repsMax"][data-i="${j}"]`); if (el) el.placeholder = ''; };
     container.querySelectorAll('.plan-set-input').forEach(input => {
         input.addEventListener('input', () => {
             const i = parseInt(input.dataset.i, 10);
@@ -6063,10 +6105,12 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
                     other[field] = s[field];
                     const el = container.querySelector(`.plan-set-input[data-field="${field}"][data-i="${j}"]`);
                     if (el) el.value = s[field] ?? '';
+                    if (field === 'reps') noGreyMax(j);
                     if (field === 'weight') refreshHint(j);
                 });
             }
             if (input.dataset.field === 'weight') refreshHint(i);
+            if (field === 'reps') noGreyMax(i);
             changed();
         });
     });
@@ -6094,12 +6138,12 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
         delete t.auto;
         // Copies the last set (as a working set) - the next one is usually the same.
         const lastSet = t.sets[t.sets.length - 1];
-        t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps } : { weight: null, reps: null });
+        t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps, ...(lastSet.rpe != null ? { rpe: lastSet.rpe } : {}), ...(lastSet.repsMax != null ? { repsMax: lastSet.repsMax } : {}) } : { weight: null, reps: null });
         if (planEditorPctOn) planEditorPickIdx = t.sets.length - 1;
         redraw();
     });
     container.querySelector('[data-warmups]')?.addEventListener('click', () => {
-        addEditorWarmups(openId, t);
+        addEditorWarmups(openId, t, rpe);
         redraw();
     });
 }
@@ -6146,6 +6190,8 @@ function cleanedTarget(t) {
         sets: t.sets.map(s => {
             const set = { weight: s.weight ?? null, reps: s.reps ?? null };
             if (s.warmup) set.warmup = true;
+            if (!s.warmup && s.rpe != null) set.rpe = Math.min(5, Math.max(1, Math.round(s.rpe)));
+            if (s.reps != null && s.repsMax > s.reps) set.repsMax = s.repsMax;
             return set;
         }),
     };

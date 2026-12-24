@@ -277,6 +277,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   of previews/program-splits): 6 weeks (Work 5, Test), 12 (Work 5, Deload,
   Work 5, Test) and 18 (Work 5, Deload, Work 5, Deload, Work 5, Test), plus
   Start from scratch.
+  Three types in those lengths since Dec 24 (nine, see below).
   They replaced the simple and Build / Push / Peak ones; those week types are
   still in the builder. Test weeks in a row count as one test: the better max is kept. The "Off" week type now reads "Deload" (stored
   type is still `'off'`).
@@ -316,8 +317,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   stretch is gone. Weeks can also be changed one by one (`programPhaseEdit()`, still stored as
   blocks in `phases`), and what was planned for later weeks moves along
   (`programMoveWeeks()`). In a running program, started weeks keep their type.
-  Changing a workout for every week asks about weeks that have their own
-  (`programAskOwnWeeks()`);
+  Changing a workout leaves weeks that have their own alone;
   a saved program's weeks go straight there too. "+ Add a workout" lists the saved ones, and under the list
   a dashed "+ New Workout" chip (just "+ New" on the Workouts page) opens the normal editor (`programBuildWorkout()`)
   and comes back to the program with the new one added; it's saved under
@@ -393,10 +393,42 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   a whole new page"), the same in the builder and on the running program's page
   (`programCardBodyHtml()`). Tap an exercise and its sets open under it, one at a time
   (`programToggleSets()`, the plan editor's own rows through `wireSetRows()`); they're
-  saved while you type. "Edit names" turns the workout's and the exercises' names into
-  boxes (an exercise's new name shows everywhere), "Save as new" adds a copy to
-  Workouts. Only the lists to pick from take over the page. The day page
+  saved while you type. A pen on the open workout and on each exercise turns that one
+  name into a box; tap away or Enter keeps it (Joseph drew them in, they replaced an
+  "Edit names" link). An exercise's new name shows everywhere. "Save as new" adds a copy
+  to Workouts. Only the lists to pick from take over the page. The day page
   ("Edit workout") and the workout editor opened from a program are gone.
+
+- Sets in a program are reps (one number or a range) and an RPE, never a weight (Dec 24,
+  Joseph). The RPE is 1-5, the same as in the log: Joseph turned down 7-10 for both.
+  On the day `recommendedWeight()` fills in a weight from the estimated max: what you
+  could do for those reps plus the ones left over at that RPE (`RPE_REPS_LEFT`), a range
+  counts as its middle. No max yet: no weight, log it once. Goal lifts keep the
+  weights worked out from the goal. Weights typed before this stay until those sets are
+  changed. Workouts outside programs keep their weights.
+- "Every week" and a week of its own (Dec 24, Joseph): a workout that's the same all along
+  says Weekly; once a week is changed it says Varies ("Changed" on that week), and the
+  "All weeks" view has a pill per version ("Weeks 1, 2, 4-12" / "Week 3",
+  `programVersions()`), each edited on its own. "Make every week like this" goes
+  back to one (with Undo). Editing a version leaves the other weeks alone, so the old "Change week 3
+  too?" question is gone.
+- Nine starting points (Dec 24, Joseph): strength, hypertrophy and hybrid, each 6, 12 or
+  18 weeks, plus from scratch. The program's `style` picks the sets (`PROGRAM_STYLES`,
+  `programExTarget()`) for any exercise with no RPE typed in the program. The first two
+  big lifts of a workout are "main"; one-joint lifts never are.
+  | Type | Main lifts | The rest | RPE over a 5-week block | Ends in |
+  |---|---|---|---|---|
+  | Strength | 3-5 | 6-10 | 3, 3, 3, 4, 4 | Test |
+  | Hypertrophy | 6-10 | 10-15 | 3, 4, 4, 4, 4 | Deload |
+  | Hybrid | 3-5 | 10-15 | main as strength, rest as hypertrophy | Test |
+
+  All 1 warmup + 3 sets; deload is 2 sets at RPE 2. From the research: strength wants
+  heavy loads early in the session, stopping about 3-5 reps short; size grows across a wide
+  range of loads and more the closer to failure, without needing to reach it (ACSM 2026
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823, Robinson 2024
+  https://www.eurekalert.org/news-releases/1053119, Schoenfeld 2021
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC7927075/, the RPE / reps left scale
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC5877330). The week-by-week steps are ours, not from a study.
 
 - Starting points show their length as small bars under the name: one per
   block, as wide as its weeks, with the count on it, and a color key above

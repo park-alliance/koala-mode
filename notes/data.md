@@ -76,11 +76,14 @@ your own order on the Workouts page, there once one has been dragged. `targets`
 lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 `weight`/`reps` may be null (decide on the day); `warmup: true` only when
 on. Plans without `targets` behave as before. Copy deep-copies it.
+Sets typed in a program (Dec 24) have `rpe` (1-5, as in the log) and maybe `repsMax`
+(`reps` to `repsMax`) with `weight: null`; the weight is worked out on the day, never stored there.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,
 goals, goalReps?, moreGoals?, baseline, final?, done: [{ n, date, sets, prs, skipped? }], pins:
-{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans?, weekOrder? }]` - one active at a time.
+{ [n]: date }, missAck?, perWeek?, finishedAt?, sourceId?, dayNames?, dayPlans?, weekPlans?, weekOrder?, style? }]` - one active at a time.
+`style` ('strength' | 'size' | 'hybrid', Dec 24) gives reps and RPE to exercises with none typed.
 `goals` = `{ [exerciseId]: lb }` with `goalReps` = `{ [exerciseId]: reps }` (Dec 23): 225 lb for 5. No
 reps (older programs) means a single. `moreGoals` = `{ [exerciseId]: [{ weight, reps }] }`
 (Dec 24) has a lift's goals after its first; read them all with `programGoals()`. `baseline`, `final` and `tests` stay estimated 1RMs.

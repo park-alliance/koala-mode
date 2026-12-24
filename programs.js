@@ -11,7 +11,7 @@
 //
 // Stored under the 'programs' key: [{
 //   id, name, startDate: 'YYYY-MM-DD', status: 'active' | 'finished' | 'ended',
-//   phases: [{ type, weeks }],
+//   phases: [{ type, weeks }], style?: 'strength' | 'size' | 'hybrid' (PROGRAM_STYLES),
 //   pattern: [planId | null] x7 (Mon..Sun, as built) - the workout each day starts from,
 //   dayNames?: [name | null] x7 - a day's own name ("Push"); none = its workout's name,
 //   dayPlans?: [{ exerciseIds, targets? } | null] x7 - a day's own exercises and sets,
@@ -56,12 +56,26 @@ const PROGRAM_SCHEMES = {
     peak: { sets: 3, reps: 2, pcts: [90] },
     off: { sets: 2, reps: 5, pcts: [60] },
 };
-// One pattern in three lengths (Dec 2026): Work 5 with a deload between the
-// blocks, then a test week. Build / Push / Peak are still in the builder.
+// What a program is for (`style`, Dec 24): the sets its exercises get when they have none
+// typed in the program. main: the first two big lifts of a workout, rest: everything
+// else. reps: [from, to], rpe: by week of a Work stretch. The weight comes on the
+// day, from the estimated max. The studies behind the numbers are in notes/plans.md.
+const PROGRAM_RPE = { heavy: [3, 3, 3, 4, 4], size: [3, 4, 4, 4, 4] };
+const PROGRAM_STYLES = {
+    strength: { name: 'Strength', line: 'Heavy sets of 3-5, then sets of 6-10', main: { reps: [3, 5], rpe: PROGRAM_RPE.heavy }, rest: { reps: [6, 10], rpe: PROGRAM_RPE.heavy }, warm: 5 },
+    size: { name: 'Hypertrophy', line: 'Sets of 6-10, then sets of 10-15', main: { reps: [6, 10], rpe: PROGRAM_RPE.size }, rest: { reps: [10, 15], rpe: PROGRAM_RPE.size }, warm: 8 },
+    hybrid: { name: 'Hybrid', line: 'Heavy sets of 3-5, then sets of 10-15', main: { reps: [3, 5], rpe: PROGRAM_RPE.heavy }, rest: { reps: [10, 15], rpe: PROGRAM_RPE.size }, warm: 5 },
+};
+// One joint at a time: never a main lift, even when it comes first.
+const PROGRAM_SMALL_LIFT = /raise|curl|fly|flye|extension|push-?down|kick-?back|crunch|sit-?up|plank|calf|shrug|face pull|pec deck|pull-?over|abduct|adduct|rotation|wrist/i;
+
+// Each type in three lengths. Strength and hybrid end in a test, hypertrophy doesn't
+// need it. Build / Push / Peak are still in the builder.
+const programBlocks = (n, end) => Array.from({ length: n }, (_, k) => [['work', 5], k < n - 1 || !end ? ['off', 1] : [end, 1]]).flat();
 const PROGRAM_TEMPLATES = [
-    { id: 'weeks6', name: '6 weeks', sub: 'Work 5, Test', phases: [['work', 5], ['test', 1]] },
-    { id: 'weeks12', name: '12 weeks', sub: 'Work 5, Deload, Work 5, Test', phases: [['work', 5], ['off', 1], ['work', 5], ['test', 1]] },
-    { id: 'weeks18', name: '18 weeks', sub: 'Work 5, Deload, Work 5, Deload, Work 5, Test', phases: [['work', 5], ['off', 1], ['work', 5], ['off', 1], ['work', 5], ['test', 1]] },
+    // The strength ones keep the ids from when they were the only ones.
+    ...[['strength', 'weeks', 'test'], ['size', 'size', ''], ['hybrid', 'hybrid', 'test']].flatMap(([style, id, end]) =>
+        [6, 12, 18].map(n => ({ id: `${id}${n}`, style, name: `${n} weeks`, phases: programBlocks(n / 6, end) }))),
     { id: 'custom', name: 'Start from scratch', sub: 'Pick your own weeks', phases: [['work', 4], ['off', 1]] },
 ];
 const PROGRAM_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -94,7 +108,7 @@ function programWeeks(prog) {
     let workStep = 0;
     prog.phases.forEach(ph => {
         const add = ph.type === 'work' ? workStep : 0;
-        for (let i = 0; i < ph.weeks; i++) out.push({ type: ph.type, i: i + add });
+        for (let i = 0; i < ph.weeks; i++) out.push({ type: ph.type, i: i + add, k: i });
         if (ph.type === 'work' && ph.weeks > 0) workStep += ph.weeks - 1;
     });
     return out;
@@ -311,7 +325,7 @@ function programPlannedSets(prog, slot, day, exerciseId) {
 }
 
 // Planned sets as text, to tell whether two are the same.
-const programTargetSign = t => t ? JSON.stringify([t.unit || 'lb', t.sets.map(x => [x.weight ?? null, x.reps ?? null, !!x.warmup])]) : '';
+const programTargetSign = t => t ? JSON.stringify([t.unit || 'lb', t.sets.map(x => [x.weight ?? null, x.reps ?? null, !!x.warmup, x.rpe ?? null, x.repsMax ?? null])]) : '';
 
 // Same exercises, and the same sets planned for them.
 function programSamePlan(prog, slot, a, b) {
@@ -438,18 +452,18 @@ function programWeekTarget(type, i, isLift, base, planTarget, goals = []) {
     if (planTarget && type === 'off') {
         const work = planTarget.sets.filter(s => !s.warmup);
         const keep = Math.max(1, Math.ceil(work.length / 2));
-        return Object.assign({}, planTarget, { sets: work.slice(0, keep) });
+        return Object.assign({}, planTarget, { sets: work.slice(0, keep).map(s => (s.rpe > 2 ? { ...s, rpe: 2 } : s)) });
     }
     return planTarget;
 }
 
-// The grey numbers the set planner suggests in a week, as [% of max, reps]
+// The grey numbers the set planner suggests in a week, as [% of max, reps, RPE]
 // (suggestedSets in app.js): easy in a Deload, up to a heavy single in a Test
 // week, else what that week asks of a goal lift.
 function programSuggestSets(w) {
-    if (w.type === 'test') return { warm: [60, 3], work: [[80, 2], [90, 1], [100, 1]] };
+    if (w.type === 'test') return { warm: [60, 3], work: [[80, 2, 3], [90, 1, 4], [100, 1, 5]] };
     const sc = PROGRAM_SCHEMES[w.type];
-    return { warm: [w.type === 'off' ? 40 : 50, 5], work: [[sc.pcts[Math.min(w.i, sc.pcts.length - 1)], sc.reps]] };
+    return { warm: [w.type === 'off' ? 40 : 50, 5], work: [[sc.pcts[Math.min(w.i, sc.pcts.length - 1)], sc.reps, w.type === 'off' ? 2 : 4]] };
 }
 
 // Called by app.js sessionTargetFor() during a program workout.
@@ -461,7 +475,7 @@ function programSessionTarget(ctx, exerciseId, planTarget) {
     const day = programDay(prog, s.wk, s.slot);
     // Nothing planned here: last time's sets, when that's what was asked about.
     if (day) planTarget = programPlannedSets(prog, s.slot, day, exerciseId) || (planTarget && planTarget.fromLast ? planTarget : null);
-    return programDayTarget(prog, s, exerciseId, planTarget);
+    return programExTarget(prog, s, day, exerciseId, planTarget);
 }
 
 // The days this program's deload workouts were done.
@@ -470,6 +484,23 @@ function programDeloadDates(ctx) {
     if (!prog) return [];
     const sessions = programSessions(prog);
     return (prog.done || []).filter(d => !d.skipped && sessions[d.n] && sessions[d.n].type === 'off').map(d => d.date);
+}
+
+// An exercise's sets in a week. In a program with a style, what isn't typed in it (reps and
+// an RPE) comes from the style, not from last time or a saved workout's weights.
+// s.every: as it says for every week, with the RPE as "3-4".
+function programExTarget(prog, s, day, exerciseId, planTarget) {
+    const style = PROGRAM_STYLES[prog.style], ex = getExercises().find(e => e.id === exerciseId);
+    const goal = (prog.liftIds || []).includes(exerciseId) && programBase(prog, exerciseId);
+    if (!style || goal || targetHasRpe(planTarget) || !ex || ex.category === getCardioCategory()) return s.every ? planTarget : programDayTarget(prog, s, exerciseId, planTarget);
+    const big = (day ? day.exerciseIds : []).filter(id => !PROGRAM_SMALL_LIFT.test(programExName(id)));
+    const { reps: [reps, repsMax], rpe: rpes } = style[big.slice(0, 2).includes(exerciseId) ? 'main' : 'rest'];
+    const easy = s.type === 'off' || s.type === 'test', k = programWeeks(prog)[s.wk || 0].k;
+    const rpe = s.type === 'off' ? 2 : s.type === 'test' ? 3 : s.type === 'peak' ? 4 : rpes[Math.min(k, rpes.length - 1)];
+    const target = { unit: 'lb', sets: [{ weight: null, reps: style.warm, warmup: true }] };
+    for (let n = 0; n < (easy && !s.every ? 2 : 3); n++) target.sets.push({ weight: null, reps, repsMax, rpe: s.every ? 4 : rpe });
+    if (s.every) target.rpeText = `${rpes[0]}-${rpes[rpes.length - 1]}`;
+    return target;
 }
 
 function programDayTarget(prog, s, exerciseId, planTarget) {
@@ -724,7 +755,7 @@ let programOpenWeek = null; // running program: the week being looked at, null =
 let programOpenDayKey = null; // its open workout, "wk,slot"; '' = none, null = the next to do
 let programSetsEdit = null; // the exercise whose sets are open in its workout, see programToggleSets()
 let programRedrawTimer = null;
-let programNaming = null; // the workout whose names are being typed, as in programCard()
+let programNaming = null; // the name being typed: a workout's key as in programCard(), or "key,exercise id"
 let programAddOpen = false; // builder: the plans to add as a workout
 let programShowLibrary = false; // true: all programs, not the running one
 
@@ -916,11 +947,13 @@ function programPhaseBarsHtml(phases) {
 }
 
 function programTemplatesHtml() {
+    const row = t => {
+        const says = `${t.name}: ${t.phases.map(([type, n]) => `${PROGRAM_TYPES[type].name}${n > 1 ? ` ${n}` : ''}`).join(', ')}`;
+        return `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"${t.style ? ` aria-label="${escapeHtml(`${PROGRAM_STYLES[t.style].name}, ${says}`)}"` : ''}><span class="prog-row-title">${escapeHtml(t.name)}</span>${t.style ? programPhaseBarsHtml(t.phases) : `<span class="prog-muted">${escapeHtml(t.sub)}</span>`}</button></div>`;
+    };
     return `<div class="prog-type-key" aria-hidden="true">${['work', 'off', 'test'].map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
-        + `<div class="log-list">` + PROGRAM_TEMPLATES.map(t => {
-            const custom = t.id === 'custom';
-            return `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"${custom ? '' : ` aria-label="${escapeHtml(`${t.name}: ${t.sub}`)}"`}><span class="prog-row-title">${escapeHtml(t.name)}</span>${custom ? `<span class="prog-muted">${escapeHtml(t.sub)}</span>` : programPhaseBarsHtml(t.phases)}</button></div>`;
-        }).join('') + `</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
+        + Object.entries(PROGRAM_STYLES).map(([id, style]) => `<h3 class="prog-style-name">${style.name}</h3><div class="prog-muted prog-small">${style.line}</div><div class="log-list">${PROGRAM_TEMPLATES.filter(t => t.style === id).map(row).join('')}</div>`).join('')
+        + `<div class="log-list prog-scratch">${PROGRAM_TEMPLATES.filter(t => !t.style).map(row).join('')}</div>`; // the "How it's laid out" page (programWhyHtml()) has no link for now
 }
 
 // One saved program: a row that opens in place to its weeks, its week, and Start / Edit / Delete.
@@ -999,9 +1032,10 @@ function programStartedWeeks(d) {
     return (live.done || []).reduce((m, x) => Math.max(m, Math.floor(x.n / per) + 1), 0);
 }
 
-// A program's day names and week changes, copied; only the ones it has.
+// A program's type, day names and week changes, copied; only the ones it has.
 function programDayFields(p) {
     const out = {};
+    if (p.style) out.style = p.style;
     if (p.dayNames) out.dayNames = p.dayNames.slice();
     if (p.dayPlans) out.dayPlans = JSON.parse(JSON.stringify(p.dayPlans));
     if (p.weekPlans) out.weekPlans = JSON.parse(JSON.stringify(p.weekPlans));
@@ -1120,7 +1154,7 @@ function programNewDraft(templateId) {
     const pattern = [null, null, null, null, null, null, null];
     // Up to 3 of your plans, in order, as a starting rotation.
     plans.slice(0, 3).forEach((p, k) => { pattern[k] = p.id; });
-    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {}, goalReps: {}, moreGoals: {} };
+    return { ...(t.style ? { style: t.style } : {}), name: t.style ? `${t.name.replace(' weeks', '-week')} ${PROGRAM_STYLES[t.style].name.toLowerCase()}` : '', phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {}, goalReps: {}, moreGoals: {} };
 }
 
 // The draft's lifts with a max. ahead: it's in a workout still to come, so a goal can be added for it. In a running
@@ -1261,7 +1295,7 @@ function programBuilderHtml() {
     const type = wk != null && weeks[wk].type;
     let weeksHtml = programWeekStrip(weeks, { sel: wk, now: live, says: 'Change ', attrs: k => `data-prog-week="${k}" aria-pressed="${k === wk}" aria-keyshortcuts="ArrowLeft ArrowRight"${k < fixedWeeks ? ' data-hold-fixed' : ''}` })
         + programLengthsHtml(d, started, wk)
-        + `<div class="prog-week-head"><h3>${wk == null ? (d.from ? 'Every week from now on' : 'Every week') : `Week ${wk + 1} <span style="color:${programTypeInk(type)}">${PROGRAM_TYPES[type].name}</span>`}</h3>`
+        + `<div class="prog-week-head"><h3>${wk == null ? (order.some(slot => programVersions(d, slot).length > 1) ? 'All weeks' : d.from ? 'Every week from now on' : 'Every week') : `Week ${wk + 1} <span style="color:${programTypeInk(type)}">${PROGRAM_TYPES[type].name}</span>`}</h3>`
         + (wk == null && order.length ? link('data-prog-removing', programRemoving ? 'Done' : 'Remove') : '') + `</div>`
         + `<div class="log-list prog-week-days" data-prog-weekdays="${wk ?? 'every'}">` + (wk == null ? order : programWeekSlots(d, wk)).map((slot, k) => programDraftCardHtml(d, slot, k, wk, order.length)).join('') + `</div>`;
     if (wk == null) {
@@ -1360,6 +1394,7 @@ async function programCreateFromDraft() {
     delete prog.dayNames;
     delete prog.dayPlans;
     delete prog.weekPlans;
+    if (d.style) prog.style = d.style;
     if ((d.dayNames || []).some(Boolean)) prog.dayNames = d.dayNames.slice();
     if ((d.dayPlans || []).some(Boolean)) prog.dayPlans = JSON.parse(JSON.stringify(d.dayPlans));
     // The same for weeks with their own order; one moved elsewhere while this was open wins.
@@ -1508,23 +1543,85 @@ async function programMark(n) {
 // One workout of every week (wk null) or of one week: tap it to open its exercises, the
 // arrows swap it (or an exercise in it) for another, the handle moves it. Done ones in a
 // running program just show what they were.
+const ICON_REPEAT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/></svg>';
 let programDraftOpen = null; // the open one's slot, whichever week shows
 
 function programDraftCardHtml(d, slot, k, wk, count) {
-    const every = wk == null, key = `${every ? 'every' : wk},${slot}`, open = programDraftOpen === slot, num = `<span class="prog-order-num">${k + 1}</span>`;
-    const at = every ? (d.from ? programFromWeek(d, slot) ?? programWeeks(d).length - 1 : null) : wk;
+    const every = wk == null, versions = programVersions(d, slot), version = every && versions.length ? programOpenVersion(versions) : null;
+    const key = version ? version.key : `${every ? 'every' : wk},${slot}`, open = programDraftOpen === slot, num = `<span class="prog-order-num">${k + 1}</span>`;
+    const at = version && !key.startsWith('every') ? programDraftKey(key).wk : every ? (d.from ? programFromWeek(d, slot) ?? programWeeks(d).length - 1 : null) : wk;
     const day = at == null ? programDay(d, 0, slot, true) : programDay(d, at, slot), name = at == null ? programDayName(d, slot) : programDayName(d, slot, at);
+    // Which ones repeat, and which were changed for some weeks.
+    const usual = versions.length < 2 || (!every && programMainVersion(versions).weeks.includes(wk));
+    const tag = usual ? `<span class="prog-weekly">${ICON_REPEAT}Weekly</span>` : `<span class="prog-tag">${every ? 'Varies' : 'Changed'}</span>`;
     const rec = every ? null : (d.done || []).find(x => x.n === wk * count + k), kind = every ? 'every' : 'week';
     const text = rec && rec.skipped ? 'Skipped' : day ? programExNames(day.exerciseIds, rec ? Infinity : 2) : rec ? '' : 'You deleted this workout';
-    const label = `<span class="prog-order-name">${escapeHtml(name)}${open ? '' : `<span class="prog-muted prog-small">${escapeHtml(text)}</span>`}</span>`;
+    const label = `<span class="prog-order-name">${escapeHtml(name)}${rec ? '' : tag}${open ? '' : `<span class="prog-muted prog-small">${escapeHtml(text)}</span>`}</span>`;
     if (rec) return `<div class="log-list-row prog-order-row" data-drag-row="${kind}">${num}${label}</div>`;
     if (every && programRemoving) return `<div class="log-list-row prog-order-row">${num}${label}<button type="button" class="icon-btn danger-btn prog-row-x" data-prog-dayx="${slot}" aria-label="Remove ${escapeHtml(name)}">${ICON_X}</button></div>`;
     let html = `<div class="prog-draft-card" data-drag-row="${kind}" data-draft-card="${key}"><div class="prog-draft-head">`
-        + (open && programNaming === key ? num + programNameBoxHtml(key, name) : `<button type="button" class="log-list-row prog-order-row" data-draft-open="${key}" aria-expanded="${open}">${num}${label}<span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span></button>`)
-        + (open && programNaming === key ? '' : `<button type="button" class="prog-ex-swap" data-draft-swap="${key}" title="Swap workout" aria-label="Swap ${escapeHtml(name)} for another workout">${ICON_SWAP}</button>${count > 1 ? dragHandleHtml(name) : ''}`) + `</div>`;
+        + (open && programNaming === key ? num + programNameBoxHtml(key, name) : `<button type="button" class="log-list-row prog-order-row" data-draft-open="${every ? 'every' : wk},${slot}" aria-expanded="${open}">${num}${label}<span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span></button>`)
+        + (open && programNaming === key ? '' : `${open ? programPenHtml(key, name) : ''}<button type="button" class="prog-ex-swap" data-draft-swap="${key}" title="Swap workout" aria-label="Swap ${escapeHtml(name)} for another workout">${ICON_SWAP}</button>${count > 1 ? dragHandleHtml(name) : ''}`) + `</div>`;
     if (!open) return html + `</div>`;
     const ids = day ? day.exerciseIds : [], notes = every ? programGoalNotes(d) : {};
-    return html + `<div class="prog-draft-open">` + programCardBodyHtml('draft', key, ids, d.liftIds || [], id => (notes[id] ? 'Set by its goal' : programSetsText(d, at ?? 0, slot, id, day, every))) + `</div></div>`;
+    return html + `<div class="prog-draft-open">` + (every && versions.length > 1 ? programVersionsHtml(versions, version) : '') + programCardBodyHtml('draft', key, ids, d.liftIds || [], id => (notes[id] ? 'Set by its goal' : programSetsText(d, at ?? 0, slot, id, day, every))) + `</div></div>`;
+}
+
+// ---- workouts that are the same every week, and ones that aren't ----
+// A workout's versions in the weeks still to come: [{ key, weeks }], just one when it
+// repeats. key: as for programCard(), what a change to that version goes to.
+function programVersions(d, slot) {
+    const out = [], say = (day, name) => (day ? JSON.stringify([name, day.exerciseIds, day.exerciseIds.map(id => programTargetSign(programPlannedSets(d, slot, day, id)))]) : '');
+    const every = d.from ? null : say(programDay(d, 0, slot, true), programDayName(d, slot));
+    for (let wk = d.from ? programLiveWeek(findProgram(d.editId)) : 0; wk < programWeeks(d).length; wk++) {
+        if (programDoneRecord(d, wk, slot)) continue;
+        const sign = say(programDay(d, wk, slot), programDayName(d, slot, wk)), same = out.find(v => v.sign === sign);
+        if (same) same.weeks.push(wk);
+        else out.push({ sign, weeks: [wk], key: sign === every ? `every,${slot}` : `${wk},${slot}` });
+    }
+    if (out.length === 1 && d.from) out[0].key = `every,${slot}`;
+    return out;
+}
+// "Weeks 1, 2, 4-6"
+function programWeeksText(weeks) {
+    const runs = weeks.reduce((list, wk) => {
+        const last = list[list.length - 1];
+        if (last && last[1] === wk - 1) last[1] = wk; else list.push([wk, wk]);
+        return list;
+    }, []);
+    return `Week${weeks.length > 1 ? 's' : ''} ${runs.map(([a, b]) => (a === b ? a + 1 : b === a + 1 ? `${a + 1}, ${b + 1}` : `${a + 1}-${b + 1}`)).join(', ')}`;
+}
+let programVersionKey = null; // the version picked in the open workout
+function programMainVersion(versions) { return versions.find(v => v.key.startsWith('every')) || versions.reduce((a, b) => (b.weeks.length > a.weeks.length ? b : a), versions[0]); }
+function programOpenVersion(versions) { return versions.find(v => v.key === programVersionKey) || programMainVersion(versions); }
+
+function programVersionsHtml(versions, open) {
+    return `<div class="button-group prog-pills prog-versions" role="group" aria-label="Weeks">${versions.map(v => `<button type="button" class="bg-option${v === open ? ' selected' : ''}" data-prog-version="${v.key}" aria-pressed="${v === open}">${programWeeksText(v.weeks)}</button>`).join('')}</div>`
+        + `<div class="log-list-links prog-same"><button type="button" class="link-btn log-list-link" data-prog-sameweek="${open.key}">Make every week like this</button></div>`;
+}
+
+// One version in every week still to come.
+function programSameEveryWeek(key) {
+    const { d, slot, day, name } = programCard(key), before = JSON.stringify(programDayParts(d)), targets = {};
+    if (!day) return;
+    day.exerciseIds.forEach(id => { const t = programPlannedSets(d, slot, day, id); if (t) targets[id] = JSON.parse(JSON.stringify(t)); });
+    const from = d.from ? programFromWeek(d, slot) : null;
+    d.weekPlans = Object.fromEntries(Object.entries(d.weekPlans || {}).filter(([k]) => { const [wk, x] = k.split('-').map(Number); return x !== slot || programDoneRecord(d, wk, slot); }));
+    if (from != null) programSetWeekPlan(d, from, slot, { ...day, today: [], targets, name }, false);
+    else {
+        d.pattern = d.pattern.slice();
+        d.pattern[slot] = day.planId;
+        programDraftSetDay(d, slot, { exerciseIds: day.exerciseIds, targets });
+        programRename(`every,${slot}`, name);
+    }
+    programVersionKey = null;
+    renderProgramPane();
+    const after = JSON.stringify(programDayParts(d));
+    showUndoToast(`${name} is the same every week`, () => {
+        if (programDraft !== d || JSON.stringify(programDayParts(d)) !== after) { showToast('The program has changed since.'); return; }
+        Object.assign(d, JSON.parse(before));
+        if (programView === 'builder') renderProgramViews();
+    });
 }
 
 const programDraftKey = key => { const [wk, slot, ...id] = key.split(','); return { wk: wk === 'every' ? null : Number(wk), slot: Number(slot), id: id.join(',') }; };
@@ -1539,7 +1636,13 @@ function programDraftSetDay(d, slot, day) {
     d.dayPlans[slot] = same ? null : own;
 }
 
-// change(day) edits a workout in place: every week's, or one week's.
+// Whether a change stays in its week: as that week's was, else it does when a week is open.
+function programStaysInWeek(d, wk, slot) {
+    const set = wk != null && programWeekPlan(d, wk, slot);
+    return set ? !!set.only : wk != null && programEditWeek != null;
+}
+
+// change(day) edits a workout in place: every week's, one week's, or a version's.
 function programDraftChange(wk, slot, change, quiet) {
     const d = programDraft, known = new Set(getExercises().map(e => e.id)), at = wk ?? (d.from ? programFromWeek(d, slot) : null);
     if (wk == null && d.from && at == null) { showToast('This one is done for every week.'); return false; }
@@ -1550,8 +1653,11 @@ function programDraftChange(wk, slot, change, quiet) {
     } else {
         const set = programWeekPlan(d, at, slot), day = programDay(d, at, slot) || { exerciseIds: [], planId: d.pattern[slot] };
         const next = { ...day, exerciseIds: day.exerciseIds.slice(), today: (day.today || []).slice(), name: set && set.name };
+        const alike = wk != null && programEditWeek == null ? (programVersions(d, slot).find(v => v.weeks.includes(at)) || { weeks: [] }).weeks : [];
         change(next);
-        programSetWeekPlan(d, at, slot, next, next.only ?? (wk != null && (set ? !!set.only : true)));
+        const only = next.only ?? programStaysInWeek(d, wk, slot);
+        // The other weeks of that version with a plan of their own go along.
+        [at, ...alike.filter(k => k !== at && programWeekPlan(d, k, slot))].forEach(k => programSetWeekPlan(d, k, slot, JSON.parse(JSON.stringify(next)), k === at ? only : !!programWeekPlan(d, k, slot).only));
     }
     if (!quiet) renderProgramPane();
     return true;
@@ -1560,11 +1666,6 @@ function programDraftSay(wk, slot, name) {
     const set = wk != null && programWeekPlan(programDraft, wk, slot), from = wk == null && programDraft.from ? programFromWeek(programDraft, slot) : set && !set.only ? wk : null;
     showToast(`${escapeHtml(name)}, ${from != null ? `from week ${from + 1} on` : wk == null ? 'every week' : `just week ${wk + 1}`}`);
 }
-// Every week's was changed: weeks planned differently don't follow along.
-function programDraftAskWeeks(d, wk, slot) {
-    if (wk == null && programDraft === d) return programAskOwnWeeks(d, slot, d.from ? programFromWeek(d, slot) ?? 0 : -1);
-}
-
 // The exercise list in place of the page: opts as for openPickPage(), with done(ids or id).
 let programPicking = false;
 function programPickExercises(opts, done) {
@@ -1603,7 +1704,6 @@ async function programDraftSwapExercise(wk, slot, was) {
         });
         if (!ok) return;
         programDraftSay(wk, slot, programExName(id));
-        programDraftAskWeeks(d, wk, slot);
     };
     if (pick !== 'all') swap(pick);
     else programPickExercises({ title: `Swap ${programExName(was)}`, exclude: day.exerciseIds, single: true }, swap);
@@ -1649,7 +1749,7 @@ function programDraftSwapWorkout(wk, slot) {
     const d = programDraft, day = programDraftDay(d, wk, slot), at = wk ?? (d.from ? programFromWeek(d, slot) : null), name = at == null ? programDayName(d, slot) : programDayName(d, slot, at);
     if (wk == null && d.from && at == null) { showToast('This one is done for every week.'); return; }
     programPickWorkout(name, day, wk == null ? '' : `Just for week ${wk + 1}`, () => programDraft === d && programView === 'builder', plan => {
-        if (at != null) programSetWeekPlan(d, at, slot, programFromPicked(plan), wk != null);
+        if (at != null) programSetWeekPlan(d, at, slot, programFromPicked(plan), programStaysInWeek(d, wk, slot));
         else {
             // Weeks planned from the old one still belong to it.
             Object.entries(d.weekPlans || {}).forEach(([key, set]) => { if (Number(key.split('-')[1]) === slot && !set.planId) d.weekPlans[key] = { ...set, planId: d.pattern[slot] }; });
@@ -1659,7 +1759,6 @@ function programDraftSwapWorkout(wk, slot) {
         }
         renderProgramPane();
         programDraftSay(wk, slot, plan.name);
-        programDraftAskWeeks(d, wk, slot);
     }, wk == null ? [] : programDayChoices(d, wk, slot));
 }
 
@@ -1771,17 +1870,19 @@ function programWeekLine(prog, wk) {
 // every: as planned, without what the week's type does to it.
 function programSetsText(prog, wk, slot, exerciseId, day, every = false) {
     const w = programWeeks(prog)[wk], s = { type: w.type, i: w.i, wk };
-    const shape = target => (every ? target : programDayTarget(prog, s, exerciseId, target));
-    const planned = shape(programPlannedSets(prog, slot, day, exerciseId));
-    if (planned) return planTargetSummary(planned);
+    const shape = target => programExTarget(prog, { ...s, every }, day, exerciseId, target);
+    const planned = shape(day ? programPlannedSets(prog, slot, day, exerciseId) : null);
+    // Only a goal lift has weights in the program.
+    const weights = (prog.liftIds || []).includes(exerciseId);
+    if (planned) return planTargetSummary(planned, weights);
     if ((getExercises().find(e => e.id === exerciseId) || {}).category === getCardioCategory()) return '';
     const sets = lastTimeSets(exerciseId, '9999', programDeloadDates(prog));
-    return sets.length ? planTargetSummary(shape({ unit: 'lb', sets, fromLast: true })) : 'Not done yet';
+    return sets.length ? planTargetSummary(shape({ unit: 'lb', sets, fromLast: true }), weights) : 'Not done yet';
 }
 
 // ---- changing a workout right in its card ----
 // Everything happens in the open workout, here and in the builder (Joseph, Dec 24):
-// tap an exercise for its sets, "Edit names" for the names. Nothing opens another page
+// tap an exercise for its sets, the pen for its name. Nothing opens another page
 // but the lists to pick from.
 const PROGRAM_TYPING = '.prog-ex-sets input, .prog-name-box';
 
@@ -1800,23 +1901,25 @@ function programCardChange(key, change, quiet) {
 
 // An open workout's exercises and what's under them. kind: 'draft' or 'prog', for the buttons.
 function programCardBodyHtml(kind, key, ids, goals, text) {
-    const naming = programNaming === key, card = programCard(key);
+    const card = programCard(key);
     const rows = ids.map(id => {
         const name = programExName(id), sets = programSetsEdit && programSetsEdit.key === key && programSetsEdit.id === id;
-        if (naming) return `<div class="prog-ex"><input type="text" class="prog-name-box" data-prog-exname="${id}" value="${escapeHtml(name)}" autocomplete="off" aria-label="Exercise name"></div>`;
+        if (programNaming === `${key},${id}`) return `<div class="prog-ex"><input type="text" class="prog-name-box" data-prog-exname="${id}" value="${escapeHtml(name)}" autocomplete="off" enterkeyhint="done" aria-label="Exercise name"></div><div class="prog-muted prog-small prog-name-note">Its new name shows everywhere in the app.</div>`;
         const label = `<span>${escapeHtml(name)}${goals.includes(id) ? '<span class="prog-tag">Goal</span>' : ''}</span>${sets ? '' : `<span class="prog-muted prog-small">${escapeHtml(text(id))}</span>`}`;
         const cardio = (getExercises().find(e => e.id === id) || {}).category === getCardioCategory();
         return `<div data-drag-row="ex"><div class="prog-ex">` + (cardio ? `<span class="prog-ex-main">${label}</span>` : `<button type="button" class="prog-ex-main" data-prog-exsets="${key},${id}" aria-expanded="${!!sets}" aria-label="${escapeHtml(name)}, edit sets">${label}</button>`)
+            + programPenHtml(`${key},${id}`, name)
             + `<button type="button" class="prog-ex-swap" data-${kind}-exswap="${key},${id}" title="Swap exercise" aria-label="Swap ${escapeHtml(name)}">${ICON_SWAP}</button>`
             // The last one stays: a workout can't be empty.
             + (ids.length > 1 ? `<button type="button" class="icon-btn danger-btn prog-ex-x" data-${kind}-exremove="${key},${id}" title="Remove exercise" aria-label="Remove ${escapeHtml(name)}">${ICON_X}</button>` + dragHandleHtml(name) : '') + `</div>`
             + (sets ? programSetsHtml(card, id) : '') + `</div>`;
     }).join('');
     const link = (attr, words) => `<button type="button" class="link-btn log-list-link" ${attr}>${words}</button>`;
-    return `<div>${rows}</div>` + (naming ? `<div class="prog-muted prog-small prog-name-note">An exercise's new name shows everywhere in the app.</div>` : programScopeHtml(key, card))
-        + `<div class="log-list-links">${naming ? link('data-prog-names=""', 'Done') : link(`data-prog-exadd="${key}"`, '+ Add') + (ids.length ? link(`data-prog-names="${key}"`, 'Edit names') + link(`data-prog-savecopy="${key}"`, 'Save as new') : '')}</div>`;
+    return `<div>${rows}</div>` + programScopeHtml(key, card)
+        + `<div class="log-list-links">${link(`data-prog-exadd="${key}"`, '+ Add')}${ids.length ? link(`data-prog-savecopy="${key}"`, 'Save as new') : ''}</div>`;
 }
-function programNameBoxHtml(key, name) { return `<input type="text" class="prog-name-box prog-name-main" data-prog-namebox="${key}" value="${escapeHtml(name)}" autocomplete="off" aria-label="Workout name">`; }
+function programPenHtml(key, name) { return `<button type="button" class="icon-btn prog-pen" data-prog-pen="${key}" title="Change the name" aria-label="Change the name ${escapeHtml(name)}">${ICON_PENCIL}</button>`; }
+function programNameBoxHtml(key, name) { return `<input type="text" class="prog-name-box prog-name-main" data-prog-namebox="${key}" value="${escapeHtml(name)}" autocomplete="off" enterkeyhint="done" aria-label="Workout name">`; }
 
 // A week changed from the usual: whether the weeks after go along.
 function programScopeHtml(key, { d, wk, slot }) {
@@ -1843,27 +1946,34 @@ function programToggleSets(key, id) {
     programCloseSets();
     if (!day || (was && was.key === key && was.id === id)) return;
     let t = programPlannedSets(d, slot, day, id);
-    if (t && wk != null) t = programDayTarget(d, { ...programWeeks(d)[wk], wk }, id, t); // as that week does them
-    t = t ? cleanedTarget(t) || blankTarget() : blankTarget();
+    // As that week does them. A style's own sets are grey: its numbers, until something is typed.
+    const s = wk == null ? { every: true, wk: 0 } : { ...programWeeks(d)[wk], wk }, usual = programExTarget(d, s, day, id, null);
+    const styled = !targetHasRpe(t) && targetHasRpe(usual) ? usual : null;
+    if (t && wk != null) t = programDayTarget(d, s, id, t);
+    t = styled ? { unit: 'lb', auto: true, sets: styled.sets.map(x => ({ weight: null, reps: null, ...(x.warmup ? { warmup: true } : {}) })) } : t ? cleanedTarget(t) || blankTarget() : blankTarget();
     // Saved in % of max before: in lb when there's a max to go by.
     if (t.unit === 'pct' && exerciseOneRm(id)) setEditorTargetUnit(id, 'lb', t);
-    programSetsEdit = { key, id, t, week: at == null ? undefined : programSuggestSets(programWeeks(d)[at]) };
+    const greys = sets => ({ warm: [50, sets.find(x => x.warmup).reps], work: sets.filter(x => !x.warmup).map(x => [75, x.reps, x.rpe, x.repsMax]) });
+    programSetsEdit = { key, id, t, week: targetHasRpe(usual) ? greys(usual.sets) : at == null ? undefined : programSuggestSets(programWeeks(d)[at]) };
     resetPlanEditorPick(t);
 }
 function programSetsHtml({ d, draft }, id) {
     const { t, week } = programSetsEdit;
     if (programGoalNotes(d)[id]) return `<div class="prog-ex-sets prog-muted prog-small">Its strength goal sets these. Change the goal ${draft ? 'below' : 'with Edit at the top'}.</div>`;
-    return `<div class="prog-ex-sets" data-prog-sets>${planEditorSetRowsHtml(id, t, week)}<div class="plan-editor-open-links"><button type="button" class="link-btn" data-add-set="1">+ Set</button><button type="button" class="link-btn" data-warmups="1">Add warmup</button>`
-        + (exerciseOneRm(id) ? `<span class="plan-unit-chips"><button type="button" class="bg-option${planEditorPctOn ? ' selected' : ''}" data-pct-toggle="1">% of Max</button></span>` : '') + `</div></div>`;
+    const typed = t.sets.some(s => s.weight != null);
+    return `<div class="prog-ex-sets" data-prog-sets>${planEditorSetRowsHtml(id, t, week, true)}<div class="plan-editor-open-links"><button type="button" class="link-btn" data-add-set="1">+ Set</button><button type="button" class="link-btn" data-warmups="1">+ Warmup</button></div>`
+        + `<div class="prog-muted prog-small prog-sets-note">${typed ? 'It has weights typed before. They stay until you change these sets.' : exerciseOneRm(id) ? 'You get a weight for this on the day, from your estimated max.' : 'Log it once, and you get a weight for this from then on.'}</div></div>`;
 }
 function programWireSets(pane) {
     const box = pane.querySelector('[data-prog-sets]'), e = programSetsEdit;
     if (!box || !e) return;
     wireSetRows(box, e.id, e.t, () => { programSaveSets(); renderProgramPane(); }, () => {
-        e.dirty = e.changed = true;
+        e.t.unit = 'lb';
+        e.t.sets.forEach(s => { s.weight = null; }); // a program has no weights of its own
+        e.dirty = true;
         clearTimeout(e.timer);
         e.timer = setTimeout(programSaveSets, 700);
-    });
+    }, true);
 }
 function programSaveSets() {
     const e = programSetsEdit, card = e && e.dirty && programCard(e.key);
@@ -1872,7 +1982,9 @@ function programSaveSets() {
     e.dirty = false;
     const { d, wk, slot, day } = card;
     if (!day || !day.exerciseIds.includes(e.id)) return;
-    const targets = {}, own = cleanedTarget(e.t), off = wk != null && programWeeks(d)[wk].type === 'off';
+    const targets = {}, grey = suggestedRpeSets(e.t.sets, e.week), off = wk != null && programWeeks(d)[wk].type === 'off';
+    // Once something is typed, the grey numbers count for the boxes left empty.
+    const own = cleanedTarget({ ...e.t, sets: e.t.sets.map((s, i) => ({ ...s, reps: s.reps ?? grey[i].reps, repsMax: s.reps != null ? s.repsMax : s.repsMax ?? grey[i].repsMax, rpe: s.rpe ?? grey[i].rpe })) });
     day.exerciseIds.forEach(id => { const t = programPlannedSets(d, slot, day, id); if (t) targets[id] = JSON.parse(JSON.stringify(t)); });
     delete targets[e.id];
     if (own) targets[e.id] = off ? { ...own, week: wk } : own; // typed for a Deload: not halved again
@@ -1882,14 +1994,9 @@ function programSaveSets() {
         if (off && first) next.only = true; // light sets aren't for the weeks after
     }, true);
 }
-// Every week's sets were changed: weeks planned differently don't follow along, so ask.
-function programCloseSets(ask = true) {
-    const e = programSetsEdit;
-    if (!e) return undefined;
+function programCloseSets() {
     programSaveSets();
     programSetsEdit = null;
-    const { wk, slot } = programDraftKey(e.key);
-    return ask && e.changed && programView === 'builder' ? programDraftAskWeeks(programDraft, wk, slot) : undefined;
 }
 
 // A name typed in place. Emptied, it goes back to its own.
@@ -1910,6 +2017,7 @@ function programLeaveBox(e) {
     if (progNamebox) programRename(progNamebox, e.target.value);
     else if (progExname) setExerciseName(progExname, e.target.value);
     else programSaveSets();
+    if (progNamebox || progExname) programNaming = null;
     if (e.relatedTarget && e.relatedTarget.matches(PROGRAM_TYPING)) return;
     clearTimeout(programRedrawTimer);
     programRedrawTimer = setTimeout(renderProgramViews, 60);
@@ -1938,8 +2046,7 @@ function programAddExercises(key) {
         const now = programCard(key), added = ids.filter(id => !was.includes(id));
         if (!now || now.draft !== draft || now.d.id !== d.id || !ids.length || ids.join() === was.join()) return;
         if (!programCardChange(key, x => { x.exerciseIds = ids; })) return;
-        if (draft) programDraftAskWeeks(programDraft, wk, slot);
-        else if (added.length) programSayWeek(wk, slot, added.length === 1 ? programExName(added[0]) : `${added.length} exercises added`, added.map(id => ({ id, was: null })));
+        if (!draft && added.length) programSayWeek(wk, slot, added.length === 1 ? programExName(added[0]) : `${added.length} exercises added`, added.map(id => ({ id, was: null })));
     });
 }
 
@@ -1956,7 +2063,7 @@ function programDayCardHtml(prog, s, now, open, canDrag) {
         ? day ? `<button type="button" class="primary-btn small-btn" data-prog-start="${s.n}">Start</button>` : `<button type="button" class="primary-btn small-btn" data-prog-skip="${s.n}">Skip</button>` : '';
     let html = `<div class="prog-day-card" data-drag-row="day" data-prog-card="${key}"><div class="prog-day-head">${mark}`
         + (open && programNaming === key ? programNameBoxHtml(key, name) : `<button type="button" class="prog-day-toggle" data-prog-dayopen="${key}" aria-expanded="${open}"><span class="prog-day-name">${escapeHtml(name)}</span>${sub ? `<span class="prog-muted prog-small">${escapeHtml(sub)}</span>` : ''}</button>`)
-        + (open && programNaming === key ? '' : start + (s.status ? '' : `<button type="button" class="prog-ex-swap" data-prog-dayswap="${key}" title="Swap workout" aria-label="Swap ${escapeHtml(name)} for another workout">${ICON_SWAP}</button>${canDrag ? dragHandleHtml(name) : ''}`)) + `</div>`;
+        + (open && programNaming === key ? '' : (open && !s.status ? programPenHtml(key, name) : '') + start + (s.status ? '' : `<button type="button" class="prog-ex-swap" data-prog-dayswap="${key}" title="Swap workout" aria-label="Swap ${escapeHtml(name)} for another workout">${ICON_SWAP}</button>${canDrag ? dragHandleHtml(name) : ''}`)) + `</div>`;
     if (!open) return html + `</div>`;
     const goals = prog.liftIds || [];
     if (s.status) {
@@ -2400,23 +2507,25 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-names],[data-prog-savecopy],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-sameweek],[data-prog-savecopy],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (document.activeElement.matches(PROGRAM_TYPING)) document.activeElement.blur(); // iPhone leaves it in the box
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
         // Another workout or page: the open sets close. In the same one they stay.
-        if ('progCreate' in d) { Promise.resolve(programCloseSets()).then(programCreateFromDraft); return; }
+        if ('progCreate' in d) { programCloseSets(); programCreateFromDraft(); return; }
         if (d.progExsets) { const { wk, slot, id } = programDraftKey(d.progExsets); programToggleSets(`${wk ?? 'every'},${slot}`, id); }
-        else if (d.progExadd || d.progNames != null || !el.closest('[data-draft-card],[data-prog-card]') || d.draftOpen || d.progDayopen) programCloseSets(!('progHome' in d));
+        else if (d.progExadd || d.progPen || !el.closest('[data-draft-card],[data-prog-card]') || d.draftOpen || d.progDayopen || d.progVersion || d.progSameweek) programCloseSets();
         else programSaveSets();
-        if (d.progNames == null) programNaming = null;
+        if (!d.progPen) programNaming = null;
         if (d.progExsets) { /* above */ }
-        else if (d.progNames != null) programNaming = d.progNames || null;
+        else if (d.progPen) programNaming = d.progPen;
+        else if (d.progVersion) programVersionKey = d.progVersion;
+        else if (d.progSameweek) { programSameEveryWeek(d.progSameweek); return; }
         else if (d.progExadd) { programAddExercises(d.progExadd); return; }
         else if (d.progSavecopy) { programSaveCopy(d.progSavecopy); return; }
         else if (d.progScope) { const { wk, slot, id } = programDraftKey(d.progScope); programSetScope(`${wk},${slot}`, id === '1'); return; }
-        else if (d.draftOpen) { const { slot } = programDraftKey(d.draftOpen); programDraftOpen = programDraftOpen === slot ? null : slot; }
+        else if (d.draftOpen) { const { slot } = programDraftKey(d.draftOpen); programVersionKey = null; programDraftOpen = programDraftOpen === slot ? null : slot; }
         else if (d.draftSwap) { const { wk, slot } = programDraftKey(d.draftSwap); programDraftSwapWorkout(wk, slot); return; }
         else if (d.draftExremove) { const { wk, slot, id } = programDraftKey(d.draftExremove); programDraftRemoveExercise(wk, slot, id); return; }
         else if (d.draftExswap) { const { wk, slot, id } = programDraftKey(d.draftExswap); programDraftSwapExercise(wk, slot, id); return; }
@@ -2539,6 +2648,8 @@ function initPrograms() {
         else if (d.progBegin) { programConfirmBegin(d.progBegin); return; }
         renderProgramPane();
         renderProgramUpNext();
+        const box = d.progPen && pane.querySelector('.prog-name-box');
+        if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     });
     // Keep the draft in step while typing: a sync or a trip to another page redraws the form.
     pane.addEventListener('input', e => {
@@ -2687,19 +2798,6 @@ function programRemoveWeek(d, wk) {
     programPhaseEdit(d, wk, () => []);
     programMoveWeeks(d, w => (w === wk ? null : w > wk ? w - 1 : w));
     if (d.weekFrom) d.weekFrom.splice(wk, 1);
-}
-
-// After a workout was changed for every week: the weeks with a change of their own don't
-// follow along, so ask. after: the first week it counts from.
-async function programAskOwnWeeks(d, slot, after) {
-    const own = Object.keys(d.weekPlans || {}).map(key => key.split('-').map(Number)).filter(([wk, x]) => x === slot && wk > after && !programDoneRecord(d, wk, slot)).map(([wk]) => wk).sort((a, b) => a - b);
-    if (!own.length) return;
-    const names = own.map(wk => wk + 1), list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0], one = own.length === 1;
-    const pick = await chooseSheet(`Change week ${list} too?`, [{ value: 'all', label: one ? 'Change It Too' : 'Change Them Too' }],
-        `You planned ${one ? 'that week' : 'those weeks'} differently before.`, one ? 'Leave It' : 'Leave Them');
-    if (pick !== 'all' || programDraft !== d) return;
-    own.forEach(wk => { delete d.weekPlans[`${wk}-${slot}`]; });
-    renderProgramViews();
 }
 
 // Typed values (name, goals) live in the inputs until a re-render.
