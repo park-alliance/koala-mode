@@ -1207,13 +1207,14 @@ function programDraftGoals(d, id, base) {
 // A goal for more reps sits at the max it takes, so they all fit on one line.
 const ICON_PLOT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 19.2 L8.4 12.6 L12.1 16.4 L17.6 9.2" stroke="currentColor" stroke-width="2.1"/><path d="M15.3 8.4 L20.6 3.7 L19.9 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.3"/></svg>';
 function programGoalPlotHtml(d, id, goals) {
-    const all = computeExerciseTrendPoints(id), recent = all.filter(p => p.date >= progAddDays(todayStr(), -182));
-    const points = recent.length > 1 ? recent : all;
-    if (!points.length) return '<p class="prog-muted prog-small">Nothing to plot yet.</p>';
+    const all = computeExerciseTrendPoints(id), range = chartRanges.goal, points = filterToChartRange(all, range);
+    if (!all.length) return '<p class="prog-muted prog-small">Nothing to plot yet.</p>';
     const today = todayStr(), start = d.startDate || programStartDates[d.editId] || today;
     const end = [progAddDays(start, programWeeks(d).length * 7 - 1), progAddDays(today, 7)].sort().pop();
-    return `<div class="prog-muted prog-small">Estimated 1 rep max, and your ${goals.length > 1 ? 'goals' : 'goal'} by ${escapeHtml(progMonthDay(end))}</div>`
-        + buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD, dates: [points[0].date, end], goals: goals.map(g => ({ value: programGoalMax(g), label: `${g.weight} \u00d7 ${g.reps}` })) });
+    const head = `<div class="chart-head"><span class="prog-muted prog-small">Estimated 1 rep max, and your ${goals.length > 1 ? 'goals' : 'goal'} by ${escapeHtml(progMonthDay(end))}</span>`
+        + `<button type="button" class="chart-range-chip${range === 'all' ? '' : ' selected'}" data-prog-goalrange="1" aria-label="Time range: ${CHART_RANGE_LABELS[range]}">${CHART_RANGE_LABELS[range]}</button></div>`;
+    if (!points.length) return head + `<p class="no-data">Nothing in the last ${range === '3m' ? '3 months' : 'year'}.</p>`;
+    return head + buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD, dates: [points[0].date, end], goals: goals.map(g => ({ value: programGoalMax(g), label: `${g.weight} \u00d7 ${g.reps}` })) });
 }
 
 // Tapping a day says what was lifted.
@@ -2587,7 +2588,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-sameweek],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-sameweek],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (document.activeElement.matches(PROGRAM_TYPING)) document.activeElement.blur(); // iPhone leaves it in the box
@@ -2703,6 +2704,7 @@ function initPrograms() {
             programLiftsOpen = false;
         }
         else if (d.progGoalplotbtn) { if (!programGoalPlots.delete(d.progGoalplotbtn)) programGoalPlots.add(d.progGoalplotbtn); }
+        else if (d.progGoalrange) cycleChartRange('goal');
         else if (d.progGoaladd || d.progGoalgone) {
             const id = d.progGoaladd || d.progGoalgone, base = programBase(programDraft, id), goals = programDraftGoals(programDraft, id, base);
             if (d.progGoaladd) goals.push(programAnotherGoal(base, goals)); else goals.splice(Number(d.at), 1);

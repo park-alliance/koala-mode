@@ -1882,10 +1882,11 @@ const BODYWEIGHT_HISTORY_METRICS = {
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
 // Chart time range: one chip that cycles All -> 1Y -> 3M -> All. One state for
-// the exercise plot and one the Weight and Nutrition charts share, in memory only.
+// the exercise plot, one the Weight and Nutrition charts share and one for the
+// strength goal graphs, in memory only.
 const CHART_RANGES = ['all', '1y', '3m'];
 const CHART_RANGE_LABELS = { all: 'All', '1y': '1Y', '3m': '3M' };
-const chartRanges = { exercise: 'all', body: 'all' };
+const chartRanges = { exercise: 'all', body: 'all', goal: 'all' };
 let historyMetric = 'e1rm';
 let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
