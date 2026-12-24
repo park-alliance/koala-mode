@@ -1654,6 +1654,7 @@ test('someone new gets ready-made workouts for the days they pick, saved with th
     await page.evaluate(() => { programSetTurns(programDraft, 1, 'every,1', [1, 3, 5, 7, 9, 11], programPlans().find(p => p.name === 'Lower B'), 'Lower A'); renderProgramPane(); });
     await page.locator('[data-prog-create]').click();
     await expect.poll(async () => (await account.saved('plans')).map(p => p.name)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(1); // saved right after the workouts
     await expect(page.locator('.ios-dialog')).toHaveCount(0);
     const plans = await account.saved('plans'), prog = (await account.saved('programs'))[0];
     expect(plans[0].exerciseIds).toEqual(first.slice(0, 4));
