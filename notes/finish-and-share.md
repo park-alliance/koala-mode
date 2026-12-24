@@ -1,7 +1,7 @@
 # Koala art and the finish screen: how we got here (Dec 22, 2026)
 
 A short record of the long thread that made these. How the screen works now is
-in `plans.md` ("Splash / share screen" and "Finish on the Log"); the art
+in `workout-finish.md` ("Splash / share screen" and "Finish on the Log"); the art
 direction is in `design.md`.
 
 ## What was made

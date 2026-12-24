@@ -1,14 +1,9 @@
 # Koala Mode project notes (updated Dec 23, 2026)
 
-Current status only. The rest is split by topic in `notes/`, so open just what
-the task needs:
-
-- Design direction: `notes/design.md`
-- To-do list and tabled ideas: `notes/todo.md`
-- App Store and iOS plans: `notes/app-store.md`
-- What shipped and when: `notes/shipped.md`
-- References to look at first (science, apps, app design, art): `notes/references.md`
-- How each feature works: see the table at the top of `CLAUDE.md`
+Current status only. Everything else is in `notes/`, one file per topic: the
+table at the top of `CLAUDE.md` says which to open for what. Start with
+`notes/design.md` for design direction, `notes/todo.md` for the to-do list and
+`notes/shipped.md` for what shipped.
 
 ## What it is
 A free personal lifting tracker web app (GitHub Pages + Firebase), used mainly

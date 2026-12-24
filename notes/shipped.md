@@ -1,7 +1,7 @@
 # Shipped history (PRs 11-47, Dec 20-21, 2026)
 
 What was built when, and which options were picked. Only needed when asking
-"when or why did we do that". Programs is in `plans.md`.
+"when or why did we do that". Programs is in `programs.md`.
 
 - Timer: progress ring, +/-15s, presets, beep when done (always on; no
   auto-start after sets, by choice)

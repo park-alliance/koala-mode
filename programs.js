@@ -60,7 +60,7 @@ const PROGRAM_SCHEMES = {
 // What a program is for (`style`, Dec 24): the sets its exercises get when they have none
 // typed in the program. main: the first two big lifts of a workout, rest: everything
 // else. reps: [from, to], rpe: by week of a Work stretch. The weight comes on the
-// day, from the estimated max. The studies behind the numbers are in notes/plans.md.
+// day, from the estimated max. The studies behind the numbers are in notes/programs.md.
 const PROGRAM_RPE = { heavy: [3, 3, 3, 4, 4], size: [3, 4, 4, 4, 4] };
 const PROGRAM_STYLES = {
     strength: { name: 'Strength', line: 'Heavy sets of 3-5, then sets of 6-10', main: { reps: [3, 5], rpe: PROGRAM_RPE.heavy }, rest: { reps: [6, 10], rpe: PROGRAM_RPE.heavy }, warm: 5 },
