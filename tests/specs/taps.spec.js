@@ -36,11 +36,8 @@ test('the rest timer and the small links in Workouts are easy to hit', async ({ 
     await pane(page, 'plan');
     await expectEasyToHit(page, '[data-fav="plan-a"]', 38);
     await page.locator('[data-toggle="plan-a"]').click();
-    for (const link of ['edit', 'copy', 'delete']) await expectEasyToHit(page, `[data-${link}="plan-a"]`);
-
-    await page.locator('[data-edit="plan-a"]').click();
-    await expectEasyToHit(page, '#plan-editor-back');
-    await expectEasyToHit(page, '#plan-editor [data-drag-handle]');
+    for (const link of ['[data-delete="plan-a"]', '[data-prog-exadd]', '[data-prog-setall]', '[data-prog-savecopy]']) await expectEasyToHit(page, `#plan-list ${link}`);
+    await expectEasyToHit(page, '#plan-list .prog-ex [data-drag-handle]', 28);
 });
 
 test('a running workout\'s exit, Finish and gear are easy to hit', async ({ open }) => {

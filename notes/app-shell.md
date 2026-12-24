@@ -27,7 +27,7 @@ sub-pages: Workout = Log / Plan Workout / Program (`#workout-subtabs`,
 `showWorkoutPane()`), Weight & Nutrition = Log / History
 (`#body-view-toggle`), Tools = 1RM / Data, Plates and Timer hidden (`#tools-subtabs`). Deeper
 levels inside a sub-page (a category's exercises, an exercise's log form,
-the plan editor, an active session) use a "<- Back" link plus a plain h2;
+an active session) use a "<- Back" link plus a plain h2;
 for a category's exercises and an exercise's log form the two share one
 `.step-nav-row` ("<- Categories  Push", "<- Exercises  Bench Press")
 instead of stacking. On the set-log page a thick rule (`.history-divider`)
