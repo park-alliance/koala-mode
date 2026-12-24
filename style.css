@@ -3903,6 +3903,39 @@ input:placeholder-shown + .clear-text {
     font-weight: 600;
 }
 
+/* An open row: its day's sets under it, lined up with the title. */
+.cal-row .log-list-chev {
+    flex: none;
+    margin-left: -4px;
+    color: var(--muted);
+    transform: rotate(90deg);
+}
+
+.cal-row-open {
+    padding-bottom: 6px;
+    border-bottom: none;
+}
+
+.cal-row-open .log-list-chev {
+    transform: rotate(-90deg);
+}
+
+.cal-row-open .cal-row-sub {
+    display: none;
+}
+
+.cal-row-body {
+    padding: 0 0 12px 54px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+}
+
+.cal-row-body .cal-ex:first-child {
+    margin-top: 0;
+    padding-top: 2px;
+    border-top: none;
+}
+
 .cal-rest.cal-none {
     padding: 11px 0;
     font-size: 14px;
