@@ -388,6 +388,15 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   and RPE, and "Set all 5" puts it on every exercise (with Undo). Goal lifts and cardio
   keep theirs, a box left empty changes nothing. One exercise: tap it. With no RPE typed,
   the reps are yours and the RPE stays the program's, week by week (`byWeek`).
+- Ready-made workouts (Dec 24, Joseph picked it from the new-person audit; previews
+  new-person-audit): a new program has a row, 2-6 days a week, that fills in the workouts
+  (`programReadyHtml()`, `READY_WORKOUTS` in `exercise-presets.js`). 2-3 days are full
+  body (Push / Pull / Legs for 3 if you have those categories), 4 upper / lower, 5 upper / lower / push /
+  pull / legs, 6 push / pull / legs twice. With no saved workouts it starts on 3; with some, on yours,
+  and a tap replaces them (Undo). They use your own exercises, also under another name
+  (`READY_ALSO`). One you don't have is left out, unless a workout would have fewer than 4: then
+  it's added to your list. Until Save they only live in the draft (`ready`, `programPlans()`),
+  then `programKeepReady()` puts them under Workouts, as changed.
 - How often a workout is the same (Dec 24, Joseph; previews round-2 A4 and round-3 S1): a tag under
   its name says Weekly, Every other week or Varies (`programRepeatHtml()`), and a tap
   changes it (`programAskRepeat()`). It's worked out from the weeks, not stored
