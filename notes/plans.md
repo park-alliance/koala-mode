@@ -391,6 +391,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
 - Start on a new program's own page (Dec 24, Joseph picked 2A from previews program-audit): saves it and
   starts it today, asking first when one is running. "Save for later" under it is the old Save. Editing one
   that exists keeps Save. The lengths are two to a line from 375px wide.
+- Workouts tab while a program with a style runs (Dec 24, Joseph on program-audit 5, no flag there: "just use
+  default rep ranges based on program selected but you can manually edit still"): an exercise with nothing
+  typed shows and uses the program's reps and RPE (`programDefaultTarget()`), also in a workout that isn't in
+  the program. Typed sets win. With no program it's "Same as last time" as before. Nothing is stored for it.
 - "+ Add a workout" in the builder (Dec 24, Joseph: "pull from list of existing, make a new one, or use
   premade"): opens in place on your workouts, with "+ New Workout" and "Ready-made" under them.
   Ready-made has the days-a-week row below (new programs only, it replaces the whole week) and each

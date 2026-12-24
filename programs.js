@@ -538,6 +538,17 @@ function programExTarget(prog, s, day, exerciseId, planTarget) {
     return target;
 }
 
+// A workout under Workouts, with nothing typed for this exercise: the running program's reps
+// and RPE count there too (Joseph, Dec 24: "default rep ranges based on program selected but
+// you can manually edit still"). now: as this week does them, for a workout being done.
+function programDefaultTarget(plan, exerciseId, now = false) {
+    const prog = activeProgram(), next = prog && programNext(programSchedule(prog));
+    if (!next || !plan) return null;
+    const slot = programSlots(prog).find(x => prog.pattern[x] === plan.id), day = slot == null ? null : programDay(prog, next.wk, slot);
+    const style = programStyleId(prog, day), s = now ? { ...programWeeks(prog)[next.wk], wk: next.wk } : { every: true, wk: 0 };
+    return PROGRAM_STYLES[style] ? programExTarget({ ...prog, style, liftIds: [] }, s, { exerciseIds: plan.exerciseIds }, exerciseId, null) : null;
+}
+
 function programDayTarget(prog, s, exerciseId, planTarget) {
     const isLift = (prog.liftIds || []).includes(exerciseId);
     // Typed for this very Deload week: done as typed, not halved.
@@ -2447,11 +2458,11 @@ function programSetScope(key, only) {
 }
 
 // An exercise's sets as they open to change: t is what's typed, week the grey numbers.
-function programEditSets({ d, wk, slot, at, day }, id) {
+function programEditSets({ d, wk, slot, at, day, saved }, id) {
     let t = programPlannedSets(d, slot, day, id);
     const more = programPlannedSets(d, slot, day, id, true) || {};
     // As that week does them. A style's own sets are grey: its numbers, until something is typed.
-    const s = wk == null ? { every: true, wk: 0 } : { ...programWeeks(d)[wk], wk }, usual = programExTarget(d, s, day, id, null);
+    const s = wk == null ? { every: true, wk: 0 } : { ...programWeeks(d)[wk], wk }, usual = saved ? programDefaultTarget(saved, id) : programExTarget(d, s, day, id, null);
     const styled = !targetHasRule(t) && targetHasRpe(usual) ? usual : null, byWeek = !!t && t.byWeek && targetHasRpe(usual);
     if (t && wk != null) t = programDayTarget(d, s, id, t);
     t = styled ? { unit: 'lb', auto: true, sets: styled.sets.map(x => ({ weight: null, reps: null, ...(x.warmup ? { warmup: true } : {}) })) } : t ? cleanedTarget(t) || blankTarget() : blankTarget();
