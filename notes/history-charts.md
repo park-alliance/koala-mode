@@ -8,7 +8,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   -> All, navy while a range is on (`chartRanges`, `cycleChartRange()`,
   `filterToChartRange()`; in memory only, kept across exercises). The
   Weight and Nutrition charts each get the same chip at the right of their
-  heading (`.chart-head`, `#bodyweight-range` / `#nutrition-range`). A row
+  heading (`.chart-head`, `#bodyweight-range` / `#nutrition-range`), and the
+  two move together (`chartRanges.body`). A row
   of 1M / 3M / 1Y / All pills (as its own "Range" row, under the chart or
   on the History line) and a labeled "Weight (lb)" / "Plot" layout with a
   segmented control were previewed first (project files,

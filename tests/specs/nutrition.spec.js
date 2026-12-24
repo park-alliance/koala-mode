@@ -762,6 +762,35 @@ test('the charts leave out days with no calories and don\'t call a long gap this
     await expect(page.locator('#bodyweight-chart .chart-change')).not.toContainText('this week');
 });
 
+test('the Weight and Nutrition charts line up on the same dates', async ({ open }) => {
+    const data = demo();
+    data.bodyweight = [['2026-08-01', 200], ['2026-10-10', 190], ['2026-12-08', 185]].map(([date, weight], i) => ({ id: 300 + i, date, weight, comment: null }));
+    data.nutrition = [['2026-10-10', 2100], ['2026-12-14', 2300]].map(([date, cal], i) => food(200 + i, date, 'Lunch', 'Wrap', cal, 40, 20, 80));
+    const { page } = await openBody(open, data);
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    const chart = id => page.locator(`#${id}-chart`);
+    const x = (id, date) => chart(id).locator(`.trend-point[data-date="${date}"]`).getAttribute('cx');
+    const labels = id => chart(id).locator('svg text').evaluateAll(all => all.filter(t => /[A-Z]/.test(t.textContent)).map(t => [t.textContent, t.getAttribute('x')]));
+    expect(await x('bodyweight', '2026-10-10')).toBe(await x('nutrition', '2026-10-10'));
+    expect(await labels('bodyweight')).toEqual(await labels('nutrition'));
+
+    // Tapping a day in one marks it in the other, with that day's number.
+    await chart('bodyweight').locator('.trend-point[data-date="2026-10-10"]').click();
+    await expect(chart('nutrition').locator('.trend-guide')).toHaveClass(/visible/);
+    await expect(chart('nutrition').locator('.tap-rep-label')).toHaveText('2100');
+    await chart('nutrition').locator('.trend-point[data-date="2026-12-14"]').click();
+    await expect(chart('bodyweight').locator('.trend-point-delete')).toBeHidden();
+    await expect(chart('bodyweight').locator('.tap-rep-label')).toHaveCount(0);
+
+    // One time range for both.
+    await page.locator('#nutrition-range').click();
+    await page.locator('#nutrition-range').click();
+    await expect(page.locator('#bodyweight-range')).toHaveText('3M');
+    await expect(chart('bodyweight').locator('.trend-point')).toHaveCount(2);
+    expect(await x('bodyweight', '2026-10-10')).toBe(await x('nutrition', '2026-10-10'));
+    expect(await labels('bodyweight')).toEqual(await labels('nutrition'));
+});
+
 // Breakfasts to copy: yesterday, the same two days before (not offered twice),
 // one food only (never offered), and another one.
 const breakfasts = () => ({

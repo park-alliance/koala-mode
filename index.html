@@ -228,7 +228,7 @@
                 <form id="add-ex-form" class="add-ex-search" role="search">
                     <span class="add-ex-search-icon"></span>
                     <input type="search" id="add-ex-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="done" aria-label="Search exercises">
-                    <button type="button" class="add-ex-clear hidden" id="add-ex-clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                    <button type="button" class="clear-text" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
                 </form>
                 <div class="add-ex-pills" id="add-ex-pills"></div>
                 <div id="add-ex-results"></div>
@@ -408,7 +408,10 @@
                         <button type="button" class="bg-option add-ex-pill" data-meal="">Whole Day</button>
                     </div>
                     <form id="log-nutrition-form" novalidate>
-                        <input type="text" id="food-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done">
+                        <div class="food-line-box">
+                            <input type="text" id="food-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done">
+                            <button type="button" class="clear-text" aria-label="Clear"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                        </div>
                         <div id="food-portions" class="hidden">
                             <div class="food-label">Portions</div>
                             <div class="add-ex-pills" id="food-portion-pills" role="group" aria-label="Portions">
@@ -519,7 +522,10 @@
                         <h2 id="ingredient-title"></h2>
                     </div>
                     <form id="ingredient-form" novalidate>
-                        <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken, 5 cups rice" aria-label="Amounts and foods">
+                        <div class="food-line-box">
+                            <input type="text" id="ingredient-line" class="food-line" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="2 lb chicken, 5 cups rice" aria-label="Amounts and foods">
+                            <button type="button" class="clear-text" aria-label="Clear"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                        </div>
                     </form>
                     <div id="ingredient-items" class="hidden"></div>
                     <button type="button" class="primary-btn hidden" id="ingredient-add-all"></button>

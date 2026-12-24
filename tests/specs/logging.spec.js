@@ -298,7 +298,7 @@ test('the x in the Log search clears it, and only shows while something is typed
     const account = await makeAccount(demo());
     const page = await open(account);
     const search = page.locator('#log-category-list .picker-search');
-    const clear = page.locator('#log-category-list .add-ex-clear');
+    const clear = page.locator('#log-category-list .clear-text');
     await expect(clear).toBeHidden();
     await search.fill('squ');
     await clear.click();

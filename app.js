@@ -1059,6 +1059,52 @@ function movedInList(list, from, to) {
 document.addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
 document.addEventListener('keydown', () => document.documentElement.classList.remove('by-touch'), true);
 
+// ============ LEAVING A TEXT BOX ============
+// A tap anywhere outside the text box you're in puts the keyboard away and saves
+// what the box saves on leaving. iPhones only do that for a tap on something that
+// can be tapped, so empty space and plain text left you stuck in the box.
+const TEXT_BOX = 'textarea, input:not([type="checkbox"], [type="radio"], [type="date"], [type="file"], [type="button"], [type="submit"])';
+const TAPPABLE = 'button, a, label, select, input, textarea, [role="button"]';
+let tapOutside = null; // { box, x, y } from finger down until the tap is over
+
+document.addEventListener('pointerdown', e => {
+    const box = document.activeElement;
+    const inBox = !box?.matches(TEXT_BOX) || box.contains(e.target) || [...box.labels].some(l => l.contains(e.target));
+    tapOutside = e.isPrimary && !inBox ? { box, x: e.clientX, y: e.clientY } : null;
+}, true);
+document.addEventListener('pointercancel', () => { tapOutside = null; }, true); // it was a scroll
+document.addEventListener('pointerup', e => {
+    if (!tapOutside) return;
+    const { box, x, y } = tapOutside;
+    if (Math.hypot(e.clientX - x, e.clientY - y) > 10) { tapOutside = null; return; }
+    // Leaving the box can redraw the page, so a button gets its tap first (below).
+    if (e.target.closest(TAPPABLE) || getComputedStyle(e.target).cursor === 'pointer') return;
+    tapOutside = null;
+    box.blur();
+}, true);
+document.addEventListener('click', () => {
+    if (!tapOutside) return;
+    const { box } = tapOutside;
+    tapOutside = null;
+    // A button that puts you back in the box on purpose (the x in a search) wins.
+    let wanted = false;
+    box.focus = options => { wanted = true; HTMLElement.prototype.focus.call(box, options); };
+    setTimeout(() => {
+        delete box.focus;
+        if (!wanted && document.activeElement === box) box.blur();
+    });
+}, true);
+
+// The small x at the end of a search box. It shows once something is typed.
+document.addEventListener('click', e => {
+    const x = e.target.closest('.clear-text');
+    if (!x) return;
+    const input = x.parentElement.querySelector('input');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.focus();
+});
+
 // ============ DIALOGS (iPhone style) ============
 // In-app versions of alert() / confirm() / prompt(). Two looks, like iOS:
 // a centered alert (a message, or a name field) and an action sheet that
@@ -1511,6 +1557,9 @@ function chartChangeHtml(points, unit = 'lb') {
 // Days, for the exercise charts' trendSpread.
 const LIFT_TREND_SPREAD = 21;
 
+// opts.dates [first, last]: the days the chart runs over, when that isn't just
+// its own points. The Weight and Nutrition charts share one pair, so the same
+// day sits at the same place in both, with a faint line down at each date label.
 function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
@@ -1532,7 +1581,8 @@ function buildTrendChartHTML(points, opts = {}) {
     // gap looks like a gap instead of the same distance as back-to-back days.
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     const days = points.map(p => dayNum(p.date));
-    const firstDay = days[0], spanDays = days[days.length - 1] - days[0];
+    const [firstDate, lastDate] = opts.dates || [points[0].date, points[points.length - 1].date];
+    const firstDay = dayNum(firstDate), lastDay = dayNum(lastDate), spanDays = lastDay - firstDay;
     const xForDay = n => padding.left + (spanDays === 0 ? innerW / 2 : ((n - firstDay) / spanDays) * innerW);
     const xFor = i => xForDay(days[i]);
     const yFor = v => padding.top + innerH - ((v - scaleMin) / (scaleMax - scaleMin)) * innerH;
@@ -1552,9 +1602,12 @@ function buildTrendChartHTML(points, opts = {}) {
     // ("Nov  Dec"), otherwise "Dec 6" at the first and last points plus
     // whichever sits closest to the middle if it isn't crowding either end.
     let xLabelsHtml = '';
+    const dateLine = x => {
+        if (opts.dates) gridHtml += `<line x1="${x.toFixed(1)}" y1="${padding.top}" x2="${x.toFixed(1)}" y2="${height - padding.bottom}" stroke="var(--border)" stroke-width="1"/>`;
+    };
     const shortDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
     if (spanDays >= 50) {
-        const [fy, fm] = points[0].date.split('-').map(Number);
+        const [fy, fm] = firstDate.split('-').map(Number);
         // Over about 8 months the names would run into each other, so label
         // every 2nd / 3rd / 6th month, or just January.
         const monthPx = innerW * 30.4 / spanDays;
@@ -1563,12 +1616,22 @@ function buildTrendChartHTML(points, opts = {}) {
         for (let y = fy, m = fm + 1; ; m++) {
             if (m > 12) { m = 1; y++; }
             const n = Date.UTC(y, m - 1, 1) / 86400000;
-            if (n > days[days.length - 1]) break;
+            if (n > lastDay) break;
             if ((m - 1) % every || (every === 12 && y % yearEvery)) continue;
             const x = Math.min(xForDay(n), width - (m === 1 ? 25 : 12));
+            dateLine(xForDay(n));
             const label = new Date(y, m - 1, 1).toLocaleDateString('en-US', m === 1 ? { month: 'short', year: 'numeric' } : { month: 'short' });
             xLabelsHtml += `<text x="${x.toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="middle">${label}</text>`;
         }
+    } else if (opts.dates) {
+        const iso = n => new Date(n * 86400000).toISOString().slice(0, 10);
+        const marks = [...new Set([firstDay, Math.round((firstDay + lastDay) / 2), lastDay])];
+        // One day apart, the middle is one of the ends.
+        marks.forEach(n => {
+            const anchor = spanDays === 0 || (n !== firstDay && n !== lastDay) ? 'middle' : n === firstDay ? 'start' : 'end';
+            dateLine(xForDay(n));
+            xLabelsHtml += `<text x="${xForDay(n).toFixed(1)}" y="${height - 6}" font-size="11" fill="var(--muted)" text-anchor="${anchor}">${shortDate(iso(n))}</text>`;
+        });
     } else {
         const labelIdxs = [0];
         if (points.length > 2 && spanDays > 0) {
@@ -1636,7 +1699,9 @@ function buildTrendChartHTML(points, opts = {}) {
 // the plain label (used by the tap-to-manage charts below to show a
 // per-entry delete button). opts.onTooltipClick(event, tooltipEl) - if
 // given, wired as a click handler on the tooltip itself, for the delete
-// button clicks tooltipHtml renders.
+// button clicks tooltipHtml renders. opts.onPick(date, x) - if given, told
+// which day is open, or null when it closes. Returns show(date, x), which marks
+// a day in this chart without opening it (null clears it).
 function wireTrendChart(containerEl, opts = {}) {
     const tooltip = containerEl.querySelector('.trend-tooltip');
     const svg = containerEl.querySelector('svg');
@@ -1709,12 +1774,22 @@ function wireTrendChart(containerEl, opts = {}) {
         delBtn.style.top = `${(box.y + box.height / 2) * scale - half}px`;
         delBtn.classList.remove('hidden');
     };
-    const hide = () => {
+    const clear = () => {
         tooltip.classList.remove('visible');
         guide.classList.remove('visible');
         clearRepLabels();
         if (delBtn) delBtn.classList.add('hidden');
         openDate = null;
+    };
+    const mark = (date, x) => {
+        guide.setAttribute('x1', x);
+        guide.setAttribute('x2', x);
+        guide.classList.add('visible');
+        showRepLabels(date);
+    };
+    const hide = () => {
+        clear();
+        if (opts.onPick) opts.onPick(null);
     };
     containerEl.querySelectorAll('.trend-point').forEach(pt => {
         pt.addEventListener('click', e => {
@@ -1723,12 +1798,10 @@ function wireTrendChart(containerEl, opts = {}) {
             openDate = pt.dataset.date;
             if (!opts.noPanel) tooltip.innerHTML = opts.tooltipHtml ? opts.tooltipHtml(pt.dataset.date, pt.dataset.label) : escapeHtml(pt.dataset.label);
             const x = (parseFloat(pt.dataset.xPct) / 100 * vb.width).toFixed(1);
-            guide.setAttribute('x1', x);
-            guide.setAttribute('x2', x);
-            guide.classList.add('visible');
+            mark(pt.dataset.date, x);
             if (!opts.noPanel) tooltip.classList.add('visible');
-            showRepLabels(pt.dataset.date);
             placeDelete(pt);
+            if (opts.onPick) opts.onPick(pt.dataset.date, x);
         });
     });
     svg.addEventListener('click', hide);
@@ -1740,6 +1813,10 @@ function wireTrendChart(containerEl, opts = {}) {
     if (opts.onTooltipClick) {
         tooltip.addEventListener('click', e => opts.onTooltipClick(e, tooltip));
     }
+    return (date, x) => {
+        clear();
+        if (date) mark(date, x);
+    };
 }
 
 // ============ EXERCISE HISTORY: METRICS, PLOTS, WEIGHT FILTER ============
@@ -1787,11 +1864,11 @@ const BODYWEIGHT_HISTORY_METRICS = {
 };
 
 let historyView = 'list';       // 'list' | 'plot' - kept across exercises
-// Chart time range: one chip that cycles All -> 1Y -> 3M -> All. One state
-// per chart (exercise plot, bodyweight, nutrition), in memory only.
+// Chart time range: one chip that cycles All -> 1Y -> 3M -> All. One state for
+// the exercise plot and one the Weight and Nutrition charts share, in memory only.
 const CHART_RANGES = ['all', '1y', '3m'];
 const CHART_RANGE_LABELS = { all: 'All', '1y': '1Y', '3m': '3M' };
-const chartRanges = { exercise: 'all', bodyweight: 'all', nutrition: 'all' };
+const chartRanges = { exercise: 'all', body: 'all' };
 let historyMetric = 'e1rm';
 let historyWeightSel = [];      // weight chips currently selected as the filter (any of them matches) - reset per exercise
 let historyExerciseId = null;
@@ -1913,7 +1990,7 @@ function computeBodyweightTrendPoints() {
 // ============ SHARED EXERCISE PICKER ============
 // Search shared by the Log page and the pick page below.
 
-const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"><button type="button" class="add-ex-clear" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
+const EXERCISE_SEARCH_HTML = () => `<div class="add-ex-search" role="search"><span class="add-ex-search-icon">${ICON_SEARCH}</span><input type="search" class="picker-search" placeholder="Search exercises" autocomplete="off" autocorrect="off" maxlength="60" enterkeyhint="search" aria-label="Search exercises"><button type="button" class="clear-text" aria-label="Clear search"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#9aa5b0"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 
 // Whether an exercise name has every typed word (lowercase). "pushups" finds
 // "Push-ups" and "tbar" finds "T-Bar Row": spaces and hyphens don't count once
@@ -1937,11 +2014,6 @@ function wireExerciseSearch(container, onInput) {
     const input = container.querySelector('.picker-search');
     input.addEventListener('input', () => onInput(input.value));
     input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
-    container.querySelector('.add-ex-clear').addEventListener('click', () => {
-        input.value = '';
-        onInput('');
-        input.focus();
-    });
     return input;
 }
 
@@ -2570,6 +2642,10 @@ function showInlineNewField(linksEl, placeholder, onAdd, buttonLabel = 'Add', in
     });
     row.querySelector('.log-new-cancel').addEventListener('click', close);
     input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    // Tapped away with nothing typed: same as Cancel. (Add with no name comes back to the box.)
+    input.addEventListener('blur', () => setTimeout(() => {
+        if (row.isConnected && !input.value.trim() && document.activeElement !== input) close();
+    }, 200));
     input.focus();
 }
 
@@ -2669,7 +2745,6 @@ function renderAddExerciseResults() {
     const category = addExCategory;
     const query = document.getElementById('add-ex-search').value;
     const q = query.trim().toLowerCase();
-    document.getElementById('add-ex-clear').classList.toggle('hidden', !q);
     const own = presetGroupsForCategory(category, category === getCardioCategory());
     const allGroups = [...own, ...Object.keys(PRESET_EXERCISE_GROUPS).filter(g => !own.includes(g))];
     // Already in the category (from before this visit) = left out.
@@ -2750,11 +2825,6 @@ function initAddExercisePage() {
         const create = document.querySelector('#add-ex-results .add-ex-create[data-create]');
         if (create && !document.querySelector('#add-ex-results .add-ex-row')) create.click();
         else input.blur();
-    });
-    document.getElementById('add-ex-clear').addEventListener('click', () => {
-        input.value = '';
-        renderAddExerciseResults();
-        input.focus();
     });
     document.getElementById('add-ex-pills').addEventListener('click', e => {
         const pill = e.target.closest('.add-ex-pill');
@@ -3192,7 +3262,7 @@ function renderLogHistory(exerciseId, typing = false) {
     metricChips.classList.toggle('hidden', !isPlot || metricChips.children.length < 2);
     // The range only applies to the plot, so its chip shows in plot view only.
     document.getElementById('log-history-range').classList.toggle('hidden', !isPlot);
-    syncChartRangeChip('exercise');
+    syncChartRangeChip('exercise', 'log-history-range');
 }
 
 // Three weight-filter chips: the weight typed in the log form, plus the
@@ -3653,14 +3723,10 @@ function initLogHistoryControls() {
         cycleChartRange('exercise');
         renderLogHistory(logCurrentExerciseId);
     });
-    document.getElementById('bodyweight-range').addEventListener('click', () => {
-        cycleChartRange('bodyweight');
-        renderBodyweightChart();
-    });
-    document.getElementById('nutrition-range').addEventListener('click', () => {
-        cycleChartRange('nutrition');
-        renderNutritionChart();
-    });
+    ['bodyweight-range', 'nutrition-range'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+        cycleChartRange('body');
+        renderBodyCharts();
+    }));
     document.querySelectorAll('#log-history-toggle .bg-option').forEach(btn => {
         btn.addEventListener('click', () => {
             historyView = btn.dataset.view;
@@ -6667,8 +6733,7 @@ function initBodyViewToggle() {
             document.getElementById('body-log-view').classList.toggle('hidden', isHistory);
             document.getElementById('body-history-view').classList.toggle('hidden', !isHistory);
             if (isHistory) {
-                renderBodyweightChart();
-                renderNutritionChart();
+                renderBodyCharts();
             }
         });
     });
@@ -6691,19 +6756,31 @@ function tooltipDeleteRowHtml(label, id) {
 
 // Range chips are static buttons (#log-history-range, #bodyweight-range,
 // #nutrition-range); this just updates the label and selected state.
-function syncChartRangeChip(key) {
-    const btn = document.getElementById(key === 'exercise' ? 'log-history-range' : `${key}-range`);
+function syncChartRangeChip(key, id) {
+    const btn = document.getElementById(id);
     btn.textContent = CHART_RANGE_LABELS[chartRanges[key]];
     btn.setAttribute('aria-label', `Time range: ${CHART_RANGE_LABELS[chartRanges[key]]}`);
     btn.classList.toggle('selected', chartRanges[key] !== 'all');
 }
 
-function renderBodyweightChart() {
+// The Weight and Nutrition charts, always drawn together: one time range and the
+// same first and last day, so they line up. Tapping a day in one marks it in both.
+const showBodyChartDay = {}; // each chart's show(), from wireTrendChart()
+function renderBodyCharts() {
+    const weights = computeBodyweightTrendPoints(), calories = computeNutritionCalorieTrendPoints();
+    const shown = [...filterToChartRange(weights, chartRanges.body), ...filterToChartRange(calories, chartRanges.body)].map(p => p.date).sort();
+    const dates = [shown[0], shown[shown.length - 1]];
+    ['bodyweight-range', 'nutrition-range'].forEach(id => syncChartRangeChip('body', id));
+    delete showBodyChartDay.weight;
+    delete showBodyChartDay.nutrition;
+    renderBodyweightChart(weights, dates);
+    renderNutritionChart(calories, dates);
+}
+
+function renderBodyweightChart(all, dates) {
     const chartEl = document.getElementById('bodyweight-chart');
-    const all = computeBodyweightTrendPoints();
-    const points = filterToChartRange(all, chartRanges.bodyweight);
+    const points = filterToChartRange(all, chartRanges.body);
     document.getElementById('bodyweight-range').classList.toggle('hidden', all.length === 0);
-    syncChartRangeChip('bodyweight');
     if (all.length === 0) {
         chartEl.innerHTML = '<p class="no-data">No weigh-ins yet.</p>';
         return;
@@ -6715,11 +6792,11 @@ function renderBodyweightChart() {
     // Trend weight: a 7-day average line over the daily weigh-ins (water
     // swings a pound or two day to day), with the latest trend value big
     // above it and how it moved this week / over the range shown.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 7 });
+    const chartHtml = buildTrendChartHTML(points, { trendDays: 7, dates });
     chartEl.innerHTML = bodyweightHeadlineHtml(points) + chartHtml;
     // Tapping a day just labels its dot with the weight - no detail panel -
     // plus a small x beside the label to delete that weigh-in, with Undo.
-    wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate });
+    showBodyChartDay.weight = wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate, onPick: (date, x) => showBodyChartDay.nutrition?.(date, x) });
 }
 
 function bodyweightHeadlineHtml(points) {
@@ -6753,11 +6830,11 @@ function deleteBodyweightOnDate(date) {
     before.forEach(e => { if (e.date === date && (!entry || e.weight > entry.weight)) entry = e; });
     if (!entry) return;
     saveBodyweight(before.filter(e => e !== entry));
-    renderBodyweightChart();
+    renderBodyCharts();
     showUndoToast(`Deleted ${entry.weight} lb`, () => {
         const current = getBodyweight();
         if (!current.some(e => e.id === entry.id)) saveBodyweight([...current, entry]);
-        if (isBodyHistoryVisible()) renderBodyweightChart();
+        if (isBodyHistoryVisible()) renderBodyCharts();
     });
 }
 
@@ -6770,16 +6847,14 @@ function computeNutritionCalorieTrendPoints() {
     return Object.keys(byDate).filter(date => byDate[date].some(e => e.calories != null)).sort().map(date => {
         const entries = byDate[date];
         const total = entries.reduce((sum, e) => sum + (e.calories || 0), 0);
-        return { date, value: total, label: `${formatHistoryDate(date)}: ${total} cal`, entries };
+        return { date, value: total, label: `${formatHistoryDate(date)}: ${total} cal`, repLabel: String(total), entries };
     });
 }
 
-function renderNutritionChart() {
+function renderNutritionChart(all, dates) {
     const chartEl = document.getElementById('nutrition-chart');
-    const all = computeNutritionCalorieTrendPoints();
-    const points = filterToChartRange(all, chartRanges.nutrition);
+    const points = filterToChartRange(all, chartRanges.body);
     document.getElementById('nutrition-range').classList.toggle('hidden', all.length === 0);
-    syncChartRangeChip('nutrition');
     if (all.length === 0) {
         chartEl.innerHTML = '<p class="no-data">No nutrition entries yet.</p>';
         return;
@@ -6789,9 +6864,10 @@ function renderNutritionChart() {
         return;
     }
     // 7-day trend line over the daily totals.
-    chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 7 });
+    chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 7, dates });
     const pointByDate = Object.fromEntries(points.map(p => [p.date, p]));
-    wireTrendChart(chartEl, {
+    showBodyChartDay.nutrition = wireTrendChart(chartEl, {
+        onPick: (date, x) => showBodyChartDay.weight?.(date, x),
         tooltipHtml: date => {
             const point = pointByDate[date];
             if (!point) return '';
@@ -6808,7 +6884,7 @@ function renderNutritionChart() {
             deleteWithUndo({
                 get: getNutrition, save: saveNutrition, id: btn.dataset.id, message: 'Entry deleted',
                 after: () => {
-                    if (isBodyHistoryVisible()) renderNutritionChart();
+                    if (isBodyHistoryVisible()) renderBodyCharts();
                     renderFoodDay();
                 },
             });
@@ -8705,8 +8781,7 @@ function renderEverything() {
     renderCategoryManager();
     renderFoodDay();
     if (isBodyHistoryVisible()) {
-        renderBodyweightChart();
-        renderNutritionChart();
+        renderBodyCharts();
     }
     renderQuestionsManager();
     refreshReviewView();

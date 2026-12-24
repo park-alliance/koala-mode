@@ -101,6 +101,10 @@ The charts themselves are described in `history-charts.md`.
     `onDelete` option) with an Undo in the toast, no confirm. The
     Nutrition chart still opens a panel listing that date's entries with a
     delete button each (`tooltipHtml`/`onTooltipClick` options).
+    The two charts line up (Dec 23, Joseph's ask): `renderBodyCharts()` always
+    draws both over the same first and last day (the `dates` option), with one
+    time range and a faint line at each date label. Tapping a day in one marks
+    it in the other and writes that day's number there too.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
   `calView`) between the range label and the arrows (moved out of the top

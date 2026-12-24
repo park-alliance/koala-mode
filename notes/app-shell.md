@@ -85,6 +85,15 @@ filters and options.
   previews/link-preview. To change it, save the new picture under a new file name
   and update the tag, since chat apps keep the old picture for a while.
 
+Leaving a text box (Dec 23): a tap anywhere outside it puts the keyboard away
+and saves what the box saves on leaving, on every screen (`LEAVING A TEXT BOX`
+in `app.js`). iPhones only did that for a tap on something that can be tapped.
+A button gets its tap first; scrolling doesn't count. New text boxes need
+nothing extra: save on `change` or `blur`, not only on Return. The clear x
+(`.clear-text`, right after its input, hidden while the placeholder shows) is
+one shared button for every box that searches: exercise search, Add Exercise,
+Add Food, Add Ingredients.
+
 Focus ring (Dec 23): only shows for keyboard use. Safari drew its blue ring on
 the category, star or dialog button the app focuses after a tap, until a text
 box had been used. A tap or click now sets `by-touch` on `<html>`, a key press
