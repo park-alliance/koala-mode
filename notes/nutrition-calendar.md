@@ -139,11 +139,14 @@ The charts themselves are described in `history-charts.md`.
       exercises that hit a PR. Picking a pill (`calCategory`) leaves the check only on that
       category's days and shortens the list. In a month with none yet it
       shows the last date it was done.
-    - Tapping a day or a row puts that day in the list's place
-      (`calOpenDay()`, `renderCalendarDayPanel()`): each exercise with its
-      sets on one line, same-weight sets grouped ("185 x 10, 10 - 205 x 6")
-      (`calSetsLine()`). The x, or tapping the day again, goes back to the
-      list. An exercise name opens its set log on that day. A mini plot per
+    - A row in the list opens in place to that day's sets, and closes on a second
+      tap; one open at a time (Dec 24, Joseph's ask; `calToggleRow()`).
+    - Tapping a day in the grid puts that day in the list's place
+      (`calOpenDay()`, `renderCalendarDayPanel()`). The x, or tapping the day
+      again, goes back to the list. Joseph asked for no plots there (Dec 24).
+    - Both show each exercise with its sets on one line, same-weight sets grouped
+      ("185 x 10, 10 - 205 x 6") (`calDayExercisesHtml()`, `calSetsLine()`). An
+      exercise name opens its set log on that day. A mini plot per
       exercise was tried and made it too long.
     - A day's names come from `calDayCategories()`: most sets first, warmups
       ignored unless they're all there is, cardio last. Sets don't store a

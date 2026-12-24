@@ -363,6 +363,26 @@ test('a starred exercise stays at the top of its category, in the Log and when p
     await expect.poll(() => account.saved('exercises')).toEqual(demo().exercises); // nothing left behind
 });
 
+test('a workout in the Calendar list opens in place, one at a time', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await tab(page, 'calendar');
+    const rows = page.locator('#cal-summary .cal-row');
+    const body = page.locator('#cal-summary .cal-row-body');
+    await rows.first().click();
+    await expect(body.locator('.cal-ex-line').first()).toBeVisible();
+    await expect(page.locator('#cal-day-panel')).toBeHidden(); // no separate view
+    await rows.nth(1).click();
+    await expect(body).toHaveCount(1);
+    await expect(rows.nth(1)).toHaveAttribute('aria-expanded', 'true');
+    await rows.nth(1).click();
+    await expect(body).toHaveCount(0);
+    await rows.first().click();
+    await body.locator('.cal-ex-name').first().click();
+    await expect(page.locator('#log-date')).toBeVisible();
+    await expect.poll(() => account.saved('logs')).toEqual(demo().logs); // looking saves nothing
+});
+
 test('a set opened from a past Calendar day keeps the next exercise on that day too', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);

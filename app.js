@@ -2192,9 +2192,10 @@ function initPickPage(panelId) {
 //   tiny green check - just "worked out or not". (Shading by set count was
 //   tried first and dropped: set counts aren't comparable across workout
 //   types.) The program's weeks are bands of color. Under it: a pill per category (pick one and only its
-//   days keep the check), then the month's workouts, newest first. Tap a day or
-//   a row and that day takes the list's place; tap an exercise name to open
-//   its set log on that day, or "Log a workout" on an empty past day.
+//   days keep the check), then the month's workouts, newest first. A row opens
+//   in place to that day's sets. Tap a day in the grid and it takes the list's
+//   place, with "Log a workout" on an empty past day. Either way an exercise
+//   name opens its set log on that day.
 // - 3 Months / Year: small month grids (3 side by side; the year as 4 rows
 //   of 3, like a phone calendar's year view), the same bands and checks; tap
 //   one to open it in Month view. Both end with how many days hit each category.
@@ -2207,6 +2208,7 @@ const CAL_VIEW_SPAN = { month: 1, quarter: 3, year: 12 };
 let calView = 'month';     // 'month' | 'quarter' | 'year'
 let calMonth = null;       // 'YYYY-MM' anchor; null = this month. Quarter shows it and the 2 months before; year shows its year.
 let calSelectedDate = null;
+let calOpenRow = null;     // the list row that is open, as its date
 let calCategory = null;    // Month view's pill; null = All
 let calListScroll = 0;     // where the list was before a day opened
 
@@ -2350,8 +2352,15 @@ function calMonthGridHtml(ym, days) {
     return html;
 }
 
+// A list row and, when it's open, that day's exercises under it.
+function calRowHtml(d, inner, days, exById) {
+    const open = calOpenRow === d;
+    return `<button type="button" class="cal-row${open ? ' cal-row-open' : ''}" data-cal-day="${d}" aria-expanded="${open}">${inner}${ICON_CHEVRON}</button>`
+        + (open ? `<div class="cal-row-body">${calDayExercisesHtml(days[d].logs, exById)}</div>` : '');
+}
+
 // Under the month grid: a pill per category ever trained with its days this
-// month, then the month's workouts, newest first. A row opens that day.
+// month, then the month's workouts, newest first. A row opens in place.
 function calMonthListHtml(ym, days) {
     const all = Object.keys(days).sort();
     if (!all.length) return '<p class="cal-rest">Your workouts show up here once you log a set.</p>';
@@ -2375,7 +2384,7 @@ function calMonthListHtml(ym, days) {
         if (inMonth.length) html += `<p class="cal-rest cal-none">No ${escapeHtml(calCategory)} in ${monthName}${isPast ? '' : ' yet'}.</p>`;
         // "When did I last do legs?" still has an answer early in a month.
         const last = isPast ? null : all.filter(matches).pop();
-        if (last) html += `<button type="button" class="cal-row" data-cal-day="${last}"><span class="cal-row-main"><span class="cal-row-title">${escapeHtml(calCategory || 'Last workout')}</span><span class="cal-row-sub">Last: ${escapeHtml(calDayTitle(last))}</span></span>${ICON_CHEVRON}</button>`;
+        if (last) html += calRowHtml(last, `<span class="cal-row-main"><span class="cal-row-title">${escapeHtml(calCategory || 'Last workout')}</span><span class="cal-row-sub">Last: ${escapeHtml(calDayTitle(last))}</span></span>`, days, exById);
         return html;
     }
 
@@ -2387,9 +2396,9 @@ function calMonthListHtml(ym, days) {
         const [main, ...rest] = dayCats[d];
         const names = [...new Set(logs.map(l => l.exerciseId))].map(id => exById[id] ? exById[id].name : 'Deleted exercise');
         const prs = new Set(logs.filter(l => prIds.has(l.id)).map(l => l.exerciseId)).size;
-        return `<button type="button" class="cal-row" data-cal-day="${d}"><span class="cal-row-date"><b>${Number(d.slice(8))}</b>${escapeHtml(calDayTitle(d).split(',')[0])}</span>`
+        return calRowHtml(d, `<span class="cal-row-date"><b>${Number(d.slice(8))}</b>${escapeHtml(calDayTitle(d).split(',')[0])}</span>`
             + `<span class="cal-row-main"><span class="cal-row-title">${escapeHtml(main || 'Workout')}${rest.length ? `<span class="cal-row-extra"> + ${escapeHtml(rest.join(', '))}</span>` : ''}</span><span class="cal-row-sub">${escapeHtml(names.join(', '))}</span></span>`
-            + (prs ? `<span class="cal-row-prs" role="img" aria-label="${calPlural(prs, 'PR')}">${ICON_TROPHY}${prs}</span>` : '') + `</button>`;
+            + (prs ? `<span class="cal-row-prs" role="img" aria-label="${calPlural(prs, 'PR')}">${ICON_TROPHY}${prs}</span>` : ''), days, exById);
     }).join('');
 }
 
@@ -2465,6 +2474,27 @@ function calExerciseLinesHtml(logs, isCardio) {
     return html;
 }
 
+// A day's exercises and their sets (an open list row, or the tapped day).
+function calDayExercisesHtml(dayLogs, exById) {
+    let html = '';
+    const cardio = getCardioCategory();
+    // Exercises in the order they were first logged that day.
+    const byEx = new Map();
+    dayLogs.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach(l => {
+        if (!byEx.has(l.exerciseId)) byEx.set(l.exerciseId, []);
+        byEx.get(l.exerciseId).push(l);
+    });
+    byEx.forEach((exLogs, exId) => {
+        const ex = exById[exId];
+        const isCardio = !!ex && ex.category === cardio;
+        const logs = exLogs.slice().sort((a, b) => (a.set || 0) - (b.set || 0));
+        html += `<div class="cal-ex">`
+            + `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(ex ? ex.name : 'Deleted exercise')}<span class="cal-ex-sets">${isCardio ? '' : calPlural(logs.length, 'set')}</span></button>`
+            + calExerciseLinesHtml(logs, isCardio) + `</div>`;
+    });
+    return html;
+}
+
 // The tapped day, under the grid in place of the list. Its x (or tapping
 // the day again) goes back to the list.
 function renderCalendarDayPanel(days = calDaySummaries()) {
@@ -2487,22 +2517,18 @@ function renderCalendarDayPanel(days = calDaySummaries()) {
         panel.innerHTML = html;
         return;
     }
-    const cardio = getCardioCategory();
-    // Exercises in the order they were first logged that day.
-    const byEx = new Map();
-    info.logs.slice().sort((a, b) => (a.id || 0) - (b.id || 0)).forEach(l => {
-        if (!byEx.has(l.exerciseId)) byEx.set(l.exerciseId, []);
-        byEx.get(l.exerciseId).push(l);
-    });
-    byEx.forEach((exLogs, exId) => {
-        const ex = exById[exId];
-        const isCardio = !!ex && ex.category === cardio;
-        const logs = exLogs.slice().sort((a, b) => (a.set || 0) - (b.set || 0));
-        html += `<div class="cal-ex">`
-            + `<button type="button" class="cal-ex-name" data-id="${escapeHtml(String(exId))}"${ex ? '' : ' disabled'}>${escapeHtml(ex ? ex.name : 'Deleted exercise')}<span class="cal-ex-sets">${isCardio ? '' : calPlural(logs.length, 'set')}</span></button>`
-            + calExerciseLinesHtml(logs, isCardio) + `</div>`;
-    });
-    panel.innerHTML = html;
+    panel.innerHTML = html + calDayExercisesHtml(info.logs, exById);
+}
+
+// A list row opens or closes where it is. One at a time, and the tapped row
+// stays put when the one above it closes.
+function calToggleRow(row) {
+    const main = document.querySelector('main'), date = row.dataset.calDay;
+    const top = row.getBoundingClientRect().top;
+    calOpenRow = calOpenRow === date ? null : date;
+    renderCalendar();
+    const now = document.querySelector(`#cal-summary [data-cal-day="${date}"]`);
+    if (now) main.scrollTop += now.getBoundingClientRect().top - top;
 }
 
 // Open a day under the grid, or null to go back to the list where it was.
@@ -2534,7 +2560,7 @@ function initCalendarTab() {
     const grid = document.getElementById('cal-grid');
     const go = delta => {
         calMonth = calShiftMonth(calMonth || todayStr().slice(0, 7), delta * CAL_VIEW_SPAN[calView]);
-        calSelectedDate = null;
+        calSelectedDate = calOpenRow = null;
         renderCalendar();
         document.querySelector('main').scrollTop = 0;
     };
@@ -2552,13 +2578,13 @@ function initCalendarTab() {
         if (!btn) return;
         calMonth = btn.dataset.month;
         calView = 'month';
-        calSelectedDate = null;
+        calSelectedDate = calOpenRow = null;
         renderCalendar();
         document.querySelector('main').scrollTop = 0;
     });
     document.getElementById('cal-today').addEventListener('click', () => {
         calMonth = null;
-        calSelectedDate = null;
+        calSelectedDate = calOpenRow = null;
         renderCalendar();
         document.querySelector('main').scrollTop = 0;
     });
@@ -2569,7 +2595,8 @@ function initCalendarTab() {
         if (pill) {
             calCategory = pill.dataset.calCat || null;
             renderCalendar();
-        } else if (row) calOpenDay(row.dataset.calDay);
+        } else if (row) calToggleRow(row);
+        else openSetLog(e, calOpenRow);
     });
     grid.addEventListener('click', e => {
         const cell = e.target.closest('.cal-cell[data-date]');
@@ -2588,22 +2615,25 @@ function initCalendarTab() {
         startX = null;
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
     });
-    // Exercise name in the day panel -> that exercise's set log.
-    document.getElementById('cal-day-panel').addEventListener('click', e => {
-        if (e.target.closest('.cal-day-close')) { calOpenDay(null); return; }
-        if (e.target.closest('.cal-log-link')) { startLogForDate(calSelectedDate); return; }
+    // Exercise name in the day panel or an open row -> that exercise's set log.
+    const openSetLog = (e, date) => {
         const btn = e.target.closest('.cal-ex-name[data-id]');
-        if (!btn) return;
+        if (!btn || !date) return;
         const exercise = getExercises().find(x => String(x.id) === btn.dataset.id);
         if (!exercise) return;
         switchTab('log');
         showWorkoutPane('log');
         logOpenCategory = exercise.category;
         // The next exercise opened from here goes on that day too.
-        logForDate = calSelectedDate < todayStr() ? calSelectedDate : null;
+        logForDate = date < todayStr() ? date : null;
         renderLogCategoryStep();
-        selectLogExercise(exercise.id, calSelectedDate);
+        selectLogExercise(exercise.id, date);
         document.querySelector('main').scrollTop = 0;
+    };
+    document.getElementById('cal-day-panel').addEventListener('click', e => {
+        if (e.target.closest('.cal-day-close')) { calOpenDay(null); return; }
+        if (e.target.closest('.cal-log-link')) { startLogForDate(calSelectedDate); return; }
+        openSetLog(e, calSelectedDate);
     });
 }
 
@@ -9023,7 +9053,7 @@ document.addEventListener('DOMContentLoaded', () => {
         oneRmTyped = oneRmOpen = false;
         [oneRmExerciseByLift, oneRmPicked].forEach(o => Object.keys(o).forEach(k => delete o[k]));
         logForDate = null;
-        calMonth = calSelectedDate = calCategory = null;
+        calMonth = calSelectedDate = calOpenRow = calCategory = null;
         resetFoodPages();
         bootSettled = true;
         if (user) {
