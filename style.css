@@ -5964,6 +5964,16 @@ button.prog-ex-main { cursor: pointer; }
 .prog-ex-x { width: 36px; height: 44px; padding: 0; }
 .prog-ex .prog-ex-swap { width: 40px; }
 .prog-ex .prog-ex-x + .drag-handle { width: 34px; }
+.prog-ex-sets { padding: 0 0 12px; }
+.prog-ex-sets .plan-set-grid { margin-top: 0; }
+.prog-ex-sets .plan-editor-open-links { gap: 14px; }
+.prog-ex-sets .plan-editor-open-links .link-btn { white-space: nowrap; }
+.prog-ex-sets .plan-editor-open-links .plan-unit-chips { margin-left: auto; }
+.prog-name-box { flex: 1; width: 100%; min-width: 0; height: 40px; margin: 6px 0; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--card-bg); color: var(--text); font: inherit; font-size: 16px; box-sizing: border-box; }
+.prog-name-main { font-weight: 600; }
+.prog-draft-head .prog-name-main { margin-left: 10px; }
+.prog-name-note { padding: 6px 0 10px; }
+.prog-scope { padding: 10px 0; border-top: 1px solid var(--border); }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-add { display: flex; justify-content: space-evenly; }
 .prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }
@@ -5987,7 +5997,6 @@ button.prog-ex-main { cursor: pointer; }
 .prog-order-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .prog-order-name { flex: 1; min-width: 0; }
 .prog-order-name .prog-small { display: block; }
-.prog-day-sets { flex: none; margin: 0; padding: 10px 0; font-size: 14px; }
 /* A running or completed program's page */
 .prog-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .prog-name-row h2 { flex: 1; text-align: left; }
@@ -5999,7 +6008,6 @@ button.prog-ex-main { cursor: pointer; }
 .prog-past-max { cursor: default; }
 .prog-past-max:active { background: none; }
 .prog-past-max b { color: var(--text); }
-/* One day of one week */
 .plan-editor-sub { margin: 0 0 8px 28px; font-size: 13px; }
 
 /* Rows you can put in another order: drag by the three lines (initDragRows()). */
@@ -6021,14 +6029,11 @@ button.prog-ex-main { cursor: pointer; }
     .drag-list > [data-drag-row], .drag-list > .drag-held.drag-settling { transition: none; }
 }
 .screen-reader-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.prog-choice, .prog-day-ex { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; font: inherit; color: var(--text); text-align: left; box-sizing: border-box; }
+.prog-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none; font: inherit; color: var(--text); text-align: left; box-sizing: border-box; }
 .prog-choice { cursor: pointer; }
 .prog-form-card > .prog-choice:last-child { border-bottom: 0; }
 .prog-choice-text { flex: 1; min-width: 0; font-size: 16px; }
 .prog-choice-text .prog-small { display: block; }
-.prog-radio { flex: none; width: 20px; height: 20px; border: 1.5px solid #b9c4ce; border-radius: 50%; box-sizing: border-box; }
-.prog-radio.on { border: 6px solid var(--accent); }
-.prog-day-plans { padding-left: 32px; }
 .prog-tag { margin-left: 7px; padding: 2px 7px; border-radius: 6px; background: var(--accent-tint); color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .prog-row-x { flex: none; }
 .prog-card .prog-swap .bg-option { height: 32px; min-height: 0; padding: 0 14px; font-size: 14px; line-height: 32px; }

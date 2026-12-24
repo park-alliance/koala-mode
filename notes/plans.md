@@ -371,26 +371,32 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   with C as the option): a program's days are types of day (Push, Pull, Legs)
   that start from a saved workout and can be named in the builder. Each comes
   up as it was last time (`programDay()`), including exercises swapped, added
-  or removed during the workout. "Change exercises" on Up next opens the day
-  (`programDayEditorHtml()`): start from last time, an earlier week or a saved
-  workout, add / remove, then "Week 4 and after" (default on the day) or
-  "Just week 4" (default when planning ahead). The same screen plans any
-  week ahead: tap a week in the builder's strip. Saved workouts are never changed by
+  or removed during the workout. "Change exercises" on Up next goes to that
+  workout, open on the program's page. A week that differs shows two pills,
+  "Just week 4" (default in the builder, and for a deload's sets) and "From week 4
+  on" (default on the running program). Its arrows also offer "The usual" and the
+  weeks before (`programDayChoices()`). Saved workouts are never changed by
   it. A strength goal never puts its exercise in a workout or keeps it there
   (Dec 24, Joseph: it used to be forced back into every week). Goals are offered
   for exercises in the workouts still to come. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
   Not picked: B, several workouts per day taking turns.
 
-- Planning a program's workouts (Dec 22): tapping a day in the builder opens it
-  in the normal workout editor (`programEditDay()`, `openPlanEditor()` with
-  `own`): name, exercises, sets, reps, weight. It's kept in the program
-  (`dayPlans`), so the saved workout stays as it was. Pills on the card pick
-  "Every week" or one week; a week's day has "Edit sets" per exercise. "Remove"
+- Planning a program's workouts (Dec 22): a day is changed right in its card (next
+  point). It's kept in the program (`dayPlans`), so the saved workout stays as it was. "Remove"
   shows an X on each day (with Undo). Back asks when there are
   unsaved changes. Replaced names typed in the row (a tap only renamed the
   day, which read as broken), arrows always showing, a "Plan week by week"
   link and tapping the W / D / T strip.
+
+- A workout in a program is edited in place (Dec 24, Joseph: "it shouldn't take you to
+  a whole new page"), the same in the builder and on the running program's page
+  (`programCardBodyHtml()`). Tap an exercise and its sets open under it, one at a time
+  (`programToggleSets()`, the plan editor's own rows through `wireSetRows()`); they're
+  saved while you type. "Edit names" turns the workout's and the exercises' names into
+  boxes (an exercise's new name shows everywhere), "Save as new" adds a copy to
+  Workouts. Only the lists to pick from take over the page. The day page
+  ("Edit workout") and the workout editor opened from a program are gone.
 
 - Starting points show their length as small bars under the name: one per
   block, as wide as its weeks, with the count on it, and a color key above
@@ -417,8 +423,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   programs. Numbered weeks on top (done ones pale, tap one to look at it), then a
   card per workout. The next one is open: tap an exercise for its sets, the arrows
   to swap or remove it, the three lines to move it, + Add. Changes go on in the
-  weeks after, unless you tap Just Week 4 (`programSayWeek()`, `today`). "Edit
-  workout" is the full day page. The circle marks a workout done, skips it, or
+  weeks after, unless you tap Just Week 4 (`programSayWeek()`, `today`). The circle marks a workout done, skips it, or
   brings it back (`programMark()`). It took the place of the Up next card, This
   week and Weeks, which showed the same week three times.
 - A small red x on each exercise takes it out of the workout, in the builder and on
@@ -440,7 +445,7 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   which iPhone Safari can lose (Dec 23). One week's workouts can be dragged
   too, in the builder and on the running program's page; only that week
   changes (`weekOrder`). A changed day just shows its exercises, no "Changed:
-  + Deadlift, no Squat" or "New" tag (Joseph, Dec 23). "Save to my workouts" on a day saves a copy under Workouts
+  + Deadlift, no Squat" or "New" tag (Joseph, Dec 23). "Save as new" on a day saves a copy under Workouts
   with a name of its own; the day takes that name. Back on a changed day asks
   first, and leaving a day goes back to where the page was scrolled.
 
