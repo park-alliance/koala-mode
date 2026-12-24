@@ -796,7 +796,7 @@ let programSetAll = null; // "Reps / RPE" for a whole workout: { key, sets, reps
 let programSetsEdit = null; // the exercise whose sets are open in its workout, see programToggleSets()
 let programRedrawTimer = null;
 let programNaming = null; // the name being typed: a workout's key as in programCard(), or "key,exercise id"
-let programAddOpen = false; // builder: the plans to add as a workout
+let programAddOpen = false; // builder: the plans to add as a workout, or 'ready' for the ready-made ones
 let programShowLibrary = false; // true: all programs, not the running one
 
 function renderProgramViews() {
@@ -991,6 +991,7 @@ function programPhaseBarsHtml(phases) {
 }
 
 let programTypicalOpen = false;
+let programNewStyle = 'strength'; // the kind whose lengths are listed
 function programTemplatesHtml() {
     const row = t => {
         const says = `${t.name}: ${t.phases.map(([type, n]) => `${PROGRAM_TYPES[type].name}${n > 1 ? ` ${n}` : ''}`).join(', ')}`;
@@ -998,8 +999,12 @@ function programTemplatesHtml() {
     };
     // Known programs, out of the way (Joseph, Dec 24: "hide the typical programs").
     const typical = programTypicalOpen ? `<h3 class="prog-style-name">Typical programs</h3><div class="prog-muted prog-small">Workouts, sets and weights filled in</div><div class="log-list">${TYPICAL_PROGRAMS.map(t => `<div class="prog-row"><button type="button" class="prog-row-main" data-prog-template="${t.id}"><span class="prog-row-title">${escapeHtml(t.name)}</span><span class="prog-muted">${escapeHtml(t.sub)}</span></button></div>`).join('')}</div>` : `<div class="log-list-links"><button type="button" class="link-btn log-list-link prog-typical" data-prog-typical>Typical programs</button></div>`;
-    return `<div class="prog-type-key" aria-hidden="true">${['work', 'off', 'test'].map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
-        + Object.entries(PROGRAM_STYLES).map(([id, style]) => `<h3 class="prog-style-name">${style.name}</h3><div class="prog-muted prog-small">${style.line}</div><div class="log-list">${PROGRAM_TEMPLATES.filter(t => t.style === id).map(row).join('')}</div>`).join('')
+    // One list, and three buttons that change it (Joseph, Dec 24: "dont need to list 3 times").
+    return `<div class="button-group prog-pills prog-style-pills" role="group" aria-label="What it's for">${Object.entries(PROGRAM_STYLES).map(([id, style]) =>
+        `<button type="button" class="bg-option${id === programNewStyle ? ' selected' : ''}" data-prog-newstyle="${id}" aria-pressed="${id === programNewStyle}">${style.name}</button>`).join('')}</div>`
+        + `<div class="prog-muted prog-small prog-style-line" aria-live="polite">${PROGRAM_STYLES[programNewStyle].line}</div>`
+        + `<div class="log-list">${PROGRAM_TEMPLATES.filter(t => t.style === programNewStyle).map(row).join('')}</div>`
+        + `<div class="prog-type-key" aria-hidden="true">${['work', 'off', 'test'].map(t => `<span><i style="background:${PROGRAM_TYPES[t].color}"></i>${PROGRAM_TYPES[t].name}</span>`).join('')}</div>`
         + `<div class="log-list prog-scratch">${PROGRAM_TEMPLATES.filter(t => !t.style).map(row).join('')}</div>` + typical; // the "How it's laid out" page (programWhyHtml()) has no link for now
 }
 
@@ -1285,15 +1290,19 @@ function programReady(days) {
     const split = READY_SPLITS[ppl ? 'ppl' : days], base = key => READY_WORKOUTS[key][0].replace(/ [A-C]$/, '');
     const workouts = split.map(key => {
         const name = split.filter(k => base(k) === base(key)).length > 1 ? READY_WORKOUTS[key][0] : base(key); // no lone "Push B"
-        const list = READY_WORKOUTS[key][1], exerciseIds = [], without = [];
-        list.forEach(want => {
-            const id = find(want, exerciseIds);
-            if (id) exerciseIds.push(id); else without.push(want);
-        });
-        if (exerciseIds.length < 4) without.forEach(n => missing.add(n));
+        const { exerciseIds, missing: lack } = programReadyOne(key, find);
+        lack.forEach(n => missing.add(n));
         return { id: `ready-${key}`, name, exerciseIds, days };
     });
     return { workouts, missing: [...missing] };
+}
+function programReadyOne(key, find = programReadyFinder()) {
+    const exerciseIds = [], without = [];
+    READY_WORKOUTS[key][1].forEach(want => {
+        const id = find(want, exerciseIds);
+        if (id) exerciseIds.push(id); else without.push(want);
+    });
+    return { exerciseIds, missing: exerciseIds.length < 4 ? without : [] };
 }
 
 function programPutReady(d, days) {
@@ -1306,14 +1315,32 @@ function programPutReady(d, days) {
 // How many days the draft's ready-made workouts are for, while they're all there.
 function programReadyDays(d) {
     const ids = d.pattern.filter(Boolean), ready = d.ready || [];
-    return ready.length && ids.length === ready.length && ready.every(p => ids.includes(p.id)) ? ready[0].days : null;
+    return ready.length && ids.length === ready.length && ready.every(p => p.days === ready[0].days && ids.includes(p.id)) ? ready[0].days || null : null;
 }
 
+// Up front only for someone with no workouts of their own; for everyone else it's under
+// "+ Add a workout" (Joseph, Dec 24). It fills the whole week, so not in a program that exists.
+function programReadyRow(d) { return !d.editId && !d.typical; }
 function programReadyHtml(d) {
     const on = programReadyDays(d);
     return `<div class="prog-ready"><div class="prog-ready-head"><b id="prog-ready-title">Ready-made workouts</b><span class="prog-muted prog-small">Days a week</span></div>`
         + `<div class="button-group prog-pills" role="group" aria-labelledby="prog-ready-title">` + [2, 3, 4, 5, 6].map(n =>
             `<button type="button" class="bg-option${on === n ? ' selected' : ''}" data-prog-ready="${n}" aria-pressed="${on === n}" aria-label="${n} days a week">${n}</button>`).join('') + `</div></div>`;
+}
+
+// One ready-made workout, added after the others.
+function programAddReady(key) {
+    const d = programDraft, id = `ready-${key}`;
+    if (!d.pattern.includes(null)) return;
+    if (!(d.ready || []).some(p => p.id === id)) {
+        const { missing } = programReadyOne(key);
+        if (missing.length) {
+            programAddMissing(missing);
+            showToast(`${calPlural(missing.length, 'exercise')} added to your list`);
+        }
+        d.ready = (d.ready || []).concat({ id, name: READY_WORKOUTS[key][0], exerciseIds: programReadyOne(key).exerciseIds });
+    }
+    programDraftAddWorkout(id);
 }
 
 // Exercises the ready-made workouts need, added to the category they fit in.
@@ -1523,16 +1550,21 @@ function programBuilderHtml() {
     // A workout that isn't the same every week is open: the weeks it's about are outlined.
     if (wk == null) programCopyTo = null;
     const copying = programCopyTo, lit = copying ? [...copying] : wk != null ? [wk] : programLitWeeks(d);
-    if (!d.editId && !d.typical) html += programReadyHtml(d);
+    const readyFirst = programReadyRow(d) && !getPlans().length;
+    if (readyFirst) html += programReadyHtml(d);
     let weeksHtml = programWeekStrip(weeks, { sel: lit, now: live, says: 'Change ', attrs: k => `data-prog-week="${k}" aria-pressed="${lit.includes(k)}" aria-keyshortcuts="ArrowLeft ArrowRight"${k < fixedWeeks ? ' data-hold-fixed' : ''}` })
         + programLengthsHtml(d, started, wk)
         + `<div class="prog-week-head"><h3>${wk == null ? lit.length ? programWeeksText(lit, 6) : (order.some(slot => programVersions(d, slot).length > 1) ? 'All weeks' : d.from ? 'Every week from now on' : 'Every week') : `Week ${wk + 1} <span style="color:${programTypeInk(type)}">${PROGRAM_TYPES[type].name}</span>`}</h3>`
         + (wk == null && order.length ? link('data-prog-removing', programRemoving ? 'Done' : 'Remove') : '') + `</div>`
         + `<div class="log-list prog-week-days" data-prog-weekdays="${wk ?? 'every'}">` + (wk == null ? order : programWeekSlots(d, wk)).map((slot, k) => programDraftCardHtml(d, slot, k, wk, order.length)).join('') + `</div>`;
     if (wk == null) {
-        weeksHtml += programAddOpen && order.length < 7
+        // Yours, a new one or a ready-made one.
+        weeksHtml += programAddOpen === 'ready' && order.length < 7
+            ? (programReadyRow(d) && !readyFirst ? programReadyHtml(d) + `<div class="prog-muted prog-small prog-ready-or">Or add just one</div>` : `<div class="prog-ready-head prog-ready"><b>Ready-made workouts</b></div>`)
+                + pickList(READY_ONES.map(key => [`data-prog-readyone="${key}"`, READY_WORKOUTS[key][0], calPlural(READY_WORKOUTS[key][1].length, 'exercise')]), 'data-prog-readyopen')
+            : programAddOpen && order.length < 7
             ? pickList(programPlans().map(p => [`data-prog-addpick="${p.id}"`, p.name, calPlural(p.exerciseIds.length, 'exercise')]), 'data-prog-addwk',
-                '<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip" data-prog-newwk>+ New Workout</button></div>')
+                `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip" data-prog-newwk>+ New Workout</button><button type="button" class="bg-option" data-prog-readyopen>Ready-made</button></div>`)
             : `<div class="prog-week-foot"><div class="log-list-links">${order.length >= 7 || programRemoving ? '' : `<button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button>`}`
                 + `<button type="button" class="link-btn log-list-link" data-prog-weekadd="${weeks.length - 1}">+ Add a week</button></div></div>`;
     } else {
@@ -1606,7 +1638,7 @@ function programNewWorkout(still, done) {
 
 async function programCreateFromDraft() {
     const d = programDraft;
-    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = programPlans().length > 0; renderProgramPane(); return; }
+    if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = true; renderProgramPane(); return; }
     const goals = {};
     const liftIds = programDraftLiftIds(d, programDraftLifts(d));
     liftIds.forEach(id => { goals[id] = programDraftGoals(d, id, exerciseOneRm(id)); });
@@ -3178,7 +3210,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-repeat],[data-prog-flag],[data-prog-typical],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-weights],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-ready],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-copyweek],[data-prog-copycancel],[data-prog-copygo],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exremove],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exremove],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-pen],[data-prog-version],[data-prog-repeat],[data-prog-flag],[data-prog-typical],[data-prog-newstyle],[data-prog-savecopy],[data-prog-setall],[data-prog-setallgo],[data-prog-weights],[data-prog-scope],[data-prog-removing],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-ready],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-readyopen],[data-prog-readyone],[data-prog-week],[data-prog-copyweek],[data-prog-copycancel],[data-prog-copygo],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalrange],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (document.activeElement.matches(PROGRAM_TYPING)) document.activeElement.blur(); // iPhone leaves it in the box
@@ -3191,6 +3223,7 @@ function initPrograms() {
         else if (d.progRepeat) { programAskRepeat(d.progRepeat); return; }
         else if (d.progFlag) { programAskFlag(d.progFlag); return; }
         else if (d.progTypical != null) programTypicalOpen = true;
+        else if (d.progNewstyle) programNewStyle = d.progNewstyle;
         else if (d.progExadd) { programAddExercises(d.progExadd); return; }
         else if (d.progSavecopy) { programSaveCopy(d.progSavecopy); return; }
         else if (d.progScope) { const { wk, slot, id } = programDraftKey(d.progScope); programSetScope(`${wk},${slot}`, id === '1'); return; }
@@ -3287,7 +3320,9 @@ function initPrograms() {
                 if (programView === 'builder') renderProgramViews();
             });
         }
-        else if ('progNewwk' in d || ('progAddwk' in d && !programPlans().length)) { programBuildWorkout(); return; }
+        else if ('progNewwk' in d) { programBuildWorkout(); return; }
+        else if ('progReadyopen' in d) programAddOpen = programAddOpen === 'ready' ? true : 'ready';
+        else if (d.progReadyone) programAddReady(d.progReadyone);
         else if ('progAddwk' in d) programAddOpen = !programAddOpen;
         else if (d.progAddpick) {
             programDraftAddWorkout(d.progAddpick);

@@ -388,8 +388,13 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   and RPE, and "Set all 5" puts it on every exercise (with Undo). Goal lifts and cardio
   keep theirs, a box left empty changes nothing. One exercise: tap it. With no RPE typed,
   the reps are yours and the RPE stays the program's, week by week (`byWeek`).
+- "+ Add a workout" in the builder (Dec 24, Joseph: "pull from list of existing, make a new one, or use
+  premade"): opens in place on your workouts, with "+ New Workout" and "Ready-made" under them.
+  Ready-made has the days-a-week row below (new programs only, it replaces the whole week) and each
+  workout to add by itself (`READY_ONES`, `programAddReady()`).
 - Ready-made workouts (Dec 24, Joseph picked it from the new-person audit; previews
-  new-person-audit): a new program has a row, 2-6 days a week, that fills in the workouts
+  new-person-audit): with no saved workouts the row is at the top of a new program ("only have that as
+  an option if the person has no saved workouts"), else behind "Ready-made" above. It's a row, 2-6 days a week, that fills in the workouts
   (`programReadyHtml()`, `READY_WORKOUTS` in `exercise-presets.js`). 2-3 days are full
   body (Push / Pull / Legs for 3 if you have those categories), 4 upper / lower, 5 upper / lower / push /
   pull / legs, 6 push / pull / legs twice. With no saved workouts it starts on 3; with some, on yours,
@@ -444,6 +449,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
     outlined one is changed on its own, a second tap goes back (`programTapWeek()`).
   - Turned down: outlines that touch, a second row of week buttons in the workout, pills per version,
     "Make every week like this" (now Every Week in the sheet, with Undo).
+- The New program page lists them once, 6, 12 and 18 weeks, with Strength / Hypertrophy / Hybrid
+  buttons on top that change the list and its line of text (Dec 24, Joseph: "dont need to list 3 times").
 - Nine starting points (Dec 24, Joseph): strength, hypertrophy and hybrid, each 6, 12 or
   18 weeks, plus from scratch. The program's `style` picks the sets (`PROGRAM_STYLES`,
   `programExTarget()`) for any exercise with no RPE typed in the program. The first two
