@@ -23,8 +23,7 @@ test('building a workout saves it next to the others', async ({ open }) => {
     await page.locator('#new-plan-btn').click();
     await choose(page, 'Pick Exercises');
     const picker = page.locator('#plan-pick');
-    await expect(picker.locator('[data-id]')).toHaveCount(0); // the categories first
-    await picker.locator('[data-cat="Push"]').click();
+    await expect(picker.locator('[data-cat="Push"]')).toHaveAttribute('aria-pressed', 'true'); // one category is open already
     await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click();
     await picker.locator('[data-id]', { hasText: 'Bench Press' }).click();
     await picker.locator('[data-id]', { hasText: 'Overhead Press' }).click(); // changed my mind
@@ -381,7 +380,6 @@ test('adding, swapping and removing during a workout only change that workout', 
     await expect(page.locator('#session-ex-head')).toContainText('Squat');
     await expect.poll(ids).toEqual([SQUAT, BENCH]);
     await page.locator('#session-current-swap').click();
-    await page.locator('[data-choice="all"]').click();
     await page.locator('#session-picker-panel .picker-search').fill('over');
     await page.locator('#session-picker-panel [data-id]').click();
     await expect.poll(ids).toEqual([PRESS, BENCH]);

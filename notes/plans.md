@@ -93,8 +93,8 @@
     Workout". Once everything is checked and the form is showing, "Finish
     Workout" sits under the form, above History (`syncSessionFinishRow()`);
     it used to squeeze in above the exercise name and push the boxes down.
-    "+ Add" and Swap's All Exercises open a page of their own (`openPickPage()`: Cancel,
-    search, the categories opening in place, + rows; see `workout-log.md`); adding stays
+    "+ Add" and Swap open a page of their own (`openPickPage()`: Cancel, search,
+    category pills, + rows; see `workout-log.md`); adding stays
     on the current exercise and says "X added". Any time during a
     planned workout, tapping another exercise's pill moves on, however
     many sets were logged (or planned); the checkbox by the name was
@@ -211,12 +211,21 @@
   summary turns it on and off, also for one started from the program.
 
 - Swapping (Dec 23, my-pick in previews/workouts-programs-overnight): the two
-  arrows beside an exercise's name open a sheet of likely swaps, so it's two taps
-  (`likelySwaps()`): up to four of your own from the same category, the same
-  movement first (`exerciseMove()` in exercise-presets.js), then done lately, then
-  All Exercises. Nothing from the library that isn't in your list (Joseph). A message says how long it lasts. In a program
+  arrows beside an exercise's name open the pick page on its own category, so
+  it's two taps (Dec 24, "yess" to `1-pick-exercises.png`; a sheet of four with All
+  Exercises under it came first). "Most like it" is on top (`likelySwaps()`: the same
+  movement first, `exerciseMove()` in exercise-presets.js, then done lately), then the
+  rest of the category. Nothing from the library that isn't in your list (Joseph).
+  No Remove there: each row has its own x. A message says how long it lasts. In a program
   that's "from now on" with a Just Today button (`sayHowLong()`); from a saved
   workout it's just for today; a goal lift is always just for today.
+- "+ Add a workout" on the running program's page opens its list right there (Dec 24,
+  "yea thats cool" to `3-add-in-place.png`; it used to jump to the Edit page):
+  yours, + New Workout, Ready-made. `programAddHere()` adds it to just the week
+  showing, with Undo; "Just week 4 / From week 4 on" sits under it
+  (`programAddedScope()`). It's stored as a new slot that's `off` in the other weeks, so
+  no new kind of data. One that's in a single week (`programExtraWeek()`) doesn't count
+  toward workouts a week, takes no time in the weeks it's off, and doesn't show as "Off this week" elsewhere.
 - New workout (Dec 23): "Use a day you already did" fills in a past day's
   exercises (`pastWorkoutDays()`). It's also on the page before there are any.
 

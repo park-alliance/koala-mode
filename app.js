@@ -2069,21 +2069,31 @@ async function addSearchedExercise(query, category, done) {
 }
 
 // A page for picking exercises over the view it was opened from (Dec 2026):
-// "Cancel | title | Done" bar, search, then the categories, which open in place
-// like the Log page's, to rows with a + circle. Used by + Add / Swap during a workout
+// "Cancel | title | Done" bar, search, then a pill per category over that category's
+// exercises, with a + circle. It opens on the category the workout is mostly about, with
+// what isn't in it yet first (Joseph, Dec 24). Used by + Add / Swap during a workout
 // (one tap picks and closes) and by the workout builder (tick as many as you
 // like, then Done). The view gets .picking, which hides everything else in it.
 // opts: { title, exclude: ids to leave out, ticked: ids shown ticked (a tap
-// takes them off again) and brings the Done button, single, onPick(id),
+// takes them off again) and brings the Done button, single, swap: the exercise to
+// replace, so what's most like it comes first, note: a line under the search, onPick(id),
 // onCancel, onDone }.
-const pickPages = {}; // panel id -> opts, plus the open category
+const pickPages = {}; // panel id -> opts, plus the category showing
+
+function pickStartCategory({ swap, ticked, exclude }) {
+    const cats = getCategories(), all = getExercises(), of = id => (all.find(e => e.id === id) || {}).category, count = {};
+    if (swap && cats.includes(of(swap))) return of(swap);
+    (ticked || exclude || []).forEach(id => { count[of(id)] = (count[of(id)] || 0) + 1; });
+    return cats.reduce((best, c) => ((count[c] || 0) > (count[best] || 0) ? c : best), cats[0]);
+}
 
 function openPickPage(panelId, opts) {
     const panel = document.getElementById(panelId);
-    pickPages[panelId] = { ...opts, category: null }; // null = none open
+    // had: in the workout from the start. One ticked now stays where it is on the page.
+    pickPages[panelId] = { ...opts, category: pickStartCategory(opts), had: (opts.ticked || []).slice(), like: opts.swap ? likelySwaps(opts.swap, opts.exclude).map(e => e.id) : [] };
     panel.innerHTML = `<div class="add-ex-nav"><button type="button" class="add-ex-navbtn pick-cancel">Cancel</button><h2>${escapeHtml(opts.title)}</h2>`
         + `${opts.ticked ? '<button type="button" class="add-ex-navbtn add-ex-done pick-done"></button>' : ''}</div>`
-        + EXERCISE_SEARCH_HTML() + `<div class="pick-list"></div>`;
+        + EXERCISE_SEARCH_HTML() + (opts.note ? `<p class="prog-muted prog-small pick-note">${escapeHtml(opts.note)}</p>` : '') + `<div class="pick-list"></div>`;
     wireExerciseSearch(panel, () => renderPickPage(panelId));
     renderPickPage(panelId);
     panel.classList.remove('hidden');
@@ -2102,12 +2112,16 @@ function renderPickPage(panelId) {
     const page = pickPages[panelId];
     const panel = document.getElementById(panelId);
     const categories = getCategories();
-    if (!categories.includes(page.category)) page.category = null;
+    if (!categories.includes(page.category)) page.category = pickStartCategory(page);
     const exercises = getExercises().filter(e => !(page.exclude || []).includes(e.id)).sort(byFavoriteThenName);
     const hits = searchExercises(panel.querySelector('.picker-search').value, exercises, page.category);
+    const last = new Map();
+    getLogs().forEach(l => { if (l.date > (last.get(l.exerciseId) || '')) last.set(l.exerciseId, l.date); });
+    const own = exercises.filter(e => e.category === page.category), anyDone = own.some(e => last.has(e.id));
+    const when = ex => (hits || page.had.includes(ex.id) ? '' : last.has(ex.id) ? lastDoneText(ex.id, last.get(ex.id)) : anyDone ? 'Not done yet' : '');
     const row = ex => {
-        const on = !!page.ticked && page.ticked.includes(ex.id);
-        return `<div class="ex-star-row">${exerciseStarHtml(ex)}<button type="button" class="add-ex-row" data-id="${ex.id}"${page.ticked ? ` aria-pressed="${on}"` : ''}><span>${escapeHtml(ex.name)}${hits && ex.category !== page.category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}</span>${on ? ICON_ADDED_CIRCLE : ICON_ADD_CIRCLE}</button></div>`;
+        const on = !!page.ticked && page.ticked.includes(ex.id), sub = when(ex);
+        return `<div class="ex-star-row">${exerciseStarHtml(ex)}<button type="button" class="add-ex-row" data-id="${ex.id}"${page.ticked ? ` aria-pressed="${on}"` : ''}><span>${escapeHtml(ex.name)}${hits && ex.category !== page.category ? `<span class="plan-category-label">${escapeHtml(ex.category)}</span>` : ''}${sub ? `<span class="log-today-sub">${escapeHtml(sub)}</span>` : ''}</span>${on ? ICON_ADDED_CIRCLE : ICON_ADD_CIRCLE}</button></div>`;
     };
     let html;
     if (hits) {
@@ -2116,12 +2130,11 @@ function renderPickPage(panelId) {
         const mine = !hits.length && searchExercises(query, getExercises(), null).length;
         html = hits.map(row).join('') || (mine ? '<p class="no-data">Already in this workout.</p>' : `<p class="no-data">No matches.</p>${addSearchedHtml(query)}`);
     } else {
-        html = categories.map(cat => {
-            const open = cat === page.category, own = exercises.filter(e => e.category === cat);
-            const n = page.ticked ? own.filter(e => page.ticked.includes(e.id)).length : 0;
-            return `<button type="button" class="log-list-row log-cat-row" data-cat="${escapeHtml(cat)}" aria-expanded="${open}"><span class="log-list-name">${escapeHtml(cat)}</span>${n ? `<span class="log-list-count">${n} added</span>` : ''}${ICON_CHEVRON}</button>`
-                + (open ? `<div class="log-cat-open">${own.map(row).join('') || '<p class="no-data">Nothing left to add here.</p>'}<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip pick-new">+ New Exercise</button></div></div>` : '');
-        }).join('');
+        const first = page.swap ? page.like.map(id => own.find(e => e.id === id)).filter(Boolean) : own.filter(e => !page.had.includes(e.id));
+        const rest = own.filter(e => !first.includes(e)), list = (title, exs) => (exs.length ? (first.length && rest.length ? `<div class="prog-muted prog-small pick-group">${title}</div>` : '') + exs.map(row).join('') : '');
+        html = `<div class="button-group prog-pills pick-cats" role="group" aria-label="Category">${categories.map(cat => `<button type="button" class="bg-option${cat === page.category ? ' selected' : ''}" data-cat="${escapeHtml(cat)}" aria-pressed="${cat === page.category}">${escapeHtml(cat)}</button>`).join('')}</div>`
+            + (list(page.swap ? 'Most like it' : 'Not in this workout yet', first) + list(page.swap ? `The rest of ${escapeHtml(page.category)}` : 'Already in it', rest) || '<p class="no-data">Nothing left to add here.</p>')
+            + `<div class="button-group prog-pills prog-pick-new"><button type="button" class="bg-option add-chip pick-new">+ New Exercise</button></div>`;
     }
     panel.querySelector('.pick-list').innerHTML = html;
     if (page.ticked) panel.querySelector('.pick-done').textContent = page.ticked.length ? `Done (${page.ticked.length})` : 'Done';
@@ -2149,7 +2162,8 @@ function initPickPage(panelId) {
         else if (btn.dataset.id) pick(btn.dataset.id);
         else if (btn.classList.contains('add-searched')) {
             const search = panel.querySelector('.picker-search');
-            addSearchedExercise(search.value, page.category, id => {
+            // Asks where it goes, unless you picked the category yourself.
+            addSearchedExercise(search.value, page.chosen ? page.category : null, id => {
                 if (pickPages[panelId] !== page) return;
                 search.value = '';
                 pick(id);
@@ -2164,13 +2178,10 @@ function initPickPage(panelId) {
                 },
             });
         } else if (btn.dataset.cat != null) {
-            // The one that was open closes, so keep the tapped row under the finger.
-            const cat = btn.dataset.cat, top = btn.getBoundingClientRect().top;
-            page.category = page.category === cat ? null : cat;
+            page.category = btn.dataset.cat;
+            page.chosen = true;
             renderPickPage(panelId);
-            const row = [...panel.querySelectorAll('[data-cat]')].find(b => b.dataset.cat === cat);
-            document.querySelector('main').scrollTop += row.getBoundingClientRect().top - top;
-            row.focus({ preventScroll: true });
+            [...panel.querySelectorAll('[data-cat]')].find(b => b.dataset.cat === page.category).focus({ preventScroll: true });
         }
     });
 }
@@ -5154,22 +5165,7 @@ function lastDoneText(exerciseId, date) {
     return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : exerciseTimed(exerciseId) ? `${top.reps} sec` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
 }
 
-// The sheet for it. Resolves an exercise id, 'all' for the whole list, 'remove', or null.
-async function chooseSwap(exerciseId, exclude, { note = '', remove = false } = {}) {
-    const was = getExercises().find(e => e.id === exerciseId);
-    return chooseSheet(`Swap ${was ? was.name : 'exercise'}`, likelySwaps(exerciseId, exclude).map(x => ({ value: x.id, label: x.name, sub: x.sub }))
-        .concat({ value: 'all', label: 'All Exercises' }, remove ? { value: 'remove', label: 'Remove It', danger: true } : []), note);
-}
-
-async function swapCurrentExercise() {
-    const session = activeSession, index = session.currentIndex, was = session.exerciseIds[index];
-    const goal = session.program && programSwapIsToday(session, was);
-    const pick = await chooseSwap(was, session.exerciseIds, { note: goal ? "Your goal lift, so this is just for today." : '' });
-    if (!pick || activeSession !== session || session.currentIndex !== index || session.exerciseIds[index] !== was) return;
-    if (pick === 'all') { openSessionPicker('swap'); return; }
-    sessionPickerMode = 'swap';
-    onSessionPickerPick(pick);
-}
+function swapCurrentExercise() { openSessionPicker('swap'); }
 
 // Under a change to the running workout: how long it lasts. In a program it carries
 // on to the weeks after unless you say otherwise; a saved workout stays as it is.
@@ -5196,6 +5192,8 @@ function openSessionPicker(mode) {
         title: mode === 'swap' ? `Swap ${current ? current.name : 'exercise'}` : 'Add exercise',
         exclude: activeSession.exerciseIds,
         single: mode === 'swap',
+        swap: mode === 'swap' && current ? current.id : null,
+        note: mode === 'swap' && current && activeSession.program && programSwapIsToday(activeSession, current.id) ? 'Your goal lift, so this is just for today.' : '',
         onPick: onSessionPickerPick,
         onCancel: closeSessionPicker,
     });
@@ -5761,17 +5759,12 @@ function planRemoveExercise(id, ex) {
         });
     });
 }
-async function planSwapExercise(id, was) {
+function planSwapExercise(id, was) {
     const plan = getPlans().find(p => p.id === id);
-    const pick = plan && await chooseSwap(was, plan.exerciseIds, { remove: plan.exerciseIds.length > 1 });
-    if (!pick) return;
-    if (pick === 'remove') { planRemoveExercise(id, was); return; }
-    const swap = now => planChange(id, day => {
+    if (plan) programPickExercises({ title: `Swap ${programExName(was)}`, exclude: plan.exerciseIds, single: true, swap: was }, now => planChange(id, day => {
         const at = day.exerciseIds.indexOf(was);
         if (at >= 0 && !day.exerciseIds.includes(now)) day.exerciseIds[at] = now;
-    });
-    if (pick === 'all') programPickExercises({ title: `Swap ${programExName(was)}`, exclude: plan.exerciseIds, single: true }, swap);
-    else swap(pick);
+    }));
 }
 
 // ---- a new workout ----
