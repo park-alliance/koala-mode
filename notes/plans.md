@@ -406,6 +406,11 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   counts as its middle. No max yet: no weight, log it once. Goal lifts keep the
   weights worked out from the goal. Weights typed before this stay until those sets are
   changed. Workouts outside programs keep their weights.
+- Reps and RPE for a whole workout (Dec 24, Joseph: "chest days maybe i go lower reps but
+  legs i go higher"): "Reps / RPE" under an open workout opens one line, Sets, Reps from - to
+  and RPE, and "Set all 5" puts it on every exercise (with Undo). Goal lifts and cardio
+  keep theirs, a box left empty changes nothing. One exercise: tap it. With no RPE typed,
+  the reps are yours and the RPE stays the program's, week by week (`byWeek`).
 - "Every week" and a week of its own (Dec 24, Joseph): a workout that's the same all along
   says Weekly; once a week is changed it says Varies ("Changed" on that week), and the
   "All weeks" view has a pill per version ("Weeks 1, 2, 4-12" / "Week 3",

@@ -5983,6 +5983,14 @@ button.prog-ex-main { cursor: pointer; }
 .rpe-grid .plan-set-input { padding: 0 4px; text-align: center; }
 .rpe-grid .plan-set-head { text-align: center; }
 .prog-sets-note { margin-top: 10px; }
+.prog-all { padding: 12px 0; border-top: 1px solid var(--border); }
+.prog-all-row { display: flex; align-items: flex-end; gap: 10px; }
+.prog-all-row label, .prog-all-reps { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 12px; font-weight: 400; text-align: center; }
+.prog-all-row label, .prog-all-reps { display: flex; flex-direction: column; gap: 4px; line-height: 18px; }
+.prog-all-reps { flex: 2.2; }
+.prog-all-row .plan-set-input { width: 100%; min-width: 0; margin: 0; padding: 0 2px; text-align: center; }
+.prog-all-row .primary-btn { flex: none; height: 36px; padding: 0 12px; border-radius: var(--radius-control); font-size: 14px; white-space: nowrap; }
+@media (max-width: 359px) { .prog-all-row { flex-wrap: wrap; } .prog-all-row .primary-btn { width: 100%; } .prog-draft-open .log-list-links, .prog-day-card .log-list-links { gap: 8px; } .prog-draft-open .log-list-links .link-btn, .prog-day-card .log-list-links .link-btn { font-size: 14px; } }
 .prog-weekly { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; vertical-align: 1px; }
 .prog-versions { padding: 10px 0 0; border-top: 1px solid var(--border); }
 .prog-draft-open .prog-same { padding: 4px 0 2px; border-top: 0; }
