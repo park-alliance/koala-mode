@@ -91,7 +91,7 @@ reps (older programs) means a single. `moreGoals` = `{ [exerciseId]: [{ weight, 
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
 `dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
 program, used in place of its saved workout every week.
-`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today?, off? } }` (week from 0; `off: true`, with no exercises and `only`, is a week without that workout, Dec 24)
+`weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today?, off?, turn? } }` (week from 0; `off: true`, with no exercises and `only`, is a week without that workout; `turn: 1 | 2` is the 2nd or 3rd of a workout that goes over 3 weeks, Dec 24)
 (`today`: `[{ id, was }]`, exercises there that week only; the weeks after have `was` instead, or nothing when it's null)
 is a day changed for that week and the ones after it, or just that week with
 `only: true`. A planned set list in it may have `week` (from 0): typed for that very Deload week, so it isn't halved there. `name` is there only when it was typed. `weekOrder` = `{ [week]: [slot] }` is a week that does its days in another
