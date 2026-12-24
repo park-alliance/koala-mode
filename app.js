@@ -1579,6 +1579,7 @@ function buildTrendChartHTML(points, opts = {}) {
     if (trend) addTrendValues(points, null, opts.trendSpread);
     const goals = opts.goals || [];
     const values = [...points, ...goals].map(p => p.value);
+    if (opts.goalLine) values.push(opts.goalLine); // a goal per day, straight across
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
     // x is spaced by real calendar time, not by point index, so a 3-week
@@ -1683,6 +1684,12 @@ function buildTrendChartHTML(points, opts = {}) {
             ? `<path pointer-events="none" d="${tp}" fill="none" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
             : `<g pointer-events="none"><path d="${tp}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
               + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
+    }
+
+    if (opts.goalLine) {
+        const y = yFor(opts.goalLine).toFixed(1);
+        gridHtml += `<line class="trend-goal-line" x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 4"/>`;
+        trendLineHtml += `<text class="trend-goal-name" x="${padding.left + 2}" y="${y - 5}">Goal</text>`;
     }
 
     // Goals that end up at about the same height share one label.
@@ -6712,6 +6719,19 @@ function initBodyViewToggle() {
     });
 }
 
+function initNutritionMetric() {
+    document.getElementById('nutrition-metric').addEventListener('click', e => {
+        const btn = e.target.closest('[data-metric]');
+        if (!btn) return;
+        nutritionMetric = btn.dataset.metric;
+        document.querySelectorAll('#nutrition-metric [data-metric]').forEach(b => {
+            b.classList.toggle('selected', b === btn);
+            b.setAttribute('aria-pressed', b === btn);
+        });
+        renderBodyCharts();
+    });
+}
+
 function isBodyHistoryVisible() {
     return !document.getElementById('body-history-view').classList.contains('hidden');
 }
@@ -6740,10 +6760,11 @@ function syncChartRangeChip(key, id) {
 // same first and last day, so they line up. Tapping a day in one marks it in both.
 const showBodyChartDay = {}; // each chart's show(), from wireTrendChart()
 function renderBodyCharts() {
-    const weights = computeBodyweightTrendPoints(), calories = computeNutritionCalorieTrendPoints();
+    const weights = computeBodyweightTrendPoints(), calories = computeNutritionTrendPoints(nutritionMetric);
     const shown = [...filterToChartRange(weights, chartRanges.body), ...filterToChartRange(calories, chartRanges.body)].map(p => p.date).sort();
     const dates = [shown[0], shown[shown.length - 1]];
     ['bodyweight-range', 'nutrition-range'].forEach(id => syncChartRangeChip('body', id));
+    renderEnergyBalance();
     delete showBodyChartDay.weight;
     delete showBodyChartDay.nutrition;
     renderBodyweightChart(weights, dates);
@@ -6812,17 +6833,69 @@ function deleteBodyweightOnDate(date) {
     });
 }
 
-function computeNutritionCalorieTrendPoints() {
+// What the Nutrition chart shows: calories, protein, fat or carbs.
+let nutritionMetric = 'calories';
+const nutritionUnit = key => (key === 'calories' ? ' cal' : 'g');
+const nutritionGoalFor = key => getNutritionGoals()[key === 'calories' ? 'calorieTarget' : key];
+
+function computeNutritionTrendPoints(key) {
     const byDate = {};
     getNutrition().forEach(e => {
         (byDate[e.date] = byDate[e.date] || []).push(e);
     });
+    // Today isn't over, so it would pull the line down, unless it was logged as
+    // a whole day or there is nothing else.
+    const today = todayStr();
+    if (byDate[today] && Object.keys(byDate).length > 1 && byDate[today].some(e => e.meal)) delete byDate[today];
     // A day with only macros entered has no calories to plot; it isn't a 0.
-    return Object.keys(byDate).filter(date => byDate[date].some(e => e.calories != null)).sort().map(date => {
+    return Object.keys(byDate).filter(date => byDate[date].some(e => e[key] != null)).sort().map(date => {
         const entries = byDate[date];
-        const total = entries.reduce((sum, e) => sum + (e.calories || 0), 0);
-        return { date, value: total, label: `${formatHistoryDate(date)}: ${total} cal`, repLabel: String(total), entries };
+        const total = Math.round(entries.reduce((sum, e) => sum + (e[key] || 0), 0));
+        return { date, value: total, label: `${formatHistoryDate(date)}: ${total}${nutritionUnit(key)}`, repLabel: String(total), entries };
     });
+}
+
+// "2180 cal" over the chart: the average of the last seven days in it that were
+// logged, and how far that is from the goal.
+function nutritionHeadlineHtml(points) {
+    const last = addTrendValues(points.map(p => ({ ...p })), 7).pop();
+    const average = Math.round(last.trend), goal = nutritionGoalFor(nutritionMetric), unit = nutritionUnit(nutritionMetric);
+    const off = Math.round(average - goal);
+    return `<div class="chart-headline nutrition-headline">
+        <div class="chart-headline-label">7-day average</div>
+        <div class="chart-headline-value">${average}<small>${unit.trim()}</small></div>
+        ${goal > 0 ? `<div class="chart-change">${off ? `<b>${Math.abs(off)}${unit}</b> ${off > 0 ? 'over' : 'under'} your goal of ${goal}` : 'Right on your goal'}</div>` : ''}
+    </div>`;
+}
+
+// Food and weight together over the last four weeks: { eaten, perWeek, holds },
+// or null without enough of both. perWeek is from a straight line through the
+// weigh-ins, and a pound is about 3500 calories.
+function energyBalance() {
+    const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+    const now = dayNum(todayStr());
+    const recent = p => dayNum(p.date) >= now - 28 && dayNum(p.date) < now;
+    let days = computeNutritionTrendPoints('calories').filter(recent);
+    // A day with less than half the usual was only partly logged.
+    const middle = days.map(p => p.value).sort((a, b) => a - b)[Math.floor(days.length / 2)];
+    days = days.filter(p => p.value >= middle / 2);
+    const weights = computeBodyweightTrendPoints().filter(p => dayNum(p.date) >= now - 28);
+    if (days.length < 14 || weights.length < 6) return null;
+    const x = weights.map(p => dayNum(p.date) - now), y = weights.map(p => p.value);
+    if (x[x.length - 1] - x[0] < 14) return null;
+    const mean = list => list.reduce((s, v) => s + v, 0) / list.length;
+    const mx = mean(x), my = mean(y);
+    const slope = x.reduce((s, v, i) => s + (v - mx) * (y[i] - my), 0) / x.reduce((s, v) => s + (v - mx) ** 2, 0);
+    const eaten = mean(days.map(p => p.value));
+    return { eaten, perWeek: slope * 7, holds: eaten - slope * 3500 };
+}
+
+function renderEnergyBalance() {
+    const el = document.getElementById('nutrition-balance'), b = energyBalance();
+    el.classList.toggle('hidden', !b);
+    if (!b) return;
+    const lb = Math.round(Math.abs(b.perWeek) * 10) / 10, near = (v, to) => Math.round(v / to) * to;
+    el.innerHTML = `From what you logged in the last 4 weeks: about <b>${near(b.eaten, 10)} cal</b> a day, and ${lb < 0.1 ? 'your weight held' : `you ${b.perWeek < 0 ? 'lost' : 'gained'} <b>${lb} lb</b> a week. Holding your weight takes about <b>${near(b.holds, 50)}</b> a day`}.`;
 }
 
 function renderNutritionChart(all, dates) {
@@ -6830,7 +6903,7 @@ function renderNutritionChart(all, dates) {
     const points = filterToChartRange(all, chartRanges.body);
     document.getElementById('nutrition-range').classList.toggle('hidden', all.length === 0);
     if (all.length === 0) {
-        chartEl.innerHTML = '<p class="no-data">No nutrition entries yet.</p>';
+        chartEl.innerHTML = getNutrition().length ? `<p class="no-data">No ${nutritionMetric} logged yet.</p>` : '<p class="no-data">No nutrition entries yet.</p>';
         return;
     }
     if (points.length === 0) {
@@ -6838,7 +6911,8 @@ function renderNutritionChart(all, dates) {
         return;
     }
     // A smooth trend line over the daily totals.
-    chartEl.innerHTML = buildTrendChartHTML(points, { trendSpread: BODY_TREND_SPREAD, dates });
+    const goal = nutritionGoalFor(nutritionMetric);
+    chartEl.innerHTML = nutritionHeadlineHtml(points) + buildTrendChartHTML(points, { trendSpread: BODY_TREND_SPREAD, dates, goalLine: goal > 0 ? goal : null });
     const pointByDate = Object.fromEntries(points.map(p => [p.date, p]));
     showBodyChartDay.nutrition = wireTrendChart(chartEl, {
         onPick: (date, x) => showBodyChartDay.weight?.(date, x),
@@ -6846,7 +6920,7 @@ function renderNutritionChart(all, dates) {
             const point = pointByDate[date];
             if (!point) return '';
             const rows = point.entries.map(e =>
-                tooltipDeleteRowHtml(`${e.name || e.meal || 'Day Total'}${e.calories != null ? `: ${e.calories} cal` : ''}`, e.id)
+                tooltipDeleteRowHtml(`${e.name || e.meal || 'Day Total'}${e[nutritionMetric] != null ? `: ${Math.round(e[nutritionMetric])}${nutritionUnit(nutritionMetric)}` : ''}`, e.id)
             ).join('');
             return `<div class="tooltip-date-label">${escapeHtml(formatHistoryDate(date))}</div>${rows}`;
         },
@@ -7037,6 +7111,7 @@ function initNutritionGoalsInlineEdit() {
 // The forms on the Log side (day page, Add Food, recipes) are in nutrition.js.
 function initBodyTab() {
     initBodyViewToggle();
+    initNutritionMetric();
     initNutritionGoalsInlineEdit();
     initFoodPages();
 }

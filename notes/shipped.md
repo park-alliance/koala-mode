@@ -154,3 +154,5 @@ What was built when, and which options were picked. Only needed when asking
 - Copy a meal from yesterday or another day in 2 taps, recipes weighed after cooking and logged in
   grams, the last amount offered again, Add Food always in reach (Dec 23, pictures in
   previews/nutrition/round-4)
+- Nutrition round 5 (Dec 24): usual meals in one tap on the day page, foods grouped by meal, number
+  boxes only when needed, and History with goals, protein and what holds your weight

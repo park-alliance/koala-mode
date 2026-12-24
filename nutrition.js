@@ -407,6 +407,22 @@ function dayWeighIn(date) {
     return getBodyweight().filter(e => e.date === date).reduce((top, e) => (!top || e.weight > top.weight ? e : top), null);
 }
 
+// A meal's foods under its name, with what they add up to. A meal typed in as
+// numbers only is its own name.
+function foodMealHtml(meal, foods) {
+    if (!foods.length) return '';
+    const total = foodTotals(foods);
+    const sums = foods.length > 1 ? [total.calories != null ? `${Math.round(total.calories)} cal` : '', total.protein != null ? `${Math.round(total.protein)}g protein` : ''].filter(Boolean).join(' · ') : '';
+    const head = foods.length === 1 && !foods[0].name ? '' : `<div class="food-meal"><h3>${mealName(meal)}</h3><span>${sums}</span></div>`;
+    return head + foods.map(e => {
+        const portions = e.portions != null ? escapeHtml(e.amount || amountLabel(e.portions, 'portion')) : '';
+        const sub = [portions, foodMacrosText(e)].filter(Boolean).join(' · ');
+        return `<button type="button" class="food-row" data-food="${e.id}">
+            <span class="food-row-main"><span class="food-row-name">${escapeHtml(e.name || mealName(e.meal))}</span>${sub ? `<span class="food-row-sub">${sub}</span>` : ''}</span>
+            ${e.calories != null ? `<span class="food-row-cal">${Math.round(e.calories)} <small>cal</small></span>` : ''}</button>`;
+    }).join('');
+}
+
 function renderFoodDay() {
     const day = shownFoodDay();
     document.getElementById('food-day-label').textContent = foodDayTitle(day);
@@ -419,13 +435,7 @@ function renderFoodDay() {
 
     const foods = getNutrition().filter(e => e.date === day)
         .sort((a, b) => FOOD_MEALS.indexOf(a.meal || null) - FOOD_MEALS.indexOf(b.meal || null) || a.id - b.id);
-    document.getElementById('food-day-list').innerHTML = foods.map(e => {
-        const portions = e.portions != null ? `, ${e.amount || amountLabel(e.portions, 'portion')}` : '';
-        const sub = [e.name || portions ? mealName(e.meal) + escapeHtml(portions) : null, foodMacrosText(e)].filter(Boolean).join(' · ');
-        return `<button type="button" class="food-row" data-food="${e.id}">
-            <span class="food-row-main"><span class="food-row-name">${escapeHtml(e.name || mealName(e.meal))}</span>${sub ? `<span class="food-row-sub">${sub}</span>` : ''}</span>
-            ${e.calories != null ? `<span class="food-row-cal">${Math.round(e.calories)} <small>cal</small></span>` : ''}</button>`;
-    }).join('');
+    document.getElementById('food-day-list').innerHTML = FOOD_MEALS.map(meal => foodMealHtml(meal, foods.filter(e => (e.meal || null) === meal))).join('') + usualMealsHtml();
     if (foodPage && foodPage.kind === 'add') { renderFoodLeft(); renderFoodResults(); }
 }
 
@@ -552,6 +562,7 @@ function openFoodPage(page) {
     const edit = page.kind === 'edit' ? page.was : null;
     foodMealPicked = false;
     foodBoxesTyped = new Set();
+    foodNumbersOpen = false;
     foodTab = 'usual';
     foodRowOpen = null;
     resetFoodItems();
@@ -576,7 +587,7 @@ function openFoodPage(page) {
     document.getElementById('food-page').style.minHeight = '';
     showFoodPage('food-page');
     setFoodMeal(edit ? edit.meal : likelyMeal(shownFoodDay()));
-    if (!edit) { renderFoodLeft(); renderFoodResults(); }
+    if (!edit) { renderFoodLeft(); renderFoodResults(); } else syncFoodBoxes();
 }
 
 // Brings what's being typed in to the top, so what goes with it isn't under the
@@ -626,6 +637,20 @@ function fillFoodCalories(parsed) {
     foodBox('calories').value = protein != null && fat != null && carbs != null ? Math.round(protein * 4 + fat * 9 + carbs * 4) : '';
 }
 
+// The four boxes are for a food with its own numbers: they show once the line
+// has some or nothing on the list fits it, for a whole day, or by the link.
+let foodNumbersOpen = false;
+function syncFoodBoxes() {
+    if (!foodPage) return;
+    const add = foodPage.kind === 'add';
+    const line = document.getElementById('food-line').value.trim();
+    const show = !add || foodMeal === null || foodNumbersOpen || FOOD_KEYS.some(k => foodBox(k).value !== '') || (!!line && !foodResults.length);
+    const several = foodItems.length > 0;
+    document.getElementById('food-boxes').classList.toggle('hidden', several || !show);
+    document.getElementById('food-submit').classList.toggle('hidden', !several && !show);
+    document.getElementById('food-numbers').classList.toggle('hidden', several || show);
+}
+
 // "After this: 570 cal and 33g protein left"
 function renderFoodLeft() {
     const day = getNutrition().filter(e => e.date === shownFoodDay());
@@ -643,6 +668,7 @@ function renderFoodLeft() {
     const submit = document.getElementById('food-submit');
     if (foodPage.kind === 'add') submit.textContent = foodItems.length > 1 ? `Log ${foodItems.length}` : 'Log';
     submit.classList.toggle('food-submit-off', foodPage.kind === 'add' && (foodItems.length ? foodItems.some(isFoodItemEmpty) : !typed));
+    syncFoodBoxes();
 }
 
 // Adds foods to the day on screen, goes back to it and offers Undo.
@@ -672,7 +698,7 @@ function submitFoodPage() {
     const line = document.getElementById('food-line');
     if (foodPage.kind === 'add') {
         // "Done" on the keyboard after a name with no numbers: show the list.
-        if (empty && document.activeElement === line && line.value.trim()) { line.blur(); return; }
+        if (empty && document.activeElement === line && (line.value.trim() || document.getElementById('food-boxes').classList.contains('hidden'))) { line.blur(); return; }
         if (empty) { flagField('nutrition-calories', 'Enter calories or at least one macro.'); return; }
         logFood({ ...values, name: parseFood(line.value).name });
         return;
@@ -978,7 +1004,7 @@ function renderFoodItems() {
     const box = foodItemsBox();
     box.classList.toggle('hidden', !several);
     if (onIngredients()) renderIngredientsButton();
-    else document.getElementById('food-boxes').classList.toggle('hidden', several);
+    else syncFoodBoxes();
     if (!onIngredients() && foodPage && foodPage.kind === 'add') document.getElementById('food-list').classList.toggle('hidden', several);
     box.innerHTML = foodItems.map((item, i) => {
         const open = item.key === foodItemOpen;
@@ -1381,6 +1407,57 @@ function mealsToCopy() {
     return out;
 }
 
+// ---- Usual meals, waiting on the day page ----
+// A breakfast, lunch or dinner eaten on two days or more of the last two weeks
+// (the same foods, in any amount) shows in grey under the day's foods, to log
+// with one tap. Only today and yesterday, only once it's time for it, and not
+// before a meal that is logged already: that one was skipped.
+
+function usualMeals() {
+    const day = shownFoodDay(), now = todayStr();
+    if (day < dayBefore(now)) return [];
+    const meals = ['Breakfast', 'Lunch', 'Dinner'];
+    const list = getNutrition();
+    const last = Math.max(-1, ...list.filter(e => e.date === day).map(e => (e.meal ? meals.indexOf(e.meal) : meals.length)));
+    const hour = new Date().getHours();
+    const due = day === now ? (hour < 4 ? 0 : hour < 11 ? 1 : hour < 17 ? 2 : 3) : 3;
+    return meals.slice(last + 1, due).map(meal => {
+        const days = new Map();
+        list.filter(e => e.meal === meal && e.date < day && e.date >= dayBefore(day, COPY_DAYS)).forEach(e => days.set(e.date, [...(days.get(e.date) || []), e]));
+        const kinds = new Map();
+        [...days].sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, foods]) => {
+            const same = foods.map(foodToMatch).sort().join('|');
+            const kind = kinds.get(same) || { meal, count: 0 };
+            kinds.set(same, { ...kind, count: kind.count + 1, date, foods: foods.sort((a, b) => a.id - b.id) });
+        });
+        return [...kinds.values()].filter(k => k.count > 1).sort((a, b) => b.count - a.count || b.date.localeCompare(a.date))[0];
+    }).filter(Boolean);
+}
+
+function usualMealsHtml() {
+    return usualMeals().map(({ meal, foods }) => `<div class="food-row food-usual" data-usual="${meal}">
+        <button type="button" class="food-row-main" data-usual-open><span class="food-row-name">Usual ${meal.toLowerCase()}</span><span class="food-row-sub">${escapeHtml(foods.map(foodShortName).join(', '))}</span><span class="food-row-sub">${foodMacrosText(foodTotals(foods), true)}</span></button>
+        <button type="button" class="food-row-add" aria-label="Log usual ${meal.toLowerCase()}">${ICON_ADD_CIRCLE}</button></div>`).join('');
+}
+
+// The plus logs it; the row opens it on Add Food, to leave something out.
+function tapUsualMeal(name, open) {
+    const usual = usualMeals().find(u => u.meal === name);
+    if (!usual) { renderFoodDay(); return; }
+    if (!open) {
+        foodMeal = usual.meal;
+        foodDayScroll = document.querySelector('main').scrollTop;
+        logFoods(usual.foods);
+        return;
+    }
+    openFoodPage({ kind: 'add' });
+    foodMealPicked = true;
+    setFoodMeal(usual.meal);
+    if (mealsToCopy().some(m => m.date === usual.date)) foodRowOpen = { key: 'copy', date: usual.date, off: [] };
+    renderFoodResults();
+    showOpenRow();
+}
+
 const copyDayName = date => (date === dayBefore(todayStr()) ? 'Yesterday' : formatHistoryDate(date));
 
 function copyMealTitle({ date, rest }) {
@@ -1547,6 +1624,7 @@ function renderFoodResults() {
     document.getElementById('food-results').innerHTML = html;
     const input = typing !== null && document.querySelector('#food-results input');
     if (input) { input.value = typing; input.focus({ preventScroll: true }); }
+    syncFoodBoxes();
 }
 
 // Nothing typed: the picked tab.
@@ -1956,6 +2034,11 @@ function initFoodPages() {
     on('food-date', 'change', e => { if (e.target.value) moveFoodDay(e.target.value); else renderFoodDay(); });
     on('food-add-btn', 'click', () => openFoodPage({ kind: 'add' }));
     on('food-day-list', 'click', e => {
+        const usual = e.target.closest('[data-usual]');
+        if (usual) {
+            if (e.target.closest('button')) tapUsualMeal(usual.dataset.usual, !!e.target.closest('[data-usual-open]'));
+            return;
+        }
         const row = e.target.closest('[data-food]');
         const was = row && getNutrition().find(x => String(x.id) === row.dataset.food);
         if (was) openFoodPage({ kind: 'edit', id: was.id, was: { ...was } });
@@ -2012,6 +2095,12 @@ function initFoodPages() {
     initFoodItems();
     on('food-line', 'focus', () => { if (foodPage.kind === 'add') liftAboveKeyboard(document.getElementById('food-line')); });
     on('food-line', 'input', () => { if (foodPage.kind === 'add') readFoodLine(); });
+    on('food-numbers', 'click', () => {
+        foodNumbersOpen = true;
+        syncFoodBoxes();
+        foodBox('calories').focus();
+    });
+    on('food-boxes', 'focusin', () => { foodNumbersOpen = true; }); // so emptying a box doesn't take it away
     FOOD_KEYS.forEach(k => foodBox(k).addEventListener('input', () => {
         if (foodBox(k).value === '') foodBoxesTyped.delete(k); else foodBoxesTyped.add(k);
         if (foodPage.kind !== 'add') return;

@@ -429,6 +429,7 @@
                         <div class="food-actions">
                             <span id="food-left" class="food-left"></span>
                             <button type="button" id="food-delete" class="link-btn hidden">Delete</button>
+                            <button type="button" id="food-numbers" class="link-btn hidden">Enter numbers</button>
                             <button type="submit" id="food-submit" class="primary-btn">Log</button>
                         </div>
                     </form>
@@ -529,10 +530,17 @@
                 <div id="bodyweight-chart"></div>
 
                 <div class="chart-head">
-                    <h3>Nutrition (Calories)</h3>
+                    <h3>Nutrition</h3>
                     <button type="button" class="bg-option chart-range-chip" id="nutrition-range" aria-label="Time range">All</button>
                 </div>
+                <div class="add-ex-pills" id="nutrition-metric" role="group" aria-label="What to show">
+                    <button type="button" class="bg-option add-ex-pill selected" data-metric="calories" aria-pressed="true">Calories</button>
+                    <button type="button" class="bg-option add-ex-pill" data-metric="protein" aria-pressed="false">Protein</button>
+                    <button type="button" class="bg-option add-ex-pill" data-metric="fat" aria-pressed="false">Fat</button>
+                    <button type="button" class="bg-option add-ex-pill" data-metric="carbs" aria-pressed="false">Carbs</button>
+                </div>
                 <div id="nutrition-chart"></div>
+                <p id="nutrition-balance" class="nutrition-balance hidden"></p>
             </div>
         </section>
 
