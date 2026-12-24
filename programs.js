@@ -789,12 +789,15 @@ function renderProgramPane() {
     if (editing && programDayEdit) {
         pane.innerHTML = programDayEditorHtml(editing);
         if (programDayEdit.adding) programOpenDayPick();
-    } else if ((programView === 'builder' || programView === 'day') && programDraft) { programView = 'builder'; pane.innerHTML = programBuilderHtml(); }
+    } else if ((programView === 'builder' || programView === 'day') && programDraft) {
+        programView = 'builder';
+        pane.innerHTML = programBuilderHtml();
+        document.querySelectorAll('[data-prog-goalplot]').forEach(programWireGoalPlot);
+    }
     else if (programView === 'why') pane.innerHTML = programWhyHtml();
     else if (programView === 'new') pane.innerHTML = programNewHtml();
     else if (programView === 'past' && findProgram(programPastId)) {
         pane.innerHTML = programPastHtml(findProgram(programPastId));
-        document.querySelectorAll('[data-prog-goalplot]').forEach(programWireGoalPlot);
         const chart = document.getElementById('prog-past-chart');
         if (chart) wireTrendChart(chart, { noPanel: true });
     }

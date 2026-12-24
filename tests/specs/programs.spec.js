@@ -206,6 +206,8 @@ test('the graph next to a strength goal shows the way to it, and follows what is
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     await expect(plot.locator('.trend-goal-label')).toHaveText(['300 \u00d7 5', '315 \u00d7 1']); // 300 for 5 takes a 350 max
+    await plot.locator('.trend-point').last().click();
+    await expect(plot.locator('.trend-tooltip')).toHaveClass(/visible/);
     await page.locator('[data-prog-goal]').first().fill('365');
     await expect(plot.locator('.trend-goal-label')).toHaveText(['365 \u00d7 1', '300 \u00d7 5']);
     await expect(page.locator('[data-prog-goal]').first()).toBeFocused();
