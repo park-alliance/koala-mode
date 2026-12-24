@@ -5479,6 +5479,11 @@ label.data-row {
 .prog-pills { flex-wrap: wrap; gap: 8px; }
 .prog-pills .bg-option { border: 1px solid var(--chip-grey); border-radius: 999px; background: var(--chip-grey); color: var(--text); }
 .prog-pills .bg-option.selected { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: normal; }
+/* Builder: days a week for ready-made workouts */
+.prog-ready { margin: 14px 0 4px; }
+.prog-ready-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.prog-ready .button-group { flex-wrap: nowrap; }
+.prog-ready .bg-option { flex: 1; min-width: 0; padding-left: 0; padding-right: 0; }
 /* Builder: each section's white card */
 .prog-form-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 4px 14px; }
 .prog-form-card .log-list { margin: 0; border: 0; }

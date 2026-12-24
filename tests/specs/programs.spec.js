@@ -1558,6 +1558,64 @@ test('sets typed for a deload stay in that week, and closing the app keeps them'
     expect(await page.evaluate(id => programDay(activeProgram(), 1, 0).targets?.[id] || null, PRESS)).toBe(null);
 });
 
+test('someone new gets ready-made workouts for the days they pick, saved with the program', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), plans: [], logs: [], programs: [] });
+    const page = await open(account);
+    await page.evaluate(() => { startSetupTemplate('muscle'); confirmSetupWizard(); });
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    const names = () => page.evaluate(() => programSlots(programDraft).map(slot => programDayName(programDraft, slot)));
+    const ready = n => page.locator(`[data-prog-ready="${n}"]`);
+    await expect(ready(3)).toHaveAttribute('aria-pressed', 'true');
+    expect(await names()).toEqual(['Full Body A', 'Full Body B', 'Full Body C']);
+    for (const [n, want] of [[2, ['Full Body A', 'Full Body B']], [5, ['Upper', 'Lower', 'Push', 'Pull', 'Legs']],
+        [6, ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B']], [4, ['Upper A', 'Lower A', 'Upper B', 'Lower B']]]) {
+        await ready(n).click();
+        expect(await names()).toEqual(want);
+        expect(await page.evaluate(() => programSlots(programDraft).every(slot => programDraftDay(programDraft, null, slot).exerciseIds.length === 5))).toBe(true);
+    }
+    // Leaving without saving keeps nothing.
+    expect(await page.evaluate(() => getPlans())).toEqual([]);
+    // A change here goes into the saved workout, and nothing asks about it.
+    await editInBuilder(page, 0);
+    const first = await page.evaluate(() => programDraftDay(programDraft, null, 0).exerciseIds);
+    await page.locator(`[data-draft-exremove="every,0,${first[4]}"]`).click();
+    // Another ready-made one can take turns with it.
+    await page.evaluate(() => { programSetTurns(programDraft, 1, 'every,1', [1, 3, 5, 7, 9, 11], programPlans().find(p => p.name === 'Lower B'), 'Lower A'); renderProgramPane(); });
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await account.saved('plans')).map(p => p.name)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
+    await expect(page.locator('.ios-dialog')).toHaveCount(0);
+    const plans = await account.saved('plans'), prog = (await account.saved('programs'))[0];
+    expect(plans[0].exerciseIds).toEqual(first.slice(0, 4));
+    expect(Object.keys(plans[0]).sort()).toEqual(['exerciseIds', 'id', 'name']);
+    expect(prog.pattern.filter(Boolean)).toEqual(plans.map(p => p.id));
+    expect(prog.perWeek).toBe(4);
+    expect(JSON.stringify(prog)).not.toContain('ready');
+    expect(prog.weekPlans['1-1'].planId).toBe(plans[3].id);
+});
+
+test('ready-made workouts add the exercises you lack, and Undo brings your own workouts back', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    const before = await page.evaluate(() => [getPlans().map(p => p.name), getExercises().length]);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    const names = () => page.evaluate(() => programSlots(programDraft).map(slot => programDayName(programDraft, slot)));
+    const own = await names();
+    await expect(page.locator('[data-prog-ready][aria-pressed="true"]')).toHaveCount(0);
+    await page.locator('[data-prog-ready="4"]').click();
+    expect(await names()).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
+    await expect(page.locator('#toast')).toContainText('added to your list');
+    const list = await account.saved('exercises').then(() => page.evaluate(() => [getExercises(), getCategories()]));
+    expect(list[0].length).toBeGreaterThan(before[1]);
+    expect(new Set(list[0].map(e => e.id)).size).toBe(list[0].length);
+    expect(new Set(list[0].map(e => e.name.toLowerCase())).size).toBe(list[0].length); // none twice
+    expect(list[0].every(e => list[1].includes(e.category))).toBe(true);
+    await page.locator('#toast').getByText('Undo').click();
+    expect(await names()).toEqual(own);
+    expect(await page.evaluate(() => getPlans().map(p => p.name))).toEqual(before[0]);
+});
+
 test('nine starting programs: reps and RPE by type, and the weight on the day', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
