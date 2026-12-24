@@ -67,6 +67,9 @@ App Store and native iOS plans are in `app-store.md`.
   previews/workouts-programs-overnight/C-spreadsheet.png. From the same round,
   turned down: the whole workout on one card (D) and a program as a sentence with
   blanks (E). Picked: A's layout with B's week page (my-pick.png).
+- One exercise that alternates with two others, A B A C by week (tabled Dec 24, Joseph: "dont
+  need either for now"). It can be done by hand today: swap it in weeks 2 and 4, then Copy week.
+  Mockups in project files, previews/exercise-turns; "Take turns" under the swap arrows was the pick to suggest
 - Progress tab (tabled Dec 22): built, then taken out because Joseph doesn't
   want it to replace the Calendar tab yet. Lifts list (est. 1RM, 12-week trend
   and change) plus a page per lift. The code is commit ef9fa36 in PR 60's
