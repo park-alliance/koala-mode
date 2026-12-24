@@ -560,6 +560,11 @@ test('the circle marks a workout done, skips it, or brings it back', async ({ op
     await page.locator('[data-prog-mark="0"]').click();
     await pick('Bring It Back');
     await expect.poll(done).toEqual([]);
+    // Or right into it.
+    await page.locator('[data-prog-mark="0"]').click();
+    await pick('Start Workout');
+    await expect.poll(async () => (await account.saved('activeSession') || {}).program).toEqual({ id: 'prog-run', n: 0 });
+    await expect(page.locator('#log-set-form')).toBeVisible();
 });
 
 test('a saved workout counts for the program, and the summary can take that back', async ({ open }) => {
@@ -1594,35 +1599,73 @@ test('every Calendar view has the program as a band and checks on workout days, 
 // Week 1 began Dec 10 with one of its two workouts done; the tests' today is past its 7 days.
 const late = more => running({ phases: [{ type: 'work', weeks: 3 }], liftIds: [], goals: {}, baseline: {}, startDate: '2026-12-01', done: [{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }], ...more });
 
-test('a week that is up is skipped along, or extended, in the calendar too', async ({ open }) => {
+test('a week that runs over stays, in gold, until its workouts are done or skipped', async ({ open }) => {
     const account = await makeAccount({ ...demo(), programs: [late()] });
     const page = await open(account);
     const ask = page.locator('#program-up-next .prog-late');
-    await expect(ask).toContainText('Week 1 is up, and Leg Day is left');
-    await ask.locator('[data-prog-lateskip]').click();
-    await expect.poll(async () => (await program(account)).done).toEqual([{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }, { n: 1, date: TODAY, skipped: true }]);
-    await expect(ask).toHaveCount(0);
-    await undo(page);
-    await expect.poll(async () => (await program(account)).done.length).toBe(1);
-
-    await ask.locator('[data-prog-extend]').click();
-    await expect(ask).toHaveCount(0);
-    await expect.poll(async () => Object.keys((await program(account)).extended || {})).toEqual(['0']);
-    const to = (await program(account)).extended[0];
-    expect(to >= TODAY).toBe(true);
-    expect((Date.parse(to) - Date.parse('2026-12-07')) / 864e5 % 7).toBe(0); // whole weeks on from its 7 days
-    // Week 2 starts the day after, and the calendar says the week was extended.
-    expect(await page.evaluate(() => programCalendarMarks().weeks.slice(0, 2).map(w => [w.from, w.to]))).toEqual([['2026-12-01', to], [await page.evaluate(d => progAddDays(d, 1), to), expect.any(String)]]);
+    await expect(ask).toContainText('Week 1 is extended. Leg Day is left.');
     await tab(page, 'calendar');
     await expect(page.locator('.cal-week-bar', { hasText: 'Week 1 Work, extended' }).first()).toBeVisible();
-
-    // Back to 7 days from the program's page: then it's up again.
     await tab(page, 'log');
     await pane(page, 'program');
+    const over = page.locator('.prog-week-strip .over'), title = page.locator('.prog-week-head h3');
+    await expect(over).toHaveText('1');
+    await expect(title).toHaveText('Week 1 extended');
+    // The weeks after it haven't begun, and move along.
+    expect(await page.evaluate(() => programSchedule(activeProgram()).filter(s => !s.status).every(s => s.date >= todayStr()))).toBe(true);
+    expect((await program(account)).extended).toBeUndefined(); // nothing is stored for it
+    await page.locator('#program-pane [data-prog-lateskip]').click();
+    await expect.poll(async () => (await program(account)).done).toEqual([{ n: 0, date: '2026-12-02', sets: 3, prs: 0 }, { n: 1, date: TODAY, skipped: true }]);
+    await expect(over).toHaveCount(0);
+    await expect(title).toHaveText('Week 2');
+    await undo(page);
+    await expect(title).toHaveText('Week 1 extended');
+    // Done late: week 2 starts fresh.
+    await page.locator('[data-prog-mark="1"]').click();
+    await page.locator('.ios-dialog-action', { hasText: 'Mark as Done' }).click();
+    await expect(title).toHaveText('Week 2');
+    await expect(over).toHaveCount(0);
+});
+
+test('when a week counts as running over', async ({ open }) => {
+    const page = await open(await makeAccount({ ...demo(), programs: [late()] }));
+    // done: [n, days ago]; two workouts a week.
+    const is = (start, done, extended) => page.evaluate(([start, done, extended]) => {
+        const ago = n => progAddDays(todayStr(), -n);
+        const w = programWeekNow({ ...activeProgram(), startDate: ago(start), done: done.map(([n, d]) => ({ n, date: ago(d), sets: 3, prs: 0 })), ...(extended ? { extended: { [extended[0]]: ago(extended[1]) } } : {}) });
+        return w && `${w.wk + 1} ${w.late}`;
+    }, [start, done, extended]);
+    expect(await is(-2, [])).toBe(null); // not begun yet
+    expect(await is(6, [])).toBe('1 false');
+    expect(await is(7, [])).toBe('1 true');
+    expect(await is(6, [[0, 6]])).toBe('1 false');
+    expect(await is(7, [[0, 7]])).toBe('1 true');
+    expect(await is(10, [[0, 10], [1, 8]])).toBe('2 false'); // week 2 is due from 3 days ago
+    expect(await is(14, [[0, 14], [1, 12]])).toBe('2 true'); // nobody touched it, its 7 days are up
+    expect(await is(14, [[0, 14], [1, 12], [2, 1]])).toBe('2 false'); // started in its 7 days
+    expect(await is(20, [[0, 20], [1, 18], [2, 1]])).toBe('2 true'); // started after them: until it's done
+    expect(await is(20, [[0, 20], [1, 3]])).toBe('2 false'); // week 1 ran over, week 2 gets its own 7 days
+    expect(await is(12, [[0, 12]], [0, -2])).toBe('1 false'); // extended by hand, still going
+    expect(await is(12, [[0, 12]], [0, 2])).toBe('1 true');
+});
+
+test('a week is extended ahead of time, in the calendar too', async ({ open }) => {
+    const from = '2026-12-14';
+    const account = await makeAccount({ ...demo(), programs: [late({ startDate: from, done: [{ n: 0, date: from, sets: 3, prs: 0 }] })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await expect(page.locator('.prog-late')).toHaveCount(0);
+    await page.locator('[data-prog-extend]').click();
+    await expect.poll(async () => (await program(account)).extended).toEqual({ 0: '2026-12-27' });
     await expect(page.locator('.prog-week-head h3')).toContainText('extended to');
+    // Week 2 starts the day after, and the calendar says the week was extended.
+    expect(await page.evaluate(() => programCalendarMarks().weeks.slice(0, 2).map(w => [w.from, w.to]))).toEqual([[from, '2026-12-27'], ['2026-12-28', expect.any(String)]]);
+    await tab(page, 'calendar');
+    await expect(page.locator('.cal-week-bar', { hasText: 'Week 1 Work, extended' }).first()).toBeVisible();
+    await tab(page, 'log');
+    await pane(page, 'program');
     await page.locator('[data-prog-unextend]').click();
     await expect.poll(async () => (await program(account)).extended).toBeUndefined();
-    await expect(page.locator('#program-pane .prog-late')).toBeVisible();
 });
 
 test('an extended week keeps its days when weeks are added or the program is run again', async ({ open }) => {

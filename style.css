@@ -5956,9 +5956,11 @@ button.prog-ex-main { cursor: pointer; }
 .prog-add-here { margin: 10px 0; }
 .prog-day-head + .prog-scope { margin: 0; }
 .prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }
-.prog-late { padding: 14px; }
-.prog-late-actions { display: flex; gap: 8px; margin-top: 12px; }
-.prog-late-actions button { flex: 1; }
+.prog-week-until.over { padding: 3px 9px; border-radius: 999px; background: var(--rep-gold); color: var(--text); font-size: 13px; vertical-align: 2px; }
+.prog-week-strip button.over { background: var(--rep-gold); color: var(--text); }
+.prog-late { display: flex; align-items: center; gap: 12px; border-left: 5px solid var(--rep-gold); font-size: 15px; }
+.prog-late > span { flex: 1; }
+.prog-late button { flex-shrink: 0; }
 .prog-past-actions [data-prog-delete] { margin-left: auto; }
 .prog-weeks { margin-top: 4px; }
 .prog-wk-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px; border-radius: var(--radius-compact); font-size: 13px; }
