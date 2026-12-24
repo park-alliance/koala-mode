@@ -1067,6 +1067,7 @@ test('a usual meal waits on the day and logs with one tap', async ({ open }) => 
     await expect(usual).toHaveCount(1);
 
     // Opened, to leave one out.
+    await page.waitForTimeout(500); // not a double tap
     await usual.locator('[data-usual-open]').click();
     await expect(page.locator('[data-meal="Breakfast"]')).toHaveAttribute('aria-pressed', 'true');
     await copyRow(page).locator('[data-copy-food]').nth(2).click();
@@ -1135,4 +1136,47 @@ test('too little logged says nothing about holding your weight', async ({ open }
     await page.locator('#body-view-toggle [data-view="history"]').click();
     await expect(page.locator('#nutrition-chart svg')).toBeVisible();
     await expect(page.locator('#nutrition-balance')).toBeHidden();
+});
+
+test('averages and what holds your weight leave out what can\'t be right', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    // days: [days ago, calories, protein][]; weights: [days ago, lb][]
+    const run = (days, weights, key = 'calories') => page.evaluate(([days, weights, key]) => {
+        const iso = ago => new Date(Date.UTC(2026, 11, 16 - ago)).toISOString().slice(0, 10);
+        cloudData.nutrition = days.map(([ago, calories, protein = null, meal = 'Dinner'], i) => ({ id: i + 1, date: iso(ago), meal, calories, protein, fat: null, carbs: null }));
+        cloudData.bodyweight = weights.map(([ago, weight], i) => ({ id: i + 1, date: iso(ago), weight, comment: null }));
+        nutritionMetric = key;
+        const points = computeNutritionTrendPoints(key);
+        const el = document.createElement('div');
+        if (points.length) el.innerHTML = nutritionHeadlineHtml(points);
+        const b = energyBalance();
+        return { days: points.length, average: el.querySelector('.chart-headline-value')?.textContent, label: el.querySelector('.chart-headline-label')?.textContent, goal: !!el.querySelector('.chart-change'), holds: b && Math.round(b.holds / 100) * 100 };
+    }, [days, weights, key]);
+    const each = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
+    const steady = each(27, i => [i, 180]);
+    expect(await run(each(27, i => [i, 2400]), steady)).toMatchObject({ average: '2400cal', label: '7-day average', goal: true, holds: 2400 });
+    expect((await run(each(27, i => [i, 2400]), each(27, i => [i, i === 5 ? 18 : 180]))).holds).toBe(2400); // a typo
+    expect((await run(each(27, i => [i, 800]), steady)).holds).toBe(null); // dinners only
+    expect((await run(each(27, i => [i, 2400]), [[1, 181.5], [4, 179], [7, 181], [10, 178.8], [13, 181], [16, 179]])).holds).toBe(null); // too few, swinging
+    expect((await run(each(14, i => [i + 13, 2400]), each(13, i => [i, 180 - i / 7]))).holds).toBe(null); // food and weight on other days
+    expect(await run(each(27, i => [i, i === 2 ? 500 : 2400]), steady)).toMatchObject({ average: '2400cal', holds: 2400 }); // one half-logged day
+    expect(await run(each(10, i => [i + 40, 2100]), [])).toMatchObject({ average: '2100cal', label: 'Average, week to Thu, Nov 5', goal: false });
+    expect((await run([[1, 500, 80], [1, 900], [2, 2000, 150]], [], 'protein')).average).toBe('150g'); // most of a day without its protein
+    expect((await run([[0, 2000, 150, null], [0, 200, 5, 'Snack'], [1, 2000, 150]], [])).days).toBe(2); // a whole day is over
+    expect((await run([[0, 300], [1, 2000]], [])).days).toBe(1);
+});
+
+test('a usual meal of one food opens, and a double tap logs it once', async ({ open }) => {
+    const data = demo();
+    data.nutrition = [];
+    let id = 100;
+    // Oats on two days, then five other breakfasts since.
+    for (const [day, ...names] of [['06', 'Oats'], ['07', 'Oats'], ['10', 'A1', 'A2'], ['11', 'B1', 'B2'], ['12', 'C1', 'C2'], ['13', 'D1', 'D2'], ['14', 'E1', 'E2']]) names.forEach(n => data.nutrition.push(food(id++, `2026-12-${day}`, 'Breakfast', n, 300, 20)));
+    const { account, page } = await openBody(open, data);
+    await page.locator('[data-usual-open]').click();
+    await expect(copyRow(page).locator('[data-copy-food] .food-row-name')).toHaveText(['Oats']);
+    await page.locator('#food-cancel').click();
+    await page.locator('.food-usual .food-row-add').dblclick();
+    await expect(page.locator('#food-day')).toBeVisible();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['Oats']);
 });

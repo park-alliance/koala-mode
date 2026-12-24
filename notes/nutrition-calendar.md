@@ -115,9 +115,12 @@ The charts themselves are described in `history-charts.md`.
     it in the other and writes that day's number there too.
     Since Dec 24: Calories / Protein / Fat / Carbs pills (`nutritionMetric`, in memory),
     a 7-day average against the goal, and a dashed goal line. Today is left out until it's
-    over, unless it's a whole-day entry. Under it, one sentence from the last four weeks
-    of food and weight says what holds your weight (`energyBalance()`): needs 14 logged
-    days and 6 weigh-ins over two weeks, and skips days with under half the usual.
+    over, unless it's a whole-day entry. Days with under half the usual calories, and for a
+    macro those where over a fifth of the calories came without it, aren't in the average.
+    Under it, one sentence from the last four weeks of food and weight says what holds
+    your weight (`energyBalance()`). It is hidden rather than wrong: it needs 14 full days
+    of food, 6 weigh-ins over the same two weeks or more, a line through them that is sure
+    to about 150 cal, and an answer within 35% of the height and weight formula.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
   `calView`) between the range label and the arrows (moved out of the top

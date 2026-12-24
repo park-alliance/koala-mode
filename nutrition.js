@@ -563,6 +563,8 @@ function openFoodPage(page) {
     foodMealPicked = false;
     foodBoxesTyped = new Set();
     foodNumbersOpen = false;
+    foodBoxesStay = false;
+    copyPinned = null;
     foodTab = 'usual';
     foodRowOpen = null;
     resetFoodItems();
@@ -640,11 +642,14 @@ function fillFoodCalories(parsed) {
 // The four boxes are for a food with its own numbers: they show once the line
 // has some or nothing on the list fits it, for a whole day, or by the link.
 let foodNumbersOpen = false;
+let foodBoxesStay = false; // shown for a line that fits nothing: they stay while it's typed on
 function syncFoodBoxes() {
     if (!foodPage) return;
     const add = foodPage.kind === 'add';
     const line = document.getElementById('food-line').value.trim();
-    const show = !add || foodMeal === null || foodNumbersOpen || FOOD_KEYS.some(k => foodBox(k).value !== '') || (!!line && !foodResults.length);
+    if (!line) foodBoxesStay = false;
+    else if (line.length > 2 && !foodResults.length) foodBoxesStay = true;
+    const show = !add || foodMeal === null || foodNumbersOpen || foodBoxesStay || FOOD_KEYS.some(k => foodBox(k).value !== '');
     const several = foodItems.length > 0;
     document.getElementById('food-boxes').classList.toggle('hidden', several || !show);
     document.getElementById('food-submit').classList.toggle('hidden', !several && !show);
@@ -1384,12 +1389,13 @@ function foodToMatch(e) {
 // What the picked meal was on the days before the one showing, newest first,
 // without what is on this day already: [{ date, foods, rest, started }]. started:
 // this day has some of the meal, so it's opened to check and not logged at once.
+let copyPinned = null; // the day of a usual meal tapped open: always offered, and first
 function mealsToCopy() {
     const day = shownFoodDay(), first = dayBefore(day, COPY_DAYS);
     const inMeal = getNutrition().filter(e => (e.meal || null) === foodMeal && e.date <= day && e.date >= first).sort((a, b) => a.id - b.id);
     const today = inMeal.filter(e => e.date === day).map(foodToMatch);
     const out = [], seen = new Set();
-    for (const date of [...new Set(inMeal.map(e => e.date))].filter(d => d !== day).sort().reverse()) {
+    for (const date of [...new Set(inMeal.map(e => e.date))].filter(d => d !== day).sort().reverse().sort((a, b) => (b === copyPinned) - (a === copyPinned))) {
         const here = [...today];
         const all = inMeal.filter(e => e.date === date);
         const foods = all.filter(e => {
@@ -1399,7 +1405,7 @@ function mealsToCopy() {
         });
         if (all.length > 1 && !foods.length) return []; // the whole meal is here
         const same = foods.map(foodAsEaten).sort().join();
-        if (foods.length < 2 || seen.has(same)) continue;
+        if (foods.length < (date === copyPinned ? 1 : 2) || seen.has(same)) continue;
         seen.add(same);
         out.push({ date, foods, rest: foods.length < all.length, started: today.length > 0 });
         if (out.length === COPY_CHOICES) break;
@@ -1441,19 +1447,22 @@ function usualMealsHtml() {
 }
 
 // The plus logs it; the row opens it on Add Food, to leave something out.
+let usualLoggedAt = -1000; // so the second half of a double tap doesn't open the food that just landed there
 function tapUsualMeal(name, open) {
     const usual = usualMeals().find(u => u.meal === name);
     if (!usual) { renderFoodDay(); return; }
     if (!open) {
         foodMeal = usual.meal;
         foodDayScroll = document.querySelector('main').scrollTop;
+        usualLoggedAt = performance.now();
         logFoods(usual.foods);
         return;
     }
     openFoodPage({ kind: 'add' });
     foodMealPicked = true;
     setFoodMeal(usual.meal);
-    if (mealsToCopy().some(m => m.date === usual.date)) foodRowOpen = { key: 'copy', date: usual.date, off: [] };
+    copyPinned = usual.date;
+    foodRowOpen = { key: 'copy', date: usual.date, off: [] };
     renderFoodResults();
     showOpenRow();
 }
@@ -2034,6 +2043,7 @@ function initFoodPages() {
     on('food-date', 'change', e => { if (e.target.value) moveFoodDay(e.target.value); else renderFoodDay(); });
     on('food-add-btn', 'click', () => openFoodPage({ kind: 'add' }));
     on('food-day-list', 'click', e => {
+        if (performance.now() - usualLoggedAt < 500) return;
         const usual = e.target.closest('[data-usual]');
         if (usual) {
             if (e.target.closest('button')) tapUsualMeal(usual.dataset.usual, !!e.target.closest('[data-usual-open]'));
@@ -2099,6 +2109,7 @@ function initFoodPages() {
         foodNumbersOpen = true;
         syncFoodBoxes();
         foodBox('calories').focus();
+        liftAboveKeyboard(document.getElementById('food-line'));
     });
     on('food-boxes', 'focusin', () => { foodNumbersOpen = true; }); // so emptying a box doesn't take it away
     FOOD_KEYS.forEach(k => foodBox(k).addEventListener('input', () => {
