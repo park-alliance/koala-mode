@@ -327,10 +327,13 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   picked by default, `liftIds` empty). Only lifts with a goal follow
   the week types and get tested; with none, weights follow the plans and a
   Deload just halves the sets. A goal is a weight and reps, like 225 lb x 5
-  (Dec 23, `programGoal()`, 5 reps to start with), with what you can do now for
+  (Dec 23, `programGoals()`, 5 reps to start with), with what you can do now for
   as many reps next to it. A Test week then has warmups and one set of that
   many reps (singles keep the ladder), and the program's page and a completed
-  one show the goal the same way. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
+  one show the goal the same way. A lift can have up to 5 goals, like 405 x 1 and
+  315 x 5 (Dec 24, Joseph's ask): "+ Another goal" under it in the builder, a bar
+  for each on the program's page, and a Test week that ends with a set for each,
+  fewest reps first. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Swap arrows in the builder (Dec 23): each workout (`programDraftCardHtml()`)

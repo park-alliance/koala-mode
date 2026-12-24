@@ -162,6 +162,57 @@ test('a strength goal is a weight and reps, tested and tracked for those reps', 
     expect(last).toEqual({ weight: 300, reps: 3 });
 });
 
+test('one exercise can have several strength goals', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [running({ status: 'saved', goals: { [SQUAT]: 315 }, goalReps: { [SQUAT]: 5 }, baseline: {}, phases: [{ type: 'work', weeks: 1 }, { type: 'test', weeks: 1 }] })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    const lines = page.locator(`[data-prog-goalline="${SQUAT}"]`);
+    const values = () => lines.locator('input').evaluateAll(all => all.map(i => i.value).join(' '));
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator(`[data-prog-goaladd="${SQUAT}"]`).click();
+    await expect(lines).toHaveCount(2);
+    await expect(lines.nth(1).locator('[data-prog-goalnow]')).toContainText('\u00d7 1'); // the next one is a single
+    await lines.nth(1).locator('[data-prog-goal]').fill('405');
+    await page.locator(`[data-prog-goaladd="${SQUAT}"]`).click(); // what was typed stays
+    expect(await values()).toMatch(/^315 5 405 1 \d+ 3$/);
+    await lines.nth(2).locator('[data-prog-goalgone]').click();
+    await expect(lines).toHaveCount(2);
+    await page.locator('[data-prog-create]').click();
+    // Fewest reps first; what older versions of the app read is still one goal.
+    await expect.poll(async () => (await program(account)).moreGoals).toEqual({ [SQUAT]: [{ weight: 315, reps: 5 }] });
+    expect(await program(account)).toMatchObject({ goals: { [SQUAT]: 405 }, goalReps: { [SQUAT]: 1 } });
+
+    // Started: both are tracked, and the Test week asks for both.
+    await page.evaluate(() => programBegin('prog-run'));
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(2);
+    expect((await account.saved('programs'))[1]).toMatchObject({ goals: { [SQUAT]: 405 }, moreGoals: { [SQUAT]: [{ weight: 315, reps: 5 }] } });
+    await pane(page, 'program');
+    await expect(page.locator('.prog-goal').first()).toContainText('/ 405 lb \u00d7 1');
+    await expect(page.locator('.prog-goal').first()).toContainText('/ 315 lb \u00d7 5');
+    const last = await page.evaluate(id => { const p = activeProgram(), s = programSessions(p).find(x => x.type === 'test'); return programDayTarget(p, s, id, null).sets.slice(-2); }, SQUAT);
+    expect(last).toEqual([{ weight: 405, reps: 1 }, { weight: 315, reps: 5 }]);
+    expect(await page.evaluate(id => programGoalEnd(activeProgram(), { id, after: 380 }), SQUAT)).toMatch(/405 lb \u00d7 1<.*315 lb \u00d7 5, reached</);
+});
+
+test('opening a program with several goals changes nothing, and the last goal removed frees the lift', async ({ open }) => {
+    const mine = running({ id: 'mine', status: 'saved', goalReps: { [SQUAT]: 1 }, moreGoals: { [SQUAT]: [{ weight: 275, reps: 5 }] } });
+    const account = await makeAccount({ ...demo(), programs: [mine] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="mine"]').click();
+    await page.locator('[data-prog-edit="mine"]').click();
+    await page.locator('[data-prog-home]').click(); // no "Leave without saving?", and its card is still open
+    await page.locator('[data-prog-edit="mine"]').click();
+    await page.locator('[data-prog-goalgone]').first().click();
+    await page.locator('[data-prog-goalgone]').click();
+    await expect(page.locator('[data-prog-liftsopen]')).toHaveText('+ Set a strength goal');
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await program(account)).liftIds).toEqual([]);
+    expect((await program(account)).goals).toEqual({});
+    expect((await program(account)).moreGoals).toBeUndefined();
+});
+
 test('a goal from before reps is a single, and opening it changes nothing', async ({ open }) => {
     const old = running({ status: 'finished', startDate: '2026-11-01', finishedAt: '2026-12-12', final: { [SQUAT]: 320 }, done: [{ n: 0, date: '2026-12-12', sets: 3, prs: 1 }] });
     const account = await makeAccount({ ...demo(), programs: [old, running({ id: 'mine', status: 'saved' })] });
@@ -180,9 +231,10 @@ test('a goal from before reps is a single, and opening it changes nothing', asyn
 test('week types give the right weights', async ({ open }) => {
     const page = await open(await makeAccount(demo()));
     const weights = await page.evaluate(() => {
-        const target = (type, i, goal) => programWeekTarget(type, i, true, 300, null, goal).sets.map(s => `${s.weight}x${s.reps}${s.warmup ? 'w' : ''}`);
-        return { work1: target('work', 0), work3: target('work', 2), push1: target('push', 0), peak: target('peak', 0), off: target('off', 0), test: target('test', 0, { weight: 315, reps: 1 }),
-            reps: target('test', 0, { weight: 275, reps: 5 }), easy: target('test', 0, { weight: 200, reps: 5 }) };
+        const target = (type, i, goals) => programWeekTarget(type, i, true, 300, null, goals).sets.map(s => `${s.weight}x${s.reps}${s.warmup ? 'w' : ''}`);
+        return { work1: target('work', 0), work3: target('work', 2), push1: target('push', 0), peak: target('peak', 0), off: target('off', 0), test: target('test', 0, [{ weight: 315, reps: 1 }]),
+            reps: target('test', 0, [{ weight: 275, reps: 5 }]), easy: target('test', 0, [{ weight: 200, reps: 5 }]),
+            both: target('test', 0, [{ weight: 275, reps: 5 }, { weight: 315, reps: 1 }]), two: target('test', 0, [{ weight: 275, reps: 5 }, { weight: 290, reps: 3 }]) };
     });
     expect(weights).toEqual({
         work1: ['150x5w', '210x5', '210x5', '210x5'],
@@ -193,6 +245,8 @@ test('week types give the right weights', async ({ open }) => {
         test: ['135x5w', '180x3w', '225x2w', '255x1w', '280x1', '300x1', '315x1'],
         reps: ['140x5w', '195x3w', '235x1w', '275x5'],
         easy: ['130x5w', '180x3w', '215x1w', '255x5'], // 300 is about 257 for 5 already
+        both: ['135x5w', '180x3w', '225x2w', '255x1w', '280x1', '300x1', '315x1', '275x5'],
+        two: ['145x5w', '205x3w', '245x1w', '290x3', '275x5'],
     });
     // After a deload, Work picks up at the last block's top week.
     const steps = await page.evaluate(() => programWeeks({ phases: [{ type: 'work', weeks: 3 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 2 }] }).map(w => `${w.type}${w.i}`));
@@ -1127,17 +1181,20 @@ test('a workout changed or renamed in a program can be added to the workouts', a
 
     // Saved again as it is, or after a change that was turned down before: no question.
     const edit = () => page.locator(`[data-prog-edit="${saved.id}"]`).click();
-    await edit();
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
     await page.locator('[data-prog-create]').click();
     await expect(page.locator(`[data-prog-edit="${saved.id}"]`)).toBeVisible();
     await expect(sheet).toHaveCount(0);
-    await edit();
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
     await page.locator('[data-prog-week="2"]').click();
     await editInBuilder(page, 1, 2);
     await page.locator('#prog-day-name').fill('Squat party');
     await page.locator('[data-prog-daysave]').click();
     await saveAndAnswer(page);
-    await edit();
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
     await page.locator('[data-prog-create]').click();
     await expect(page.locator(`[data-prog-edit="${saved.id}"]`)).toBeVisible();
     await expect(sheet).toHaveCount(0);

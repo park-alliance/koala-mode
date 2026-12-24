@@ -22,6 +22,7 @@
 //   days?: [bool] x7 - which weekdays to train from now on (defaults to pattern),
 //   liftIds: [exerciseId] - key lifts: tested, scaled, shown as goals,
 //   goals: { [exerciseId]: lb }, goalReps?: { [exerciseId]: reps } (none = 1), perWeek?: number,
+//   moreGoals?: { [exerciseId]: [{ weight, reps }] } - a lift's goals after its first,
 //   baseline: { [exerciseId]: lb est. 1RM } - set at start, replaced by the week 1 test,
 //   final?: { [exerciseId]: lb } - from the last test,
 //   done: [{ n, date, skipped?, sets?, prs?, tests?: { [exerciseId]: lb }, exerciseIds?, next?, planId?, targets?, name?, logId? }]
@@ -369,11 +370,13 @@ function programRemoveNote(session, exerciseId) {
 function programEndDate(sched) { return sched.reduce((m, s) => (s.date > m ? s.date : m), ''); }
 
 // ---- strength goals ----
-// A goal is a weight for a number of reps: { weight, reps }, or null. Programs from before
-// reps could be set have only the weight, for a single.
-function programGoal(prog, id) {
+// A goal is a weight for a number of reps: { weight, reps }. A lift can have several
+// (405 for 1 and 315 for 5): the first is in goals and goalReps, the others in moreGoals.
+// Programs from before reps could be set have only the weight, for a single.
+const PROGRAM_MAX_GOALS = 5;
+function programGoals(prog, id) {
     const weight = Number((prog.goals || {})[id]);
-    return weight > 0 ? { weight, reps: Number((prog.goalReps || {})[id]) || 1 } : null;
+    return weight > 0 ? [{ weight, reps: Number((prog.goalReps || {})[id]) || 1 }, ...((prog.moreGoals || {})[id] || []).map(g => ({ ...g }))] : [];
 }
 function programGoalReps(n) { return Math.max(1, Math.min(20, Math.round(Number(n)) || 1)); }
 // The weight someone with this max can do for these reps (estimateOneRepMax the other way).
@@ -382,12 +385,26 @@ function programGoalMax(goal) { return Math.round(estimateOneRepMax(goal.weight,
 // The goal to start from: about 8% more than now.
 function programNewGoal(max, reps = 5) { return { weight: roundToPlate(programRepWeight(max * 1.08, reps)), reps }; }
 function programGoalText(goal) { return `${goal.weight} lb \u00d7 ${goal.reps}`; }
-// Saves { [id]: goal } on a program.
+// The next one for a lift that has some: for reps it has no goal for yet.
+function programAnotherGoal(max, goals) {
+    return programNewGoal(max, [5, 1, 3, 8, 10, 12].find(reps => !goals.some(g => g.reps === reps)));
+}
+// Puts a lift's goals ([] = none) on a draft or program that has all three fields.
+function programPutGoals(prog, id, [first, ...more]) {
+    [prog.goals, prog.goalReps, prog.moreGoals].forEach(x => { delete x[id]; });
+    if (!first) return;
+    prog.goals[id] = first.weight;
+    prog.goalReps[id] = first.reps;
+    if (more.length) prog.moreGoals[id] = more;
+}
+// Saves { [id]: goals } on a program: fewest reps first, the same one only once.
 function programSetGoals(prog, byId) {
-    const pick = f => Object.fromEntries(Object.entries(byId).map(([id, g]) => [id, f(g)]));
-    prog.goals = pick(g => g.weight);
-    delete prog.goalReps;
-    if (Object.keys(byId).length) prog.goalReps = pick(g => g.reps);
+    Object.assign(prog, { goals: {}, goalReps: {}, moreGoals: {} });
+    Object.entries(byId).forEach(([id, goals]) => {
+        const once = goals.filter((g, k) => goals.findIndex(x => x.weight === g.weight && x.reps === g.reps) === k);
+        programPutGoals(prog, id, once.sort((a, b) => a.reps - b.reps || b.weight - a.weight));
+    });
+    ['goalReps', 'moreGoals'].forEach(key => { if (!Object.keys(prog[key]).length) delete prog[key]; });
 }
 
 function programBase(prog, exerciseId) {
@@ -396,23 +413,24 @@ function programBase(prog, exerciseId) {
 
 // ---- planned sets by week type ----
 // Key lifts get the week type's sets as % of their baseline max; a Test week
-// gets a warmup ladder to a heavy single at that max, and a retest (goal
-// given) one more single at the goal, so it can beat the old max. A goal for more reps is tested
-// with warmups and one set of that many. Other exercises keep the plan's
-// own planned sets; an Off week halves them.
-function programWeekTarget(type, i, isLift, base, planTarget, goal) {
+// gets a warmup ladder to a heavy single at that max, and a retest (goals
+// given) one more single at the goal, so it can beat the old max. A goal for more reps is
+// one set of that many: after the singles, or with warmups of its own. Other exercises
+// keep the plan's own planned sets; an Off week halves them.
+function programWeekTarget(type, i, isLift, base, planTarget, goals = []) {
     if (isLift && base) {
-        if (type === 'test' && goal && goal.reps > 1) {
-            // Never less than what the max says is there already.
-            const top = Math.max(roundToPlate(goal.weight), roundToPlate(programRepWeight(base, goal.reps)));
-            return { unit: 'lb', sets: [[50, 5], [70, 3], [85, 1]].map(([p, r]) => ({ weight: roundToPlate(top * p / 100), reps: r, warmup: true }))
-                .concat({ weight: top, reps: goal.reps }) };
-        }
         if (type === 'test') {
+            // Never less than what the max says is there already.
+            const top = g => Math.max(roundToPlate(g.weight), roundToPlate(programRepWeight(base, g.reps)));
+            const byReps = [...new Set(goals.map(g => g.reps))].sort((a, b) => a - b).map(reps => ({ reps, weight: Math.max(...goals.filter(g => g.reps === reps).map(g => g.weight)) }));
+            const single = byReps.find(g => g.reps === 1), forReps = byReps.filter(g => g.reps > 1).map(g => ({ weight: top(g), reps: g.reps }));
+            if (forReps.length && !single) {
+                return { unit: 'lb', sets: [[50, 5], [70, 3], [85, 1]].map(([p, r]) => ({ weight: roundToPlate(forReps[0].weight * p / 100), reps: r, warmup: true })).concat(forReps) };
+            }
             const sets = [[45, 5, true], [60, 3, true], [75, 2, true], [85, 1, true], [93, 1], [100, 1]]
                 .map(([p, r, w]) => Object.assign({ weight: roundToPlate(base * p / 100), reps: r }, w ? { warmup: true } : {}));
-            if (goal && roundToPlate(goal.weight) > sets[sets.length - 1].weight) sets.push({ weight: roundToPlate(goal.weight), reps: 1 });
-            return { unit: 'lb', sets };
+            if (single && roundToPlate(single.weight) > sets[sets.length - 1].weight) sets.push({ weight: roundToPlate(single.weight), reps: 1 });
+            return { unit: 'lb', sets: sets.concat(forReps) };
         }
         const sc = PROGRAM_SCHEMES[type];
         if (sc) {
@@ -463,8 +481,8 @@ function programDayTarget(prog, s, exerciseId, planTarget) {
     const isLift = (prog.liftIds || []).includes(exerciseId);
     // Typed for this very Deload week: done as typed, not halved.
     if (!isLift && planTarget && planTarget.week === s.wk) return planTarget;
-    const goal = s.type === 'test' && s.wk > 0 ? programGoal(prog, exerciseId) : null;
-    return programWeekTarget(s.type, s.i, isLift, isLift ? programBase(prog, exerciseId) : null, planTarget, goal);
+    const goals = s.type === 'test' && s.wk > 0 ? programGoals(prog, exerciseId) : [];
+    return programWeekTarget(s.type, s.i, isLift, isLift ? programBase(prog, exerciseId) : null, planTarget, goals);
 }
 
 function programStartSession(n) {
@@ -871,8 +889,7 @@ function programPastLifts(prog) {
 
 // "Goal 225 lb x 5, reached" under a lift's tested max.
 function programGoalEnd(prog, lift) {
-    const goal = programGoal(prog, lift.id);
-    return goal ? `<small class="prog-muted">Goal ${programGoalText(goal)}${lift.after >= programGoalMax(goal) ? ', reached' : ''}</small>` : '';
+    return programGoals(prog, lift.id).map(goal => `<small class="prog-muted">Goal ${programGoalText(goal)}${lift.after >= programGoalMax(goal) ? ', reached' : ''}</small>`).join('');
 }
 
 function programPastHtml(prog) {
@@ -959,7 +976,8 @@ function programSavedRowHtml(p) {
 // Draft from a saved program, for Edit.
 function programDraftFrom(p) {
     const draft = Object.assign({ editId: p.id, name: p.name, phases: p.phases.map(ph => ({ type: ph.type, weeks: ph.weeks })), pattern: p.pattern.slice(),
-        liftIds: (p.liftIds || []).slice(), goals: Object.assign({}, p.goals), goalReps: Object.fromEntries(Object.keys(p.goals || {}).map(id => [id, (programGoal(p, id) || { reps: 1 }).reps])) }, programDayFields(p));
+        liftIds: (p.liftIds || []).slice(), goals: {}, goalReps: {}, moreGoals: {} }, programDayFields(p));
+    Object.keys(p.goals || {}).forEach(id => programPutGoals(draft, id, programGoals(p, id)));
     if (p.status === 'active') Object.assign(draft, { from: PROGRAM_DOW.map((_, x) => x), baseline: Object.assign({}, p.baseline), startDate: p.startDate, plansWere: JSON.stringify(p.weekPlans || {}), orderWere: JSON.stringify(p.weekOrder || {}), weekFrom: programWeeks(p).map((_, k) => k) });
     programDraftReorder(draft, programSlots(draft)); // packed at the front
     return draft;
@@ -1082,12 +1100,12 @@ function programBegin(savedId) {
     if (!src) return;
     const startDate = programStartDates[savedId] || todayStr();
     const liftIds = (src.liftIds || []).filter(id => getExercises().some(e => e.id === id) && exerciseOneRm(id));
-    const baseline = {}, goals = {}; // goals: { weight, reps } by lift
+    const baseline = {}, goals = {}; // goals: [{ weight, reps }] by lift
     liftIds.forEach(id => {
         baseline[id] = Math.round(exerciseOneRm(id));
         // Run again: a goal that's been reached makes room for the next one.
-        const goal = programGoal(src, id);
-        goals[id] = goal && (src.status === 'saved' || programGoalMax(goal) > baseline[id]) ? goal : programNewGoal(baseline[id], goal ? goal.reps : 5);
+        goals[id] = programGoals(src, id).map(goal => (src.status === 'saved' || programGoalMax(goal) > baseline[id] ? goal : programNewGoal(baseline[id], goal.reps)));
+        if (!goals[id].length) goals[id] = [programNewGoal(baseline[id])];
     });
     const prog = {
         id: `prog-${Date.now()}`, name: src.name, startDate, status: 'active', sourceId: src.status === 'saved' ? src.id : src.sourceId || src.id,
@@ -1141,7 +1159,7 @@ function programNewDraft(templateId) {
     const pattern = [null, null, null, null, null, null, null];
     // Up to 3 of your plans, in order, as a starting rotation.
     plans.slice(0, 3).forEach((p, k) => { pattern[k] = p.id; });
-    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {}, goalReps: {} };
+    return { name: t.id === 'custom' ? '' : t.name, phases: t.phases.map(([type, weeks]) => ({ type, weeks })), pattern, liftIds: [], goals: {}, goalReps: {}, moreGoals: {} };
 }
 
 function programDraftLifts(draft) {
@@ -1173,6 +1191,12 @@ function programOpenBuilder(draft, week = null) {
 // Optional, none by default: only these follow the week types.
 function programDraftLiftIds(d, cands) {
     return cands.filter(x => d.liftIds.includes(x.ex.id)).map(x => x.ex.id);
+}
+
+// A lift's goals in the draft; one to start from when it was just picked.
+function programDraftGoals(d, id, base) {
+    const goals = programGoals(d, id);
+    return goals.length ? goals : [programNewGoal(base)];
 }
 
 // Which block of weeks (phase) each week belongs to.
@@ -1280,15 +1304,17 @@ function programBuilderHtml() {
     if (!order.length) return html;
     if (!cands.length) return html + section(title, '', `<p class="prog-muted prog-goal-hint">Log a few sets of these exercises first, then you can set a goal here.</p>`);
     return html + section(title, '', (ids.length ? `<div class="prog-goal-list">` + cands.filter(x => ids.includes(x.ex.id)).map(({ ex, base }) => {
-        const goal = programGoal(d, ex.id) || programNewGoal(base), name = escapeHtml(ex.name);
+        const goals = programDraftGoals(d, ex.id, base), name = escapeHtml(ex.name);
         const input = (attr, value, label, says) => `<label><input type="number" inputmode="numeric" ${attr}="${ex.id}" value="${value}" min="1" aria-label="${name} goal, ${says}"><span>${label}</span></label>`;
-        return `<div class="prog-goal-row"><span class="prog-goal-name"><span>${name}</span><span class="prog-muted prog-small" data-prog-goalnow="${ex.id}" data-max="${base}">${programGoalNow(base, goal.reps)}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></span>`
-            + `<span class="prog-goal-input">${input('data-prog-goal', goal.weight, 'lb', 'weight')}<b aria-hidden="true">\u00d7</b>${input('data-prog-goalreps', goal.reps, 'reps', 'reps')}</span>`
-            + `<button type="button" class="icon-btn danger-btn" data-prog-lift="${ex.id}" aria-label="Remove ${escapeHtml(ex.name)} goal">${ICON_X}</button></div>`;
+        return `<div class="prog-goal-row"><div class="prog-goal-name"><span>${name}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></div>`
+            + goals.map((goal, k) => `<div class="prog-goal-line" data-prog-goalline="${ex.id}"><span class="prog-muted prog-small" data-prog-goalnow="${ex.id}" data-max="${base}">${programGoalNow(base, goal.reps)}</span>`
+                + `<span class="prog-goal-input">${input('data-prog-goal', goal.weight, 'lb', 'weight')}<b aria-hidden="true">\u00d7</b>${input('data-prog-goalreps', goal.reps, 'reps', 'reps')}</span>`
+                + `<button type="button" class="icon-btn danger-btn" data-prog-goalgone="${ex.id}" data-at="${k}" aria-label="Remove ${name} goal, ${escapeHtml(programGoalText(goal))}">${ICON_X}</button></div>`).join('')
+            + (goals.length < PROGRAM_MAX_GOALS ? `<button type="button" class="link-btn log-list-link" data-prog-goaladd="${ex.id}" aria-label="Add another ${name} goal">+ Another goal</button>` : '') + `</div>`;
     }).join('') + `</div>` : '')
         + (programLiftsOpen && rest.length
             ? pickList(rest.map(({ ex, base }) => [`data-prog-lift="${ex.id}"`, ex.name, `Max ~${Math.round(base)}`]), 'data-prog-liftsopen')
-            : rest.length ? `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-liftsopen>${ids.length ? '+ Set another goal' : '+ Set a strength goal'}</button></div>` : ''))
+            : rest.length ? `<div class="log-list-links"><button type="button" class="link-btn log-list-link" data-prog-liftsopen>${ids.length ? '+ Another exercise' : '+ Set a strength goal'}</button></div>` : ''))
         + (ids.length ? `<p class="prog-muted prog-small">The program sets the weight for these lifts. Everything else is as you planned it.</p>` : '');
 }
 
@@ -1378,7 +1404,7 @@ async function programCreateFromDraft() {
     if (!d.pattern.some(Boolean)) { showToast('Add at least one workout.'); programAddOpen = getPlans().length > 0; renderProgramPane(); return; }
     const goals = {};
     const liftIds = programDraftLiftIds(d, programDraftLifts(d));
-    liftIds.forEach(id => { goals[id] = programGoal(d, id) || programNewGoal(exerciseOneRm(id)); });
+    liftIds.forEach(id => { goals[id] = programDraftGoals(d, id, exerciseOneRm(id)); });
     let prev = d.editId ? findProgram(d.editId) : null;
     if (d.from) {
         const session = getActiveSession();
@@ -2008,10 +2034,14 @@ function programOverviewHtml(prog) {
             const base = (prog.baseline || {})[id];
             const now = Math.round((prog.final || {})[id] || exerciseOneRm(id) || base || 0);
             // All three as a weight for the goal's reps.
-            const goal = programGoal(prog, id), reps = goal ? goal.reps : 1, at = max => Math.round(programRepWeight(max, reps));
-            const top = goal && programGoalMax(goal), pct = !base || !goal ? 0 : now >= top ? 1 : top > base ? Math.max(0, (now - base) / (top - base)) : 0;
-            html += `<div class="prog-goal"><div class="prog-goal-top"><span>${escapeHtml(ex.name)}</span><span><b>${at(now)}</b><span class="prog-muted">${goal ? ` / ${programGoalText(goal)}` : ' lb max'}</span></span></div>`
-                + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${pct * 100}%"></div></div>${base ? `<div class="prog-muted prog-small">Started at ${at(base)}</div>` : ''}</div>`;
+            const goals = programGoals(prog, id), several = goals.length > 1;
+            const rows = (goals.length ? goals : [null]).map(goal => {
+                const at = max => Math.round(programRepWeight(max, goal ? goal.reps : 1)), started = base ? `Started at ${at(base)}` : '';
+                const top = goal && programGoalMax(goal), pct = !base || !goal ? 0 : now >= top ? 1 : top > base ? Math.max(0, (now - base) / (top - base)) : 0;
+                return `<div class="prog-goal-top"><span${several ? ' class="prog-muted prog-small"' : ''}>${several ? started : escapeHtml(ex.name)}</span><span><b>${at(now)}</b><span class="prog-muted">${goal ? ` / ${programGoalText(goal)}` : ' lb max'}</span></span></div>`
+                    + `<div class="prog-bar"><div class="prog-bar-fill" style="width:${pct * 100}%"></div></div>${started && !several ? `<div class="prog-muted prog-small">${started}</div>` : ''}`;
+            });
+            html += `<div class="prog-goal">${several ? `<div class="prog-goal-lift">${escapeHtml(ex.name)}</div>` : ''}${rows.join('')}</div>`;
         });
         if (prog.perWeek) {
             const elapsed = Math.max(1, Math.min(weeks.length, Math.ceil(progDaysBetween(prog.startDate, today) / 7)));
@@ -2412,7 +2442,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
@@ -2562,6 +2592,13 @@ function initPrograms() {
             const ids = programDraftLiftIds(programDraft, programDraftLifts(programDraft));
             programDraft.liftIds = ids.includes(d.progLift) ? ids.filter(x => x !== d.progLift) : ids.concat(d.progLift);
             programLiftsOpen = false;
+        }
+        else if (d.progGoaladd || d.progGoalgone) {
+            const id = d.progGoaladd || d.progGoalgone, base = programBase(programDraft, id), goals = programDraftGoals(programDraft, id, base);
+            if (d.progGoaladd) goals.push(programAnotherGoal(base, goals)); else goals.splice(Number(d.at), 1);
+            programPutGoals(programDraft, id, goals);
+            // No goal left: the lift goes back to its planned sets.
+            if (!goals.length) programDraft.liftIds = programDraft.liftIds.filter(x => x !== id);
         }
         else if ('progCreate' in d) { programCreateFromDraft(); return; }
         else if (d.progStart != null) { programSwapOpen = false; programStartSession(Number(d.progStart)); return; }
@@ -2751,13 +2788,16 @@ function programSyncDraftInputs() {
     if (!programDraft) return;
     const name = document.getElementById('prog-name');
     if (name) programDraft.name = name.value;
-    document.querySelectorAll('[data-prog-goal]').forEach(inp => { if (Number(inp.value) > 0) programDraft.goals[inp.dataset.progGoal] = Number(inp.value); });
-    document.querySelectorAll('[data-prog-goalreps]').forEach(inp => {
-        if (!inp.value) return;
-        const id = inp.dataset.progGoalreps, reps = programGoalReps(inp.value), now = document.querySelector(`[data-prog-goalnow="${CSS.escape(id)}"]`);
-        programDraft.goalReps[id] = reps;
-        if (now) now.textContent = programGoalNow(Number(now.dataset.max), reps);
+    const typed = {};
+    document.querySelectorAll('[data-prog-goalline]').forEach(line => {
+        const id = line.dataset.progGoalline, goals = typed[id] = typed[id] || [];
+        const now = line.querySelector('[data-prog-goalnow]'), max = Number(now.dataset.max), was = programDraftGoals(programDraft, id, max)[goals.length];
+        const weight = Number(line.querySelector('[data-prog-goal]').value), reps = line.querySelector('[data-prog-goalreps]').value;
+        const goal = { weight: weight > 0 ? weight : was.weight, reps: reps ? programGoalReps(reps) : was.reps };
+        goals.push(goal);
+        if (reps) now.textContent = programGoalNow(max, goal.reps);
     });
+    Object.entries(typed).forEach(([id, goals]) => programPutGoals(programDraft, id, goals));
 }
 
 initPrograms();

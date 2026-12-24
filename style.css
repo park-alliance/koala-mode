@@ -5639,8 +5639,10 @@ label.data-row {
 .prog-mini-strip i.later { opacity: 0.3; }
 button.prog-card { cursor: pointer; }
 .prog-goal-list { margin-top: 6px; }
-.prog-goal-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
+.prog-goal-row { padding: 10px 0 4px; border-bottom: 1px solid var(--border); }
+.prog-goal-name { display: flex; flex-direction: column; font-size: 16px; }
+.prog-goal-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.prog-goal-line > .prog-muted { flex: 1; }
 .prog-goal-input { display: inline-flex; align-items: flex-start; gap: 6px; }
 .prog-goal-input label { display: flex; flex-direction: column; align-items: center; margin: 0; color: var(--muted); font-size: 11px; }
 .prog-goal-input b { line-height: 36px; font-weight: 400; color: var(--muted); }
@@ -5648,6 +5650,8 @@ button.prog-card { cursor: pointer; }
 .prog-goal-input label:last-child input { width: 44px; }
 .prog-name { margin: 0 0 2px; }
 .prog-goal { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.prog-goal-lift { font-size: 14px; }
+.prog-goal-lift ~ .prog-goal-top { margin-top: 8px; }
 .prog-past-max small { display: block; }
 .prog-goal-top { display: flex; justify-content: space-between; font-size: 14px; }
 .prog-phase-bars { display: flex; gap: 2px; margin-top: 5px; }
