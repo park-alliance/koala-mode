@@ -397,6 +397,34 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   (`READY_ALSO`). One you don't have is left out, unless a workout would have fewer than 4: then
   it's added to your list. Until Save they only live in the draft (`ready`, `programPlans()`),
   then `programKeepReady()` puts them under Workouts, as changed.
+- "More tools" (Dec 24, Joseph on previews typical-programs 5 and 6: "hide these functions behind a tiny
+  more tools button", "good to have this as an option but dont need to clutter with it"): a small grey link at
+  the end of an open exercise's "+ Set + Warmup" row, in programs and Workouts (`programMoreTools()`). It opens a sheet with where each one is
+  at. Nothing of it shows on an exercise that doesn't use it. What's on is said after the sets on its row (`planToolsText()`).
+  - How the Weight Goes Up: By Effort (the default: RPE and estimated max), +2.5 / +5 / +10 lb Each Time
+    (`addedWeight()`) or % of Max (a % per set; with Every 3 weeks that's a 5/3/1-like wave). With a rule there's no RPE
+    column. Each time: every set hit adds it (a range: its top), missed 3 times in a row at one weight takes 10% off, a
+    Deload takes 15% off and doesn't count. "Last time" is the last day at about those reps, so 5s and 12s of one exercise go up on their own.
+    On the day it's only filled in: Joseph turned down a line about last time or a +5 lb tag.
+  - 5+ and Drop Sets: as many as you can on the last set (or another), and a drop set at the end (20% lighter).
+  - Rest Time: the corner timer is set to it while that exercise is open (`setRestTimerOwn()`). It still never starts by itself.
+  - Superset: with another exercise of the workout, which moves next to it. In the workout a logged set goes to the other one, back and forth.
+  - Count Seconds: that exercise's reps are seconds, everywhere in the app (`timed` on the exercise). For planks and holds.
+- A flag on each workout (Dec 24, Joseph: "have a little flag that is like strength/hypertrophy and that leads the rep range
+  and rpe"): Strength, Hypertrophy or Hybrid, next to Weekly in the builder and at the top of an open workout in a running program
+  (`programFlagHtml()`, `programAskFlag()`). It starts as the program's own type. A tap changes that workout's reps and RPE, in
+  every week, one version or one week, like any other change (Undo). Reps and RPEs typed before go; a weight rule, rest or superset stays.
+  In a program from scratch it says "Your own sets" until one is picked. `programStyle()` reads it.
+- Typical programs (Dec 24, Joseph; previews typical-programs 1, option A; the 3-question page B was turned down, and later that day
+  "can we hide the typical programs"): behind a small link at the bottom of the New program page, which starts with Strength / Hypertrophy / Hybrid. Each with its workouts, sets and weight rules filled in (`TYPICAL_PROGRAMS` in `exercise-presets.js`,
+  `programTypicalDraft()`). Exercises you lack are added to your list, and go again if you leave without saving. On Save
+  its workouts go under Workouts with their sets. Where the numbers come from (names are ours, "style" where it follows a known one):
+  - Beginner 5x5: https://stronglifts.com/stronglifts-5x5/workout-program/ A / B / A, then B / A / B, +5 lb each time.
+  - Push / pull / legs: https://www.liftosaur.com/programs/metallicadpappl heavy 5s with a 5+, the rest 8-12.
+  - Upper / lower: 2 heavy days of 3-5, 2 lighter of 8-12, all by RPE.
+  - 5/3/1 style: https://thefitness.wiki/5-3-1-primer/ Its percents are of 90% of your max; ours are the same weights as % of the full max (60 / 70 / 75+, 65 / 70 / 80+, 70 / 75 / 85+), then 3 easy sets of 5.
+    The max is the app's estimated one, so it goes up with the 5+ sets rather than by a fixed 5 or 10 lb.
+  - GZCL style: https://thefitness.wiki/routines/gzclp/ 5x3+, 3x10, 3x15-20. After 3 misses it's 10% off. The real one goes to 6x2 and 10x1 instead (not built).
 - How often a workout is the same (Dec 24, Joseph; previews round-2 A4 and round-3 S1): a tag under
   its name says Weekly, Every other week or Varies (`programRepeatHtml()`), and a tap
   changes it (`programAskRepeat()`). It's worked out from the weeks, not stored

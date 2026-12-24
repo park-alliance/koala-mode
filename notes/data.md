@@ -66,7 +66,8 @@ before that. Never reused while the app is open, since Undo puts a deleted set
 back by id, and two devices logging at once don't pick the same one. Missing docs read as a fresh
 copy of the default (`dataDefault()`), never `DATA_DEFAULTS` itself.
 
-`exercises` = `[{ id, name, category, favorite? }]`; `favorite: true` only when starred.
+`exercises` = `[{ id, name, category, favorite?, timed? }]`; `favorite: true` only when starred.
+`timed: true` (Dec 24): it counts seconds, so `reps` of its sets are seconds. The sets themselves don't change.
 
 `plans` = `[{ id, name, exerciseIds, favorite?, place?, targets? }]`. `place` (a number) is
 your own order on the Workouts page, there once one has been dragged. `targets`
@@ -78,6 +79,10 @@ lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 on. Plans without `targets` behave as before. Copy deep-copies it.
 Sets typed in a program (Dec 24) have `rpe` (1-5, as in the log) and maybe `repsMax`
 (`reps` to `repsMax`) with `weight: null`; the weight is worked out on the day, never stored there.
+From "More tools" (Dec 24), each left out when not used: `add` (lb more each time every set is hit; no `rpe` then),
+`rest` (seconds) and `with` (the exercise it's a superset with, on the first of the two) on the target, `amrap: true` or
+`drop: true` (no reps) on a set. With only `rest` or `with` on sets that aren't planned, `sets` is `[]`: read those with
+`planTargetRaw()`, `planTargetFor()` gives null as before. `unit: 'pct'` can be in a program too.
 `byWeek: true` on such a target: only its reps were typed, so the program's RPE for the week is used in place of the stored one.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
@@ -89,7 +94,7 @@ goals, goalReps?, moreGoals?, baseline, final?, done: [{ n, date, sets, prs, ski
 reps (older programs) means a single. `moreGoals` = `{ [exerciseId]: [{ weight, reps }] }`
 (Dec 24) has a lift's goals after its first; read them all with `programGoals()`. `baseline`, `final` and `tests` stay estimated 1RMs.
 `dayNames` (name|null x7, same slots as `pattern`) is a day's own name.
-`dayPlans` ({ exerciseIds, targets? }|null x7) is a day planned inside the
+`dayPlans` ({ exerciseIds, targets?, style? }|null x7; `style` is the workout's own flag, left out when it's the program's, also in `weekPlans` and `done`, Dec 24) is a day planned inside the
 program, used in place of its saved workout every week.
 `weekPlans` = `{ 'week-slot': { exerciseIds, planId?, targets?, only?, name?, today?, off?, turn? } }` (week from 0; `off: true`, with no exercises and `only`, is a week without that workout; `turn: 1 | 2` is the 2nd or 3rd of a workout that goes over 3 weeks, Dec 24)
 (`today`: `[{ id, was }]`, exercises there that week only; the weeks after have `was` instead, or nothing when it's null)

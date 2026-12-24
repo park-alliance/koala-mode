@@ -467,3 +467,101 @@ test('a new workout can start from a day you already did', async ({ open }) => {
     await choose(page, 'Copy Today');
     await expect(page.locator('#plan-list .prog-ex')).toHaveCount(2);
 });
+
+// "More tools" on the open exercise: each word is a tap in its sheets.
+async function tools(page, ...words) {
+    await page.locator('#plan-list [data-prog-tools]').click();
+    for (const word of words) await page.locator('.ios-sheet button').filter({ hasText: word }).first().click();
+    await expect(page.locator('.ios-sheet')).toHaveCount(0);
+}
+
+test('More tools: a weight that goes up, a 5+ and a drop set, rest and a superset', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('[data-toggle="plan-a"]').click();
+    const row = page.locator(`#plan-list [data-prog-exsets="saved,plan-a,${BENCH}"]`);
+    await row.click();
+    await expect(page.locator('#plan-list .plan-set-head').filter({ hasText: 'RPE' })).toHaveCount(1);
+    await tools(page, 'How the Weight Goes Up', '+5 lb Each Time');
+    await expect(page.locator('#plan-list .plan-set-head').filter({ hasText: 'RPE' })).toHaveCount(0);
+    await tools(page, '5+ and Drop Sets', 'on the Last Set');
+    await tools(page, '5+ and Drop Sets', 'Drop Set at the End');
+    await tools(page, 'Rest Time', '3:00');
+    await tools(page, 'Superset', /./);
+    const plan = async () => (await account.saved('plans')).find(p => p.id === 'plan-a');
+    await expect.poll(async () => (await plan()).targets[BENCH].with).toBeTruthy();
+    const t = (await plan()).targets[BENCH], pair = t.with;
+    expect(t).toMatchObject({ unit: 'lb', add: 5, rest: 180 });
+    expect(t.sets.every(s => s.weight == null && s.rpe == null)).toBe(true);
+    expect(t.sets.slice(-2)).toEqual([{ weight: null, reps: 5, amrap: true }, { weight: null, reps: null, drop: true }]);
+    await expect(row).toContainText('+5 lb, rest 3:00, superset with');
+    // On the day: the timer is at its rest, and the two go back and forth.
+    await start(page, 'plan-a');
+    const head = page.locator('#session-ex-head');
+    await expect(head).toContainText('Superset with');
+    await expect(page.locator('#corner-timer .ct-time')).toContainText('3:00');
+    await expect(page.locator('#corner-timer .run')).toHaveCount(0); // it never starts by itself
+    const at = () => page.evaluate(() => activeSession.exerciseIds[activeSession.currentIndex]);
+    await logSet(page, 45, 5);
+    expect(await at()).toBe(pair);
+    await expect(page.locator('#corner-timer .ct-time')).toContainText('2:00');
+    await logSet(page, 20, 8);
+    expect(await at()).toBe(BENCH);
+    // Off again: nothing of it stays.
+    await page.evaluate(() => exitSessionMode());
+    await pane(page, 'plan');
+    if (!await row.isVisible()) await page.locator('[data-toggle="plan-a"]').click();
+    await row.click();
+    await tools(page, 'Superset', 'No Superset');
+    await expect.poll(async () => (await plan()).targets[BENCH].with).toBe(undefined);
+});
+
+test('a rest time leaves sets that are "same as last time" alone', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.evaluate(id => planChange('plan-b', day => { delete day.targets[id]; }), SQUAT);
+    await page.locator('[data-toggle="plan-b"]').click();
+    const row = page.locator(`#plan-list [data-prog-exsets="saved,plan-b,${SQUAT}"]`);
+    await expect(row).toContainText('Same as last time');
+    await row.click();
+    await tools(page, 'Rest Time', '4:00');
+    await expect.poll(async () => (await account.saved('plans')).find(p => p.id === 'plan-b').targets).toEqual({ [SQUAT]: { unit: 'lb', sets: [], rest: 240 } });
+    await row.click();
+    await expect(row).toContainText('Same as last time, rest 4:00');
+    await start(page, 'plan-b');
+    expect(await page.evaluate(id => sessionTargetFor(id).fromLast, SQUAT)).toBe(true);
+});
+
+test('+5 lb each time: up when every set is hit, 10% off after 3 misses, a light day on its own', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const next = days => page.evaluate(([id, days]) => {
+        const all = getLogs;
+        window.getLogs = () => days.flatMap(([weight, reps], d) => reps.map((r, i) => ({ id: `${d}-${i}`, exerciseId: id, date: `2026-11-${10 + d}`, set: i + 1, weight, reps: r })));
+        const t = { unit: 'lb', add: 5, sets: [{ reps: 5, warmup: true }, { reps: 5 }, { reps: 5 }, { reps: 5, amrap: true }, { drop: true }] };
+        const out = t.sets.map(s => resolvePlannedWeight(t, s, id));
+        window.getLogs = all;
+        return out;
+    }, [BENCH, days]);
+    expect(await next([[200, [5, 5, 8]]])).toEqual([105, 205, 205, 205, 165]);
+    expect((await next([[200, [5, 5, 4]]]))[1]).toBe(200);
+    expect((await next([[200, [5, 5]]]))[1]).toBe(200); // a set short
+    expect((await next([[200, [5, 4, 3]], [200, [5, 5, 4]], [200, [5, 5, 4]]]))[1]).toBe(180);
+    expect((await next([[200, [5, 5, 5]], [140, [12, 12, 12]]]))[1]).toBe(205); // sets of 12 in between
+});
+
+test('an exercise can count seconds, in its sets, the log and the history', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'plan');
+    await page.locator('[data-toggle="plan-b"]').click();
+    await page.locator(`#plan-list [data-prog-exsets="saved,plan-b,${SQUAT}"]`).click();
+    await tools(page, 'Count Seconds');
+    await expect(page.locator('#plan-list .plan-set-head').filter({ hasText: 'Seconds' })).toHaveCount(1);
+    await expect.poll(async () => (await account.saved('exercises')).find(e => e.id === SQUAT).timed).toBe(true);
+    await start(page, 'plan-b');
+    await expect(page.locator('#log-reps-word')).toHaveText('Seconds');
+    await logSet(page, 25, 45);
+    await expect(page.locator('#log-history-list')).toContainText('25 lb \u00d7 45 sec');
+});

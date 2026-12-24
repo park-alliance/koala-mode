@@ -124,7 +124,7 @@
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in
   `switchTab()`), so the timer is on every tab. Idle: clock + default rest
-  ("2:00") and a play chip. Tap the time for - / + chips (15s; while idle
+  ("2:00", or the open exercise's own rest, see "More tools" in plans.md) and a play chip. Tap the time for - / + chips (15s; while idle
   they change the default itself, so it sticks; while running/paused they
   nudge the countdown, and reaching 0 goes back to the default; they fold away after 5 quiet seconds; while open
   `.open` lays them over the end of the tab row, since Log / Plan Workout /

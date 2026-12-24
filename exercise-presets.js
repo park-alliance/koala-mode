@@ -132,11 +132,64 @@ const READY_SPLITS = {
     5: ['upper-a', 'lower-a', 'push-b', 'pull-b', 'legs-b'],
     6: ['push', 'pull', 'legs-a', 'push-b', 'pull-b', 'legs-b'],
 };
+// The programs most people follow, filled in from the start (Joseph, Dec 24): where the
+// numbers come from is in notes/plans.md. Under names of our own kind, not the brands.
+// Sets as text, read by typicalTarget(): "2w 4x5 1x5+ add5" is 2 warmups, 4 sets of 5 and
+// one of 5 or more, +5 lb each time; "3x8-12 rpe4" by effort; "5@60" one set of 5 at 60%
+// of max. slots: each day's workout, two that take turns week by week as [a, b]. waves:
+// the sets marked with a * go through these, one a week.
+const TYPICAL_531 = ['2w 5@60 5@70 5+@75 3x5@60', '2w 3@65 3@70 3+@80 3x5@65', '2w 5@70 3@75 1+@85 3x5@70'];
+const TYPICAL_PROGRAMS = [
+    { id: 'five', name: 'Beginner 5\u00d75', sub: '3 days - 2 workouts that take turns, +5 lb each time', phases: [['work', 12]], slots: [['a', 'b'], ['b', 'a'], ['a', 'b']], workouts: {
+        a: ['Workout A', { 'Squat': '2w 5x5 add5', 'Bench Press': '2w 5x5 add5', 'Barbell Row': '1w 5x5 add5' }],
+        b: ['Workout B', { 'Squat': '2w 5x5 add5', 'Overhead Press': '2w 5x5 add5', 'Deadlift': '2w 1x5 add5' }] } },
+    { id: 'ppl', name: 'Push / pull / legs', sub: '6 days - heavy 5s first, then sets of 8-12', phases: [['work', 5], ['off', 1], ['work', 5], ['off', 1]], slots: ['push', 'pull', 'legs', 'pushB', 'pullB', 'legs'], workouts: {
+        push: ['Push A', { 'Bench Press': '2w 4x5 1x5+ add5', 'Overhead Press': '1w 3x8-12 rpe4', 'Incline Dumbbell Press': '3x8-12 rpe4', 'Tricep Pushdown': '3x8-12 rpe4', 'Lateral Raise': '3x15-20 rpe4' }],
+        pull: ['Pull A', { 'Deadlift': '2w 1x5+ add10', 'Lat Pulldown': '1w 3x8-12 rpe4', 'Seated Cable Row': '3x8-12 rpe4', 'Face Pulls': '3x15-20 rpe4', 'Bicep Curl': '3x8-12 rpe4' }],
+        legs: ['Legs', { 'Squat': '2w 2x5 1x5+ add5', 'Romanian Deadlift': '1w 3x8-12 rpe4', 'Leg Press': '3x8-12 rpe4', 'Hamstring Machine': '3x8-12 rpe4', 'Calf Raise': '5x8-12 rpe4' }],
+        pushB: ['Push B', { 'Overhead Press': '2w 4x5 1x5+ add5', 'Bench Press': '1w 3x8-12 rpe4', 'Incline Dumbbell Press': '3x8-12 rpe4', 'Overhead Tricep Extension': '3x8-12 rpe4', 'Lateral Raise': '3x15-20 rpe4' }],
+        pullB: ['Pull B', { 'Barbell Row': '2w 4x5 1x5+ add5', 'Lat Pulldown': '1w 3x8-12 rpe4', 'Seated Cable Row': '3x8-12 rpe4', 'Face Pulls': '3x15-20 rpe4', 'Hammer Curl': '3x8-12 rpe4' }] } },
+    { id: 'upperlower', name: 'Upper / lower', sub: '4 days - 2 heavy, 2 lighter with more reps', phases: [['work', 5], ['off', 1], ['work', 5], ['off', 1]], slots: ['up', 'low', 'upB', 'lowB'], workouts: {
+        up: ['Upper Heavy', { 'Bench Press': '2w 4x3-5 rpe4', 'Barbell Row': '1w 4x3-5 rpe4', 'Overhead Press': '1w 3x5-8 rpe4', 'Lat Pulldown': '3x6-10 rpe4', 'Bicep Curl': '3x6-10 rpe4', 'Tricep Pushdown': '3x6-10 rpe4' }],
+        low: ['Lower Heavy', { 'Squat': '2w 4x3-5 rpe4', 'Deadlift': '1w 3x3-5 rpe4', 'Leg Press': '3x10-15 rpe4', 'Hamstring Machine': '3x6-10 rpe4', 'Calf Raise': '4x6-10 rpe4' }],
+        upB: ['Upper Light', { 'Incline Bench Press': '1w 4x8-12 rpe4', 'Seated Cable Row': '1w 4x8-12 rpe4', 'Chest Fly': '3x8-12 rpe4', 'Lateral Raise': '3x12-15 rpe4', 'Hammer Curl': '3x8-12 rpe4', 'Overhead Tricep Extension': '3x8-12 rpe4' }],
+        lowB: ['Lower Light', { 'Romanian Deadlift': '1w 4x8-12 rpe4', 'Bulgarian Split Squat': '1w 3x8-12 rpe4', 'Quad Extension Machine': '3x10-15 rpe4', 'Hamstring Machine': '3x10-15 rpe4', 'Calf Raise': '4x8-12 rpe4' }] } },
+    { id: 'waves', name: '5/3/1 style', sub: '4 days - 3-week waves by % of max', phases: [['work', 3], ['off', 1], ['work', 3], ['off', 1], ['work', 3], ['off', 1]], slots: ['press', 'dead', 'bench', 'squat'], waves: TYPICAL_531, workouts: {
+        press: ['Press Day', { 'Overhead Press': '*', 'Dumbbell Press': '5x10-12 rpe3', 'Lat Pulldown': '5x10-12 rpe3', 'Leg Raises (Hanging)': '3x10-15 rpe3' }],
+        dead: ['Deadlift Day', { 'Deadlift': '*', 'Leg Press': '5x10-12 rpe3', 'Hamstring Machine': '5x10-12 rpe3', 'Cable Crunch': '3x10-15 rpe3' }],
+        bench: ['Bench Day', { 'Bench Press': '*', 'Dumbbell Row': '5x10-12 rpe3', 'Tricep Pushdown': '5x10-12 rpe3', 'Face Pulls': '3x15-20 rpe3' }],
+        squat: ['Squat Day', { 'Squat': '*', 'Romanian Deadlift': '5x10-12 rpe3', 'Bicep Curl': '5x10-12 rpe3', 'Leg Raises (Hanging)': '3x10-15 rpe3' }] } },
+    { id: 'tiers', name: 'GZCL style', sub: '4 days - heavy, medium and light each day', phases: [['work', 12]], slots: ['squat', 'press', 'bench', 'dead'], workouts: {
+        squat: ['Squat Day', { 'Squat': '2w 4x3 1x3+ add10', 'Bench Press': '1w 3x10 add5', 'Lat Pulldown': '3x15-20 rpe4' }],
+        press: ['Press Day', { 'Overhead Press': '2w 4x3 1x3+ add5', 'Deadlift': '1w 3x10 add5', 'Dumbbell Row': '3x15-20 rpe4' }],
+        bench: ['Bench Day', { 'Bench Press': '2w 4x3 1x3+ add5', 'Squat': '1w 3x10 add5', 'Lat Pulldown': '3x15-20 rpe4' }],
+        dead: ['Deadlift Day', { 'Deadlift': '2w 4x3 1x3+ add10', 'Overhead Press': '1w 3x10 add5', 'Dumbbell Row': '3x15-20 rpe4' }] } },
+];
+function typicalTarget(text) {
+    const t = { unit: 'lb', sets: [] };
+    let rpe = null;
+    text.split(' ').forEach(part => {
+        const rule = part.match(/^(add|rpe)(\d+)$/), warm = part.match(/^(\d)w$/), s = part.match(/^(?:(\d+)x)?(\d+)(?:-(\d+))?(\+)?(?:@(\d+))?$/);
+        if (rule && rule[1] === 'add') t.add = Number(rule[2]);
+        else if (rule) rpe = Number(rule[2]);
+        else if (warm) for (let n = 0; n < Number(warm[1]); n++) t.sets.push({ weight: null, reps: n ? 3 : 5, warmup: true });
+        else for (let n = 0; n < Number(s[1] || 1); n++) t.sets.push({ weight: s[5] ? Number(s[5]) : null, reps: Number(s[2]), ...(s[3] ? { repsMax: Number(s[3]) } : {}), ...(s[4] ? { amrap: true } : {}) });
+    });
+    if (rpe) t.sets.forEach(s => { if (!s.warmup) s.rpe = rpe; });
+    if (/@/.test(text)) {
+        t.unit = 'pct';
+        t.sets.filter(s => s.warmup).forEach((s, n) => { s.weight = n ? 50 : 40; });
+    }
+    return t;
+}
 const READY_ALSO = {
     'Squat': ['Back Squat', 'Barbell Squat', 'High Bar Squat'],
     'Deadlift': ['Conventional Deadlift', 'Barbell Deadlift', 'Romanian Deadlift', 'Trap Bar Deadlift'],
     'Bench Press': ['Barbell Bench Press', 'Flat Bench Press', 'Barbell Bench', 'Bench'],
     'Incline Bench Press': ['Incline Barbell Bench Press', 'Incline Dumbbell Press', 'Incline Press'],
+    'Incline Dumbbell Press': ['Incline Bench Press', 'Incline Machine Press', 'Dumbbell Press'],
+    'Romanian Deadlift': ['RDL', 'Dumbbell RDL', 'Stiff Leg Deadlift'],
+    'Dumbbell Row': ['Single Arm Dumbbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Barbell Row'],
     'Dumbbell Press': ['Dumbbell Bench Press', 'Flat Dumbbell Press', 'Machine Chest Press'],
     'Chest Fly': ['Pec Deck', 'Cable Crossover', 'Cable Fly', 'Dumbbell Fly'],
     'Overhead Press': ['Shoulder Press', 'Military Press', 'Barbell Overhead Press', 'Seated Dumbbell Press'],
