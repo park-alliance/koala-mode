@@ -146,7 +146,7 @@ test('food typed as one line is saved with its name, and Undo takes it back', as
     await expect(page.locator('#food-left')).toHaveText('After this: 1790 cal and 125g protein left');
     await page.locator('#food-submit').click();
     await expect(page.locator('#toast')).toContainText('Logged Turkey chili');
-    await expect(page.locator('#food-day-list .food-row')).toHaveText(/Turkey chili\s*Dinner · 45g\sprotein\s*610 cal/);
+    await expect(page.locator('#food-day-list button.food-row')).toHaveText(/Turkey chili\s*45g\sprotein\s*610 cal/);
     const saved = food(expect.any(Number), TODAY, 'Dinner', 'Turkey chili', 610, 45);
     await expect.poll(() => account.saved('nutrition')).toEqual([...withFoods().nutrition, saved]);
     await undo(page);
@@ -293,7 +293,7 @@ test('changing the amount of a logged food changes its numbers and name', async 
     const data = { ...withFoods(), nutrition: [...withFoods().nutrition, chicken, changed] };
     const { account, page } = await openBody(open, data);
     const saved = async id => (await account.saved('nutrition')).find(e => e.id === id);
-    await page.locator('#food-day-list .food-row', { hasText: 'chicken' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'chicken' }).click();
     await page.locator('#food-amount .food-amount-n').fill('8');
     await expect(page.locator('#food-line')).toHaveValue('8 oz chicken breast, cooked');
     await expect(page.locator('#nutrition-calories')).toHaveValue('374');
@@ -304,14 +304,14 @@ test('changing the amount of a logged food changes its numbers and name', async 
     await page.locator('#food-submit').click();
     await expect.poll(() => saved(401)).toEqual(food(401, TODAY, 'Lunch', '8 oz chicken breast, cooked', 374, 70, 8, 0));
 
-    await page.locator('#food-day-list .food-row', { hasText: 'rice' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'rice' }).click();
     await page.locator('#food-amount .food-amount-n').fill('2');
     await page.locator('#food-submit').click();
     await expect.poll(() => saved(402)).toEqual(food(402, TODAY, 'Lunch', '2 cups white rice, cooked', 600, 9, 1, 89));
 
     // Someone's own food has no amount to change.
     await page.locator('#food-prev').click();
-    await page.locator('#food-day-list .food-row', { hasText: 'Salmon' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'Salmon' }).click();
     await expect(page.locator('#food-amount')).toBeHidden();
 });
 
@@ -338,7 +338,7 @@ test('edit and delete a food', async ({ open }) => {
     const before = withFoods().nutrition;
     await page.locator('#food-prev').click();
     await expect(page.locator('#food-day-label')).toHaveText('Tue, Dec 15');
-    await page.locator('#food-day-list .food-row', { hasText: 'Oats and whey' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'Oats and whey' }).click();
     await page.locator('#food-line').fill('Oats, whey and banana');
     await page.locator('#nutrition-calories').fill('640');
     await page.locator('#nutrition-fat').fill('');
@@ -349,7 +349,7 @@ test('edit and delete a food', async ({ open }) => {
     await expect.poll(async () => byId(await account.saved('nutrition'))).toEqual(byId(edited));
 
     await settled(page);
-    await page.locator('#food-day-list .food-row', { hasText: 'Salmon and rice' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'Salmon and rice' }).click();
     await page.locator('#food-delete').click();
     await expect.poll(async () => byId(await account.saved('nutrition'))).toEqual(byId(edited.filter(e => e.id !== 303)));
     await undo(page);
@@ -434,7 +434,7 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
 
     // Ate more: 1½, then 3 portions.
     await settled(page);
-    await page.locator('#food-day-list .food-row').click();
+    await page.locator('#food-day-list button.food-row').click();
     await page.locator('[data-portions="1.5"]').click();
     await expect(page.locator('#nutrition-calories')).toHaveValue('726');
     await page.locator('[data-portions="1"]').click();
@@ -443,7 +443,7 @@ test('make a recipe, eat a portion, change it later', async ({ open }) => {
     await page.locator('#food-portions-other').fill('3');
     await page.locator('#food-submit').click();
     await expect.poll(() => added(account, before)).toEqual([{ ...eaten, calories: 1452, protein: 159, fat: 18, carbs: 126, portions: 3 }]);
-    await expect(page.locator('#food-day-list')).toContainText('Dinner, 3 portions');
+    await expect(page.locator('#food-day-list')).toContainText('3 portions');
 
     // Changing the recipe leaves the day alone.
     await settled(page);
@@ -509,7 +509,7 @@ test('save a food, star it, and log some of it', async ({ open }) => {
     await page.locator('#food-results input').fill('2');
     await page.locator('[data-log-open]').click();
     await expect.poll(() => added(account, before)).toEqual([{ ...food(expect.any(Number), TODAY, 'Dinner', 'Protein bar', 470, 40, 14, 46), portions: 2, amount: '2 bars' }]);
-    await expect(page.locator('#food-day-list')).toContainText('Dinner, 2 bars');
+    await expect(page.locator('#food-day-list')).toContainText('2 bars');
 
     // Deleting it leaves the day alone, and can be undone.
     await settled(page);
@@ -548,7 +548,7 @@ test('a star keeps a logged food, a common food or a recipe, and comes off again
     // Logged as the common food it is, so its amount can still be changed.
     await row(page, 'chicken breast').locator('.food-row-add').click();
     await settled(page);
-    await page.locator('#food-day-list .food-row').click();
+    await page.locator('#food-day-list button.food-row').click();
     await expect(page.locator('#food-amount input')).toHaveValue('6');
     await expect(page.locator('#food-star')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#food-star').click();
@@ -756,7 +756,7 @@ test('the charts leave out days with no calories and don\'t call a long gap this
     data.nutrition.push({ id: 202, date: '2026-12-10', meal: 'Snack', name: 'Shake', calories: null, protein: 40, fat: null, carbs: null });
     data.bodyweight = [['2026-08-01', 200], ['2026-08-03', 199], ['2026-12-14', 185], ['2026-12-15', 185.4]].map(([date, weight], i) => ({ id: 300 + i, date, weight, comment: null }));
     const { page } = await openBody(open, data);
-    expect(await page.evaluate(() => computeNutritionCalorieTrendPoints().map(p => [p.date, p.value]))).toEqual([['2026-12-08', 2300]]);
+    expect(await page.evaluate(() => computeNutritionTrendPoints('calories').map(p => [p.date, p.value]))).toEqual([['2026-12-08', 2300]]);
     await page.locator('#body-view-toggle [data-view="history"]').click();
     await expect(page.locator('#bodyweight-chart .chart-change')).toContainText('since Aug 1');
     await expect(page.locator('#bodyweight-chart .chart-change')).not.toContainText('this week');
@@ -784,7 +784,7 @@ test('the Weight and Nutrition charts line up on the same dates', async ({ open 
     await page.locator('#body-view-toggle [data-view="history"]').click();
     const chart = id => page.locator(`#${id}-chart`);
     const x = (id, date) => chart(id).locator(`.trend-point[data-date="${date}"]`).getAttribute('cx');
-    const labels = id => chart(id).locator('svg text').evaluateAll(all => all.filter(t => /[A-Z]/.test(t.textContent)).map(t => [t.textContent, t.getAttribute('x')]));
+    const labels = id => chart(id).locator('svg text:not(.trend-goal-name)').evaluateAll(all => all.filter(t => /[A-Z]/.test(t.textContent)).map(t => [t.textContent, t.getAttribute('x')]));
     expect(await x('bodyweight', '2026-10-10')).toBe(await x('nutrition', '2026-10-10'));
     expect(await labels('bodyweight')).toEqual(await labels('nutrition'));
 
@@ -922,11 +922,11 @@ test('a recipe weighed after cooking is logged in grams, and remembers how much'
     await page.locator('[data-log-open]').click();
     const eaten = { ...food(expect.any(Number), TODAY, 'Dinner', 'Chili', 250, 15, 5, 38), portions: 0.5, amount: '250 g', recipeId: 401 };
     await expect.poll(() => added(account, data.nutrition)).toEqual([eaten]);
-    await expect(page.locator('#food-day-list')).toContainText('Dinner, 250 g');
+    await expect(page.locator('#food-day-list')).toContainText('250 g');
 
     // Weighed again: 400 g, in ounces and back.
     await settled(page);
-    await page.locator('#food-day-list .food-row').click();
+    await page.locator('#food-day-list button.food-row').click();
     await expect(page.locator('#food-portions')).toBeHidden();
     await page.locator('#food-amount input').fill('400');
     await expect(page.locator('#nutrition-calories')).toHaveValue('400');
@@ -951,7 +951,7 @@ test('changing "2 bars" says how many bars it is now', async ({ open }) => {
     const data = { ...breakfasts(), foods: [{ id: 601, name: 'Protein bar', serving: '1 bar', calories: 210, protein: 20, fat: 7, carbs: 23 }] };
     const { account, page } = await openBody(open, data);
     await page.locator('#food-prev').click();
-    await page.locator('#food-day-list .food-row', { hasText: 'Protein bar' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'Protein bar' }).click();
     await page.locator('[data-portions="1.5"]').click();
     await page.locator('#food-submit').click();
     await expect.poll(async () => (await account.saved('nutrition')).find(e => e.id === 502)).toEqual({ ...data.nutrition.find(e => e.id === 502), calories: 315, protein: 30, fat: 11, carbs: 35, portions: 1.5, amount: '1½ bars' });
@@ -1032,7 +1032,7 @@ test('a few grams keep their portion size', async ({ open }) => {
     await type(page, '5 g turkey chili');
     await row(page, 'Turkey chili').locator('[data-log]').click();
     await settled(page);
-    await page.locator('#food-day-list .food-row', { hasText: 'Turkey chili' }).click();
+    await page.locator('#food-day-list button.food-row', { hasText: 'Turkey chili' }).click();
     await page.locator('#food-amount [data-unit="portion"]').click();
     await page.locator('#food-amount input').fill('1');
     // From the 6 cal it was logged with, so within a rounding of the recipe's 420.
@@ -1044,4 +1044,139 @@ test('Add Food stays in reach on a long day', async ({ open }) => {
     for (let i = 0; i < 14; i++) data.nutrition.push(food(700 + i, TODAY, 'Snack', `Snack ${i}`, 100, 5));
     const { page } = await openBody(open, data);
     await expect(page.locator('#food-add-btn')).toBeInViewport({ ratio: 1 });
+});
+
+test('a usual meal waits on the day and logs with one tap', async ({ open }) => {
+    const data = breakfasts();
+    data.nutrition.push( // the same breakfast as Dec 15, in other amounts, and a lunch had once
+        food(520, '2026-12-11', 'Breakfast', '3 eggs, scrambled', 274, 19, 20, 2),
+        { ...food(521, '2026-12-11', 'Breakfast', 'Protein bar', 210, 20, 7, 23), portions: 1 },
+        food(522, '2026-12-11', 'Breakfast', 'Banana', 105, 1, null, 27),
+        food(523, '2026-12-15', 'Lunch', 'Burrito bowl', 700, 40, 20, 80));
+    // The other one was had on two days too: the latest wins a tie.
+    const { account, page } = await openBody(open, data);
+    const usual = page.locator('.food-usual');
+    await expect(usual.locator('.food-row-name')).toHaveText(['Usual breakfast']);
+    await expect(usual).toContainText('2 eggs, Protein bar, Banana');
+    await usual.locator('.food-row-add').click();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => [e.date, e.meal, e.name, e.calories, e.portions])).toEqual([
+        [TODAY, 'Breakfast', '2 eggs, whole', 143, undefined], [TODAY, 'Breakfast', 'Protein bar', 420, 2], [TODAY, 'Breakfast', 'Banana', 105, undefined]]);
+    await expect(usual).toHaveCount(0);
+    await expect(page.locator('.food-meal')).toHaveText([/Breakfast\s*668 cal · 54g protein/]);
+    await undo(page);
+    await expect(usual).toHaveCount(1);
+
+    // Opened, to leave one out.
+    await page.waitForTimeout(500); // not a double tap
+    await usual.locator('[data-usual-open]').click();
+    await expect(page.locator('[data-meal="Breakfast"]')).toHaveAttribute('aria-pressed', 'true');
+    await copyRow(page).locator('[data-copy-food]').nth(2).click();
+    await copyRow(page).locator('[data-log-open]').click();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['2 eggs, whole', 'Protein bar']);
+});
+
+test('a skipped or older meal is not offered', async ({ open }) => {
+    const data = breakfasts();
+    data.nutrition.push(food(530, TODAY, 'Lunch', 'Salad', 400, 20));
+    const { page } = await openBody(open, data);
+    await expect(page.locator('.food-usual')).toHaveCount(0); // lunch is logged: no breakfast today
+    for (let i = 0; i < 3; i++) await page.locator('#food-prev').click();
+    await expect(page.locator('.food-usual')).toHaveCount(0);
+});
+
+test('the number boxes show when a food needs them', async ({ open }) => {
+    const { account, page } = await openBody(open, withFoods());
+    await page.locator('#food-add-btn').click();
+    const boxes = page.locator('#food-boxes'), log = page.locator('#food-submit');
+    await expect(boxes).toBeHidden();
+    await expect(log).toBeHidden();
+    for (const [text, shown] of [['chicken', false], ['wrap 710', true], ['zzz', true], ['2 eggs, banana', false], ['', false]]) {
+        await page.locator('#food-line').fill(text);
+        await expect(boxes, text).toBeVisible({ visible: shown });
+    }
+    await page.locator('#food-line').fill('chicken');
+    await page.locator('#food-numbers').click();
+    await expect(page.locator('#nutrition-calories')).toBeFocused();
+    await page.locator('#nutrition-calories').fill('7');
+    await page.locator('#nutrition-calories').fill('');
+    await expect(boxes).toBeVisible(); // still typing in it
+    await page.locator('#nutrition-calories').fill('710');
+    await log.click();
+    await expect.poll(async () => (await added(account, withFoods().nutrition)).map(e => [e.name, e.calories])).toEqual([['Chicken', 710]]);
+    await page.locator('#food-add-btn').click();
+    await page.locator('[data-meal=""]').click();
+    await expect(boxes).toBeVisible(); // a whole day is numbers
+});
+
+test('history shows each number against its goal, and what holds your weight', async ({ open }) => {
+    const data = demo();
+    data.nutrition = [];
+    data.bodyweight = [];
+    // Four weeks of 2000 calories, losing 1 lb a week: holding takes 2500.
+    for (let i = 1; i <= 27; i++) {
+        const date = new Date(Date.UTC(2026, 11, 16 - i)).toISOString().slice(0, 10);
+        data.nutrition.push(food(800 + i, date, null, 'All day', 2000, 150, 60, 200));
+        data.bodyweight.push({ id: 900 + i, date, weight: Math.round((180 + i / 7) * 100) / 100, comment: null });
+    }
+    data.nutrition.push(food(850, TODAY, 'Breakfast', 'Toast', 100, 3));
+    const { page } = await openBody(open, data);
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    const chart = page.locator('#nutrition-chart');
+    await expect(chart.locator('.chart-headline-value')).toHaveText('2000cal'); // today isn't over
+    await expect(chart.locator('.chart-change')).toHaveText('400 cal under your goal of 2400');
+    await expect(chart.locator('.trend-goal-line')).toHaveCount(1);
+    await expect(page.locator('#nutrition-balance')).toHaveText('From what you logged in the last 4 weeks: about 2000 cal a day, and you lost 1 lb a week. Holding your weight takes about 2500 a day.');
+    await page.locator('[data-metric="protein"]').click();
+    await expect(chart.locator('.chart-headline-value')).toHaveText('150g');
+    await expect(chart.locator('.chart-change')).toHaveText('20g under your goal of 170');
+});
+
+test('too little logged says nothing about holding your weight', async ({ open }) => {
+    const { page } = await openBody(open, demo());
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    await expect(page.locator('#nutrition-chart svg')).toBeVisible();
+    await expect(page.locator('#nutrition-balance')).toBeHidden();
+});
+
+test('averages and what holds your weight leave out what can\'t be right', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    // days: [days ago, calories, protein][]; weights: [days ago, lb][]
+    const run = (days, weights, key = 'calories') => page.evaluate(([days, weights, key]) => {
+        const iso = ago => new Date(Date.UTC(2026, 11, 16 - ago)).toISOString().slice(0, 10);
+        cloudData.nutrition = days.map(([ago, calories, protein = null, meal = 'Dinner'], i) => ({ id: i + 1, date: iso(ago), meal, calories, protein, fat: null, carbs: null }));
+        cloudData.bodyweight = weights.map(([ago, weight], i) => ({ id: i + 1, date: iso(ago), weight, comment: null }));
+        nutritionMetric = key;
+        const points = computeNutritionTrendPoints(key);
+        const el = document.createElement('div');
+        if (points.length) el.innerHTML = nutritionHeadlineHtml(points);
+        const b = energyBalance();
+        return { days: points.length, average: el.querySelector('.chart-headline-value')?.textContent, label: el.querySelector('.chart-headline-label')?.textContent, goal: !!el.querySelector('.chart-change'), holds: b && Math.round(b.holds / 100) * 100 };
+    }, [days, weights, key]);
+    const each = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
+    const steady = each(27, i => [i, 180]);
+    expect(await run(each(27, i => [i, 2400]), steady)).toMatchObject({ average: '2400cal', label: '7-day average', goal: true, holds: 2400 });
+    expect((await run(each(27, i => [i, 2400]), each(27, i => [i, i === 5 ? 18 : 180]))).holds).toBe(2400); // a typo
+    expect((await run(each(27, i => [i, 800]), steady)).holds).toBe(null); // dinners only
+    expect((await run(each(27, i => [i, 2400]), [[1, 181.5], [4, 179], [7, 181], [10, 178.8], [13, 181], [16, 179]])).holds).toBe(null); // too few, swinging
+    expect((await run(each(14, i => [i + 13, 2400]), each(13, i => [i, 180 - i / 7]))).holds).toBe(null); // food and weight on other days
+    expect(await run(each(27, i => [i, i === 2 ? 500 : 2400]), steady)).toMatchObject({ average: '2400cal', holds: 2400 }); // one half-logged day
+    expect(await run(each(10, i => [i + 40, 2100]), [])).toMatchObject({ average: '2100cal', label: 'Average, week to Thu, Nov 5', goal: false });
+    expect((await run([[1, 500, 80], [1, 900], [2, 2000, 150]], [], 'protein')).average).toBe('150g'); // most of a day without its protein
+    expect((await run([[0, 2000, 150, null], [0, 200, 5, 'Snack'], [1, 2000, 150]], [])).days).toBe(2); // a whole day is over
+    expect((await run([[0, 300], [1, 2000]], [])).days).toBe(1);
+});
+
+test('a usual meal of one food opens, and a double tap logs it once', async ({ open }) => {
+    const data = demo();
+    data.nutrition = [];
+    let id = 100;
+    // Oats on two days, then five other breakfasts since.
+    for (const [day, ...names] of [['06', 'Oats'], ['07', 'Oats'], ['10', 'A1', 'A2'], ['11', 'B1', 'B2'], ['12', 'C1', 'C2'], ['13', 'D1', 'D2'], ['14', 'E1', 'E2']]) names.forEach(n => data.nutrition.push(food(id++, `2026-12-${day}`, 'Breakfast', n, 300, 20)));
+    const { account, page } = await openBody(open, data);
+    await page.locator('[data-usual-open]').click();
+    await expect(copyRow(page).locator('[data-copy-food] .food-row-name')).toHaveText(['Oats']);
+    await page.locator('#food-cancel').click();
+    await page.locator('.food-usual .food-row-add').dblclick();
+    await expect(page.locator('#food-day')).toBeVisible();
+    await expect.poll(async () => (await added(account, data.nutrition)).map(e => e.name)).toEqual(['Oats']);
 });

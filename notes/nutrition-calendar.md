@@ -16,6 +16,12 @@ The charts themselves are described in `history-charts.md`.
       day's weigh-ins (two in one day used to make the chart take the
       heavier). Then the target bars, the foods in meal order (tap to edit or
       delete) and Add Food.
+    - Foods are grouped by meal, each with its calories and protein when there is
+      more than one (`foodMealHtml()`, Dec 24).
+    - **Usual meals** (Dec 24, 2026: B3 of previews/nutrition): a breakfast, lunch or
+      dinner had on two days of the last two weeks waits in grey under the foods, one
+      tap to log, or tap it to open it on Add Food (`usualMeals()`). Today and
+      yesterday only, once it's time for it, and gone once a later meal is logged.
     - Target bars (`renderNutritionToday()`, `nutritionGoalBarHtml()`, in
       `app.js`): Calories, Protein, Fat, Carbs against `nutritionGoals`, each
       with a dark tick at the goal, filling toward it; past the goal it fills
@@ -30,6 +36,8 @@ The charts themselves are described in `history-charts.md`.
       likely one (`likelyMeal()`: clock, or Whole Day for someone who logs
       whole days). Nothing is focused on opening, so the list isn't under
       the keyboard. Edit Food is the same page.
+    - The four boxes and Log only show when needed (`syncFoodBoxes()`, Dec 24): the
+      line has numbers, nothing on the list fits, Whole Day, or "Enter numbers".
     - **Common foods** (`food-presets.js`, about 330, USDA numbers): show up
       while typing, for the amount typed ("6 oz chicken", "2 eggs",
       `parseAmount()`), or the usual serving. Come with the app, so they work
@@ -105,6 +113,14 @@ The charts themselves are described in `history-charts.md`.
     draws both over the same first and last day (the `dates` option), with one
     time range and a faint line at each date label. Tapping a day in one marks
     it in the other and writes that day's number there too.
+    Since Dec 24: Calories / Protein / Fat / Carbs pills (`nutritionMetric`, in memory),
+    a 7-day average against the goal, and a dashed goal line. Today is left out until it's
+    over, unless it's a whole-day entry. Days with under half the usual calories, and for a
+    macro those where over a fifth of the calories came without it, aren't in the average.
+    Under it, one sentence from the last four weeks of food and weight says what holds
+    your weight (`energyBalance()`). It is hidden rather than wrong: it needs 14 full days
+    of food, 6 weigh-ins over the same two weeks or more, a line through them that is sure
+    to about 150 cal, and an answer within 35% of the height and weight formula.
 - Calendar tab (`#tab-calendar`, far right of the nav, `renderCalendar()`):
   a small grey segmented Month / 3 Mo / Year toggle (`#cal-view-tabs`,
   `calView`) between the range label and the arrows (moved out of the top

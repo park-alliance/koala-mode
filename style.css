@@ -6101,6 +6101,19 @@ body:has(#tab-body.active #body-log-view:not(.hidden) #food-day:not(.hidden)) #t
 #own-food-form .food-label { display: block; margin: 14px 0 6px; }
 #own-food-form .food-boxes { margin-top: 14px; }
 .food-row-edit { min-height: 44px; font-size: 14px; }
+/* Each meal's foods under its name, with its total. */
+.food-meal { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 0 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.food-meal:first-child { padding-top: 12px; }
+.food-meal h3 { margin: 0; color: inherit; font-size: 14px; font-weight: 600; }
+#food-numbers { flex: none; min-height: 44px; font-size: 14px; }
+#nutrition-metric { margin-bottom: 14px; }
+.trend-goal-name { fill: var(--accent); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.nutrition-headline .chart-change b { color: var(--text); } /* under a goal is neither good nor bad */
+#food-page:has(#food-boxes.hidden):has(#food-items.hidden) .food-actions { margin-top: 0; }
+.nutrition-balance { margin: 14px 0 0; font-size: 15px; line-height: 1.45; }
+/* A usual meal, not logged yet: grey, so it doesn't read as eaten. */
+.food-usual .food-row-name { color: var(--muted); }
+.food-usual .food-row-main:active { opacity: 0.6; }
 /* A meal from another day, first under Usual. */
 .food-copy-names { color: var(--text); }
 .food-copy-more { display: inline-flex; padding: 0 6px; color: var(--muted); }
