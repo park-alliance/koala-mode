@@ -1673,6 +1673,11 @@ test('ready-made workouts add the exercises you lack, and Undo brings your own w
     await page.locator('[data-prog-template="weeks12"]').click();
     const names = () => page.evaluate(() => programSlots(programDraft).map(slot => programDayName(programDraft, slot)));
     const own = await names();
+    // With workouts of your own it's out of the way, one of the ways to add one.
+    await expect(page.locator('[data-prog-ready]')).toHaveCount(0);
+    await page.locator('[data-prog-addwk]').click();
+    await expect(page.locator('[data-prog-addpick="plan-a"]')).toBeVisible();
+    await page.locator('[data-prog-readyopen]').click();
     await expect(page.locator('[data-prog-ready][aria-pressed="true"]')).toHaveCount(0);
     await page.locator('[data-prog-ready="4"]').click();
     expect(await names()).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
@@ -1687,13 +1692,48 @@ test('ready-made workouts add the exercises you lack, and Undo brings your own w
     expect(await page.evaluate(() => getPlans().map(p => p.name))).toEqual(before[0]);
 });
 
+test('one ready-made workout can be added next to your own, also in a running program', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    const names = () => page.evaluate(() => programSlots(programDraft).map(slot => programDayName(programDraft, slot)));
+    const own = await names(), saved = await page.evaluate(() => getPlans().map(p => p.name));
+    const add = async key => {
+        await page.locator('[data-prog-addwk]').click();
+        await page.locator('[data-prog-readyopen]').click();
+        await page.locator(`[data-prog-readyone="${key}"]`).click();
+    };
+    await add('legs-a');
+    expect(await names()).toEqual([...own, 'Legs A']);
+    await add('upper-b');
+    expect(await names()).toEqual([...own, 'Legs A', 'Upper B']);
+    const ids = await page.evaluate(() => getExercises().map(e => e.id));
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await account.saved('programs') || []).length).toBe(1);
+    const plans = await account.saved('plans'), prog = (await account.saved('programs'))[0];
+    expect(plans.map(p => p.name)).toEqual([...saved, 'Legs A', 'Upper B']);
+    expect(plans.slice(-2).every(p => p.exerciseIds.length >= 4 && p.exerciseIds.every(id => ids.includes(id)))).toBe(true);
+    expect(prog.pattern.filter(Boolean).slice(-2)).toEqual(plans.slice(-2).map(p => p.id));
+    expect(JSON.stringify(prog)).not.toContain('ready');
+    // Editing it: one at a time only, the week isn't replaced.
+    await page.evaluate(() => { programOpenBuilder(programDraftFrom(getPrograms()[0])); renderProgramPane(); });
+    await page.locator('[data-prog-addwk]').click();
+    await page.locator('[data-prog-readyopen]').click();
+    await expect(page.locator('[data-prog-ready]')).toHaveCount(0);
+    await page.locator('[data-prog-readyone="push-b"]').click();
+    expect((await names()).slice(-1)).toEqual(['Push B']);
+});
+
 test('nine starting programs: reps and RPE by type, and the weight on the day', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program');
-    await expect(page.locator('[data-prog-template]')).toHaveCount(10); // and one from scratch
+    await expect(page.locator('[data-prog-template]')).toHaveCount(4); // three lengths, and one from scratch
     await page.locator('[data-prog-typical]').click(); // the known ones are out of the way
-    await expect(page.locator('[data-prog-template]')).toHaveCount(15);
+    await expect(page.locator('[data-prog-template]')).toHaveCount(9);
+    await page.locator('[data-prog-newstyle="size"]').click();
+    await expect(page.locator('#program-pane')).toContainText('Sets of 6-10, then sets of 10-15');
     await page.locator('[data-prog-template="size6"]').click();
     await editInBuilder(page, 0);
     // Not the weights in the saved workout.
@@ -1722,6 +1762,7 @@ test('reps and RPE for a whole workout at once, and for one exercise', async ({ 
     const account = await makeAccount(demo());
     const page = await open(account);
     await pane(page, 'program');
+    await page.locator('[data-prog-newstyle="hybrid"]').click();
     await page.locator('[data-prog-template="hybrid6"]').click();
     await editInBuilder(page, 0);
     const bench = wk => page.locator(`[data-prog-exsets="${wk},0,${BENCH}"]`), press = wk => page.locator(`[data-prog-exsets="${wk},0,${PRESS}"]`);

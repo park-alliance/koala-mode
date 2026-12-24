@@ -104,7 +104,10 @@ Read before changing anything visual.
   (`ICON_PENCIL` = rename, `ICON_X` = delete, `ICON_TROPHY` = personal
   record) are defined once near `escapeHtml()` in `app.js` and reused
   everywhere; delete buttons use `.icon-btn.danger-btn` (transparent, soft
-  red) instead of the old solid `.danger-btn` "Delete" text button. Moving
+  red) instead of the old solid `.danger-btn` "Delete" text button. On a
+  workout's rows (Workouts and Programs) the pen, swap, x and drag icons are all
+  `--muted` with the same 1.5px line (Dec 24, Joseph: "even the x doesnt need to be
+  red"). Moving
   an exercise to another category uses a plain `<select>`, not an icon.
 - Round grey pills (Dec 2026): the Plan Workout filters, the meal
   picker, the 1RM lift chips and the timer presets are 34px pills with a

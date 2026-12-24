@@ -132,6 +132,8 @@ const READY_SPLITS = {
     5: ['upper-a', 'lower-a', 'push-b', 'pull-b', 'legs-b'],
     6: ['push', 'pull', 'legs-a', 'push-b', 'pull-b', 'legs-b'],
 };
+// The same workouts to add one at a time.
+const READY_ONES = ['full-a', 'full-b', 'full-c', 'push', 'push-b', 'pull', 'pull-b', 'legs-a', 'legs-b', 'upper-a', 'upper-b', 'lower-a', 'lower-b'];
 // The programs most people follow, filled in from the start (Joseph, Dec 24): where the
 // numbers come from is in notes/plans.md. Under names of our own kind, not the brands.
 // Sets as text, read by typicalTarget(): "2w 4x5 1x5+ add5" is 2 warmups, 4 sets of 5 and

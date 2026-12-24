@@ -5490,6 +5490,7 @@ label.data-row {
 .prog-ready-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
 .prog-ready .button-group { flex-wrap: nowrap; }
 .prog-ready .bg-option { flex: 1; min-width: 0; padding-left: 0; padding-right: 0; }
+.prog-ready-or { margin: 14px 0 2px; }
 /* Builder: each section's white card */
 .prog-form-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: 4px 14px; }
 .prog-form-card .log-list { margin: 0; border: 0; }
@@ -5844,6 +5845,10 @@ button.prog-ex-main { cursor: pointer; }
 .prog-ex-x { width: 36px; height: 44px; padding: 0; }
 .prog-ex .prog-ex-swap { width: 40px; }
 .prog-ex .prog-ex-x + .drag-handle { width: 34px; }
+/* The icons on a workout's rows: one grey, one line thickness (Joseph, Dec 24), the x too */
+.prog-pen, .prog-ex-swap, .prog-ex-x.danger-btn, .plan-set-remove.danger-btn { color: var(--muted); }
+:is(.prog-pen, .prog-ex-swap, .prog-ex-x, .plan-set-remove, .drag-handle) svg * { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+:is(.prog-pen, .prog-ex-x, .plan-set-remove) svg { width: 17px; height: 17px; }
 .prog-ex-sets { padding: 0 0 12px; }
 .prog-ex-sets .plan-set-grid { margin-top: 0; }
 .prog-ex-sets .plan-editor-open-links { gap: 14px; }
@@ -5856,6 +5861,11 @@ button.prog-ex-main { cursor: pointer; }
 .prog-style-name { margin: 24px 0 2px; font-size: 18px; color: var(--text); }
 .prog-style-name + .prog-small { margin-bottom: 6px; }
 .prog-scratch { margin-top: 22px; }
+.prog-style-pills { flex-wrap: nowrap; margin: 14px 0 10px; }
+.prog-style-pills .bg-option { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; }
+@media (max-width: 359px) { .prog-style-pills { gap: 6px; } .button-group.prog-style-pills .bg-option { font-size: 14px; padding-left: 0; padding-right: 0; } }
+.prog-style-line { margin: 0 2px 6px; }
+.prog-style-line ~ .prog-type-key { margin: 12px 2px 0; }
 .prog-typical { font-size: 14px; color: var(--muted); }
 .rpe-grid .plan-set-row { grid-template-columns: 28px 1.7fr 1fr 24px; }
 .plan-set-range { display: flex; align-items: center; gap: 5px; color: var(--muted); }
