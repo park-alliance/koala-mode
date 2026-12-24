@@ -405,6 +405,12 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
     next": `off: true` on those weeks, `programIsOff()`; they're not counted and never come up). Both
     show as two tabs with their weeks; tap or slide between them. Added, moved and removed weeks keep the turns
     (`programKeepTurns()`).
+  - Every 3 weeks (Dec 24, Joseph: "good" on previews typical-programs/4-repeat-weeks), for 5/3/1-like
+    waves: the same exercises, with sets of their own in week 1, 2 and 3 (`programSetThree()`, `turn: 1 | 2`
+    on the weeks that aren't the first). It counts training weeks; a Deload or Test has the first one's.
+    An exercise added, removed, moved or swapped in one is in all three (`programSameList()`).
+  - "Copy week" under an open week: tap the weeks that get its workouts, then Copy (`programCopyWeek()`, Undo).
+    Their type stays.
   - One set of week buttons, the strip on top. An open workout that isn't weekly has its weeks
     outlined there, and that's what a change goes to. A week that isn't outlined goes to what that week has, an
     outlined one is changed on its own, a second tap goes back (`programTapWeek()`).

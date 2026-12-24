@@ -1197,6 +1197,76 @@ test('two workouts take turns, week by week', async ({ open }) => {
     await expect.poll(async () => Object.keys((await program(account)).weekPlans || {})).toEqual(['1-0', '3-0']);
 });
 
+test('a workout over 3 weeks: the same exercises, each week its own sets', async ({ open }) => {
+    const phases = [{ type: 'work', weeks: 5 }, { type: 'off', weeks: 1 }, { type: 'work', weeks: 3 }];
+    const account = await makeAccount({ ...demo(), programs: [{ ...running(turning), phases, status: 'saved' }] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator('[data-prog-repeat]').first().click();
+    await sheetPick(page, 'Every 3 Weeks');
+    const tabs = page.locator('.prog-turns button'), lit = page.locator('.prog-week-strip .sel');
+    await expect(tabs).toHaveText(['Week 11, 4...', 'Week 22, 5...', 'Week 33, 7']);
+    await expect(lit).toHaveText(['1', '4', '6', '8']); // the Deload goes with the first
+    const reps = () => page.evaluate(id => programWeeks(programDraft).map((_, wk) => { const t = programPlannedSets(programDraft, 0, programDay(programDraft, wk, 0), id); return t ? t.sets.find(x => !x.warmup).reps : '-'; }).join(' '), BENCH);
+    const was = (await reps()).split(' ')[0];
+    await tabs.nth(2).click();
+    await expect(lit).toHaveText(['3', '7']);
+    await page.locator(`[data-prog-exsets="2,0,${BENCH}"]`).click();
+    await page.locator('.prog-ex-sets [data-field="reps"]').nth(1).fill('1');
+    await page.locator('.prog-ex-sets [data-field="reps"]').nth(1).blur();
+    expect(await reps()).toBe([was, was, 1, was, was, was, 1, was, was].join(' '));
+    // An exercise added to one is in all three.
+    await addTo(page, '2,0', 'squat', SQUAT);
+    expect(await page.evaluate(() => programWeeks(programDraft).map((_, wk) => programDay(programDraft, wk, 0).exerciseIds.length).join(''))).toBe('333333333');
+    expect(await reps()).toBe([was, was, 1, was, was, was, 1, was, was].join(' '));
+    // The turns go on when a week is added.
+    await page.locator('[data-prog-len="0,1"]').click();
+    expect(await reps()).toBe([was, was, 1, was, was, 1, was, was, was, 1].join(' '));
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => Object.entries((await program(account)).weekPlans || {}).map(([key, set]) => `${key}:${set.turn}`)).toEqual(['1-0:1', '2-0:2', '4-0:1', '5-0:2', '8-0:1', '9-0:2']);
+    // Back to one workout, every week.
+    await page.locator('.ios-dialog-cancel').click(); // Push Day with one more exercise isn't added to Workouts
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await page.locator('[data-prog-repeat]').first().click();
+    await sheetPick(page, 'Every Week');
+    expect(await page.evaluate(() => programDraft.weekPlans || {})).toEqual({});
+});
+
+test('a week is copied onto others, with Undo', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [{ ...running(turning), phases: [{ type: 'work', weeks: 5 }], status: 'saved' }] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    await editInBuilder(page, 0);
+    const week = n => page.locator(`[data-prog-week="${n}"]`), lit = page.locator('.prog-week-strip .sel');
+    await week(1).click();
+    await addTo(page, '1,0', 'squat', SQUAT);
+    const counts = () => page.evaluate(() => programWeeks(programDraft).map((_, wk) => programDay(programDraft, wk, 0).exerciseIds.length).join(''));
+    expect(await counts()).toBe('23222');
+    await page.locator('[data-prog-copyweek]').click();
+    await expect(page.locator('[data-prog-copygo]')).toBeDisabled();
+    await week(1).click(); // itself: nothing
+    await week(3).click();
+    await week(4).click();
+    await week(4).click();
+    await week(2).click();
+    await expect(lit).toHaveText(['3', '4']);
+    await expect(page.locator('[data-prog-copygo]')).toHaveText('Copy to 2');
+    await page.locator('[data-prog-copygo]').click();
+    expect(await counts()).toBe('23332');
+    await undo(page);
+    expect(await counts()).toBe('23222');
+    // Cancel changes nothing, and the week is still open.
+    await page.locator('[data-prog-copyweek]').click();
+    await week(0).click();
+    await page.locator('[data-prog-copycancel]').click();
+    expect(await counts()).toBe('23222');
+    await expect(lit).toHaveText(['2']);
+});
+
 test('a workout every other week, with nothing on the others', async ({ open }) => {
     const account = await makeAccount({ ...demo(), programs: [running(turning)] });
     const page = await open(account);
@@ -1584,6 +1654,7 @@ test('someone new gets ready-made workouts for the days they pick, saved with th
     await page.evaluate(() => { programSetTurns(programDraft, 1, 'every,1', [1, 3, 5, 7, 9, 11], programPlans().find(p => p.name === 'Lower B'), 'Lower A'); renderProgramPane(); });
     await page.locator('[data-prog-create]').click();
     await expect.poll(async () => (await account.saved('plans')).map(p => p.name)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B']);
+    await expect.poll(async () => (await account.saved('programs')).length).toBe(1); // saved right after the workouts
     await expect(page.locator('.ios-dialog')).toHaveCount(0);
     const plans = await account.saved('plans'), prog = (await account.saved('programs'))[0];
     expect(plans[0].exerciseIds).toEqual(first.slice(0, 4));
