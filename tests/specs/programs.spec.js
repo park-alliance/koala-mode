@@ -1494,3 +1494,57 @@ test('nine starting programs: reps and RPE by type, and the weight on the day', 
     await page.locator('.log-set-btn').click();
     await expect(page.locator('#log-weight')).toHaveValue(String(work));
 });
+
+test('reps and RPE for a whole workout at once, and for one exercise', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="hybrid6"]').click();
+    await editInBuilder(page, 0);
+    const bench = wk => page.locator(`[data-prog-exsets="${wk},0,${BENCH}"]`), press = wk => page.locator(`[data-prog-exsets="${wk},0,${PRESS}"]`);
+    const all = field => page.locator(`[data-prog-all="${field}"]`);
+    // Lower reps on this one. With no RPE typed it stays the program's, week by week.
+    await page.locator('[data-prog-setall="every,0"]').click();
+    await all('sets').fill('4');
+    await all('reps').fill('2');
+    await all('repsMax').fill('4');
+    await page.locator('[data-prog-setallgo]').click();
+    await expect(bench('every')).toContainText('1w + 4 \u00d7 2-4 @ RPE 3-4');
+    await expect(press('every')).toContainText('1w + 4 \u00d7 2-4 @ RPE 3-4');
+    // Undo puts the program's own back.
+    await page.locator('#toast').getByText('Undo').click();
+    await expect(bench('every')).toContainText('1w + 3 \u00d7 3-5 @ RPE 3-4');
+    await page.locator('[data-prog-setall="every,0"]').click();
+    await all('reps').fill('2');
+    await all('repsMax').fill('4');
+    await page.keyboard.press('Enter');
+    // Then one exercise on its own, reps only.
+    await press('every').click();
+    const boxes = page.locator('.prog-ex-sets .plan-set-input');
+    await expect(boxes.nth(3)).toHaveValue('');
+    await expect(boxes.nth(3)).toHaveAttribute('placeholder', '3-4');
+    await boxes.nth(1).fill('12');
+    await boxes.nth(2).fill('15');
+    await press('every').click();
+    await expect(press('every')).toContainText('1w + 3 \u00d7 12-15 @ RPE 3-4');
+    await expect(bench('every')).toContainText('1w + 3 \u00d7 2-4 @ RPE 3-4');
+    await page.locator('[data-prog-week="0"]').click();
+    await expect(bench(0)).toContainText('2-4 @ RPE 3');
+    await page.locator('[data-prog-week="4"]').click();
+    await expect(bench(4)).toContainText('2-4 @ RPE 4');
+    await page.locator('[data-prog-create]').click();
+    await expect.poll(async () => (await account.saved('programs'))?.[0]?.dayPlans?.[0]?.targets?.[BENCH]).toMatchObject({ byWeek: true, sets: [{ warmup: true }, { weight: null, reps: 2, repsMax: 4 }, {}, {}] });
+    // Running: week 1 with an RPE of its own, for the whole workout.
+    await page.locator('[data-prog-begin]').click();
+    await expect(bench(0)).toContainText('2-4 @ RPE 3');
+    await page.locator('[data-prog-setall="0,0"]').click();
+    await all('rpe').fill('2');
+    await page.locator('[data-prog-setallgo]').click();
+    await expect(bench(0)).toContainText('2-4 @ RPE 2');
+    await expect(press(0)).toContainText('12-15 @ RPE 2');
+    const live = async () => (await account.saved('programs')).find(p => p.status === 'active');
+    await expect.poll(async () => (await live()).weekPlans?.['0-0']?.targets?.[PRESS].sets[1]).toEqual({ weight: null, reps: 12, repsMax: 15, rpe: 2 });
+    await page.locator('#toast').getByText('Undo').click();
+    await expect(bench(0)).toContainText('2-4 @ RPE 3');
+    await expect.poll(async () => (await live()).weekPlans ?? {}).toEqual({});
+});

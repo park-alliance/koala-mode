@@ -78,6 +78,7 @@ lb, or % of the exercise's recent best e1RM when `unit` is `'pct'`;
 on. Plans without `targets` behave as before. Copy deep-copies it.
 Sets typed in a program (Dec 24) have `rpe` (1-5, as in the log) and maybe `repsMax`
 (`reps` to `repsMax`) with `weight: null`; the weight is worked out on the day, never stored there.
+`byWeek: true` on such a target: only its reps were typed, so the program's RPE for the week is used in place of the stored one.
 
 `programs` = `[{ id, name, startDate, status: 'saved' | 'active' | 'finished' | 'ended',
 phases: [{ type, weeks }], pattern: [planId|null x7, workout order (older records: Mon first)], liftIds,

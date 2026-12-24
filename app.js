@@ -5937,7 +5937,7 @@ function planEditorSetRowsHtml(exerciseId, t, week, rpe = targetHasRpe(t)) {
         } else if (chips) {
             hint = plannedSetPercent(t, s, oneRm);
         }
-        const box = (field, step) => `<input type="number" inputmode="${field.startsWith('reps') ? 'numeric' : 'decimal'}" step="${step}" class="plan-set-input" data-field="${field}" data-i="${i}" value="${s[field] ?? ''}" placeholder="${field === 'repsMax' && s.reps != null ? '' : grey[i]?.[field] ?? (field === 'repsMax' ? '' : '-')}" aria-label="Set ${i + 1} ${{ weight: 'weight', reps: 'reps', repsMax: 'reps, up to', rpe: 'RPE' }[field]}">`;
+        const box = (field, step) => `<input type="number" inputmode="${field.startsWith('reps') ? 'numeric' : 'decimal'}" step="${step}" class="plan-set-input" data-field="${field}" data-i="${i}" value="${s[field] ?? ''}" placeholder="${field === 'repsMax' && s.reps != null ? '' : (field === 'rpe' && week?.rpeText) || (grey[i]?.[field] ?? (field === 'repsMax' ? '' : '-'))}" aria-label="Set ${i + 1} ${{ weight: 'weight', reps: 'reps', repsMax: 'reps, up to', rpe: 'RPE' }[field]}">`;
         return `
         <div class="plan-set-row${chips && planEditorPickIdx === i ? ' picked' : ''}" data-pick="${i}">
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
