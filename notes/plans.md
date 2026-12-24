@@ -327,10 +327,16 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   picked by default, `liftIds` empty). Only lifts with a goal follow
   the week types and get tested; with none, weights follow the plans and a
   Deload just halves the sets. A goal is a weight and reps, like 225 lb x 5
-  (Dec 23, `programGoal()`, 5 reps to start with), with what you can do now for
+  (Dec 23, `programGoals()`, 5 reps to start with), with what you can do now for
   as many reps next to it. A Test week then has warmups and one set of that
   many reps (singles keep the ladder), and the program's page and a completed
-  one show the goal the same way. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
+  one show the goal the same way. A lift can have up to 5 goals, like 405 x 1 and
+  315 x 5 (Dec 24, Joseph's ask): "+ Another goal" under it in the builder, a bar
+  for each on the program's page, and a Test week that ends with a set for each,
+  fewest reps first. The graph button next to a goal's exercise turns on its
+  estimated max over the last 6 months, with a dashed line to each goal at the
+  program's last day (`programGoalPlotHtml()`, Dec 24, Joseph's ask). It follows
+  what is typed, and which ones are on isn't saved. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Swap arrows in the builder (Dec 23): each workout (`programDraftCardHtml()`)
@@ -370,8 +376,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workout, add / remove, then "Week 4 and after" (default on the day) or
   "Just week 4" (default when planning ahead). The same screen plans any
   week ahead: tap a week in the builder's strip. Saved workouts are never changed by
-  it. Lifts with a strength goal stay in their day every week, so the Test
-  week has them. The builder list now reads "Each week, in this order" /
+  it. A strength goal never puts its exercise in a workout or keeps it there
+  (Dec 24, Joseph: it used to be forced back into every week). Goals are offered
+  for exercises in the workouts still to come. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
   Not picked: B, several workouts per day taking turns.
 
@@ -414,6 +421,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workout" is the full day page. The circle marks a workout done, skips it, or
   brings it back (`programMark()`). It took the place of the Up next card, This
   week and Weeks, which showed the same week three times.
+- A small red x on each exercise takes it out of the workout, in the builder and on
+  the running program's page (Dec 24, Joseph's ask): from that week on, or just the
+  week open in the builder, with Undo. The last exercise has none.
 - A goal lift swapped during a workout is only swapped for that day (Dec 23):
   its weights keep climbing and the Test week needs it. It used to come back next
   to the new one.

@@ -5639,8 +5639,13 @@ label.data-row {
 .prog-mini-strip i.later { opacity: 0.3; }
 button.prog-card { cursor: pointer; }
 .prog-goal-list { margin-top: 6px; }
-.prog-goal-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.prog-goal-row { padding: 10px 0 4px; border-bottom: 1px solid var(--border); }
+.prog-goal-head { display: flex; align-items: center; gap: 12px; }
+.prog-goal-plot { margin-top: 8px; }
+.trend-goal-label { font-size: 11px; font-weight: 600; fill: var(--text); stroke: var(--card-bg); stroke-width: 3px; paint-order: stroke; }
 .prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
+.prog-goal-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.prog-goal-line > .prog-muted { flex: 1; }
 .prog-goal-input { display: inline-flex; align-items: flex-start; gap: 6px; }
 .prog-goal-input label { display: flex; flex-direction: column; align-items: center; margin: 0; color: var(--muted); font-size: 11px; }
 .prog-goal-input b { line-height: 36px; font-weight: 400; color: var(--muted); }
@@ -5648,6 +5653,8 @@ button.prog-card { cursor: pointer; }
 .prog-goal-input label:last-child input { width: 44px; }
 .prog-name { margin: 0 0 2px; }
 .prog-goal { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.prog-goal-lift { font-size: 14px; }
+.prog-goal-lift ~ .prog-goal-top { margin-top: 8px; }
 .prog-past-max small { display: block; }
 .prog-goal-top { display: flex; justify-content: space-between; font-size: 14px; }
 .prog-phase-bars { display: flex; gap: 2px; margin-top: 5px; }
@@ -5954,6 +5961,9 @@ html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visi
 button.prog-ex-main { cursor: pointer; }
 .prog-day-head > .prog-ex-swap { margin-right: -10px; }
 .prog-ex-swap { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.prog-ex-x { width: 36px; height: 44px; padding: 0; }
+.prog-ex .prog-ex-swap { width: 40px; }
+.prog-ex .prog-ex-x + .drag-handle { width: 34px; }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-add { display: flex; justify-content: space-evenly; }
 .prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }

@@ -127,6 +127,10 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   headline there was previewed and dropped. The Weight chart keeps a
   headline: "TREND WEIGHT 180.1 lb" + "▼ 0.5 lb this week · 3.6 lb since
   Oct 12" (`bodyweightHeadlineHtml()`). Mockups: previews/ui-research.
+- `opts.goals` (Dec 24, the strength goals in the program builder): a dashed line
+  from the trend's end to a ring on the last of `opts.dates`, labeled "365 × 1".
+  A goal for more reps sits at the 1RM it takes. Flat goal lines were tried and
+  looked like limits.
 - Cardio history (Dec 2026, `renderCardioHistory()` / `cardioEntryText()`):
   same two columns as the lifting history - the date, then one grey
   row per session ("25 min · 3.1 mi · Zone 3", intervals "1 min Zone 3, 1 min
