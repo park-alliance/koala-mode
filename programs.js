@@ -721,6 +721,7 @@ let programView = 'home'; // 'home' | 'new' | 'why' | 'builder' | 'day' | 'past'
 let programDraft = null;
 let programEditWeek = null; // builder: the week open under the strip, null = none
 let programMoreTypes = null; // builder: Build / Push / Peak shown (null: when the week is one)
+const programGoalPlots = new Set(); // builder: the lifts whose plot is on
 let programLiftsOpen = false; // builder: the lifts to set a strength goal for
 let programRemoving = false; // builder: the days show an X each
 let programDraftStart = ''; // the draft as opened, to tell if leaving loses anything
@@ -798,6 +799,7 @@ function renderProgramPane() {
     else if (programView === 'new') pane.innerHTML = programNewHtml();
     else if (programView === 'past' && findProgram(programPastId)) {
         pane.innerHTML = programPastHtml(findProgram(programPastId));
+        document.querySelectorAll('[data-prog-goalplot]').forEach(programWireGoalPlot);
         const chart = document.getElementById('prog-past-chart');
         if (chart) wireTrendChart(chart, { noPanel: true });
     }
@@ -1199,6 +1201,22 @@ function programDraftGoals(d, id, base) {
     return goals.length ? goals : [programNewGoal(base)];
 }
 
+// A lift's estimated max over the last months, with its goals at the end of the program.
+// A goal for more reps sits at the max it takes, so they all fit on one line.
+const ICON_PLOT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 19.2 L8.4 12.6 L12.1 16.4 L17.6 9.2" stroke="currentColor" stroke-width="2.1"/><path d="M15.3 8.4 L20.6 3.7 L19.9 10.4 Z" fill="currentColor" stroke="currentColor" stroke-width="1.3"/></svg>';
+function programGoalPlotHtml(d, id, goals) {
+    const all = computeExerciseTrendPoints(id), recent = all.filter(p => p.date >= progAddDays(todayStr(), -182));
+    const points = recent.length > 1 ? recent : all;
+    if (!points.length) return '<p class="prog-muted prog-small">Nothing to plot yet.</p>';
+    const today = todayStr(), start = d.startDate || programStartDates[d.editId] || today;
+    const end = [progAddDays(start, programWeeks(d).length * 7 - 1), progAddDays(today, 7)].sort().pop();
+    return `<div class="prog-muted prog-small">Estimated 1 rep max, and your ${goals.length > 1 ? 'goals' : 'goal'} by ${escapeHtml(progMonthDay(end))}</div>`
+        + buildTrendChartHTML(points, { trendSpread: LIFT_TREND_SPREAD, dates: [points[0].date, end], goals: goals.map(g => ({ value: programGoalMax(g), label: `${g.weight} \u00d7 ${g.reps}` })) });
+}
+
+// Tapping a day says what was lifted.
+function programWireGoalPlot(el) { if (el.querySelector('svg')) wireTrendChart(el); }
+
 // Which block of weeks (phase) each week belongs to.
 const programPhaseOfWeek = phases => phases.flatMap((ph, pi) => Array(ph.weeks).fill(pi));
 
@@ -1306,7 +1324,10 @@ function programBuilderHtml() {
     return html + section(title, '', (ids.length ? `<div class="prog-goal-list">` + cands.filter(x => ids.includes(x.ex.id)).map(({ ex, base }) => {
         const goals = programDraftGoals(d, ex.id, base), name = escapeHtml(ex.name);
         const input = (attr, value, label, says) => `<label><input type="number" inputmode="numeric" ${attr}="${ex.id}" value="${value}" min="1" aria-label="${name} goal, ${says}"><span>${label}</span></label>`;
-        return `<div class="prog-goal-row"><div class="prog-goal-name"><span>${name}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></div>`
+        const plot = programGoalPlots.has(ex.id);
+        return `<div class="prog-goal-row"><div class="prog-goal-head"><div class="prog-goal-name"><span>${name}</span><span class="prog-muted prog-small">${programLiftSummary(d, base)}</span></div>`
+            + `<button type="button" class="bg-option icon-only-option prog-goal-plotbtn${plot ? ' selected' : ''}" data-prog-goalplotbtn="${ex.id}" aria-pressed="${plot}" aria-label="${name} graph" title="Graph">${ICON_PLOT}</button></div>`
+            + (plot ? `<div class="prog-goal-plot" data-prog-goalplot="${ex.id}">${programGoalPlotHtml(d, ex.id, goals)}</div>` : '')
             + goals.map((goal, k) => `<div class="prog-goal-line" data-prog-goalline="${ex.id}"><span class="prog-muted prog-small" data-prog-goalnow="${ex.id}" data-max="${base}">${programGoalNow(base, goal.reps)}</span>`
                 + `<span class="prog-goal-input">${input('data-prog-goal', goal.weight, 'lb', 'weight')}<b aria-hidden="true">\u00d7</b>${input('data-prog-goalreps', goal.reps, 'reps', 'reps')}</span>`
                 + `<button type="button" class="icon-btn danger-btn" data-prog-goalgone="${ex.id}" data-at="${k}" aria-label="Remove ${name} goal, ${escapeHtml(programGoalText(goal))}">${ICON_X}</button></div>`).join('')
@@ -2442,7 +2463,7 @@ function initPrograms() {
         showWorkoutPane('program');
     });
     pane.addEventListener('click', e => {
-        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
+        const el = e.target.closest('[data-draft-open],[data-prog-lateskip],[data-prog-extend],[data-prog-unextend],[data-prog-deleting],[data-prog-dayswap],[data-draft-swap],[data-draft-exswap],[data-draft-exsets],[data-draft-add],[data-prog-dayopen],[data-prog-mark],[data-prog-exswap],[data-prog-exsets],[data-prog-exadd],[data-prog-addto],[data-prog-editday],[data-prog-daysets],[data-prog-removing],[data-prog-day],[data-prog-dayback],[data-prog-daysave],[data-prog-daypick],[data-prog-dayplans],[data-prog-dayplan],[data-prog-dayremove],[data-prog-dayadd],[data-prog-daycopy],[data-prog-dayscope],[data-prog-wk],[data-prog-weekadd],[data-prog-weekgone],[data-prog-len],[data-prog-skip],[data-prog-template],[data-prog-why],[data-prog-home],[data-prog-new],[data-prog-newwk],[data-prog-week],[data-prog-editweek],[data-prog-moretypes],[data-prog-liftsopen],[data-prog-type],[data-prog-dayx],[data-prog-addwk],[data-prog-addpick],[data-prog-swap],[data-prog-lift],[data-prog-goaladd],[data-prog-goalplotbtn],[data-prog-goalgone],[data-prog-create],[data-prog-start],[data-prog-end],[data-prog-story],[data-prog-past],[data-prog-pastlift],[data-prog-library],[data-prog-open],[data-prog-begin],[data-prog-edit],[data-prog-delete]');
         if (!el) return;
         const d = el.dataset;
         if (programView === 'builder') programSyncDraftInputs(); // every tap re-renders the form
@@ -2593,6 +2614,7 @@ function initPrograms() {
             programDraft.liftIds = ids.includes(d.progLift) ? ids.filter(x => x !== d.progLift) : ids.concat(d.progLift);
             programLiftsOpen = false;
         }
+        else if (d.progGoalplotbtn) { if (!programGoalPlots.delete(d.progGoalplotbtn)) programGoalPlots.add(d.progGoalplotbtn); }
         else if (d.progGoaladd || d.progGoalgone) {
             const id = d.progGoaladd || d.progGoalgone, base = programBase(programDraft, id), goals = programDraftGoals(programDraft, id, base);
             if (d.progGoaladd) goals.push(programAnotherGoal(base, goals)); else goals.splice(Number(d.at), 1);
@@ -2797,7 +2819,11 @@ function programSyncDraftInputs() {
         goals.push(goal);
         if (reps) now.textContent = programGoalNow(max, goal.reps);
     });
-    Object.entries(typed).forEach(([id, goals]) => programPutGoals(programDraft, id, goals));
+    Object.entries(typed).forEach(([id, goals]) => {
+        const plot = document.querySelector(`[data-prog-goalplot="${CSS.escape(id)}"]`);
+        if (plot && JSON.stringify(goals) !== JSON.stringify(programGoals(programDraft, id))) { plot.innerHTML = programGoalPlotHtml(programDraft, id, goals); programWireGoalPlot(plot); }
+        programPutGoals(programDraft, id, goals);
+    });
 }
 
 initPrograms();

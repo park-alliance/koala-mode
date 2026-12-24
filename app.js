@@ -1561,6 +1561,8 @@ const BODY_TREND_SPREAD = 5;
 // opts.dates [first, last]: the days the chart runs over, when that isn't just
 // its own points. The Weight and Nutrition charts share one pair, so the same
 // day sits at the same place in both, with a faint line down at each date label.
+// opts.goals [{ value, label }]: where to get to by the last day of opts.dates, each
+// a dashed line from the trend's end to a ring, with its label.
 function buildTrendChartHTML(points, opts = {}) {
     // viewBox roughly matches the on-phone width, so 11px labels render at
     // about 11px instead of being shrunk to ~6px.
@@ -1575,7 +1577,8 @@ function buildTrendChartHTML(points, opts = {}) {
     const quiet = trend && !!opts.quietTrend;
     const paleDots = trend && !quiet;
     if (trend) addTrendValues(points, null, opts.trendSpread);
-    const values = points.map(p => p.value);
+    const goals = opts.goals || [];
+    const values = [...points, ...goals].map(p => p.value);
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
     // x is spaced by real calendar time, not by point index, so a 3-week
@@ -1682,10 +1685,23 @@ function buildTrendChartHTML(points, opts = {}) {
               + `<circle cx="${xFor(last).toFixed(1)}" cy="${yFor(points[last].trend).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/></g>`;
     }
 
+    // Goals that end up at about the same height share one label.
+    let goalsHtml = '', goalLabels = [];
+    [...goals].sort((a, b) => b.value - a.value).forEach(g => {
+        const last = points.length - 1, x = xForDay(lastDay), y = yFor(g.value);
+        goalsHtml += `<path d="M${xFor(last).toFixed(1)},${yFor(trend ? points[last].trend : points[last].value).toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="4 4" stroke-linecap="round"/>`
+            + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="var(--card-bg)" stroke="var(--accent)" stroke-width="2"/>`;
+        const near = goalLabels[goalLabels.length - 1];
+        if (near && y - near.y < 14) near.labels.push(g.label); else goalLabels.push({ y, labels: [g.label] });
+    });
+    // The lowest of several goes under its ring, clear of the line to the next one up.
+    goalsHtml += goalLabels.map((l, i) => `<text class="trend-goal-label" x="${width - 4}" y="${(i && i === goalLabels.length - 1 ? l.y + 17 : l.y - 9).toFixed(1)}" text-anchor="end">${escapeHtml(l.labels.join(', '))}</text>`).join('');
+
     return `
         <div class="trend-chart-wrap">
             <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
                 ${gridHtml}
+                ${goalsHtml}
                 ${trend ? '' : `<polyline points="${linePoints}" fill="none" stroke="${banded ? 'var(--accent-light)' : 'var(--accent)'}" stroke-opacity="${banded ? 0.6 : 1}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`}
                 ${quiet ? trendLineHtml : ''}
                 ${dotsHtml}

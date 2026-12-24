@@ -333,7 +333,10 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   one show the goal the same way. A lift can have up to 5 goals, like 405 x 1 and
   315 x 5 (Dec 24, Joseph's ask): "+ Another goal" under it in the builder, a bar
   for each on the program's page, and a Test week that ends with a set for each,
-  fewest reps first. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
+  fewest reps first. The graph button next to a goal's exercise turns on its
+  estimated max over the last 6 months, with a dashed line to each goal at the
+  program's last day (`programGoalPlotHtml()`, Dec 24, Joseph's ask). It follows
+  what is typed, and which ones are on isn't saved. Work weeks still go by % of the max. Each goal row shows its first and heaviest sets
   (`programLiftSummary()`). Replaced 3 steps with a workouts-a-week stepper
   and a preview by week type. `perWeek` is now just the number of workouts.
 - Swap arrows in the builder (Dec 23): each workout (`programDraftCardHtml()`)

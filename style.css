@@ -5640,7 +5640,10 @@ label.data-row {
 button.prog-card { cursor: pointer; }
 .prog-goal-list { margin-top: 6px; }
 .prog-goal-row { padding: 10px 0 4px; border-bottom: 1px solid var(--border); }
-.prog-goal-name { display: flex; flex-direction: column; font-size: 16px; }
+.prog-goal-head { display: flex; align-items: center; gap: 12px; }
+.prog-goal-plot { margin-top: 8px; }
+.trend-goal-label { font-size: 11px; font-weight: 600; fill: var(--text); stroke: var(--card-bg); stroke-width: 3px; paint-order: stroke; }
+.prog-goal-name { flex: 1; display: flex; flex-direction: column; font-size: 16px; }
 .prog-goal-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .prog-goal-line > .prog-muted { flex: 1; }
 .prog-goal-input { display: inline-flex; align-items: flex-start; gap: 6px; }

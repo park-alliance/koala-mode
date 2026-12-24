@@ -195,6 +195,25 @@ test('one exercise can have several strength goals', async ({ open }) => {
     expect(await page.evaluate(id => programGoalEnd(activeProgram(), { id, after: 380 }), SQUAT)).toMatch(/405 lb \u00d7 1<.*315 lb \u00d7 5, reached</);
 });
 
+test('the graph next to a strength goal shows the way to it, and follows what is typed', async ({ open }) => {
+    const account = await makeAccount({ ...demo(), programs: [running({ status: 'saved', goalReps: { [SQUAT]: 1 }, moreGoals: { [SQUAT]: [{ weight: 300, reps: 5 }] } })] });
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-open="prog-run"]').click();
+    await page.locator('[data-prog-edit="prog-run"]').click();
+    const plot = page.locator(`[data-prog-goalplot="${SQUAT}"]`), button = page.locator('[data-prog-goalplotbtn]');
+    await expect(plot).toHaveCount(0);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(plot.locator('.trend-goal-label')).toHaveText(['300 \u00d7 5', '315 \u00d7 1']); // 300 for 5 takes a 350 max
+    await page.locator('[data-prog-goal]').first().fill('365');
+    await expect(plot.locator('.trend-goal-label')).toHaveText(['365 \u00d7 1', '300 \u00d7 5']);
+    await expect(page.locator('[data-prog-goal]').first()).toBeFocused();
+    await button.click();
+    await expect(plot).toHaveCount(0);
+    await expect(page.locator('[data-prog-goal]').first()).toHaveValue('365');
+});
+
 test('opening a program with several goals changes nothing, and the last goal removed frees the lift', async ({ open }) => {
     const mine = running({ id: 'mine', status: 'saved', goalReps: { [SQUAT]: 1 }, moreGoals: { [SQUAT]: [{ weight: 275, reps: 5 }] } });
     const account = await makeAccount({ ...demo(), programs: [mine] });
@@ -208,9 +227,9 @@ test('opening a program with several goals changes nothing, and the last goal re
     await page.locator('[data-prog-goalgone]').click();
     await expect(page.locator('[data-prog-liftsopen]')).toHaveText('+ Set a strength goal');
     await page.locator('[data-prog-create]').click();
-    await expect.poll(async () => (await program(account)).liftIds).toEqual([]);
-    expect((await program(account)).goals).toEqual({});
-    expect((await program(account)).moreGoals).toBeUndefined();
+    await expect.poll(async () => (await program(account, 'mine')).liftIds).toEqual([]);
+    expect((await program(account, 'mine')).goals).toEqual({});
+    expect((await program(account, 'mine')).moreGoals).toBeUndefined();
 });
 
 test('a goal from before reps is a single, and opening it changes nothing', async ({ open }) => {
