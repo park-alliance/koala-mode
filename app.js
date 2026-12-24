@@ -1477,13 +1477,12 @@ function niceChartScale(min, max) {
     return { lo, hi, step, ticks };
 }
 
-// opts.trendDays: draw each point as a small pale dot and a navy line
-// through the average of the points in the trailing N days (weight and
-// calories: 7), so day-to-day noise doesn't hide the direction.
-// opts.trendSpread (the exercise charts) averages the days on both sides
-// instead, near ones counting most (a bell curve this many days wide), so one
-// odd day bends the line instead of putting a spike in it.
-// Points carry .trend once this runs (used by chartChangeHtml()).
+// opts.trendSpread: draw each point as a small pale dot and a navy line
+// through the average of the days on both sides, near ones counting most (a
+// bell curve this many days wide), so one odd day bends the line instead of
+// putting a spike in it. Points carry .trend once this runs (used by
+// chartChangeHtml()). With no spread it's the average of the trailing N days
+// instead: the numbers over the Weight chart, where recent days should count.
 function addTrendValues(points, days, spread = 0) {
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     // Points are oldest first, one per day, so the window just slides along.
@@ -1556,6 +1555,8 @@ function chartChangeHtml(points, unit = 'lb') {
 
 // Days, for the exercise charts' trendSpread.
 const LIFT_TREND_SPREAD = 21;
+// The same for the Weight and Nutrition charts, which move faster.
+const BODY_TREND_SPREAD = 5;
 
 // opts.dates [first, last]: the days the chart runs over, when that isn't just
 // its own points. The Weight and Nutrition charts share one pair, so the same
@@ -1568,12 +1569,12 @@ function buildTrendChartHTML(points, opts = {}) {
     const innerW = width - padding.left - padding.right;
     const innerH = height - padding.top - padding.bottom;
 
-    const trend = !!(opts.trendDays || opts.trendSpread);
+    const trend = !!opts.trendSpread;
     // opts.quietTrend: the dots stay the strong mark (Heaviest, Most reps)
     // and the trend line goes light grey behind them.
     const quiet = trend && !!opts.quietTrend;
     const paleDots = trend && !quiet;
-    if (trend) addTrendValues(points, opts.trendDays, opts.trendSpread);
+    if (trend) addTrendValues(points, null, opts.trendSpread);
     const values = points.map(p => p.value);
     const { lo: scaleMin, hi: scaleMax, step, ticks } = niceChartScale(Math.min(...values), Math.max(...values));
 
@@ -6789,17 +6790,18 @@ function renderBodyweightChart(all, dates) {
         chartEl.innerHTML = '<p class="no-data">No weigh-ins in this range.</p>';
         return;
     }
-    // Trend weight: a 7-day average line over the daily weigh-ins (water
-    // swings a pound or two day to day), with the latest trend value big
-    // above it and how it moved this week / over the range shown.
-    const chartHtml = buildTrendChartHTML(points, { trendDays: 7, dates });
+    // A smooth trend line over the daily weigh-ins (water swings a pound or two
+    // day to day), with the 7-day average big above it and how that moved this
+    // week / over the range shown.
+    const chartHtml = buildTrendChartHTML(points, { trendSpread: BODY_TREND_SPREAD, dates });
     chartEl.innerHTML = bodyweightHeadlineHtml(points) + chartHtml;
     // Tapping a day just labels its dot with the weight - no detail panel -
     // plus a small x beside the label to delete that weigh-in, with Undo.
     showBodyChartDay.weight = wireTrendChart(chartEl, { noPanel: true, onDelete: deleteBodyweightOnDate, onPick: (date, x) => showBodyChartDay.nutrition?.(date, x) });
 }
 
-function bodyweightHeadlineHtml(points) {
+function bodyweightHeadlineHtml(shown) {
+    const points = addTrendValues(shown.map(p => ({ ...p })), 7);
     const last = points[points.length - 1];
     const dayNum = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
     // Trend a week before the latest point (the nearest point at or before it).
@@ -6863,8 +6865,8 @@ function renderNutritionChart(all, dates) {
         chartEl.innerHTML = '<p class="no-data">No entries in this range.</p>';
         return;
     }
-    // 7-day trend line over the daily totals.
-    chartEl.innerHTML = buildTrendChartHTML(points, { trendDays: 7, dates });
+    // A smooth trend line over the daily totals.
+    chartEl.innerHTML = buildTrendChartHTML(points, { trendSpread: BODY_TREND_SPREAD, dates });
     const pointByDate = Object.fromEntries(points.map(p => [p.date, p]));
     showBodyChartDay.nutrition = wireTrendChart(chartEl, {
         onPick: (date, x) => showBodyChartDay.weight?.(date, x),

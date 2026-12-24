@@ -107,15 +107,18 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   index, for every chart (exercise, bodyweight, nutrition). The y axis is
   on round steps (`niceChartScale()`: 230 / 240 / 250, not 234 / 244 /
   253) and the x axis shows month names at month starts over 50+ days,
-  otherwise "Dec 6" dates. `opts.trendDays` draws the points as small pale
+  otherwise "Dec 6" dates. `opts.trendSpread` draws the points as small pale
   dots with a navy average line over them (`addTrendValues()`),
   on every line chart: the exercise charts (Est. 1RM, Heaviest - its dots
   keep their rep-band colors - Most reps; on those two the dots stay
   full-strength and the trend line is light grey behind them, `quietTrend`) and the Tools 1RM trend use
   `opts.trendSpread` (`LIFT_TREND_SPREAD`, 21 days, Joseph's pick): a bell-curve average of the
   days on both sides, so one odd day barely moves the line, and
-  a past stretch can shift a little as new days come in. Weight and Calories use
-  the trailing 7 days. Every trend line is drawn as a curve (`smoothPath()`).
+  a past stretch can shift a little as new days come in. Weight and Calories
+  do the same over 5 days (`BODY_TREND_SPREAD`, Dec 24, Joseph's ask: the
+  trailing 7-day average they had zigzagged between weigh-ins). The numbers over
+  the Weight chart are still the trailing 7-day average: a both-sides average
+  lags at the newest day and made the weekly change read about half. Every trend line is drawn as a curve (`smoothPath()`).
   Until Dec 22, 2026 the lifts used a trailing 21-day average in straight
   pieces; that average only rounded, and a 10-day spread, were mocked up
   (previews/e1rm-rpe). All sets is a scatter and has none. Est. 1RM / Heaviest / reps charts (and the

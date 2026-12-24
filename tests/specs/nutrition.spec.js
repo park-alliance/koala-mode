@@ -762,6 +762,20 @@ test('the charts leave out days with no calories and don\'t call a long gap this
     await expect(page.locator('#bodyweight-chart .chart-change')).not.toContainText('this week');
 });
 
+test('the weight trend line is smooth when weigh-ins bounce up and down', async ({ open }) => {
+    const data = demo();
+    // Every 3 days, a pound up then a pound down, on the way from 180 to 176.
+    const day = i => new Date(Date.UTC(2026, 10, 1 + i * 3)).toISOString().slice(0, 10);
+    data.bodyweight = Array.from({ length: 15 }, (_, i) => ({ id: 300 + i, date: day(i), weight: Math.round((180 - i * 0.3 + (i % 2 ? 1 : -1)) * 10) / 10, comment: null }));
+    const { page } = await openBody(open, data);
+    await page.locator('#body-view-toggle [data-view="history"]').click();
+    await expect(page.locator('#bodyweight-chart .trend-point')).toHaveCount(15);
+    const line = await page.evaluate(() => addTrendValues(computeBodyweightTrendPoints(), null, BODY_TREND_SPREAD).map(p => p.trend));
+    line.slice(1).forEach((v, i) => expect(v, `day ${i + 1}`).toBeLessThan(line[i] + 0.1));
+    // The number above it is still the average of the last 7 days: 175.4, 177.1 and 174.8.
+    await expect(page.locator('#bodyweight-chart .chart-headline-value')).toHaveText('175.8lb');
+});
+
 test('the Weight and Nutrition charts line up on the same dates', async ({ open }) => {
     const data = demo();
     data.bodyweight = [['2026-08-01', 200], ['2026-10-10', 190], ['2026-12-08', 185]].map(([date, weight], i) => ({ id: 300 + i, date, weight, comment: null }));
