@@ -1026,7 +1026,7 @@ function programRunningCardHtml(prog) {
     const wk = next ? next.wk : weeks.length - 1;
     const done = sched.filter(s => s.status === 'done').length;
     const line = prog.startDate > todayStr() ? `Starts ${escapeHtml(progShort(prog.startDate))}`
-        : `Week ${wk + 1} of ${weeks.length} - ${done} of ${sched.filter(s => s.status !== 'off').length} workouts done`;
+        : `Week ${wk + 1} of ${weeks.length}${(programWeekNow(prog) || {}).late ? ', extended' : ''} - ${done} of ${sched.filter(s => s.status !== 'off').length} workouts done`;
     return `<button type="button" class="prog-card" data-prog-library="0"><div class="prog-card-row"><div><div class="prog-card-kicker">Running now</div>`
         + `<div class="prog-card-title">${escapeHtml(prog.name)}</div><div class="prog-muted prog-small">${line}</div></div>${ICON_CHEVRON}</div>`
         + `<div class="prog-mini-strip" aria-hidden="true">${weeks.map((w, k) => `<i class="${k > wk ? 'later' : ''}" style="background:${PROGRAM_TYPES[w.type].color}"></i>`).join('')}</div></button>`;
@@ -1544,10 +1544,10 @@ const programPhaseOfWeek = phases => phases.flatMap((ph, pi) => Array(ph.weeks).
 // Numbered weeks in one to three even rows. sel: the one open; now: this week, the ones
 // before it are pale; attrs(k): what a tap does.
 // sel: the week that's outlined, or several.
-function programWeekStrip(weeks, { sel = null, now = 0, attrs, says = '' }) {
+function programWeekStrip(weeks, { sel = null, now = 0, attrs, says = '', over = false }) {
     const cols = Math.ceil(weeks.length / Math.ceil(weeks.length / 10));
     return `<div class="prog-week-strip${cols > 8 ? ' many' : ''}" style="--cols:${cols}">` + weeks.map((w, k) =>
-        `<button type="button" class="${[].concat(sel).includes(k) ? 'sel' : ''}${k < now ? ' past' : w.type === 'off' ? ' light' : ''}" ${attrs(k)} style="--c:${PROGRAM_TYPES[w.type].color}" aria-label="${says}${says ? 'week' : 'Week'} ${k + 1}, ${PROGRAM_TYPES[w.type].name}${now && k === now ? ', this week' : ''}">${k + 1}</button>`).join('') + `</div>`;
+        `<button type="button" class="${[].concat(sel).includes(k) ? 'sel' : ''}${k < now ? ' past' : w.type === 'off' ? ' light' : ''}${over && k === now ? ' over' : ''}" ${attrs(k)} style="--c:${PROGRAM_TYPES[w.type].color}" aria-label="${says}${says ? 'week' : 'Week'} ${k + 1}, ${PROGRAM_TYPES[w.type].name}${now && k === now ? ', this week' : ''}${over && k === now ? ', extended' : ''}">${k + 1}</button>`).join('') + `</div>`;
 }
 
 // A key lift's sets from the first training week to the heaviest one.
@@ -1933,9 +1933,10 @@ async function programMark(n) {
     if (!s) return;
     const name = programDayName(prog, s.slot, s.wk);
     const pick = await chooseSheet(name, s.status ? [{ value: 'open', label: s.status === 'done' ? 'Mark as Not Done' : 'Bring It Back' }]
-        : [{ value: 'done', label: 'Mark as Done' }, { value: 'skip', label: 'Skip This Week' }], s.status === 'done' ? 'The sets you logged stay.' : '');
+        : [...(programDay(prog, s.wk, s.slot) ? [{ value: 'start', label: 'Start Workout' }] : []), { value: 'done', label: 'Mark as Done' }, { value: 'skip', label: 'Skip This Week' }], s.status === 'done' ? 'The sets you logged stay.' : '');
     const live = activeProgram();
     if (!pick || !live || live.id !== prog.id || programSchedule(live)[n].status !== s.status) return;
+    if (pick === 'start') { programStartSession(n); return; }
     if (pick === 'open') programUncount(n);
     else {
         live.done = (live.done || []).concat(pick === 'skip' ? { n, date: todayStr(), skipped: true } : { n, date: todayStr(), sets: 0, prs: 0 });
@@ -2989,10 +2990,11 @@ function programOverviewHtml(prog) {
     const { now, wk } = programShownWeek(prog);
     const done = sched.filter(s => s.status === 'done').length;
     let html = `<div class="prog-name-row"><button type="button" class="back-btn plan-editor-back" data-prog-library="1" aria-label="All programs">&larr;</button><h2 class="prog-name">${escapeHtml(prog.name)}</h2><button type="button" class="link-btn" data-prog-edit="${prog.id}">Edit</button></div>`;
-    html += programWeekStrip(weeks, { sel: wk, now, attrs: k => `data-prog-wk="${k}" aria-pressed="${k === wk}"` });
+    const current = next ? programWeekNow(prog) : null, over = !!current && current.late;
+    html += programWeekStrip(weeks, { sel: wk, now, over, attrs: k => `data-prog-wk="${k}" aria-pressed="${k === wk}"` });
     const starts = prog.startDate > today && !done ? `Starts ${progShort(prog.startDate)}` : '', line = programWeekLine(prog, wk);
-    const until = (prog.extended || {})[wk], live = wk === now ? programWeekNow(prog) : null;
-    html += `<div class="prog-week-head"><h3>Week ${wk + 1}${until ? ` <span class="prog-week-until">extended to ${escapeHtml(progShort(until))}</span>` : ''}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
+    const until = (prog.extended || {})[wk], live = wk === now ? current : null, late = live && live.late;
+    html += `<div class="prog-week-head"><h3>Week ${wk + 1}${late ? ' <span class="prog-week-until over">extended</span>' : until ? ` <span class="prog-week-until">extended to ${escapeHtml(progShort(until))}</span>` : ''}</h3>${wk === now ? '' : `<button type="button" class="link-btn" data-prog-wk="${now}">Back to week ${now + 1}</button>`}</div>`
         + (starts || line ? `<div class="prog-muted">${escapeHtml([starts, line].filter(Boolean).join('. '))}</div>` : '');
     // Open: the one tapped, else the next to do.
     const days = sched.filter(s => s.wk === wk), first = days.find(s => !s.status);
@@ -3001,7 +3003,7 @@ function programOverviewHtml(prog) {
     html += (live ? programLateHtml(prog) : '') + `<div class="prog-day-cards">` + days.map(s => programDayCardHtml(prog, s, now, openKey === `${s.wk},${s.slot}`, days.length > 1)).join('') + `</div>`
         + (programAddOpen && canAdd ? `<div class="prog-form-card prog-add-here">${programAddListHtml(null, 'data-prog-addwk')}</div>` : '')
         + `<div class="prog-week-add">${canAdd && !programAddOpen ? `<button type="button" class="link-btn log-list-link" data-prog-addwk>+ Add a workout</button>` : ''}`
-        + (live && !live.late ? `<button type="button" class="link-btn log-list-link" ${until ? `data-prog-unextend="${wk}">Don't extend` : `data-prog-extend="${wk}">Extend week`}</button>` : '') + `</div>`;
+        + (live && !late ? `<button type="button" class="link-btn log-list-link" ${until ? `data-prog-unextend="${wk}">Don't extend` : `data-prog-extend="${wk}">Extend week`}</button>` : '') + `</div>`;
     // Goals: each key lift's baseline -> current estimate -> goal.
     const lifts = (prog.liftIds || []).map(id => ({ id, ex: getExercises().find(e => e.id === id) })).filter(x => x.ex);
     if (lifts.length || prog.perWeek) {
@@ -3031,25 +3033,30 @@ function programOverviewHtml(prog) {
     return html;
 }
 
-// ---- a week that runs over: skip what's left, or give it 7 more days ----
-// A week takes 7 days from its first workout, or lasts to the day it was
-// extended to (`extended`: { [week]: last day }). Nothing here pins a workout
-// to a day. { wk, end, open: its workouts left, late: its days are up }
+// ---- a week that runs over ----
+// It stays the current week until its workouts are done or skipped, in gold, and the weeks
+// after it move along (Joseph, Dec 24; it asked to skip or extend before). Nothing is stored
+// for that. A week takes 7 days from its first workout, or lasts to the day it was
+// extended to (`extended`: { [week]: last day }). Not started, or started after its 7 days,
+// they count from the end of the week before.
+// { wk, end, open: its workouts left, late: its days are up }
 function programWeekNow(prog) {
-    if (!prog.startDate) return null;
-    const sched = programSchedule(prog), next = programNext(sched), marks = programCalendarMarks();
-    const mark = next && marks && marks.weeks.find(w => w.wk === next.wk);
-    if (!mark || prog.startDate > todayStr()) return null;
-    const end = mark.extended || progAddDays(mark.from, 6);
-    return { wk: next.wk, end, open: sched.filter(s => s.wk === next.wk && !s.status), late: todayStr() > end };
+    if (!prog.startDate || prog.startDate > todayStr()) return null;
+    const sched = programSchedule(prog), next = programNext(sched);
+    if (!next) return null;
+    const marks = programWeekMarks(prog, sched), { wk } = next, mark = marks.find(w => w.wk === wk), before = marks.filter(w => w.wk < wk).pop();
+    const last = sched.filter(s => s.wk < wk && s.record).reduce((m, s) => (s.date > m ? s.date : m), '');
+    const due = [prog.startDate, before ? progAddDays(before.from, 7) : '', last && progAddDays(last, 1), before && before.extended ? progAddDays(before.extended, 1) : ''].sort().pop();
+    const began = mark && sched.some(s => s.wk === wk && s.status === 'done') ? mark.from : null, own = (prog.extended || {})[wk];
+    const end = own || progAddDays(began || due, 6);
+    return { wk, end, open: sched.filter(s => s.wk === wk && !s.status), late: todayStr() > end || (!own && !!began && began > progAddDays(due, 6)) };
 }
 function programLateHtml(prog) {
     const w = programWeekNow(prog);
     if (!w || !w.late) return '';
-    const one = w.open.length === 1, name = one ? programDayName(prog, w.open[0].slot, w.wk) : '';
-    return `<div class="prog-card prog-late"><div class="prog-card-title">${one ? `Week ${w.wk + 1} is up, and ${escapeHtml(name)} is left` : `Week ${w.wk + 1} is up, with ${w.open.length} workouts left`}</div>`
-        + `<div class="prog-muted">Skip ${one ? 'it' : 'them'} to stay on track, or give the week more time.</div>`
-        + `<div class="prog-late-actions"><button type="button" class="primary-btn small-btn" data-prog-lateskip="${w.wk}">${one ? 'Skip It' : `Skip All ${w.open.length}`}</button><button type="button" class="bg-option" data-prog-extend="${w.wk}">Extend Week ${w.wk + 1}</button></div></div>`;
+    const n = w.open.length, left = n === 1 ? `${escapeHtml(programDayName(prog, w.open[0].slot, w.wk))} is` : `${n} workouts`;
+    return `<div class="prog-card prog-late"><span>Week ${w.wk + 1} is extended. ${left} left.</span>`
+        + `<button type="button" class="bg-option" data-prog-lateskip="${w.wk}">${n === 1 ? 'Skip It' : n === 2 ? 'Skip Both' : `Skip All ${n}`}</button></div>`;
 }
 function programSkipLate(wk) {
     const prog = activeProgram(), w = prog && programWeekNow(prog);
@@ -3086,8 +3093,15 @@ function programExtendWeek(wk, by) {
 function programCalendarMarks() {
     const prog = activeProgram();
     if (!prog) return null;
-    const sched = programSchedule(prog);
-    const ahead = sched.some(s => !s.status && s.date);
+    const sched = programSchedule(prog), weeks = programWeekMarks(prog, sched), now = programWeekNow(prog);
+    // One that ran over its 7 days says so, like one that was extended.
+    weeks.forEach(w => {
+        const last = sched.filter(s => s.wk === w.wk && s.status === 'done').reduce((m, s) => (s.date > m ? s.date : m), '');
+        w.extended = w.extended || last > progAddDays(w.from, 6) || (!!now && now.late && now.wk === w.wk);
+    });
+    return { weeks, end: sched.some(s => !s.status && s.date) ? programEndDate(sched) : null };
+}
+function programWeekMarks(prog, sched) {
     // A week runs from its first workout to the day before the next one's.
     const weeks = [];
     programWeeks(prog).forEach((w, wk) => {
@@ -3099,7 +3113,7 @@ function programCalendarMarks() {
         const extended = (prog.extended || {})[wk];
         weeks.push({ wk, type: w.type, from, to: [from, dates[dates.length - 1], extended || ''].sort().pop(), extended });
     });
-    return { weeks, end: ahead ? programEndDate(sched) : null };
+    return weeks;
 }
 
 // Under the calendar's days: a bar per program week, named where it starts.

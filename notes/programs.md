@@ -101,14 +101,15 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   for a workout that was renamed or has other exercises than the saved one,
   in every week or in one. Order and sets alone don't ask, nor does one that
   was already like that when the program was opened.
-- A week that runs over (Dec 23, `programWeekNow()`): 7 days after a week's
-  first workout, with some left, Up next and the program's page ask to skip
-  what's left (`programSkipLate()`, with Undo) or extend the week 7 days
-  (`programExtendWeek()`, `extended` in data.md). "Extend week" is also always
-  there under this week's workouts. The next week then starts after it, the
-  Calendar's bar says "Week 4 Work, extended", and so does a completed
-  program's week list. Weeks nobody touched never ask: they just move along,
-  since workouts have no set days.
+- A week that runs over (`programWeekNow()`): the program stays on it until its workouts are done or
+  skipped, and the weeks after it move along (Dec 24, Joseph: "stay on the existing week and extend
+  (flagged with a color maybe)"; it asked to skip or extend before). It's gold on the week strip and says
+  "extended"; Up next and the program's page show what's left with Skip (`programSkipLate()`, Undo), and the
+  Calendar's bar says "Week 4 Work, extended". It's worked out from the dates, nothing is stored. A week has 7 days from
+  its first workout; one not started, or started after they were up, counts from the end of the week before.
+  "Extend week" under this week's workouts still gives it 7 more days ahead of time
+  (`programExtendWeek()`, `extended` in data.md); the next week then starts after it.
+- The circle on a workout: Start Workout, Mark as Done or Skip This Week (`programMark()`; Start added Dec 24, Joseph).
 - "Remove" by Your programs and Completed puts an X on each row (Dec 23); a
   completed one's page has Delete too. Only the program goes, its sets stay.
 - Programs page (`programHomeHtml()`): with no program yet, one line on what a
