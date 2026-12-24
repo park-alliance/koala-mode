@@ -1692,6 +1692,33 @@ test('ready-made workouts add the exercises you lack, and Undo brings your own w
     expect(await page.evaluate(() => getPlans().map(p => p.name))).toEqual(before[0]);
 });
 
+test('a new program starts right from its own page, asking first when one is running', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await pane(page, 'program');
+    await page.locator('[data-prog-template="weeks12"]').click();
+    await page.locator('[data-prog-createstart]').click();
+    await expect.poll(async () => (await account.saved('programs') || []).map(p => p.status)).toEqual(['saved', 'active']);
+    const [saved, active] = await account.saved('programs');
+    expect(active).toMatchObject({ sourceId: saved.id, name: '12-week strength', startDate: TODAY, pattern: saved.pattern, done: [] });
+    await expect(page.locator('[data-prog-edit]')).toBeVisible();
+    await expect(page.locator('[data-prog-start]').first()).toBeVisible();
+    // Another one: Cancel goes back to the page with nothing saved.
+    await page.evaluate(() => { programOpenBuilder(programNewDraft('size6')); renderProgramPane(); });
+    await page.locator('[data-prog-createstart]').click();
+    await expect(page.locator('.ios-dialog')).toContainText('12-week strength is still running');
+    await page.locator('.ios-dialog-cancel').click();
+    await expect(page.locator('[data-prog-createstart]')).toBeVisible();
+    expect(await page.evaluate(() => getPrograms().length)).toBe(2);
+    await page.locator('[data-prog-createstart]').click();
+    await confirmDialog(page);
+    await expect.poll(async () => (await account.saved('programs')).filter(p => p.status === 'active').map(p => p.name)).toEqual(['6-week hypertrophy']);
+    // Changing one that exists still says Save.
+    await page.evaluate(() => { programOpenBuilder(programDraftFrom(activeProgram())); renderProgramPane(); });
+    await expect(page.locator('[data-prog-create]')).toHaveText('Save');
+    await expect(page.locator('[data-prog-createstart]')).toHaveCount(0);
+});
+
 test('one ready-made workout can be added next to your own, also in a running program', async ({ open }) => {
     const account = await makeAccount(demo());
     const page = await open(account);

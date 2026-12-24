@@ -106,7 +106,7 @@ Read before changing anything visual.
   everywhere; delete buttons use `.icon-btn.danger-btn` (transparent, soft
   red) instead of the old solid `.danger-btn` "Delete" text button. On a
   workout's rows (Workouts and Programs) the pen, swap, x and drag icons are all
-  `--muted` with the same 1.5px line (Dec 24, Joseph: "even the x doesnt need to be
+  `--muted` with the same thin 1.25px line (Dec 24, Joseph: "smaller lineweight and grey", "even the x doesnt need to be
   red"). Moving
   an exercise to another category uses a plain `<select>`, not an icon.
 - Round grey pills (Dec 2026): the Plan Workout filters, the meal

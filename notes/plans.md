@@ -388,6 +388,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   and RPE, and "Set all 5" puts it on every exercise (with Undo). Goal lifts and cardio
   keep theirs, a box left empty changes nothing. One exercise: tap it. With no RPE typed,
   the reps are yours and the RPE stays the program's, week by week (`byWeek`).
+- Start on a new program's own page (Dec 24, Joseph picked 2A from previews program-audit): saves it and
+  starts it today, asking first when one is running. "Save for later" under it is the old Save. Editing one
+  that exists keeps Save. The lengths are two to a line from 375px wide.
 - "+ Add a workout" in the builder (Dec 24, Joseph: "pull from list of existing, make a new one, or use
   premade"): opens in place on your workouts, with "+ New Workout" and "Ready-made" under them.
   Ready-made has the days-a-week row below (new programs only, it replaces the whole week) and each
