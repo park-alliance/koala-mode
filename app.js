@@ -1863,10 +1863,10 @@ const RPE_MAX_REPS = 12;
 // A logged set's estimated 1RM. Reps you had left count as if you'd done
 // them: 185 x 5 at RPE 3 is read as 185 x 8. No RPE (every set from before
 // Dec 2026, and the old Warmup / Working / Max tags) = the plain formula.
-function setOneRepMax(l) {
+function setOneRepMax(l, maxReps = RPE_MAX_REPS) {
     const left = RPE_REPS_LEFT[setRpe(l)] || 0;
     if (!left || !(l.reps > 0)) return estimateOneRepMax(l.weight, l.reps);
-    return estimateOneRepMax(l.weight, Math.max(l.reps, Math.min(l.reps + left, RPE_MAX_REPS)));
+    return estimateOneRepMax(l.weight, Math.max(l.reps, Math.min(l.reps + left, maxReps)));
 }
 
 const HISTORY_METRICS = {
@@ -5434,7 +5434,13 @@ const targetHasRpe = t => !!t && t.sets.some(s => s.rpe != null);
 function recommendedWeight(target, set, exerciseId) {
     const oneRm = targetHasRpe(target) ? exerciseOneRm(exerciseId) : null;
     if (!oneRm) return null;
-    if (set.rpe != null && set.reps > 0) return roundToPlate(oneRm / estimateOneRepMax(1, planReps(set) + (RPE_REPS_LEFT[set.rpe] ?? 5))) || null;
+    if (set.rpe != null && set.reps > 0) {
+        // Sets as long as the planned ones count in full here, or 12 reps of 8-12 would
+        // come back lighter than you just did instead of heavier.
+        const left = RPE_REPS_LEFT[set.rpe] ?? 5, top = Math.max(set.reps, set.repsMax || 0), maxReps = Math.max(RPE_MAX_REPS, top + left);
+        const max = setOneRepMax(recentBestOneRmSet(exerciseId, Math.max(10, top), maxReps), maxReps);
+        return roundToPlate(max / estimateOneRepMax(1, planReps(set) + left)) || null;
+    }
     if (!set.warmup) return null;
     const warm = target.sets.filter(s => s.warmup), at = warm.indexOf(set);
     return roundToPlate(oneRm * (0.5 + (warm.length > 1 ? 0.2 * at / (warm.length - 1) : 0))) || null;
@@ -8329,7 +8335,8 @@ function oneRmCandidateExercises(lift) {
 // Best estimated-1RM set from the exercise's last 30 days of logging
 // (relative to its most recent session, so a break doesn't empty it) -
 // "current" strength rather than an all-time best from a year ago.
-function recentBestOneRmSet(exerciseId) {
+// reps / maxReps: how high a set counts, and with its reps left (recommendedWeight()).
+function recentBestOneRmSet(exerciseId, reps = 10, maxReps = RPE_MAX_REPS) {
     const sets = getLogs().filter(l => l.exerciseId === exerciseId && countsTowardStats(l) && l.weight != null && l.reps > 0);
     if (sets.length === 0) return null;
     const lastDate = sets.reduce((max, l) => (l.date > max ? l.date : max), '');
@@ -8338,9 +8345,9 @@ function recentBestOneRmSet(exerciseId) {
     const recent = sets.filter(l => l.date >= cutoffStr);
     // Prefer sets of 10 reps or fewer, where the estimate is trustworthy -
     // a 20-rep set inflates it. Fall back to any set if that's all there is.
-    const reliable = recent.filter(l => l.reps <= 10);
+    const reliable = recent.filter(l => l.reps <= reps);
     return (reliable.length ? reliable : recent)
-        .reduce((best, l) => (!best || setOneRepMax(l) > setOneRepMax(best) ? l : best), null);
+        .reduce((best, l) => (!best || setOneRepMax(l, maxReps) > setOneRepMax(best, maxReps) ? l : best), null);
 }
 
 // What a chip opens on until you pick an exercise yourself: the lift's main

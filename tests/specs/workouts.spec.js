@@ -250,6 +250,22 @@ test('a saved workout has rep ranges and RPEs, and gives the weight on the day',
     await expect(page.locator('#log-weight')).toHaveValue(String(weight));
 });
 
+test('the suggested weight goes up once you reach the top of a long rep range', async ({ open }) => {
+    const page = await open(await makeAccount(demo()));
+    const next = (set, reps, rpe) => page.evaluate(([id, set, reps, rpe]) => {
+        const all = getLogs;
+        window.getLogs = () => [{ id: 'one', exerciseId: id, date: todayStr(), weight: 100, reps, rpe, timestamp: 1 }];
+        const w = recommendedWeight({ sets: [set] }, set, id);
+        window.getLogs = all;
+        return w;
+    }, [BENCH, set, reps, rpe]);
+    expect(await next({ reps: 8, repsMax: 12, rpe: 3 }, 12, 3)).toBe(105);
+    expect(await next({ reps: 8, repsMax: 12, rpe: 3 }, 10, 3)).toBe(100);
+    expect(await next({ reps: 10, repsMax: 15, rpe: 3 }, 15, 3)).toBe(105);
+    // A long set still says little about a heavy one: it counts as 12 reps at most.
+    expect(await next({ reps: 5, rpe: 5 }, 15, 2)).toBe(130);
+});
+
 test('workouts and their exercises are dragged into your own order', async ({ open }) => {
     const data = demo();
     data.plans.push({ id: 'plan-c', name: 'Arms', exerciseIds: [PRESS] });

@@ -378,7 +378,8 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   Joseph). The RPE is 1-5, the same as in the log: Joseph turned down 7-10 for both.
   On the day `recommendedWeight()` fills in a weight from the estimated max: what you
   could do for those reps plus the ones left over at that RPE (`RPE_REPS_LEFT`), a range
-  counts as its middle. No max yet: no weight, log it once. Goal lifts keep the
+  counts as its middle. Sets as long as the planned ones count in full, so 12 reps of
+  8-12 brings more weight next time (they were capped at 12 with the reps left, and it never went up). No max yet: no weight, log it once. Goal lifts keep the
   weights worked out from the goal. Weights typed before this stay until those sets are
   changed. A saved workout can have weights, reps and RPE or nothing. In a program with a `style`, a saved
   workout's own RPE sets don't count, the program's do (`programPlannedSets()`).
