@@ -897,7 +897,7 @@ test('a stretch of weeks gets longer and shorter, and the workouts stay in place
 });
 
 // Drags a week with a finger, held first, or moved right away with hold: 0.
-async function fingerWeek(page, from, to, { hold = 300, dy = 0, end = 'touchEnd' } = {}) {
+async function fingerWeek(page, from, to, { hold = 200, dy = 0, end = 'touchEnd' } = {}) {
     await settled(page);
     const touch = await page.context().newCDPSession(page);
     const at = async k => { const b = await page.locator(`[data-prog-week="${k}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
