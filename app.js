@@ -1900,7 +1900,7 @@ function exerciseUsesWeight(exerciseId) {
 }
 
 function setText(l) {
-    return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}` : `${l.reps ?? '?'} reps`;
+    return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}${exerciseTimed(l.exerciseId) ? ' sec' : ''}` : `${l.reps ?? '?'} ${repsWord(l.exerciseId)}`;
 }
 
 // weightFilter: null for all sets, or an array of weights - a set matches
@@ -2424,7 +2424,8 @@ function calSetsLine(logs) {
         if (last && last.weight === l.weight) last.reps.push(l.reps ?? '?');
         else groups.push({ weight: l.weight, reps: [l.reps ?? '?'] });
     });
-    return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}` : `${g.reps.join(', ')} reps`).join(' · ');
+    const timed = logs.length > 0 && exerciseTimed(logs[0].exerciseId);
+    return groups.map(g => g.weight != null ? `${formatLb(g.weight)} x ${g.reps.join(', ')}${timed ? ' sec' : ''}` : `${g.reps.join(', ')} ${timed ? 'sec' : 'reps'}`).join(' · ');
 }
 
 // One exercise's sets as lines (calendar day panel, workout summary): cardio
@@ -3074,6 +3075,9 @@ function populateDetailView(exerciseId, date = null) {
     document.getElementById('log-step-detail').classList.toggle('in-session', inSession);
     document.getElementById('log-detail-exercise-name').textContent = exercise ? exercise.name : '(exercise removed)';
 
+    document.getElementById('log-reps-word').textContent = exerciseTimed(exerciseId) ? 'Seconds' : 'Reps';
+    setRestTimerOwn(inSession ? (sessionToolsFor(exerciseId) || {}).rest : null);
+
     const isCardio = exercise && exercise.category === getCardioCategory();
     document.getElementById('session-next-up').classList.add('hidden');
     resetLogSetButton();
@@ -3384,7 +3388,7 @@ function historySetRowHtml(l, prIds) {
     }
     const parts = [];
     if (l.weight !== null && l.weight !== undefined && l.weight !== '') parts.push(`${l.weight} lb`);
-    if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} reps`);
+    if (l.reps !== null && l.reps !== undefined && l.reps !== '') parts.push(`${l.reps} ${repsWord(l.exerciseId)}`);
     const main = parts.length ? parts.join(' × ') : '';
     const comment = l.comment ? ` <span class="card-sub">${escapeHtml(l.comment)}</span>` : '';
     const prBadge = prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : '';
@@ -3474,9 +3478,10 @@ function historyWeightRowsHtml(sets, prIds) {
         if (last && last.weight === (l.weight ?? null) && last.warm === warm && last.failed === !!l.failed) last.sets.push(l);
         else rows.push({ weight: l.weight ?? null, warm, failed: !!l.failed, sets: [l] });
     });
+    const timed = sets.length > 0 && exerciseTimed(sets[0].exerciseId);
     return rows.map(r => {
         const reps = r.sets.map(l => `${l.reps ?? '?'}${prIds.has(l.id) ? `<span class="pr-badge" title="Personal record">${ICON_TROPHY}</span>` : ''}`).join(', ');
-        const weight = r.weight != null && r.weight !== '' ? `<span class="history-w">${formatLb(Number(r.weight))}</span><span>× ${reps}</span>` : `<span>${reps} reps</span>`;
+        const weight = r.weight != null && r.weight !== '' ? `<span class="history-w">${formatLb(Number(r.weight))}</span><span>× ${reps}${timed ? ' sec' : ''}</span>` : `<span>${reps} ${timed ? 'sec' : 'reps'}</span>`;
         const tag = r.warm ? r.warm : r.failed ? '<span class="failed-badge">Failed</span>' : '';
         const notes = r.sets.filter(l => l.comment).map(l => `<span class="card-sub">${escapeHtml(l.comment)}</span>`).join(' ');
         return `<div class="history-wrow">${weight}${tag}${notes}</div>`;
@@ -3975,12 +3980,11 @@ let logSetRpe = null;
 // Reps suggested by a % of Max preset (or a Tools 1RM row) show as grey
 // placeholder text, not a typed value; logging with the field empty uses
 // the suggestion. Typing a number overrides it.
-const LOG_REPS_DEFAULT_PLACEHOLDER = 'reps';
 function setLogRepsSuggestion(reps) {
     const input = document.getElementById('log-reps');
     input.value = '';
     if (reps == null) {
-        input.placeholder = LOG_REPS_DEFAULT_PLACEHOLDER;
+        input.placeholder = repsWord(logCurrentExerciseId);
         delete input.dataset.suggested;
     } else {
         input.placeholder = String(reps);
@@ -4101,7 +4105,7 @@ function initLogTab() {
         popLogSetButton();
 
         if (computeExercisePRIds(logCurrentExerciseId).has(newEntry.id)) {
-            showToast(`${ICON_TROPHY} New PR - ${newEntry.weight} lb × ${newEntry.reps} reps`);
+            showToast(`${ICON_TROPHY} New PR - ${newEntry.weight} lb × ${newEntry.reps} ${repsWord(logCurrentExerciseId)}`);
             triggerPRBurst();
         }
 
@@ -4123,6 +4127,9 @@ function initLogTab() {
             const allPlannedDone = target && sessionSetsDone(logCurrentExerciseId) >= target.sets.length;
             if (!target || allPlannedDone) setSessionDone(activeSession.currentIndex, true);
             saveActiveSession(activeSession);
+            // A superset: the other one's next set, back and forth until both are done.
+            const pair = supersetWith(activeSession.exerciseIds, logCurrentExerciseId, sessionToolsFor), at = pair ? activeSession.exerciseIds.indexOf(pair) : -1;
+            if (at >= 0 && !activeSession.completed[at] && sessionSetsLeft(pair) !== 0) { jumpToSessionIndex(at); return; }
             renderSessionStrip();
             if (allPlannedDone) renderSessionNextUp();
         }
@@ -4759,6 +4766,7 @@ function setWorkoutSubtab(pane) {
 
 function showWorkoutPane(pane) {
     setWorkoutSubtab(pane);
+    setRestTimerOwn(null);
     logForDate = null;
     ['log-step-category', 'log-step-exercise', 'log-step-add', 'log-step-detail', 'log-plan-picker', 'log-session-view', 'log-session-summary', 'program-pane']
         .forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -4906,6 +4914,8 @@ function renderSessionExerciseHead() {
     } else if (done) {
         sub = `${done} set${done === 1 ? '' : 's'} logged`;
     }
+    const pair = supersetWith(activeSession.exerciseIds, id, sessionToolsFor);
+    if (pair) sub += `<span class="session-ex-pair">Superset with ${escapeHtml((getExercises().find(e => e.id === pair) || {}).name || '')}</span>`;
     head.innerHTML = `
         <div class="session-ex-head-row">
             <h2>${escapeHtml(ex ? ex.name : '(exercise removed)')}</h2>
@@ -4957,6 +4967,13 @@ function sessionTargetFor(exerciseId) {
     if (!sets.length) return null;
     const last = { unit: 'lb', sets, fromLast: true };
     return inProgram ? programSessionTarget(activeSession.program, exerciseId, last) : last;
+}
+
+// Its rest time and superset, also when no sets are planned.
+function sessionToolsFor(exerciseId) {
+    if (!activeSession) return null;
+    if (activeSession.program && typeof programSessionTools === 'function') return programSessionTools(activeSession.program, exerciseId);
+    return activeSession.planId ? planTargetRaw(getPlans().find(p => p.id === activeSession.planId), exerciseId) : null;
 }
 
 // Only this workout's own sets, so a second one the same day starts fresh.
@@ -5125,7 +5142,7 @@ function lastDoneText(exerciseId, date) {
     const sets = getLogs().filter(l => l.exerciseId === exerciseId && l.date === date && countsTowardStats(l) && l.reps > 0);
     const top = sets.reduce((m, l) => (!m || (l.weight || 0) > (m.weight || 0) ? l : m), null);
     const day = progMonthDay(date);
-    return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
+    return top ? `Last ${top.weight ? `${top.weight} \u00d7 ${top.reps}` : exerciseTimed(exerciseId) ? `${top.reps} sec` : calPlural(top.reps, 'rep')}, ${day}` : `Last done ${day}`;
 }
 
 // The sheet for it. Resolves an exercise id, 'all' for the whole list, 'remove', or null.
@@ -5304,7 +5321,7 @@ function sessionContinueCardHtml() {
     if (at >= 0) {
         const id = session.exerciseIds[at], target = sessionTargetFor(id), set = target && target.sets[sessionSetsDone(id)];
         const lb = set ? resolvePlannedWeight(target, set, id) : null;
-        next = `Next: ${(getExercises().find(e => e.id === id) || {}).name || 'next exercise'}${set && set.reps ? `, ${lb != null ? `${lb} \u00d7 ${planRepsText(set)}` : `${planRepsText(set)} reps`}` : ''}`;
+        next = `Next: ${(getExercises().find(e => e.id === id) || {}).name || 'next exercise'}${set && set.reps ? `, ${lb != null ? `${lb} \u00d7 ${planRepsText(set)}` : `${planRepsText(set)} ${repsWord(id)}`}` : ''}`;
     }
     return `<div class="prog-card"><div class="prog-card-row"><div><div class="prog-card-title">${escapeHtml(session.planName || 'Workout')}</div>`
         + `<div class="prog-muted prog-small">${escapeHtml(since)}</div><div class="prog-muted prog-small">${escapeHtml(next)}</div></div>`
@@ -5403,21 +5420,39 @@ function followRemoteSession() {
 // exercise id is a safe key.
 // A set can say how hard it should be instead of a weight: `rpe`, 1-5 as in the log
 // (Dec 2026), and its reps can be a range: `reps` to `repsMax`. Its weight is worked
-// out when the workout is done. In a program that's the only way.
+// out when the workout is done. In a program that's the usual way.
+// From "More tools" (Dec 24), each only there when used: `add` (lb more every time the
+// sets are all hit, addedWeight()) or unit 'pct' instead of an RPE; on a set `amrap` (as
+// many as you can, "5+") or `drop` (a drop set, no reps); `rest` (seconds, for the rest
+// timer) and `with` (the exercise it's a superset with, on the first of the two).
 function planTargetFor(plan, exerciseId) {
+    const t = planTargetRaw(plan, exerciseId);
+    return t && t.sets.length ? t : null;
+}
+// With a rest time or superset on sets that aren't planned ("same as last time"): `sets` is empty.
+function planTargetRaw(plan, exerciseId) {
     const t = plan && plan.targets ? plan.targets[exerciseId] : null;
-    return t && Array.isArray(t.sets) && t.sets.length ? t : null;
+    return t && Array.isArray(t.sets) && (t.sets.length || t.rest || t.with) ? t : null;
 }
 
 function exerciseOneRm(exerciseId) {
     const best = recentBestOneRmSet(exerciseId);
-    return best ? setOneRepMax(best) : null;
+    return best && !exerciseTimed(exerciseId) ? setOneRepMax(best) : null;
 }
+// Holds (planks, hangs): its reps are seconds, everywhere in the app ("More tools").
+function exerciseTimed(id) { return !!(getExercises().find(e => e.id === id) || {}).timed; }
+const repsWord = id => (exerciseTimed(id) ? 'sec' : 'reps');
 
 // lb for a planned set: fixed weight as-is, % of Max resolved against the
 // current recent-best 1RM. null = nothing planned / no 1RM yet.
 function resolvePlannedWeight(target, set, exerciseId) {
     if (!set) return null;
+    if (set.drop) {
+        const base = target.sets.slice(0, target.sets.indexOf(set)).filter(s => !s.drop).pop();
+        const from = todaysWeight(exerciseId) ?? resolvePlannedWeight(target, base, exerciseId);
+        return from ? roundToPlate(from * 0.8) || null : null;
+    }
+    if (target.add) return addedWeight(target, set, exerciseId);
     if (set.weight == null || set.weight === '') return recommendedWeight(target, set, exerciseId);
     if (target.unit !== 'pct') return set.weight;
     const oneRm = exerciseOneRm(exerciseId);
@@ -5426,8 +5461,10 @@ function resolvePlannedWeight(target, set, exerciseId) {
 
 // A range counts as its middle: 8-12 is a weight and a suggestion for 10.
 const planReps = s => (s.repsMax > s.reps ? Math.round((s.reps + s.repsMax) / 2) : s.reps);
-const planRepsText = s => (s.repsMax > s.reps ? `${s.reps}-${s.repsMax}` : `${s.reps ?? '-'}`);
+const planRepsText = s => (s.drop ? 'drop' : s.amrap ? `${s.reps ?? '-'}+` : s.repsMax > s.reps ? `${s.reps}-${s.repsMax}` : `${s.reps ?? '-'}`);
 const targetHasRpe = t => !!t && t.sets.some(s => s.rpe != null);
+// Says how heavy by itself: an RPE, or a rule for the weight.
+const targetHasRule = t => targetHasRpe(t) || (!!t && (!!t.add || t.unit === 'pct'));
 // For reps at an RPE: what your max says you could do for the reps plus the ones left
 // over (10 at RPE 3 is a weight you could do 13 times). Warmups before such sets climb
 // from half your max. null without a max yet.
@@ -5446,6 +5483,40 @@ function recommendedWeight(target, set, exerciseId) {
     return roundToPlate(oneRm * (0.5 + (warm.length > 1 ? 0.2 * at / (warm.length - 1) : 0))) || null;
 }
 
+// The heaviest working set of an exercise so far in the workout under way.
+function todaysWeight(exerciseId) {
+    if (!activeSession) return null;
+    return sessionLogs(activeSession).filter(l => l.exerciseId === exerciseId && l.date === activeSession.date && !isWarmupSet(l) && l.weight > 0)
+        .reduce((m, l) => Math.max(m, l.weight), 0) || null;
+}
+// "+5 lb each time": last time's weight, and more when every set was hit (the top of a
+// range counts). Missed 3 times in a row at one weight: 10% off. "Last time" is a day at
+// about these reps, so a light day of the same exercise is a line of its own. Deloads
+// don't count, and take 15% off. The first time it goes by your max, on the easy side.
+function addedWeight(target, set, exerciseId) {
+    if (set.warmup) {
+        const warm = target.sets.filter(s => s.warmup), at = warm.indexOf(set), work = addedWeight(target, target.sets.find(s => !s.warmup && !s.drop) || {}, exerciseId);
+        return work ? roundToPlate(work * (0.5 + (warm.length > 1 ? 0.25 * at / (warm.length - 1) : 0))) || null : null;
+    }
+    const now = todaysWeight(exerciseId);
+    if (now) return now; // heavier or lighter today: the rest of the sets go along
+    const work = target.sets.filter(s => !s.warmup && !s.drop), low = Math.min(...work.map(s => s.reps || 1)), high = Math.max(...work.map(s => Math.max(s.reps || 1, s.repsMax || 0)));
+    const easy = new Set(getPrograms().flatMap(p => (typeof programDeloadDates === 'function' ? programDeloadDates(p) : []))), days = new Map();
+    getLogs().forEach(l => {
+        if (l.exerciseId !== exerciseId || isWarmupSet(l) || !(l.weight > 0) || easy.has(l.date) || (activeSession && l.date >= activeSession.date)) return;
+        days.set(l.date, (days.get(l.date) || []).concat(l));
+    });
+    const times = [...days].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([, logs]) => {
+        const sets = logs.sort((a, b) => (a.set || 0) - (b.set || 0)).slice(0, work.length), reps = sets.map(l => l.reps || 0).sort((a, b) => a - b), weight = Math.max(...sets.map(l => l.weight));
+        return { weight, usual: reps[Math.floor(reps.length / 2)], hit: sets.length === work.length && sets.every((l, i) => !l.failed && l.weight === weight && l.reps >= Math.max(work[i].reps || 1, work[i].repsMax || 0)) };
+    }).filter(x => x.usual >= low * 0.6 && (x.usual <= high * 1.5 || work.every(s => s.amrap)));
+    let weight;
+    if (!times.length) weight = recommendedWeight({ unit: 'lb', sets: [{ reps: low, rpe: 2 }] }, { reps: low, rpe: 2 }, exerciseId);
+    else if (times[0].hit) weight = times[0].weight + target.add;
+    else weight = times.length > 2 && times.slice(0, 3).every(x => !x.hit && x.weight === times[0].weight) ? roundToPlate(times[0].weight * 0.9) : times[0].weight;
+    return weight ? (target.light ? roundToPlate(weight * 0.85) : weight) : null;
+}
+
 function plannedWeightLabel(target, w) {
     return target.unit === 'pct' ? `${w}%` : `${w}`;
 }
@@ -5456,25 +5527,39 @@ function plannedWeightLabel(target, w) {
 function planTargetSummary(target, weights = true) {
     if (!target) return '';
     const warm = target.sets.filter(s => s.warmup);
-    const work = target.sets.filter(s => !s.warmup);
+    const work = target.sets.filter(s => !s.warmup && !s.drop), drops = target.sets.filter(s => s.drop).length;
     const parts = [];
     if (warm.length) parts.push(`${warm.length}w`);
+    if (target.unit === 'pct') weights = true;
     if (work.length) {
         const all = key => work.every(s => (s[key] ?? null) === (work[0][key] ?? null)), { weight, reps, rpe } = work[0];
         const effort = target.rpeText || rpe;
         const lb = weights && work.some(s => s.weight != null), hard = targetHasRpe(target) && !lb;
-        if (all('reps') && all('repsMax') && (!lb || all('weight')) && (!hard || all('rpe'))) {
-            let str = reps != null ? `${work.length} \u00d7 ${planRepsText(work[0])}` : `${work.length} sets`;
+        // "3 x 5+": the last one is as many as you can.
+        const plus = work.slice(0, -1).every(s => !s.amrap) && work[work.length - 1].amrap, top = plus ? work[work.length - 1] : work[0];
+        if (all('reps') && all('repsMax') && (plus || all('amrap')) && (!lb || all('weight')) && (!hard || all('rpe'))) {
+            let str = reps != null ? `${work.length} \u00d7 ${planRepsText(top)}` : `${work.length} sets`;
             if (lb) str += ` @ ${plannedWeightLabel(target, weight)}`;
             else if (hard) str += ` @ RPE ${effort}`;
             parts.push(str);
         } else {
             const each = work.map(s => (lb ? `${s.weight != null ? plannedWeightLabel(target, s.weight) : '-'}\u00d7${planRepsText(s)}` : `${planRepsText(s)}${hard && !all('rpe') ? ` @ ${s.rpe ?? '-'}` : ''}`));
-            const list = each.length > 4 ? `${each.slice(0, 3).join(', ')}, +${each.length - 3}` : each.join(', ');
+            const list = each.length > 4 ? `${each.slice(0, 3).join(', ')}, +${each.length - 3} more` : each.join(', ');
             parts.push(lb ? list : hard ? (all('rpe') ? `${list} @ RPE ${rpe}` : `RPE: ${list}`) : `${list} reps`);
         }
     }
-    return parts.join(' + ');
+    return parts.join(' + ') + (drops ? `, ${drops > 1 ? `${drops} drop sets` : 'drop set'}` : '');
+}
+// What "More tools" added, after the sets on an exercise's row; '' for most.
+function planToolsText(t, pair) {
+    if (!t) return '';
+    return [t.add ? `, +${t.add} lb` : '', t.rest ? `, rest ${formatRestTimer(t.rest)}` : '', pair ? `, superset with ${programExName(pair)}` : ''].join('');
+}
+// The other one of a superset, or null. tools(id): that exercise's planTargetRaw().
+function supersetWith(ids, id, tools) {
+    const mine = tools(id);
+    if (mine && ids.includes(mine.with)) return mine.with;
+    return ids.find(x => x !== id && (tools(x) || {}).with === id) || null;
 }
 
 function planTotalSets(plan) {
@@ -5546,9 +5631,10 @@ function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
     if (open) {
         const text = id => {
             const t = planTargetFor(p, id);
-            if (t) return planTargetSummary(t);
+            const more = planToolsText(planTargetRaw(p, id), supersetWith(programKnown(p.exerciseIds), id, x => planTargetRaw(p, x)));
+            if (t) return planTargetSummary(t) + more;
             if ((exercises.find(e => e.id === id) || {}).category === getCardioCategory()) return '';
-            return lastTimeSets(id, '9999').length ? 'Same as last time' : 'Not done yet';
+            return (lastTimeSets(id, '9999').length ? 'Same as last time' : 'Not done yet') + more;
         };
         body = `<div class="prog-draft-open">${programCardBodyHtml('saved', key, programKnown(p.exerciseIds), [], text)}</div>`;
     }
@@ -5939,9 +6025,10 @@ function suggestedRpeSets(sets, week) {
 // Reps and an RPE for each set. weights: a saved workout can have your own weight too
 // ("+ Weight"); left empty it's the one in grey, worked out from the RPE.
 function planEditorSetRowsHtml(exerciseId, t, week, weights = false) {
-    const pct = t.unit === 'pct';
+    const pct = t.unit === 'pct', ruled = pct || !!t.add, own = weights;
+    weights = (weights && !t.add) || pct;
     const oneRm = exerciseOneRm(exerciseId);
-    const chips = weights && planEditorPctOn && !!oneRm;
+    const chips = weights && !pct && planEditorPctOn && !!oneRm;
     const grey = suggestedRpeSets(t.sets, week);
     if (weights && !pct) {
         const filled = { sets: t.sets.map((s, i) => ({ ...grey[i], ...Object.fromEntries(Object.entries(s).filter(([, v]) => v != null)), weight: null })) };
@@ -5952,19 +6039,21 @@ function planEditorSetRowsHtml(exerciseId, t, week, weights = false) {
     const rows = t.sets.map((s, i) => {
         const label = s.warmup ? '<span class="plan-set-wtag">W</span>' : String(++workNum);
         let hint = '';
-        if (pct && weights) {
+        if (pct && own) {
             const lb = resolvePlannedWeight(t, s, exerciseId);
             hint = lb != null ? `${lb} lb` : '';
         } else if (chips) {
             hint = plannedSetPercent(t, s, oneRm);
         }
         const box = (field, step) => `<input type="number" inputmode="${field.startsWith('reps') ? 'numeric' : 'decimal'}" step="${step}" class="plan-set-input" data-field="${field}" data-i="${i}" value="${s[field] ?? ''}" placeholder="${field === 'repsMax' && s.reps != null ? '' : field === 'rpe' && s.weight != null ? '-' : (field === 'rpe' && week?.rpeText) || (grey[i]?.[field] ?? (field === 'repsMax' ? '' : '-'))}" aria-label="Set ${i + 1} ${{ weight: 'weight', reps: 'reps', repsMax: 'reps, up to', rpe: 'RPE' }[field]}">`;
+        const remove = `<button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>`;
+        if (s.drop) return `<div class="plan-set-row plan-set-drop" data-pick="${i}"><span class="plan-set-label">${label}</span><span class="prog-muted prog-small">Drop set, as many as you can</span>${remove}</div>`;
         return `
         <div class="plan-set-row${chips && planEditorPickIdx === i ? ' picked' : ''}" data-pick="${i}">
             <button type="button" class="plan-set-label" data-warm="${i}" title="Tap to switch warmup / working" aria-label="Set ${i + 1}, ${s.warmup ? 'warmup' : 'working'}">${label}</button>
-            ${weights ? box('weight', 'any') : ''}${s.warmup ? box('reps', '1') : `<span class="plan-set-range">${box('reps', '1')}<span aria-hidden="true">-</span>${box('repsMax', '1')}</span>`}${s.warmup ? '<span></span>' : box('rpe', '1')}
+            ${weights ? box('weight', 'any') : ''}${s.warmup ? box('reps', '1') : `<span class="plan-set-range">${box('reps', '1')}<span aria-hidden="true">${s.amrap ? '+' : '-'}</span>${s.amrap ? '' : box('repsMax', '1')}</span>`}${ruled ? '' : s.warmup ? '<span></span>' : box('rpe', '1')}
             <span class="plan-set-lb">${hint}</span>
-            <button type="button" class="icon-btn danger-btn plan-set-remove" data-rm="${i}" title="Remove set" aria-label="Remove set">${ICON_X}</button>
+            ${remove}
         </div>`;
     }).join('');
     let chipRow = '';
@@ -5978,8 +6067,8 @@ function planEditorSetRowsHtml(exerciseId, t, week, weights = false) {
         }).join('') + `</div>`;
     }
     return `
-        <div class="plan-set-grid rpe-grid${weights ? ' with-weights' : ''}${chips || pct ? ' with-pct' : ''}">
-            <div class="plan-set-row plan-set-headrow"><span class="plan-set-head"></span>${weights ? `<span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span>` : ''}<span class="plan-set-head">Reps</span><span class="plan-set-head">RPE</span><span></span><span></span></div>
+        <div class="plan-set-grid rpe-grid${weights ? ' with-weights' : ''}${chips || (pct && own) ? ' with-pct' : ''}${ruled ? ' no-rpe' : ''}">
+            <div class="plan-set-row plan-set-headrow"><span class="plan-set-head"></span>${weights ? `<span class="plan-set-head">${pct ? '% of Max' : 'lb'}</span>` : ''}<span class="plan-set-head">${exerciseTimed(exerciseId) ? 'Seconds' : 'Reps'}</span>${ruled ? '' : '<span class="plan-set-head">RPE</span>'}<span></span><span></span></div>
             ${rows}
         </div>${chipRow}`;
 }
@@ -6028,7 +6117,7 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
     // is refreshed directly.
     const refreshHint = j => {
         const h = container.querySelectorAll('.plan-set-row[data-pick] .plan-set-lb')[j];
-        if (!h) return;
+        if (!h || !h.offsetParent) return; // a program doesn't show it
         if (t.unit === 'pct') {
             const lb = resolvePlannedWeight(t, t.sets[j], openId);
             h.textContent = lb != null ? `${lb} lb` : '';
@@ -6088,7 +6177,7 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
     container.querySelector('[data-add-set]')?.addEventListener('click', () => {
         delete t.auto;
         // Copies the last set (as a working set) - the next one is usually the same.
-        const lastSet = t.sets[t.sets.length - 1];
+        const lastSet = t.sets.filter(s => !s.drop).pop();
         t.sets.push(lastSet ? { weight: lastSet.weight, reps: lastSet.reps, ...(lastSet.rpe != null ? { rpe: lastSet.rpe } : {}), ...(lastSet.repsMax != null ? { repsMax: lastSet.repsMax } : {}) } : { weight: null, reps: null });
         if (planEditorPctOn) planEditorPickIdx = t.sets.length - 1;
         redraw();
@@ -6101,14 +6190,21 @@ function wireSetRows(container, openId, t, redrawRows, changed = () => {}) {
 
 // Sets as they're saved; null when none are typed.
 function cleanedTarget(t) {
-    if (!t || !t.sets.length || t.auto) return null;
+    if (!t) return null;
+    const more = { ...(t.rest ? { rest: t.rest } : {}), ...(t.with ? { with: t.with } : {}) };
+    if (!t.sets.length || t.auto) return t.rest || t.with ? { unit: 'lb', sets: [], ...more } : null;
+    const ruled = t.add || t.unit === 'pct';
     return {
         unit: t.unit === 'pct' ? 'pct' : 'lb',
+        ...(t.add && t.unit !== 'pct' ? { add: t.add } : {}),
+        ...more,
         sets: t.sets.map(s => {
+            if (s.drop) return { weight: null, reps: null, drop: true };
             const set = { weight: s.weight ?? null, reps: s.reps ?? null };
             if (s.warmup) set.warmup = true;
-            if (!s.warmup && s.rpe != null) set.rpe = Math.min(5, Math.max(1, Math.round(s.rpe)));
-            if (s.reps != null && s.repsMax > s.reps) set.repsMax = s.repsMax;
+            else if (s.amrap) set.amrap = true;
+            if (!s.warmup && !ruled && s.rpe != null) set.rpe = Math.min(5, Math.max(1, Math.round(s.rpe)));
+            if (s.reps != null && s.repsMax > s.reps && !s.amrap) set.repsMax = s.repsMax;
             return set;
         }),
     };
@@ -7512,6 +7608,8 @@ function friendlyAuthError(err) {
 const REST_TIMER_STORAGE_KEY = 'koala-mode-rest-timer';
 
 let restTimerDefault = 120;
+let restTimerOwn = null; // the open exercise's own rest, instead of the default
+const restTimerBase = () => restTimerOwn ?? restTimerDefault;
 let restTimerRemaining = restTimerDefault;
 let restTimerEndAt = null; // epoch ms the timer hits zero, or null when paused/stopped
 let restTimerInterval = null;
@@ -7521,7 +7619,7 @@ let restTimerTotal = restTimerDefault;
 
 function saveRestTimerState() {
     try {
-        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining, restTimerTotal }));
+        localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({ restTimerDefault, restTimerEndAt, restTimerRemaining: restTimerOwn && !restTimerEndAt && restTimerRemaining === restTimerOwn ? restTimerDefault : restTimerRemaining, restTimerTotal }));
     } catch (e) { /* localStorage unavailable (e.g. private browsing) - timer still works, just won't resume across reloads */ }
 }
 
@@ -7633,8 +7731,8 @@ function tickRestTimer() {
 function startRestTimer() {
     unlockRestTimerAudio();
     if (restTimerRemaining <= 0) {
-        restTimerRemaining = restTimerDefault;
-        restTimerTotal = restTimerDefault;
+        restTimerRemaining = restTimerBase();
+        restTimerTotal = restTimerBase();
     }
     clearInterval(restTimerInterval);
     restTimerEndAt = Date.now() + restTimerRemaining * 1000;
@@ -7657,10 +7755,20 @@ function resetRestTimer() {
     clearInterval(restTimerInterval);
     restTimerInterval = null;
     restTimerEndAt = null;
-    restTimerRemaining = restTimerDefault;
-    restTimerTotal = restTimerDefault;
+    restTimerRemaining = restTimerBase();
+    restTimerTotal = restTimerBase();
     setRestTimerToggleIcon(false);
     saveRestTimerState();
+    updateRestTimerDisplay();
+}
+
+// An exercise with a rest time of its own: the timer is set to it while it's open. One
+// that's running or paused is left alone. It never starts by itself.
+function setRestTimerOwn(secs) {
+    const idle = !restTimerInterval && (restTimerRemaining === restTimerBase() || restTimerRemaining <= 0);
+    restTimerOwn = secs || null;
+    if (!idle) { renderCornerTimer(); return; }
+    restTimerRemaining = restTimerTotal = restTimerBase();
     updateRestTimerDisplay();
 }
 
@@ -7832,8 +7940,8 @@ function renderCornerTimer() {
     const done = !running && Date.now() < cornerTimerDoneUntil;
     // A timer that ran out while the app was closed shows the default (play restarts from it).
     const left = cornerTimerRemaining();
-    const remaining = done ? 0 : (!running && left <= 0 ? restTimerDefault : left);
-    const paused = !running && !done && remaining !== restTimerDefault;
+    const remaining = done ? 0 : (!running && left <= 0 ? restTimerBase() : left);
+    const paused = !running && !done && remaining !== restTimerBase();
     const total = Math.max(restTimerTotal, remaining, 1);
     const timeCls = running ? ' run' : done ? ' done' : paused ? ' paused' : '';
     const showClock = !running && !done && !cornerTimerOpen;
@@ -7903,7 +8011,7 @@ function initCornerTimer() {
             renderCornerTimer();
         } else if (action === 'minus' || action === 'plus') {
             const delta = action === 'plus' ? 15 : -15;
-            const atDefault = !restTimerInterval && restTimerRemaining === restTimerDefault;
+            const atDefault = !restTimerInterval && restTimerRemaining === restTimerDefault && !restTimerOwn;
             if (atDefault) {
                 // Idle: change the default rest itself, so it sticks for next time.
                 restTimerDefault = Math.max(15, Math.min(REST_TIMER_MAX_MINUTES * 60 + 45, restTimerDefault + delta));

@@ -4476,6 +4476,8 @@ label.data-row {
     font-size: 14px;
 }
 
+.session-ex-pair { display: block; color: var(--muted); }
+
 /* ===== Planned workout: targets + set dots in the exercise list ===== */
 .session-set-dots {
     display: flex;
@@ -5846,7 +5848,7 @@ button.prog-ex-main { cursor: pointer; }
 .prog-ex-sets .plan-set-grid { margin-top: 0; }
 .prog-ex-sets .plan-editor-open-links { gap: 14px; }
 .prog-ex-sets .plan-editor-open-links .link-btn { white-space: nowrap; }
-.prog-ex-sets .plan-editor-open-links .plan-unit-chips { margin-left: auto; }
+.prog-ex-sets .plan-editor-open-links .prog-more-tools { margin-left: auto; font-size: 13px; color: var(--muted); }
 .prog-name-box { flex: 1; width: 100%; min-width: 0; height: 40px; margin: 6px 0; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-compact); background: var(--card-bg); color: var(--text); font: inherit; font-size: 16px; box-sizing: border-box; }
 .prog-name-main { font-weight: 600; }
 .prog-draft-head .prog-name-main { margin-left: 10px; }
@@ -5854,11 +5856,19 @@ button.prog-ex-main { cursor: pointer; }
 .prog-style-name { margin: 24px 0 2px; font-size: 18px; color: var(--text); }
 .prog-style-name + .prog-small { margin-bottom: 6px; }
 .prog-scratch { margin-top: 22px; }
+.prog-typical { font-size: 14px; color: var(--muted); }
 .rpe-grid .plan-set-row { grid-template-columns: 28px 1.7fr 1fr 24px; }
 .plan-set-range { display: flex; align-items: center; gap: 5px; color: var(--muted); }
 .rpe-grid.with-weights .plan-set-row { grid-template-columns: 24px 1.1fr 1.8fr .8fr 24px; }
 .rpe-grid.with-weights.with-pct .plan-set-row { grid-template-columns: 24px 1.1fr 1.8fr .8fr 34px 24px; }
 .rpe-grid:not(.with-pct) .plan-set-lb, .rpe-grid:not(.with-pct) .plan-set-headrow > span:nth-last-child(2) { display: none; }
+.rpe-grid.no-rpe .plan-set-row { grid-template-columns: 28px 1fr 24px; }
+.rpe-grid.no-rpe.with-weights .plan-set-row { grid-template-columns: 28px 1fr 1.6fr 24px; }
+.rpe-grid.no-rpe.with-weights.with-pct .plan-set-row { grid-template-columns: 28px 1fr 1.6fr 46px 24px; }
+.rpe-grid .plan-set-drop { display: flex; align-items: center; min-height: 36px; }
+.plan-set-drop .plan-set-label { flex: 0 0 28px; height: auto; cursor: auto; }
+.plan-set-drop .plan-set-remove { margin-left: auto; }
+@media (max-width: 359px) { .prog-ex-sets .plan-editor-open-links { flex-wrap: wrap; row-gap: 8px; } }
 .rpe-grid .plan-set-input { padding: 0 4px; text-align: center; }
 @media (max-width: 359px) {
     .rpe-grid.with-weights.with-pct .plan-set-row { grid-template-columns: 18px 1.5fr 2.3fr .8fr 30px 24px; gap: 4px; }
@@ -5904,7 +5914,8 @@ button.prog-ex-main { cursor: pointer; }
 .prog-order-name { flex: 1; min-width: 0; }
 .prog-order-name .prog-small { display: block; }
 .prog-order-other { color: var(--muted); }
-.prog-repeat-row { padding: 0 0 10px 32px; margin-top: -3px; }
+.prog-repeat-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 10px 32px; margin-top: -3px; }
+.prog-flag-row { padding: 0 0 12px; margin-top: 0; }
 .prog-repeat { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--chip-grey); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .prog-repeat::after { content: ''; position: absolute; inset: -8px -6px; }
 .prog-turns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 10px 32px; padding: 3px; border-radius: 12px; background: var(--chip-grey); }
