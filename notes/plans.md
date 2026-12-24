@@ -225,7 +225,7 @@
   showing, with Undo; "Just week 4 / From week 4 on" sits under it
   (`programAddedScope()`). It's stored as a new slot that's `off` in the other weeks, so
   no new kind of data. One that's in a single week (`programExtraWeek()`) doesn't count
-  toward workouts a week, stretch the dates, or show as "Off this week" elsewhere.
+  toward workouts a week, takes no time in the weeks it's off, and doesn't show as "Off this week" elsewhere.
 - New workout (Dec 23): "Use a day you already did" fills in a past day's
   exercises (`pastWorkoutDays()`). It's also on the page before there are any.
 
