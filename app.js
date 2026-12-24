@@ -5227,7 +5227,7 @@ async function removeCurrentFromSession() {
         return;
     }
     const name = (getExercises().find(e => e.id === session.exerciseIds[index]) || {}).name || 'this exercise';
-    const note = session.program && typeof programRemoveNote === 'function' ? programRemoveNote(session, session.exerciseIds[index])
+    const note = session.program && typeof programRemoveNote === 'function' ? programRemoveNote(session)
         : "It's only removed from today's workout. Your saved workout stays the same.";
     const ok = await confirmSheet(`Remove ${name}?`, note, 'Remove Exercise');
     if (!ok || activeSession !== session || session.currentIndex !== index) return;
@@ -5756,11 +5756,11 @@ let planEditorStart = '';    // the list as opened, to tell if Back loses anythi
 let planEditorActive = false; // opened and not yet saved or backed out of
 
 // own (optional): edit this list instead of a saved workout: { name, exerciseIds,
-// targets?, openId?, notes?, sub?, nameFor?, keep? }. Save saves nothing and hands
+// targets?, openId?, notes?, sub?, nameFor? }. Save saves nothing and hands
 // { name, exerciseIds, targets? } to onDone. notes: { exerciseId: text } for
 // exercises whose sets are set elsewhere, shown in place of the sets. sub: a line
 // under the name. nameFor(exerciseIds): the name that goes with those exercises,
-// followed until a name is typed. keep: exercises that can't be removed here.
+// followed until a name is typed.
 function openPlanEditor(planId, onDone = null, own = null) {
     planEditorOnDone = onDone;
     planEditorOwn = own;
@@ -5986,8 +5986,7 @@ function renderPlanEditorExerciseList() {
                 ${isCardio ? '' : `<button type="button" class="link-btn" data-add-set="1">+ Set</button>
                 <button type="button" class="link-btn" data-warmups="1">Add warmup</button>`}
                 <span class="plan-editor-open-move">
-                    ${planEditorOwn && (planEditorOwn.keep || []).includes(id) ? '<span class="prog-tag">Goal lift, stays every week</span>'
-                : `<button type="button" class="link-btn danger-text" data-remove="${idx}">Remove</button>`}
+                    <button type="button" class="link-btn danger-text" data-remove="${idx}">Remove</button>
                 </span>
             </div>
         </div>`;

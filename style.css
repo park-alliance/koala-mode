@@ -5961,6 +5961,9 @@ html:not(.by-touch) .prog-form-card .prog-week-strip button:not(.sel):focus-visi
 button.prog-ex-main { cursor: pointer; }
 .prog-day-head > .prog-ex-swap { margin-right: -10px; }
 .prog-ex-swap { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.prog-ex-x { width: 36px; height: 44px; padding: 0; }
+.prog-ex .prog-ex-swap { width: 40px; }
+.prog-ex .prog-ex-x + .drag-handle { width: 34px; }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-add { display: flex; justify-content: space-evenly; }
 .prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }

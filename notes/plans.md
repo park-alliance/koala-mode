@@ -376,8 +376,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workout, add / remove, then "Week 4 and after" (default on the day) or
   "Just week 4" (default when planning ahead). The same screen plans any
   week ahead: tap a week in the builder's strip. Saved workouts are never changed by
-  it. Lifts with a strength goal stay in their day every week, so the Test
-  week has them. The builder list now reads "Each week, in this order" /
+  it. A strength goal never puts its exercise in a workout or keeps it there
+  (Dec 24, Joseph: it used to be forced back into every week). Goals are offered
+  for exercises in the workouts still to come. The builder list now reads "Each week, in this order" /
   "Repeats for N weeks" ("Workouts, in order" didn't say it was one week).
   Not picked: B, several workouts per day taking turns.
 
@@ -420,6 +421,9 @@ The stored shape and scheduling rules are in `data.md`; the code is `programs.js
   workout" is the full day page. The circle marks a workout done, skips it, or
   brings it back (`programMark()`). It took the place of the Up next card, This
   week and Weeks, which showed the same week three times.
+- A small red x on each exercise takes it out of the workout, in the builder and on
+  the running program's page (Dec 24, Joseph's ask): from that week on, or just the
+  week open in the builder, with Undo. The last exercise has none.
 - A goal lift swapped during a workout is only swapped for that day (Dec 23):
   its weights keep climbing and the Test week needs it. It used to come back next
   to the new one.
