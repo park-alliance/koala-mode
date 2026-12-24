@@ -5990,6 +5990,7 @@ button.prog-ex-main { cursor: pointer; }
 .prog-turns.three b { font-size: 15px; }
 .prog-turns .selected { background: var(--card-bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 .prog-off-note { padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; }
+.prog-group-note { padding: 2px 0 10px; }
 .prog-day-off { color: var(--muted); }
 .prog-day-off .prog-day-toggle { cursor: default; }
 /* A running or completed program's page */
