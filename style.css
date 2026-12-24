@@ -3554,6 +3554,13 @@ input:placeholder-shown + .clear-text {
     background: var(--accent-tint);
 }
 
+/* Picking exercises: a pill per category, then its list */
+.pick-cats { margin: 12px 0 8px; }
+.pick-group { margin: 18px 2px 4px; }
+.pick-note { margin: 10px 2px 0; }
+
+.add-ex-row .log-today-sub { display: block; margin: 2px 0 0; }
+
 .add-ex-create {
     gap: 12px;
     min-height: 50px;
@@ -5913,6 +5920,8 @@ button.prog-ex-main { cursor: pointer; }
 .prog-scope { padding: 10px 0; border-top: 1px solid var(--border); }
 .prog-day-card .log-list-links { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; border-top: 1px solid var(--border); }
 .prog-week-add { display: flex; justify-content: space-evenly; }
+.prog-add-here { margin: 10px 0; }
+.prog-day-head + .prog-scope { margin: 0; }
 .prog-week-until { color: var(--muted); font-size: 15px; font-weight: 500; }
 .prog-late { padding: 14px; }
 .prog-late-actions { display: flex; gap: 8px; margin-top: 12px; }

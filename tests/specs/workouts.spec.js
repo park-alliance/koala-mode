@@ -381,7 +381,6 @@ test('adding, swapping and removing during a workout only change that workout', 
     await expect(page.locator('#session-ex-head')).toContainText('Squat');
     await expect.poll(ids).toEqual([SQUAT, BENCH]);
     await page.locator('#session-current-swap').click();
-    await page.locator('[data-choice="all"]').click();
     await page.locator('#session-picker-panel .picker-search').fill('over');
     await page.locator('#session-picker-panel [data-id]').click();
     await expect.poll(ids).toEqual([PRESS, BENCH]);

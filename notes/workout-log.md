@@ -64,10 +64,11 @@ The charts and set list under the log form are in `history-charts.md`.
   a 2-column tile grid, a grouped card list, stacked row cards and a list
   with last-set detail were previewed and not picked.
 - Every place that picks exercises uses the pick page (`openPickPage()`): a
-  running workout, the workout builder and a program day. It starts on the
-  categories, which open in place like the Log's (Dec 22, Joseph: one long
-  list with filter pills was too much), and a search box on top finds any of
-  your exercises.
+  running workout, the workout builder and a program day. Your categories are pills
+  on top and one is always open (Dec 24, Joseph's "yess"; they opened in place
+  before): the swapped exercise's, else the one the workout has most of. What's
+  not in the workout comes first, each with its last set, then "Already in it". The
+  search box finds any of your exercises, in every category.
 - A search with no match offers `+ Add "Zercher Squat"` (`addSearchedExercise()`),
   on the Log page and the pick page. It asks for the category unless one is
   open. When the exercise library has something like it, that page opens
