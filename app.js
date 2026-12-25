@@ -1113,7 +1113,7 @@ document.addEventListener('click', e => {
 // name field. Resolves null on Cancel. A sheet can offer several choices
 // instead of one action: [{ value, label, sub, danger }], resolves the value.
 let closeOpenDialog = null;
-function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null, choices = null }) {
+function openDialog({ sheet = false, title, message = '', action, danger = false, cancel = 'Cancel', input = null, max = 60, choices = null }) {
     if (closeOpenDialog) closeOpenDialog(null);
     return new Promise(resolve => {
         const returnFocus = document.activeElement;
@@ -1125,7 +1125,7 @@ function openDialog({ sheet = false, title, message = '', action, danger = false
             : `<button type="submit" class="ios-dialog-btn ios-dialog-action${danger ? ' danger' : ''}">${escapeHtml(action)}</button>`;
         el.innerHTML = `<form class="ios-dialog-box" role="${sheet ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="ios-dialog-title" novalidate>
             <div class="ios-dialog-main">
-                <div class="ios-dialog-text"><h3 id="ios-dialog-title">${escapeHtml(title)}</h3>${message ? `<p>${escapeHtml(message)}</p>` : ''}${input !== null ? `<input type="text" maxlength="60" autocomplete="off" aria-labelledby="ios-dialog-title" value="${escapeHtml(input)}">` : ''}</div>
+                <div class="ios-dialog-text"><h3 id="ios-dialog-title">${escapeHtml(title)}</h3>${message ? `<p>${escapeHtml(message)}</p>` : ''}${input !== null ? `<input type="text" maxlength="${max}" autocomplete="off" aria-labelledby="ios-dialog-title" value="${escapeHtml(input)}">` : ''}</div>
                 ${sheet ? actionBtn : `<div class="ios-dialog-btns">${cancelBtn}${actionBtn}</div>`}
             </div>
             ${sheet ? cancelBtn : ''}
@@ -5684,7 +5684,7 @@ function planCardHtml(p, exercises, categoryLabel = '', canDrag = false) {
             ${naming ? programNameBoxHtml(key, p.name) : `<button type="button" class="plan-item-toggle" data-toggle="${p.id}" aria-expanded="${open}">
                 <span class="plan-item-name${open ? ' open' : ''}">${escapeHtml(p.name)}<span class="plan-item-sub">${escapeHtml(sub)}</span></span>
                 <span class="plan-item-chev${open ? ' open' : ''}">${ICON_CHEVRON}</span>
-            </button>${open ? programPenHtml(key, p.name) : ''}
+            </button>${open ? programPenHtml(key, p.name) + `<button type="button" class="icon-btn prog-pen" data-plan-share="${p.id}" title="Share" aria-label="Share ${escapeHtml(p.name)}">${ICON_SHARE}</button>` : ''}
             <button type="button" class="plan-start-link" data-start="${p.id}" aria-label="Start ${escapeHtml(p.name)}">Start</button>${canDrag ? dragHandleHtml(p.name) : ''}`}
         </div>${body}
     </div>`;
@@ -5704,6 +5704,7 @@ function onPlanListClick(e) {
         if (d.toggle) { planListOpenId = planListOpenId === id ? null : id; planInProgram = null; }
         else if (d.start) { switchTab('log'); startSessionFromPlan(id); return; }
         else if (d.delete) { deletePlan(id); return; }
+        else if (d.planShare) { shareWorkout(d.planShare); return; }
         else if (d.progSetallgo) { programSetAllGo(d.progSetallgo); return; }
         else if (d.progExadd) { programAddExercises(d.progExadd); return; }
         else if (d.progSavecopy) { programSaveCopy(d.progSavecopy); return; }
@@ -5832,12 +5833,13 @@ function pickNewWorkout(done) {
     }, done);
 }
 function planPickNew() { pickNewWorkout(planAdd); }
-// "+ New": from scratch, or from a day you already did.
+// "+ New": from scratch, from a day you already did, or from a link someone sent.
 async function planNew() {
     const days = getPlans().length ? pastWorkoutDays(3) : [];
-    const pick = days.length ? await chooseSheet('New workout', [{ value: 'pick', label: 'Pick Exercises' }]
-        .concat(days.map(d => ({ value: d.date, label: `Copy ${friendlyDateLabel(d.date)}`, sub: programExNames(d.ids, 2) })))) : 'pick';
+    const pick = await chooseSheet('New workout', [{ value: 'pick', label: 'Pick Exercises' }]
+        .concat(days.map(d => ({ value: d.date, label: `Copy ${friendlyDateLabel(d.date)}`, sub: programExNames(d.ids, 2) })), { value: 'link', label: 'Paste a Shared Link' }));
     if (pick === 'pick') planPickNew();
+    else if (pick === 'link') pasteSharedWorkout();
     else if (pick) planAdd(days.find(d => d.date === pick).ids);
 }
 
@@ -9064,7 +9066,10 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 await ensureSeeded();
                 await initialLoadAndSync();
-                if (currentUser === user) setBootScreen(false);
+                if (currentUser === user) {
+                    setBootScreen(false);
+                    sharedWorkoutFromAddress();
+                }
             } catch (err) {
                 console.error('Failed to load data:', err);
                 if (currentUser === user) setBootScreen(true, true);
@@ -9085,6 +9090,7 @@ document.addEventListener('DOMContentLoaded', () => {
             accountDeleteOpen = false;
             switchTab('log');
             showAuthScreen();
+            sharedWorkoutFromAddress();
         }
     });
 });

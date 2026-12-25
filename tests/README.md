@@ -14,6 +14,7 @@ blocked and fails the check.
 | `workouts` | Saved workouts, doing one, finishing, closing the app halfway |
 | `programs` | Building, starting, moving on, finishing, skipping, week weights |
 | `splash` | The share screen after a workout or program: which cards, colors, the picture, the link |
+| `share` | Sending a saved workout as a link, opening one signed in, signed out and new, broken links, pasting one |
 | `parts` | A history or food list too long for one record: the next one, two devices, imports, no signal |
 | `backup` | The automatic backup of a long account, the check after it, putting missing sets back |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |

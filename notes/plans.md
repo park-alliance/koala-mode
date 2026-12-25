@@ -46,8 +46,8 @@ Summary and share screen: `workout-finish.md`. Programs: `programs.md`.
     inside the exercise, and boxes on each row, were not picked).
     When the running program uses the workout, two pills come up after a change: "In
     <program> too" (as it was) or "Just this workout" (`planInProgramHtml()`).
-  - **+ New** asks Pick Exercises or Copy one of the last 3 days (`planNew()`), only picks
-    when there's nothing to copy, and the workout lands in the list with its name ready to type (`planAdd()`).
+  - The share arrow by its pen sends it as a link: `share-workout.md`.
+  - **+ New** asks Pick Exercises, Copy one of the last 3 days or Paste a Shared Link (`planNew()`), and the workout lands in the list with its name ready to type (`planAdd()`).
   - **Planned sets** (optional `targets` on a plan, see `data.md`): tap an exercise and its
     sets open under it: reps (one number or a range) and RPE 1-5. The weight on the day then
     comes from the estimated max. "+ Weight" adds a column for typing your own (only
