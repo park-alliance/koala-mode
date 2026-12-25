@@ -593,6 +593,7 @@
                 <button type="button" class="bg-option hidden" data-tool="plates">Plates</button>
                 <button type="button" class="bg-option hidden" data-tool="timer">Timer</button>
                 <button type="button" class="bg-option" data-tool="data">Data</button>
+                <button type="button" class="bg-option" data-tool="feedback">Feedback<span class="feedback-count hidden" id="feedback-count"></span></button>
             </div>
 
             <div id="tool-onerm">
@@ -677,6 +678,17 @@
                 </div>
             </div>
 
+            <!-- Comments to whoever runs the app; accounts marked as readers also see
+                 what was sent in (feedback.js). -->
+            <div id="tool-feedback" class="hidden">
+                <form id="feedback-form" class="feedback-form">
+                    <textarea id="feedback-text" class="import-paste feedback-text" rows="5" maxlength="2000" aria-label="Your feedback" placeholder="A bug, an idea, anything"></textarea>
+                    <button type="submit" class="primary-btn" id="feedback-send">Send</button>
+                    <p class="card-sub" id="feedback-email-note">Your sign-in email goes with it, so we can write back.</p>
+                </form>
+                <div id="feedback-inbox" class="feedback-inbox hidden"></div>
+            </div>
+
             <div id="tool-plates" class="hidden">
                 <div class="plates-top-row">
                     <div class="plates-total">
@@ -748,7 +760,7 @@
             <span class="tab-btn-label">Weight &amp; Nutrition</span>
         </button>
         <button class="tab-btn" data-tab="tools">
-            <span class="tab-btn-icon"><img class="tab-icon-img" src="icon-toolbox.png" width="28" height="18" alt=""></span>
+            <span class="tab-btn-icon"><img class="tab-icon-img" src="icon-toolbox.png" width="28" height="18" alt=""><span class="tools-dot hidden" id="tools-dot" role="img" aria-label="New feedback"></span></span>
             <span class="tab-btn-label">Tools</span>
         </button>
         <button class="tab-btn" data-tab="calendar">
@@ -783,6 +795,7 @@
     <script src="spreadsheet-import.js"></script>
     <script src="programs.js"></script>
     <script src="splash.js"></script>
+    <script src="feedback.js"></script>
     <script src="tour.js"></script>
 </body>
 </html>

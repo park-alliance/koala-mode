@@ -6218,3 +6218,43 @@ body:has(#splash:not(.hidden)) #toast { bottom: calc(126px + env(safe-area-inset
 #splash-photo { flex: none; padding: 0 18px; border: 0; border-radius: var(--radius-control); background: var(--chip-grey); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #splash-photo:active { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { #splash, .splash-card, .splash-card + .splash-card { animation: none; } }
+
+/* ---- Tools > Feedback (feedback.js) ---- */
+.feedback-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.feedback-text {
+    height: auto;
+    min-height: 132px;
+    max-height: 40vh;
+    resize: none;
+    field-sizing: content; /* grows as you type, where the browser can */
+}
+#feedback-email-note { margin: 0; text-align: center; }
+.feedback-inbox { margin-top: 28px; }
+.feedback-inbox h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 16px; }
+.feedback-item { padding: 12px 2px 4px; border-bottom: 1px solid var(--border); }
+.feedback-item-text { margin: 0 0 4px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.feedback-item-foot .card-sub { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.feedback-item-foot a { color: var(--accent); }
+.feedback-item-foot .link-btn { flex: none; min-width: 44px; min-height: 44px; text-align: right; font-size: 14px; }
+/* For accounts that read feedback: how many are waiting. */
+.feedback-count {
+    display: inline-block;
+    min-width: 18px;
+    margin-left: 5px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--berry);
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    vertical-align: 1px;
+}
+.tab-btn-icon { position: relative; }
+.tools-dot { position: absolute; top: -1px; right: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--berry); }
+.feedback-count.hidden, .tools-dot.hidden { display: none; }

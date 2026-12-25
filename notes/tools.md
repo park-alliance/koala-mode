@@ -1,7 +1,7 @@
 # Tools: 1RM, Plates, Data (export, account, import), rest timer
 
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
-  (1RM, Plates - hidden -, the rest timer described below, and Export),
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), five sub-tools
+  (1RM, Plates - hidden -, the rest timer described below, Data and Feedback),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM** (answer first since Dec 22, 2026; option A of
@@ -120,6 +120,15 @@
     Dec 23 it was added to Bench Press.
   - Our own export keeps RPE, Failed, warmup and each exercise's category; its
     weigh-in, food and recipe rows are counted as left out. Other apps' RPE (6-10) is left out.
+- **Feedback** (Tools sub-page, Dec 25, 2026; `feedback.js`, `#tool-feedback`): one box and Send.
+  Saved in the top-level `feedback` collection (shape and rules: data.md). With no signal it's
+  kept on the phone and goes later; if it's turned down, the text goes back in the box.
+  - Who reads them: an account with a doc in `feedbackReaders`, named with its user ID
+    (Firebase console > Authentication), made by hand in Firestore. No ID or email is in the repo.
+    That account sees "From users" under the box, newest first, with the sender's email
+    and Done (with Undo), a count on the Feedback sub-tab and a dot on Tools. A phone starts
+    showing the count after Feedback has been opened on it once.
+  - Done ones stay in Firebase with `done: true`. No push or email when one arrives.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

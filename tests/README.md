@@ -23,6 +23,7 @@ blocked and fails the check.
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
 | `import-samples` | About 50 made-up files in `import-samples.js`: the ways people keep workouts, and other apps' exports |
 | `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall; no focus ring after a tap |
+| `feedback` | Sending a comment, no signal, who can read them, Done, and the rules for all of it |
 | `files` | What `index.html` and `sw.js` load exists and matches |
 
 ## Running them

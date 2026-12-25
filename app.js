@@ -8203,9 +8203,11 @@ function showTool(tool) {
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
     document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
     document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
+    document.getElementById('tool-feedback').classList.toggle('hidden', tool !== 'feedback');
     if (tool === 'onerm') renderOneRmTool();
     else if (tool === 'plates') renderPlateLoader();
     else if (tool === 'data') renderExportTool();
+    else if (tool === 'feedback') renderFeedbackTool(); // feedback.js
 }
 
 // ---- Export ----
@@ -8403,7 +8405,8 @@ async function deleteAccount() {
         const appData = await db.collection('users').doc(uid).collection('appData').get();
         // Every doc under appData, not just DATA_KEYS - this also catches the
         // "seeded" marker and anything a future key adds.
-        const refs = appData.docs.map(d => d.ref);
+        const sent = await db.collection('feedback').where('uid', '==', uid).get();
+        const refs = [...appData.docs, ...sent.docs].map(d => d.ref);
         for (let i = 0; i < refs.length; i += 400) {
             const batch = db.batch();
             refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
@@ -9025,6 +9028,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initBodyTab();
     initReviewTab();
     initToolsTab();
+    initFeedback();
     initCalendarTab();
     initDatePickerButtons();
     initAuthUI();
@@ -9055,6 +9059,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logForDate = null;
         calMonth = calSelectedDate = calOpenRow = calCategory = null;
         resetFoodPages();
+        stopFeedback();
         bootSettled = true;
         if (user) {
             currentUser = user;
@@ -9064,7 +9069,10 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 await ensureSeeded();
                 await initialLoadAndSync();
-                if (currentUser === user) setBootScreen(false);
+                if (currentUser === user) {
+                    setBootScreen(false);
+                    startFeedback();
+                }
             } catch (err) {
                 console.error('Failed to load data:', err);
                 if (currentUser === user) setBootScreen(true, true);
