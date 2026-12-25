@@ -14,6 +14,7 @@ blocked and fails the check.
 | `workouts` | Saved workouts, doing one, finishing, closing the app halfway |
 | `programs` | Building, starting, moving on, finishing, skipping, week weights |
 | `splash` | The share screen after a workout or program: which cards, colors, the picture, the link |
+| `share` | Sending a saved workout as a link, opening one signed in, signed out and new, broken links, pasting one |
 | `parts` | A history or food list too long for one record: the next one, two devices, imports, no signal |
 | `backup` | The automatic backup of a long account, the check after it, putting missing sets back |
 | `sync` | Two devices, no signal, sign-out, the security rules, old records |
@@ -23,7 +24,7 @@ blocked and fails the check.
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
 | `import-samples` | About 50 made-up files in `import-samples.js`: the ways people keep workouts, and other apps' exports |
 | `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall; no focus ring after a tap |
-| `feedback` | Sending a comment, no signal, who can read them, Done, and the rules for all of it |
+| `feedback` | What Send posts to the form, and keeping the text when it can't be reached |
 | `files` | What `index.html` and `sw.js` load exists and matches |
 
 ## Running them

@@ -120,15 +120,13 @@
     Dec 23 it was added to Bench Press.
   - Our own export keeps RPE, Failed, warmup and each exercise's category; its
     weigh-in, food and recipe rows are counted as left out. Other apps' RPE (6-10) is left out.
-- **Feedback** (Tools sub-page, Dec 25, 2026; `feedback.js`, `#tool-feedback`): one box and Send.
-  Saved in the top-level `feedback` collection (shape and rules: data.md). With no signal it's
-  kept on the phone and goes later; if it's turned down, the text goes back in the box.
-  - Who reads them: an account with a doc in `feedbackReaders`, named with its user ID
-    (Firebase console > Authentication), made by hand in Firestore. No ID or email is in the repo.
-    That account sees "From users" under the box, newest first, with the sender's email
-    and Done (with Undo), a count on the Feedback sub-tab and a dot on Tools. A phone starts
-    showing the count after Feedback has been opened on it once.
-  - Done ones stay in Firebase with `done: true`. No push or email when one arrives.
+- **Feedback** (Tools sub-page, Dec 25, 2026; `feedback.js`, `#tool-feedback`): one box and Send
+  (option A of previews/feedback; B had Idea / Bug / Question chips). It posts to the Google Form
+  "Koala Mode feedback" in Joseph's Drive, with the sender's sign-in email under the text; no
+  email of Joseph's is in the repo. Nothing is stored in Firebase, so no rules to publish. No signal: the text
+  stays in the box. Google's answer can't be read from another site, so if the form is closed, its question
+  is replaced or sign-in is turned on, comments are lost with no error: send a test after any change to it.
+  Turned down: comments in Firestore with an in-app list for Joseph (commit dec8e67 in PR 138), since it needed new rules.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

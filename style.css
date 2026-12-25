@@ -6219,12 +6219,25 @@ body:has(#splash:not(.hidden)) #toast { bottom: calc(126px + env(safe-area-inset
 #splash-photo:active { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { #splash, .splash-card, .splash-card + .splash-card { animation: none; } }
 
+/* ===== A workout someone sent (share-workout.js) ===== */
+#shared-workout { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); animation: ios-fade 0.18s ease-out; }
+#shared-workout.hidden { display: none; }
+#shared-workout:focus { outline: none; }
+.shared-page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 20px 20px; box-sizing: border-box; }
+.shared-page h2 { margin: 14px 0 2px; font-size: 24px; overflow-wrap: anywhere; }
+.shared-page p { margin: 0; }
+.shared-page p.prog-small { margin-top: 14px; }
+.shared-page p .link-btn { padding: 8px 0; margin: -8px 0; font-size: inherit; text-decoration: underline; }
+.shared-close { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.shared-close:active { opacity: 0.6; }
+.shared-list { margin-top: 16px; border-top: 1px solid var(--border); }
+.shared-ex { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.shared-bar { flex: none; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px 14px; box-sizing: border-box; }
+.shared-bar .primary-btn { width: 100%; min-height: 48px; }
+@media (prefers-reduced-motion: reduce) { #shared-workout { animation: none; } }
+
 /* ---- Tools > Feedback (feedback.js) ---- */
-.feedback-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
+.feedback-form { display: flex; flex-direction: column; gap: 12px; }
 .feedback-text {
     height: auto;
     min-height: 132px;
@@ -6233,28 +6246,3 @@ body:has(#splash:not(.hidden)) #toast { bottom: calc(126px + env(safe-area-inset
     field-sizing: content; /* grows as you type, where the browser can */
 }
 #feedback-email-note { margin: 0; text-align: center; }
-.feedback-inbox { margin-top: 28px; }
-.feedback-inbox h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 16px; }
-.feedback-item { padding: 12px 2px 4px; border-bottom: 1px solid var(--border); }
-.feedback-item-text { margin: 0 0 4px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.feedback-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.feedback-item-foot .card-sub { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
-.feedback-item-foot a { color: var(--accent); }
-.feedback-item-foot .link-btn { flex: none; min-width: 44px; min-height: 44px; text-align: right; font-size: 14px; }
-/* For accounts that read feedback: how many are waiting. */
-.feedback-count {
-    display: inline-block;
-    min-width: 18px;
-    margin-left: 5px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--berry);
-    color: #fff;
-    font-size: 11px;
-    line-height: 18px;
-    text-align: center;
-    vertical-align: 1px;
-}
-.tab-btn-icon { position: relative; }
-.tools-dot { position: absolute; top: -1px; right: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--berry); }
-.feedback-count.hidden, .tools-dot.hidden { display: none; }

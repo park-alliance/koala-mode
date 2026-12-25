@@ -23,10 +23,6 @@ A new key also has to go in the list in `firestore.rules`: the checks run with t
 file, which refuses other names. So do the live rules since Dec 23, 2026, so Joseph
 has to publish the new list before a change with a new key is merged.
 
-Outside `users/`: `feedback/{uid}-{1 to 200}` = `{ uid, text, at, done, email? }` (Dec 25, 2026), a
-comment from Tools > Feedback. The number caps how many one account can store. Deleting the account
-deletes them. `feedbackReaders/{uid}` (any content) marks who may read them all; the app never writes it.
-
 `nutritionGoals` = `{ calorieTarget, protein, fat, carbs, calorieTargetSet?, estimated? }` (g targets for the
 macros; calorieTarget is a manually-set daily calorie goal, editable inline
 on the Weight & Nutrition tab). `profile` = `{ sex, heightIn }`, captured

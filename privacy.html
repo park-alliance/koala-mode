@@ -36,11 +36,12 @@ a { color: var(--accent); }
 <li><strong>Your sign-in:</strong> your email address and an account ID. If you sign in with Google or Apple, Koala Mode gets your email (or Apple's private relay address) and an ID from them, never your password.</li>
 <li><strong>What you log:</strong> exercises and categories, sets (weight, reps, effort, notes), cardio, saved workouts and programs, bodyweight, nutrition entries, saved foods, recipes and goals.</li>
 <li><strong>Optional profile:</strong> sex and height, if you enter them in setup. They're only used to suggest a starting calorie goal and to pick which koala is on your finish screen.</li>
-<li><strong>Feedback you send:</strong> what you type in Tools &gt; Feedback, with your sign-in email so you can get an answer. The person who runs Koala Mode reads it.</li>
+<li><strong>Feedback you send:</strong> what you type in Tools &gt; Feedback, with your sign-in email so you can get an answer. It goes to a Google Form that only the person who runs Koala Mode can read, not to your account, so deleting your account doesn't delete it. Ask in Feedback to have it removed.</li>
 <li><strong>Sign-in records:</strong> Firebase notes the IP address and browser type used to sign in, to stop abuse. It keeps IP addresses for a few weeks.</li>
 </ul>
 <p>A few settings stay on your device only and are never uploaded: the rest timer, the plate loader and which hints you've dismissed.</p>
 <p>A photo you add to the finish screen stays on your device. It is not uploaded or saved by Koala Mode; it goes only where you share it.</p>
+<p>When you share a workout, its name, exercises and planned sets are inside the link itself, without your weights or history. It is not uploaded; anyone who has the link can see that workout, and a sent link cannot be taken back.</p>
 
 <h2>Where it's kept</h2>
 <p>Your data is stored in Google Firebase (Firebase Authentication and Cloud Firestore), tied to your account. Security rules stop other users from reading or changing it. A copy is also kept in your browser so the app works offline, and it stays there after you sign out. When a history gets very long, the app also keeps a backup copy of your data in your account, and deleting the account deletes it too. Spreadsheet files you import are read on your device; only the sets you choose to import are saved.</p>

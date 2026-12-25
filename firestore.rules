@@ -25,34 +25,5 @@ service cloud.firestore {
             || key.matches('backup-(logs|nutrition)(-([2-9]|1[0-5]))?')
             || key.matches('backup-(categories|exercises|bodyweight|reviews|reviewQuestions|plans|cardioCategory|nutritionGoals|profile|programs|recipes|foods)'));
     }
-
-    // Comments sent from Tools > Feedback. Anyone signed in can add one as
-    // themselves, at most 200 per account (the number in its name), and see or
-    // delete their own. Nobody can change what one says. Accounts with a doc in
-    // feedbackReaders can read them all and mark them done.
-    match /feedback/{id} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && id.matches(request.auth.uid + '-([1-9][0-9]?|1[0-9][0-9]|200)')
-        && request.resource.data.keys().hasOnly(['uid', 'text', 'at', 'done', 'email'])
-        && request.resource.data.text is string
-        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
-        && request.resource.data.at == request.time
-        && request.resource.data.done == false
-        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
-      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
-      allow read: if readsFeedback();
-      allow update: if readsFeedback()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
-        && request.resource.data.done is bool;
-    }
-    // Who may read them. Made by hand in the Firebase console, never by the app.
-    match /feedbackReaders/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-    }
-    function readsFeedback() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/feedbackReaders/$(request.auth.uid));
-    }
   }
 }

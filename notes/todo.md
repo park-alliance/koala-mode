@@ -14,8 +14,6 @@ App Store and native iOS plans are in `app-store.md`.
   - [ ] Joseph: make a free email address just for the app (not a personal one:
         the pages are public), then add it to `support.html` and `privacy.html`,
         which only offer public GitHub issues for now
-  - [ ] Joseph: publish the new `firestore.rules` and mark your account as a feedback reader
-        (`notes/tools.md`, Feedback), before the Feedback tab is merged
   - [ ] Joseph: try Sign in with Google from the Home Screen icon on an iPhone,
         and see if the reset and confirmation emails land in spam
   - [ ] Tell testers it's a test, and to export now and then: the automatic backup only
