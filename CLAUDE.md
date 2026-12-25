@@ -20,6 +20,7 @@ one file per topic. Read only the files the task touches, not all of them.
 | `notes/workout-log.md` | Exercise pickers, Add Exercise, logging sets, effort, PRs |
 | `notes/history-charts.md` | Exercise history list and every chart |
 | `notes/plans.md` | Saved workouts (Plan Workout) and doing a planned one |
+| `notes/share-workout.md` | Sending a saved workout as a link, and saving one someone sent |
 | `notes/programs.md` | Programs: builder, weeks, goals, swaps |
 | `notes/workout-finish.md` | Workout summary, Finish on the Log, share screen |
 | `notes/finish-and-share.md` | The koala art and finish screen: what was decided, turned down, and is still open |
