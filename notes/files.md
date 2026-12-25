@@ -12,6 +12,7 @@ Everything is plain HTML/CSS/JS, no build step, no framework:
 - `programs.js` - Workout > Program sub-tab: multi-week programs (builder, schedule, Up next, finish story + share image); loaded after `spreadsheet-import.js`, uses app.js globals and the share-image canvas helpers
 - `splash.js` - share screen after a workout or program is finished (see notes/workout-finish.md); its drawings and lettering are in `splash/`
 - `share-workout.js` - sends a saved workout as a link and opens one someone sent (see notes/share-workout.md); its page, `#shared-workout`, is outside the app shell
+- `feedback.js` - Tools > Feedback: one box that sends a comment to a Google Form (see notes/tools.md)
 - `tour.js` - first-time 3-step tour after the setup wizard (see notes/sign-in-setup.md); loaded last
 - `exercise-presets.js` - preset exercise library (`PRESET_EXERCISE_GROUPS`, ~200 names in 12 muscle groups) + `presetGroupsForCategory()`; loaded before `app.js`, never stored
 - `sw.js` - service worker (network-first, saved copy when offline or after 5s; also caches the Firebase scripts, so keep their version in step with `index.html`)

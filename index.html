@@ -593,6 +593,7 @@
                 <button type="button" class="bg-option hidden" data-tool="plates">Plates</button>
                 <button type="button" class="bg-option hidden" data-tool="timer">Timer</button>
                 <button type="button" class="bg-option" data-tool="data">Data</button>
+                <button type="button" class="bg-option" data-tool="feedback">Feedback</button>
             </div>
 
             <div id="tool-onerm">
@@ -675,6 +676,15 @@
                         <span class="height-ft-in-unit">in</span>
                     </div>
                 </div>
+            </div>
+
+            <!-- Comments to whoever runs the app (feedback.js). -->
+            <div id="tool-feedback" class="hidden">
+                <form id="feedback-form" class="feedback-form">
+                    <textarea id="feedback-text" class="import-paste feedback-text" rows="5" maxlength="2000" aria-label="Your feedback" placeholder="A bug, an idea, anything"></textarea>
+                    <button type="submit" class="primary-btn" id="feedback-send">Send</button>
+                    <p class="card-sub" id="feedback-email-note">Your sign-in email goes with it, so we can write back.</p>
+                </form>
             </div>
 
             <div id="tool-plates" class="hidden">
@@ -787,6 +797,7 @@
     <script src="programs.js"></script>
     <script src="splash.js"></script>
     <script src="share-workout.js"></script>
+    <script src="feedback.js"></script>
     <script src="tour.js"></script>
 </body>
 </html>

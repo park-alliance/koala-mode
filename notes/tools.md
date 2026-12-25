@@ -1,7 +1,7 @@
 # Tools: 1RM, Plates, Data (export, account, import), rest timer
 
-- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), four sub-tools
-  (1RM, Plates - hidden -, the rest timer described below, and Export),
+- Tools tab (`#tab-tools`, toolbox icon, `initToolsTab()`), five sub-tools
+  (1RM, Plates - hidden -, the rest timer described below, Data and Feedback),
   switched by the shared underline tabs (`#tools-subtabs`), styled
   deliberately unlike the outlined option chips inside each tool:
   - **1RM** (answer first since Dec 22, 2026; option A of
@@ -120,6 +120,13 @@
     Dec 23 it was added to Bench Press.
   - Our own export keeps RPE, Failed, warmup and each exercise's category; its
     weigh-in, food and recipe rows are counted as left out. Other apps' RPE (6-10) is left out.
+- **Feedback** (Tools sub-page, Dec 25, 2026; `feedback.js`, `#tool-feedback`): one box and Send
+  (option A of previews/feedback; B had Idea / Bug / Question chips). It posts to the Google Form
+  "Koala Mode feedback" in Joseph's Drive, with the sender's sign-in email under the text; no
+  email of Joseph's is in the repo. Nothing is stored in Firebase, so no rules to publish. No signal: the text
+  stays in the box. Google's answer can't be read from another site, so if the form is closed, its question
+  is replaced or sign-in is turned on, comments are lost with no error: send a test after any change to it.
+  Turned down: comments in Firestore with an in-app list for Joseph (commit dec8e67 in PR 138), since it needed new rules.
 - Corner rest timer (Dec 2026, `#corner-timer`, `renderCornerTimer()` /
   `initCornerTimer()`): tiny 22px grey chips at the right end of the
   active tab's sub-tab row (one element, moved by `moveCornerTimer()` in

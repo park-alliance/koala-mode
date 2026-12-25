@@ -8205,9 +8205,11 @@ function showTool(tool) {
     document.getElementById('tool-plates').classList.toggle('hidden', tool !== 'plates');
     document.getElementById('tool-timer').classList.toggle('hidden', tool !== 'timer');
     document.getElementById('tool-data').classList.toggle('hidden', tool !== 'data');
+    document.getElementById('tool-feedback').classList.toggle('hidden', tool !== 'feedback');
     if (tool === 'onerm') renderOneRmTool();
     else if (tool === 'plates') renderPlateLoader();
     else if (tool === 'data') renderExportTool();
+    else if (tool === 'feedback') renderFeedbackTool(); // feedback.js
 }
 
 // ---- Export ----
@@ -9027,6 +9029,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initBodyTab();
     initReviewTab();
     initToolsTab();
+    initFeedback();
     initCalendarTab();
     initDatePickerButtons();
     initAuthUI();
