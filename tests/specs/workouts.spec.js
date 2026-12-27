@@ -178,10 +178,41 @@ test('Finish Later keeps the workout, with a card for it on the Log', async ({ o
     await expect(card).toContainText('Next: Bench Press, 185 \u00d7 5');
     await card.locator('[data-session-continue]').click();
     await expect(page.locator('#session-ex-head')).toContainText('set 2 of 2');
-    // Moving on halfway doesn't check it off.
+    // Moving on after a set skips the rest of them.
     await page.locator('.session-ex-pill', { hasText: 'Overhead Press' }).click();
     await expect.poll(async () => (await account.saved('activeSession')).currentIndex).toBe(1);
-    expect((await account.saved('activeSession')).completed).toEqual([false, false]);
+    expect((await account.saved('activeSession')).completed).toEqual([true, false]);
+    const bench = page.locator('.session-ex-pill', { hasText: 'Bench Press' });
+    await expect(bench).toHaveClass(/done/);
+    await expect(bench).toContainText('1/2');
+    // Not one with no sets, and going back still takes the set that was skipped.
+    await bench.click();
+    await expect.poll(async () => (await account.saved('activeSession')).currentIndex).toBe(0);
+    expect((await account.saved('activeSession')).completed).toEqual([true, false]);
+    await logSet(page, null, null);
+    await expect(bench).toContainText('2/2');
+    await expect(page.locator('#session-next-btn')).toContainText('Next: Overhead Press');
+});
+
+test('a superset is skipped as a pair, not when going between its two', async ({ open }) => {
+    const data = demo();
+    const sets = [1, 2, 3].map(() => ({ weight: 100, reps: 5 }));
+    data.plans.push({ id: 'plan-s', name: 'Pairs', exerciseIds: [BENCH, PRESS, SQUAT],
+        targets: { [BENCH]: { unit: 'lb', sets, with: PRESS }, [PRESS]: { unit: 'lb', sets }, [SQUAT]: { unit: 'lb', sets } } });
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await start(page, 'plan-s');
+    const pill = name => page.locator('.session-ex-pill', { hasText: name });
+    const saved = async () => { const s = await account.saved('activeSession'); return [s.currentIndex, s.completed]; };
+    await logSet(page, null, null); // on to Overhead Press by itself
+    await expect.poll(saved).toEqual([1, [false, false, false]]);
+    await settled(page);
+    await logSet(page, null, null);
+    await expect.poll(saved).toEqual([0, [false, false, false]]);
+    await pill('Overhead Press').click();
+    await expect.poll(saved).toEqual([1, [false, false, false]]);
+    await pill('Squat').click();
+    await expect.poll(saved).toEqual([2, [true, true, false]]);
 });
 
 test('leaving the exercise picker of a new workout makes nothing', async ({ open }) => {
