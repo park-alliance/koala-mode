@@ -4919,7 +4919,7 @@ const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill
 // Planned workout (Dec 2026, "take 2"): the exercises are round pills in
 // one row that scrolls sideways (same size whatever their state) (done = navy with a check and its sets, minutes for cardio,
 // current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on; one
-// left halfway keeps its "2/4". Under them the current exercise
+// left with sets to go is done too, and keeps its "2/4". Under them the current exercise
 // gets its own heading: name, gear (Swap / Add / Remove), and its plan + "set 3 of 4" with dots. Replaced a
 // hairline list with a checkbox and gear per row.
 function renderSessionStrip() {
@@ -4943,7 +4943,7 @@ function renderSessionStrip() {
         btn.addEventListener('click', () => {
             const idx = parseInt(btn.dataset.idx, 10);
             if (idx === activeSession.currentIndex) return;
-            checkOffCurrentIfLogged();
+            checkOffMovedOnFrom(idx);
             jumpToSessionIndex(idx);
         });
     });
@@ -4973,8 +4973,20 @@ function syncSessionFinishRow() {
     document.getElementById('session-finish-row').classList.toggle('hidden', !show);
 }
 
-// Only with all its sets in: going back and forth between two exercises, both
-// stay open until they're done.
+// Moving on to another exercise skips the sets that are left: one logged set is
+// enough to be done (Dec 27, Joseph's ask). A superset is left as a pair, and
+// going between its two leaves both open.
+function checkOffMovedOnFrom(nextIdx) {
+    const { exerciseIds, currentIndex } = activeSession;
+    const pair = supersetWith(exerciseIds, exerciseIds[currentIndex], sessionToolsFor);
+    const pairIdx = pair ? exerciseIds.indexOf(pair) : -1;
+    if (nextIdx === pairIdx) { checkOffCurrentIfLogged(); return; }
+    [currentIndex, pairIdx].forEach(i => {
+        if (i >= 0 && !activeSession.completed[i] && sessionSetsDone(exerciseIds[i])) setSessionDone(i, true);
+    });
+}
+
+// Without moving on (Finish, which can still be cancelled): only with all its sets in.
 function checkOffCurrentIfLogged() {
     const idx = activeSession.currentIndex;
     if (!activeSession.completed[idx] && sessionSetsLeft(activeSession.exerciseIds[idx]) === 0) setSessionDone(idx, true);

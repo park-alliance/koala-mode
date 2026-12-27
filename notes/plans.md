@@ -73,8 +73,10 @@ Summary and share screen: `workout-finish.md`. Programs: `programs.md`.
     done = solid navy with a check and its sets ("3/3"; only cardio shows its
     minutes, Dec 27: on a lift "1 min" read as a timed exercise), others "2/4" sets;
     "+ Add" is the last pill. Tapping another pill moves on;
-    the one you leave is checked off only when its sets are all in
-    (`checkOffCurrentIfLogged()`). Then the current exercise's own
+    the one you leave is checked off once it has 1 set, so the rest are
+    skipped (`checkOffMovedOnFrom()`, Dec 27, Joseph's ask). It keeps its real
+    count ("2/3"), and you can go back and log more. A superset is left as a
+    pair; going between its two checks off neither early. Then the current exercise's own
     heading (`renderSessionExerciseHead()`, `#session-ex-head`): name,
     the swap arrows, gear (a bottom sheet: Add / Remove Exercise, `chooseSheet()`), and "1w + 3 x 5 @ 200 · set 3 of 4" with one dot
     per planned set (small = warmup, filled = logged; sets done (small = warmup, filled = logged; sets done =
@@ -115,8 +117,9 @@ Summary and share screen: `workout-finish.md`. Programs: `programs.md`.
   - A workout counts its own sets (`logIds`), not the day's. Start takes along sets
     already logged on the Log in the same go (`takeLoggedSets()`), and a second
     workout the same day starts from nothing.
-  - An exercise is checked off only when all its sets are in, not by moving on
-    after one, so going back and forth between two works.
+  - Moving on after one set didn't check an exercise off, so going back and forth
+    between two worked. Turned around Dec 27 (see the pills above); a superset
+    still goes back and forth.
   - Back in a workout asks: Finish and Count It / Finish Later / End Without
     Counting It (`leaveSession()`). Finish Later leaves a Continue card at the top
     of the Log. Finish with no sets asks before it counts for a program.
