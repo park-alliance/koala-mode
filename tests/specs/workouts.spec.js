@@ -1,6 +1,6 @@
 // Saved workouts (called plans in the code) and doing one.
 const { test, expect, makeAccount, pane, openExercise, logSet, confirmDialog, undo, ready, settled, TODAY } = require('../helpers');
-const { demo, set, BENCH, PRESS, SQUAT } = require('../demo-data');
+const { demo, set, BENCH, PRESS, SQUAT, RUN } = require('../demo-data');
 
 async function start(page, id) {
     await pane(page, 'plan');
@@ -562,4 +562,29 @@ test('an exercise can count seconds, in its sets, the log and the history', asyn
     await expect(page.locator('#log-reps-word')).toHaveText('Seconds');
     await logSet(page, 25, 45);
     await expect(page.locator('#log-history-list')).toContainText('25 lb \u00d7 45 sec');
+});
+
+test('an exercise never done before aims for 3 sets, and finished lifts show sets, not minutes', async ({ open }) => {
+    const data = demo();
+    data.exercises.push({ id: 'legs__stiff', name: 'Deadlift (stiff leg)', category: 'Legs' });
+    data.plans[1].exerciseIds = [SQUAT, 'legs__stiff', RUN];
+    const account = await makeAccount(data);
+    const page = await open(account);
+    await start(page, 'plan-b');
+    const pill = n => page.locator(`#log-session-strip [data-idx="${n}"]`);
+    await expect(pill(0).locator('small')).toHaveText('0/2'); // last time's sets
+    await expect(pill(1).locator('small')).toHaveText('0/3');
+    await expect(pill(2).locator('small')).toHaveCount(0); // cardio has no sets
+    await pill(1).click();
+    await expect(page.locator('#session-ex-head')).toContainText('set 1 of 3');
+    await logSet(page, 185, 8);
+    await expect(pill(1).locator('small')).toHaveText('1/3');
+    await expect(page.locator('#log-weight')).toHaveValue('185'); // carries over
+    await logSet(page, 185, 8);
+    await expect(pill(1)).not.toHaveClass(/done/);
+    await logSet(page, 185, 8);
+    await expect(pill(1)).toHaveClass(/done/);
+    await expect(pill(1).locator('small')).toHaveText('3/3');
+    await expect(page.locator('#session-next-up')).toBeVisible();
+    expect(await account.saved('plans')).toEqual(data.plans);
 });

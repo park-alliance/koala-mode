@@ -4169,8 +4169,8 @@ function initLogTab() {
         renderLogHistory(logCurrentExerciseId);
 
         if (detailInSession() && activeSession.exerciseIds[activeSession.currentIndex] === logCurrentExerciseId) {
-            // The exercise checks itself off once all its sets (planned, or
-            // last time's) are logged; with neither, any logged set does.
+            // The exercise checks itself off once all its sets (planned, last
+            // time's, or 3 for a new one) are logged; with none (cardio), any does.
             const target = sessionTargetFor(logCurrentExerciseId);
             const allPlannedDone = target && sessionSetsDone(logCurrentExerciseId) >= target.sets.length;
             if (!target || allPlannedDone) setSessionDone(activeSession.currentIndex, true);
@@ -4882,7 +4882,7 @@ function renderSessionStartedLine() {
 const SESSION_PILL_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
 
 // Planned workout (Dec 2026, "take 2"): the exercises are round pills in
-// one row that scrolls sideways (same size whatever their state) (done = navy with a check and its minutes,
+// one row that scrolls sideways (same size whatever their state) (done = navy with a check and its sets, minutes for cardio,
 // current = navy ring, others "2/4" sets), with "+ Add" at the end. Tapping another pill moves on; one
 // left halfway keeps its "2/4". Under them the current exercise
 // gets its own heading: name, gear (Swap / Add / Remove), and its plan + "set 3 of 4" with dots. Replaced a
@@ -4898,7 +4898,7 @@ function renderSessionStrip() {
         const target = sessionTargetFor(id);
         const done = sessionSetsDone(id);
         const count = target ? `${Math.min(done, target.sets.length)}/${target.sets.length}` : (done ? String(done) : '');
-        const mins = isDone ? sessionExerciseMinutes(idx) : null;
+        const mins = isDone && ex && ex.category === getCardioCategory() ? sessionExerciseMinutes(idx) : null;
         const cls = `session-ex-pill${isCurrent ? ' current' : ''}${isDone ? ' done' : ''}`;
         return `<button type="button" class="${cls}" data-idx="${idx}">${isDone ? SESSION_PILL_CHECK : ''}<span>${escapeHtml(name)}</span>${mins ? `<small class="session-ex-time">${mins.ex} min</small>` : (count ? `<small>${count}</small>` : '')}</button>`;
     }).join('') + '<button type="button" class="session-ex-pill session-add-pill" id="session-add-btn">+ Add</button>';
@@ -5001,10 +5001,12 @@ function lastTimeSets(exerciseId, date, skip = []) {
 // Planned sets during a workout. Targets are read live from the plan (not
 // copied into the session). An exercise with none planned (or swapped or
 // added mid-workout) aims for the sets you did last time (fromLast), and one
-// never done before has no target. Sets done = that exercise's sets logged in
+// never done before for NEW_EXERCISE_SETS blank ones (firstTime). Sets done = that exercise's sets logged in
 // this workout; the Set N counter goes on from an earlier one the same day.
+const NEW_EXERCISE_SETS = 3;
 function sessionTargetFor(exerciseId) {
-    if (!activeSession || (getExercises().find(e => e.id === exerciseId) || {}).category === getCardioCategory()) return null;
+    const ex = activeSession && getExercises().find(e => e.id === exerciseId);
+    if (!activeSession || (ex && ex.category === getCardioCategory())) return null;
     const plan = activeSession.planId ? getPlans().find(p => p.id === activeSession.planId) : null, planned = planTargetFor(plan, exerciseId);
     // A program day: the week type (Build / Push / Off / Test...) reshapes it.
     const inProgram = activeSession.program && typeof programSessionTarget === 'function';
@@ -5014,8 +5016,9 @@ function sessionTargetFor(exerciseId) {
     if (target) return target;
     // A deload is lighter on purpose, so it isn't what to repeat next.
     const sets = lastTimeSets(exerciseId, activeSession.date, inProgram ? programDeloadDates(activeSession.program) : []);
-    if (!sets.length) return null;
-    const last = { unit: 'lb', sets, fromLast: true };
+    if (!sets.length && !ex) return null; // deleted from the list
+    const last = sets.length ? { unit: 'lb', sets, fromLast: true }
+        : { unit: 'lb', sets: Array.from({ length: NEW_EXERCISE_SETS }, () => ({ weight: null, reps: null })), fromLast: true, firstTime: true };
     return inProgram ? programSessionTarget(activeSession.program, exerciseId, last) : last;
 }
 
@@ -5031,7 +5034,7 @@ function sessionSetsDone(exerciseId) {
     return sessionLogs(activeSession).filter(l => l.exerciseId === exerciseId && l.date === activeSession.date).length;
 }
 
-// Sets still to do; null when nothing says how many (never done before, cardio)
+// Sets still to do; null when nothing says how many (cardio)
 // and none is logged yet.
 function sessionSetsLeft(exerciseId) {
     const target = sessionTargetFor(exerciseId), done = sessionSetsDone(exerciseId);
@@ -5066,7 +5069,7 @@ function fillLogFormForSet(exerciseId) {
     const planned = plan ? plan.sets[n - 1] : null;
     if (plan && !planned) return;
 
-    const last = target && target.fromLast ? target.sets : lastTimeSets(exerciseId, date);
+    const last = target && target.fromLast && !target.firstTime ? target.sets : lastTimeSets(exerciseId, date);
     const matched = plan ? matchLastSets(plan.sets, last) : last;
     const lastFor = k => matched[k - 1];
     let from = lastFor(n);
@@ -5102,8 +5105,7 @@ function jumpToSessionIndex(idx) {
 // set form gives way to "<Exercise> done" and a big "Next: <name>" button
 // (first unchecked exercise after this one, wrapping around), or "Finish
 // Workout" when everything is checked. "Log another set" brings the form
-// back for a bonus set. Not for an exercise done for the first time with
-// nothing planned.
+// back for a bonus set.
 function nextUndoneSessionIndex() {
     const n = activeSession.exerciseIds.length;
     for (let k = 1; k < n; k++) {
@@ -5127,7 +5129,7 @@ function renderSessionNextUp() {
         btn.innerHTML = `Next: ${escapeHtml(exById[nextId]?.name || '(removed)')} ${ICON_ARROW_RIGHT}`;
         btn.dataset.idx = nextIdx;
         const nextTarget = sessionTargetFor(nextId);
-        planLine.textContent = nextTarget ? `${planTargetSummary(nextTarget)}${nextTarget.fromLast ? ' last time' : ' planned'}` : '';
+        planLine.textContent = nextTarget ? `${planTargetSummary(nextTarget)}${nextTarget.firstTime ? '' : nextTarget.fromLast ? ' last time' : ' planned'}` : '';
     } else {
         btn.textContent = 'Finish Workout';
         btn.dataset.idx = '-1';

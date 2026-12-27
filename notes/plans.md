@@ -70,7 +70,8 @@ Summary and share screen: `workout-finish.md`. Programs: `programs.md`.
     that scrolls sideways, the current one kept in view (wrapping to
     several rows came first; the current pill used to go bold, which
     made pills resize) (`renderSessionStrip()`, `.session-ex-pill`): current = navy ring,
-    done = solid navy with a check and its minutes, others "2/4" sets;
+    done = solid navy with a check and its sets ("3/3"; only cardio shows its
+    minutes, Dec 27: on a lift "1 min" read as a timed exercise), others "2/4" sets;
     "+ Add" is the last pill. Tapping another pill moves on;
     the one you leave is checked off only when its sets are all in
     (`checkOffCurrentIfLogged()`). Then the current exercise's own
@@ -83,8 +84,9 @@ Summary and share screen: `workout-finish.md`. Programs: `programs.md`.
     5), reps as the grey suggestion, RPE 1 marked for warmup sets. With
     planned sets the exercise checks itself off only once all are logged.
     With none planned it aims for last time's sets the same way (dots, 0/4,
-    "set 1 of 4", `fromLast` in `sessionTargetFor()`, Dec 2026); only an
-    exercise never done before is checked off by any one set. In a program,
+    "set 1 of 4", `fromLast` in `sessionTargetFor()`, Dec 2026); an
+    exercise never done before aims for 3 blank sets (0/3, `NEW_EXERCISE_SETS`,
+    Dec 27, Joseph's ask; it had no count and one set checked it off). In a program,
     deload days are skipped when looking up last time, and a deload week
     halves those sets. Once the last planned set is
     logged, the set form gives way to "Next up" (`#session-next-up`,
