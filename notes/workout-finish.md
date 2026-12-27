@@ -13,7 +13,8 @@ What the koala art should be is in `finish-and-share.md`.
   `noteSessionLog()`), and `completedAt` (ms per exercise, parallel to
   `completed`, null when not done; set by `setSessionDone()`). The
   session header shows the minutes so far (`renderSessionStartedLine()`)
-  and each checked-off exercise's pill its own minutes - from the
+  and each checked-off cardio exercise's pill its own minutes (lifts show
+  their sets, "3/3", since Dec 27) - from the
   previous check-off or the start (`sessionExerciseMinutes()`) - as
   small "11 min" straight away (a navy pill
   "✓ 11 min · 29 total" flashing first was dropped; a sticky always-on
