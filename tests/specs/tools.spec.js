@@ -61,9 +61,9 @@ test('RPE counts toward the estimated 1RM, and tapping a set in the day plot sho
     const tags = chart.locator('.mini-set-tag.visible');
     await expect(tags).toHaveCount(0);
     await chart.locator('.mini-set-hit').nth(0).click();
-    await expect(tags).toHaveText(['RPE 3']);
+    await expect(tags).toHaveText(['185 \u00d7 5, RPE 3']);
     await chart.locator('.mini-set-hit').nth(1).click();
-    await expect(tags).toHaveText(['No RPE']);
+    await expect(tags).toHaveText(['185 \u00d7 5']);
     await chart.locator('.mini-set-hit').nth(1).click();
     await expect(tags).toHaveCount(0);
     expect(await account.saved('logs')).toEqual(logs);
