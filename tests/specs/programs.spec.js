@@ -2050,7 +2050,8 @@ test('typical programs come with their workouts, sets and weights, and are saved
     for (const [id, want] of [['ppl', [0, 0, 0, 0, 0, 0]], ['upperlower', [0, 0, 0, 0]], ['tiers', [0, 0, 0, 0]], ['waves', [3, 3, 3, 3]], ['five', [2, 2, 2]]]) {
         await page.evaluate(id => { programOpenBuilder(programNewDraft(id)); renderProgramPane(); }, id);
         expect(await turns()).toEqual(want);
-        expect(await page.evaluate(() => programSlots(programDraft).every(slot => programDraftDay(programDraft, null, slot).exerciseIds.length === Object.keys(programPlans().find(p => p.id === programDraft.pattern[slot]).targets).length))).toBe(true);
+        // Polled: when two saves come close together, the echo of the first one hides what the second added for a moment.
+        await expect.poll(() => page.evaluate(() => programSlots(programDraft).every(slot => programDraftDay(programDraft, null, slot).exerciseIds.length === Object.keys(programPlans().find(p => p.id === programDraft.pattern[slot]).targets).length))).toBe(true);
         if (id === 'five') continue;
         await page.locator('#program-pane .back-btn').click();
     }
