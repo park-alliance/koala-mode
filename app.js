@@ -1664,13 +1664,13 @@ function buildTrendChartHTML(points, opts = {}) {
         // Tiny rep-count labels ("x3") above points, only while they have
         // room (Heaviest / Most reps; Est. 1RM sets none).
         const showSub = p.sublabel && points.length <= 20 && x - lastLabelX >= 16;
-        // A point with no label showing gets its rep count when tapped
-        // (wireTrendChart() draws it), so Est. 1RM says "x3" too.
-        const tapLabel = !showSub && p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
+        // Tapping a point writes its repLabel ("255 × 3") over it, in place of
+        // the tiny one (wireTrendChart() draws it).
+        const tapLabel = p.repLabel ? ` data-rep-date="${escapeHtml(p.date)}" data-rep-label="${escapeHtml(p.repLabel)}"` : '';
         dotsHtml += `<circle class="trend-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${paleDots ? 3.2 : 4}" fill="${p.band != null ? REP_BAND_COLORS[p.band] : (paleDots ? 'var(--accent-light)' : 'var(--accent)')}" stroke="${paleDots ? 'none' : '#fff'}" stroke-width="1.5" data-x-pct="${(x / width * 100).toFixed(2)}" data-y-pct="${(y / height * 100).toFixed(2)}" data-label="${escapeHtml(p.label)}" data-date="${escapeHtml(p.date)}"${tapLabel}></circle>`;
         if (showSub) {
             lastLabelX = x;
-            dotsHtml += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
+            dotsHtml += `<text data-sub-date="${escapeHtml(p.date)}" x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" font-size="8" fill="var(--muted)" text-anchor="middle">${escapeHtml(p.sublabel)}</text>`;
         }
     });
 
@@ -1723,7 +1723,8 @@ function buildTrendChartHTML(points, opts = {}) {
 // the plain label (used by the tap-to-manage charts below to show a
 // per-entry delete button). opts.onTooltipClick(event, tooltipEl) - if
 // given, wired as a click handler on the tooltip itself, for the delete
-// button clicks tooltipHtml renders. opts.onPick(date, x) - if given, told
+// button clicks tooltipHtml renders. opts.sideLabels - the tapped day's labels
+// go beside its dots, not over them. opts.onPick(date, x) - if given, told
 // which day is open, or null when it closes. Returns show(date, x), which marks
 // a day in this chart without opening it (null clears it).
 function wireTrendChart(containerEl, opts = {}) {
@@ -1739,32 +1740,60 @@ function wireTrendChart(containerEl, opts = {}) {
     guide.setAttribute('y2', String(vb.height - 22));
     svg.insertBefore(guide, svg.firstChild);
     let openDate = null;
-    // Rep counts ("x3") over the tapped day's dots in the chart itself -
-    // any mark carrying data-rep-date / data-rep-label (every All sets dot,
-    // Est. 1RM / Heaviest points without a label already).
-    const clearRepLabels = () => svg.querySelectorAll('.tap-rep-label').forEach(t => t.remove());
+    // "295 × 3" by the tapped day's dots in the chart itself - any mark
+    // carrying data-rep-date / data-rep-label (every All sets dot, Heaviest
+    // points, weigh-ins, food days).
+    const clearRepLabels = () => {
+        svg.querySelectorAll('.tap-rep-label').forEach(t => t.remove());
+        svg.querySelectorAll('[data-sub-date]').forEach(t => t.removeAttribute('visibility'));
+    };
     const showRepLabels = date => {
         clearRepLabels();
+        svg.querySelectorAll('[data-sub-date]').forEach(t => {
+            if (t.dataset.subDate === date) t.setAttribute('visibility', 'hidden');
+        });
         // Same-height dots (several sets at one weight, fanned out sideways)
-        // share one label - "x10, 10, 8" - instead of stacking on top.
+        // share one label - "185 × 10, 10, 8" - instead of stacking on top.
         const rows = new Map();
         svg.querySelectorAll('[data-rep-date]').forEach(m => {
             if (m.dataset.repDate !== date) return;
             const cy = m.getAttribute('cy');
-            if (!rows.has(cy)) rows.set(cy, { xs: [], labels: [], r: parseFloat(m.getAttribute('r') || 4) });
+            if (!rows.has(cy)) rows.set(cy, { y: parseFloat(cy), xs: [], labels: [], r: parseFloat(m.getAttribute('r') || 4) });
             const row = rows.get(cy);
             row.xs.push(parseFloat(m.getAttribute('cx')));
             row.labels.push(m.dataset.repLabel);
         });
-        rows.forEach((row, cy) => {
+        const list = [...rows.values()].sort((a, b) => a.y - b.y);
+        const add = (row, x, y, anchor) => {
             const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
             t.setAttribute('class', 'tap-rep-label');
-            t.setAttribute('x', ((Math.min(...row.xs) + Math.max(...row.xs)) / 2).toFixed(1));
-            t.setAttribute('y', (parseFloat(cy) - row.r - 3).toFixed(1));
-            t.setAttribute('text-anchor', 'middle');
-            t.textContent = row.labels.map((l, i) => i === 0 ? l : l.replace(/^x/, '')).join(', ');
+            t.setAttribute('x', x.toFixed(1));
+            t.setAttribute('y', y.toFixed(1));
+            t.setAttribute('text-anchor', anchor);
+            t.textContent = row.labels.map((l, i) => i === 0 ? l : l.replace(/^.*\u00d7 /, '')).join(', ');
             svg.appendChild(t);
-        });
+            // Never past the chart's edge.
+            const box = t.getBBox();
+            const over = Math.max(0, box.x + box.width - (vb.width - 2)) || Math.min(0, box.x - 2);
+            if (over) t.setAttribute('x', (x - over).toFixed(1));
+        };
+        if (!opts.sideLabels) {
+            list.forEach(row => add(row, (Math.min(...row.xs) + Math.max(...row.xs)) / 2, row.y - row.r - 3, 'middle'));
+            return;
+        }
+        // A dot per set: labels go beside the dots, on the roomier side, and
+        // close weights (275 and 280) push each other apart to stay readable.
+        if (!list.length) return;
+        const line = 12, top = 12, bottom = vb.height - 28;
+        list.forEach((row, i) => { row.at = Math.max(row.y, i ? list[i - 1].at + line : top); });
+        for (let i = list.length - 1, max = bottom; i >= 0; i--, max -= line) {
+            if (list[i].at <= max) max = list[i].at;
+            list[i].at = max;
+        }
+        const xs = list.flatMap(row => row.xs), r = list[0].r;
+        const right = (Math.min(...xs) + Math.max(...xs)) / 2 < vb.width / 2;
+        const x = right ? Math.max(...xs) + r + 4 : Math.min(...xs) - r - 4;
+        list.forEach(row => add(row, x, row.at + 3.5, right ? 'start' : 'end'));
     };
     // opts.onDelete(date) - if given, a small x sits next to the tapped
     // dot's label and deletes that day's entry (the weight chart, whose
@@ -1829,7 +1858,7 @@ function wireTrendChart(containerEl, opts = {}) {
         });
     });
     svg.addEventListener('click', hide);
-    // The day panel's own plot: tap a set for its RPE.
+    // The day panel's own plot: tap a set for its weight, reps and RPE.
     tooltip.addEventListener('click', e => {
         const hit = e.target.closest('.mini-set-hit');
         if (hit) toggleMiniSetTag(hit);
@@ -1908,6 +1937,11 @@ function exerciseUsesWeight(exerciseId) {
 
 function setText(l) {
     return l.weight != null ? `${l.weight} x ${l.reps ?? '?'}${exerciseTimed(l.exerciseId) ? ' sec' : ''}` : `${l.reps ?? '?'} ${repsWord(l.exerciseId)}`;
+}
+
+// What a tapped dot says: "295 × 3".
+function setDotText(l) {
+    return setText(l).replace(' x ', ' \u00d7 ');
 }
 
 // weightFilter: null for all sets, or an array of weights - a set matches
@@ -1989,7 +2023,7 @@ function computeExerciseTrendPoints(exerciseId, metric = 'e1rm', weightFilter = 
             value = best.weight;
             label = `${formatHistoryDate(date)}: ${setText(best)}`;
             sublabel = `x${best.reps}`;
-            repLabel = sublabel;
+            repLabel = setDotText(best);
             band = repBand(best.reps);
         } else {
             value = best.reps;
@@ -3597,7 +3631,7 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
         svg += `<text x="${x}" y="${(+y - 9).toFixed(1)}" font-size="10" fill="var(--text)" text-anchor="middle">x${l.reps}</text></g>`;
         svg += `<text x="${x}" y="${height - 4}" font-size="9" fill="var(--muted)" text-anchor="middle">${i + 1}</text>`;
     });
-    // Tap a set for its RPE. The tap areas split the plot into one column per
+    // Tap a set for "295 × 3, RPE 4". The tap areas split the plot into one column per
     // set, and the tag sits under the dot, or over its rep count when the dot
     // is too low for that.
     const colW = sets.length === 1 ? innerW : innerW / (sets.length - 1);
@@ -3605,7 +3639,7 @@ function buildDaySetsMiniPlot(sets, weightFilter = null) {
     sets.forEach((l, i) => {
         const x = xFor(i), y = yFor(l.weight);
         const rpe = setRpe(l), effort = setEffort(l);
-        const text = rpe ? `RPE ${rpe}` : effort ? EFFORT_LABELS[effort] : 'No RPE';
+        const text = setDotText(l) + (rpe ? `, RPE ${rpe}` : effort ? `, ${EFFORT_LABELS[effort]}` : '');
         const w = text.length * 6 + 14, h = 17;
         const left = Math.max(2, Math.min(width - w - 2, x - w / 2));
         const top = y + 9 + h <= height - pad.bottom + 4 ? y + 9 : y - 21 - h;
@@ -3700,7 +3734,7 @@ function buildAllSetsChartHTML(days) {
             const cx = (x + dx).toFixed(1), cy = yFor(l.weight).toFixed(1);
             const b = repBand(l.reps);
             const r = Math.max(2.5, Math.min(4.5, rMax * 0.55));
-            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8" data-rep-date="${escapeHtml(day.date)}" data-rep-label="x${l.reps}"/>`;
+            marks += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="${REP_BAND_COLORS[b]}" stroke="var(--bg)" stroke-width="0.8" data-rep-date="${escapeHtml(day.date)}" data-rep-label="${escapeHtml(setDotText(l))}"/>`;
         });
         const hitW = Math.max(8, Math.min(30, gap));
         const yTop = yFor(Math.max(...day.sets.map(l => l.weight)));
@@ -3728,6 +3762,7 @@ function renderAllSetsChart(chartEl, exerciseId, metrics, weightFilter) {
     const byDate = Object.fromEntries(computeExerciseDaySets(exerciseId).map(d => [d.date, d]));
     wireTrendChart(chartEl, {
         tooltipHtml: date => daySetsPanelHtml(byDate[date], '', weightFilter),
+        sideLabels: true,
     });
 }
 

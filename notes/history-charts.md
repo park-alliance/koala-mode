@@ -80,12 +80,13 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
 - Tapping a chart point opens its detail as a panel UNDER the chart
   (`.trend-tooltip`, no longer a dark bubble over the data) and draws a
   dashed guide line at that day (`wireTrendChart()`); tap again or tap the
-  chart background to close. The tap also writes rep counts ("x3") over
+  chart background to close. The tap also writes weight x reps ("295 × 3") by
   that day's marks in the chart itself (`.tap-rep-label`, removed on
-  close): every All sets dot (sets at the same weight share one label,
-  "x3, 3, 3"), and the Heaviest point (the set behind it) when it isn't
-  already labeled - any mark with `data-rep-date` / `data-rep-label` gets
-  one. Not on Est. 1RM (one estimate per day, not a set; tried and
+  close; Dec 27, it said only "x3" and the weight was nowhere): every All
+  sets dot, beside the dots on the roomier side, with close weights pushed
+  apart (`sideLabels`; sets at the same weight share one label,
+  "295 × 3, 1"), and over the Heaviest point, in place of its tiny rep
+  count. Any mark with `data-rep-date` / `data-rep-label` gets one. Not on Est. 1RM (one estimate per day, not a set; tried and
   dropped). On exercise charts the panel is the date
   (plus the point's summary, e.g. "255 x 3") and a mini plot of that day's
   sets (`buildDaySetsMiniPlot()`: x = set order, y = weight, rep-band
@@ -101,7 +102,8 @@ The chart code here is shared by the exercise, Weight, Nutrition and 1RM charts.
   Nothing extra is stored, except that a program saves its starting and tested
   maxes as before. The point's summary names the RPE ("185 x 5, RPE 3").
 - Tapping a set in the day panel's mini plot shows a small navy tag with its
-  RPE (`toggleMiniSetTag()`): "RPE 4", an old tag ("Warmup"), or "No RPE". One
+  weight, reps and RPE (`toggleMiniSetTag()`): "295 × 3, RPE 4", with an old tag
+  "295 × 3, Warmup", and "295 × 3" when there's no RPE. One
   at a time, tap again to hide.
 - `buildTrendChartHTML()` spaces points by real calendar date, not by
   index, for every chart (exercise, bodyweight, nutrition). The y axis is

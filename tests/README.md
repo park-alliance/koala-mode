@@ -21,6 +21,7 @@ blocked and fails the check.
 | `account` | Sign-up and setup, weight and food, deleting an account |
 | `nutrition` | The day page, typed and spoken lines, several foods on one line, amounts, the common foods, saved foods, favorites, recipes and portions |
 | `tools` | 1RM: the answer from your log, trying other numbers, opening the set log |
+| `charts` | Tapping a dot on the exercise plots: weight x reps, readable and inside the chart |
 | `data` | CSV export, CSV / Excel import, duplicates, undo |
 | `import-samples` | About 50 made-up files in `import-samples.js`: the ways people keep workouts, and other apps' exports |
 | `taps` | The rest timer and the small links in Workouts answer a tap about 44px tall; no focus ring after a tap |
