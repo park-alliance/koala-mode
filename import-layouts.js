@@ -145,6 +145,8 @@ function readImportSheet(sheet) {
     table = setColumnsTable(table);
     const m = guessImportColumns(table.headers, table.body);
     if (m.date >= 0 && m.exercise >= 0 && has(m)) return { ...table, complete: true };
+    // Clear column names and only the date missing: still a table, not notes.
+    if (plain.named && m.exercise >= 0 && m.weight >= 0 && m.reps >= 0) return table;
     return notesTable(sheet, rows) || table;
 }
 

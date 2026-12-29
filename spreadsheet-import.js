@@ -645,7 +645,8 @@ function importDateOrder(values) {
 function importRecords() {
     const st = importState;
     const { map } = st;
-    const get = (row, key) => (map[key] >= 0 ? (row[map[key]] || '').trim() : '');
+    // "\u21b3 Back Squat" under "Back Squat" is the same exercise's next set.
+    const get = (row, key) => (map[key] >= 0 ? (row[map[key]] || '').trim().replace(key === 'exercise' ? /^[\u21b3\u2514\u2192]+\s*/ : '', '') : '');
     const order = importDateOrder(st.body.map(row => get(row, 'date')).filter(Boolean));
     const dayFirst = st.dayFirst ?? order.dayFirst;
     const extra = st.extra || {};
