@@ -111,6 +111,9 @@
     (which skip the column list). The aim is the common ones, not everything:
     what can't be read is listed on Review or gets a message saying what to do,
     never guessed. To add a layout, add its sample to `tests/import-samples.js` first.
+  - A sheet with clear column names but no dates (a program with only "Week 1" and
+    "Monday") stops at "Pick the Date column". Typing a date in front of each day's
+    heading ("11/2/2026 Monday") is enough. "\u21b3 Squat" rows count as Squat (Dec 29).
   - Dates: day or month first is worked out from the whole file; when nothing
     tells, the Columns step asks ("11/2/2026 is: Nov 2 / Feb 11"). No year = the
     last one that isn't in the future.

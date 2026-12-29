@@ -56,6 +56,7 @@ module.exports = [
     { name: 'a sheet per exercise', sheets: Object.fromEntries(['Bench Press', 'Squat'].map(ex => [ex, [['Date', 'Weight', 'Reps'], ...ROWS.filter(r => r[1] === ex).map(r => [D(r[0]), r[2], r[3]])]])), sets: LOG },
     { name: 'a sheet per day', sheets: { '11-2-2026': [['Exercise', 'Weight', 'Reps'], ...dayOf(ROWS, DAY1).map(r => r.slice(1))], '11-4-2026': [['Exercise', 'Weight', 'Reps'], ...dayOf(ROWS, DAY2).map(r => r.slice(1))] }, sets: LOG },
     { name: 'a block per day', sheets: { Log: [DAY1, DAY2].flatMap(d => [[D(d), 'Full body'], ['Exercise', 'Weight', 'Reps'], ...dayOf(ROWS, d).map(r => r.slice(1)), [null]]) }, sets: LOG },
+    { name: 'a block per day, later sets marked with an arrow', sheets: { Log: [['Exercise', 'Set', 'Target reps', 'Load', 'Reps'], ['11/2/2026 Lower'], ['Squat', 1, '6\u201310', 225, 5], ['\u21b3 Squat', 2, '6\u201310', 225, 5], ['\u21b3 Squat', 3, '6\u201310', 225, 5], ['11/4/2026 Lower'], ['Squat', 1, '6\u201310', 230, 5], ['\u21b3 Squat', 2, '6\u201310', 230, 5], ['\u21b3', 3, '6\u201310', 230, 5]] }, sets: LOG.filter(s => /Squat/.test(s)) },
     { name: 'a block per day with a set per column', sheets: { Log: [['Date: 11/2/2026'], ['Exercise', 'Set 1', 'Set 2', 'Set 3'], ['Bench Press', '135x10', '185x5', '185x4'], ['Squat', '225x5', '225x5', '225x5'], [null], ['Date: 11/4/2026'], ['Exercise', 'Set 1', 'Set 2', 'Set 3'], ['Bench Press', '140x10', '190x5', '190x3'], ['Squat', '230x5', '230x5', '230x5']] }, sets: LOG },
     { name: 'the exercise on a line above its table', text: 'Squat\nDate,WT,Sets,Reps\n11/2/2026,225,3,5\n11/4/2026,230,3,5\n', sets: LOG.filter(s => /Squat/.test(s)) },
     { name: 'a sheet per year next to a notes sheet', sheets: { 2025: [['Date', 'Exercise', 'Weight', 'Reps'], [D('2025-11-03'), 'Squat', 200, 5]], 2026: [['Date', 'Exercise', 'Weight', 'Reps'], ...ROWS.map(([d, ...r]) => [D(d), ...r])], Ideas: [['Try front squats']] }, sets: ['2025-11-03 Squat 200x5', ...LOG] },
@@ -91,6 +92,7 @@ module.exports = [
 
     // ---- not a workout log: say so, import nothing ----
     { name: 'a program with no dates', text: 'Week,Day,Exercise,Sets,Reps,Weight\n1,Monday,Squat,3,5,225\n1,Wednesday,Bench Press,3,5,185\n', stops: /Pick the Date column/ },
+    { name: 'a program with weekdays only, partly filled in', sheets: { 'Week 1': [['Exercise', 'Set', 'Target reps', 'Target RPE', 'Load', 'Reps', 'Actual RPE'], ['MONDAY \u2022 LOWER A'], ['Squat', 1, '6\u201310', '7\u20138'], ['\u21b3 Squat', 2, '6\u201310', '7\u20138'], ['TUESDAY \u2022 UPPER A'], ['Bench Press', 1, '6\u201310', '7\u20138', 185, 5, 8], ['\u21b3 Bench Press', 2, '6\u201310', '7\u20138', 185, 4, 7], ['Dips', 1, '8\u201312', '7\u20138', 'BW', 9]] }, stops: /Pick the Date column/ },
     { name: 'notes with no dates', text: 'Bench 135x10, 185x5\nSquat 225 3x5\n', stops: /put the date above each workout/ },
     { name: 'a shopping list', text: 'Milk\nEggs\nBread\n', stops: /couldn't find any workouts/i },
     { name: 'an old .xls file', file: 'log.xls', buffer: Buffer.from('d0cf11e0a1b11ae10000', 'hex'), stops: /\.xlsx/ },
