@@ -216,3 +216,47 @@ test('importing our own export names what it leaves out, and keeps categories', 
     await expect.poll(async () => Object.fromEntries((await to.saved('exercises')).map(e => [e.name, e.category])))
         .toEqual({ 'Bench Press': 'Push', Squat: 'Legs', 'Zercher Thing': 'Odd Lifts' });
 });
+
+test('a sheet with weeks but no dates asks when it started', async ({ open }) => {
+    const account = await makeAccount(demo());
+    const page = await open(account);
+    await openData(page);
+    const week = (...sets) => [['Exercise', 'Set', 'Load', 'Reps'], ['MONDAY - LOWER'], ['Back Squat', 1, sets[0], sets[0] && 5], ['THURSDAY - UPPER'], ['Bench Press', 1, sets[1], 5]];
+    const file = makeXlsx({ 'Week 1': week(225, 185), 'Week 2': week(null, 190), 'Week 3': week(235, 195) });
+    await page.locator('#data-import-file').setInputFiles({ name: 'plan.xlsx', mimeType: 'application/octet-stream', buffer: file });
+    await expect(page.locator('.import-ask')).toHaveText('When did Week 1 start?');
+    const next = page.locator('#import-next');
+    await expect(next).toBeDisabled();
+    // Weeks that haven't happened yet can't be logged.
+    await page.locator('#import-week-first input').fill('2026-12-14');
+    await expect(page.locator('#import-weeks-note')).toHaveText('Week 1 would end after today. Pick an earlier date.');
+    await expect(next).toBeDisabled();
+    // A Wednesday is in the week that began on Monday.
+    await page.locator('#import-week-first input').fill('2026-11-04');
+    const dates = page.locator('#import-weeks .import-date-btn');
+    await expect(dates).toHaveText(['Mon, Nov 2 - Thu, Nov 5', 'Thu, Nov 12', 'Mon, Nov 16 - Thu, Nov 19']);
+    // Week 2 was a week late, so Week 3 was too. It can't go before Week 1.
+    const week2 = page.locator('#import-weeks [data-week="1"]');
+    await week2.fill('2026-11-19');
+    await expect(dates).toHaveText(['Mon, Nov 2 - Thu, Nov 5', 'Thu, Nov 19', 'Mon, Nov 23 - Thu, Nov 26']);
+    await week2.fill('2026-10-29');
+    await expect(page.locator('#toast')).toContainText('Week 2 has to come after Week 1.');
+    await expect(dates.nth(1)).toHaveText('Thu, Nov 19');
+    // Back from the columns keeps the dates.
+    await next.click();
+    await expect(page.locator('[data-role="date"]')).toHaveCount(0);
+    await page.locator('#import-back').click();
+    await expect(dates.nth(2)).toHaveText('Mon, Nov 23 - Thu, Nov 26');
+    await next.click();
+    await next.click();
+    await expect(page.locator('.import-ex-list')).toBeVisible();
+    await next.click();
+    await expect(page.locator('.import-summary')).toContainText('1 planned set with no reps left out');
+    await expect(page.locator('.import-problems')).toHaveCount(0);
+    await page.locator('#import-go').click();
+    await expect.poll(async () => brief(await imported(account))).toEqual([
+        ['2026-11-02', SQUAT, 1, 225, 5], ['2026-11-05', BENCH, 1, 185, 5], ['2026-11-19', BENCH, 1, 190, 5],
+        ['2026-11-23', SQUAT, 1, 235, 5], ['2026-11-26', BENCH, 1, 195, 5],
+    ]);
+    expect((await account.saved('logs')).filter(l => !l.importId)).toEqual(demo().logs);
+});

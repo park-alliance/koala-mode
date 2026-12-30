@@ -111,9 +111,14 @@
     (which skip the column list). The aim is the common ones, not everything:
     what can't be read is listed on Review or gets a message saying what to do,
     never guessed. To add a layout, add its sample to `tests/import-samples.js` first.
-  - A sheet with clear column names but no dates (a program with only "Week 1" and
-    "Monday") stops at "Pick the Date column". Typing a date in front of each day's
-    heading ("11/2/2026 Monday") is enough. "\u21b3 Squat" rows count as Squat (Dec 29).
+  - **Weeks but no dates** (Dec 29, option B of previews/import-start-date): a program with
+    "Week 1" and "Monday" (sheet names, headings or columns) opens on "When did Week 1
+    start?" before Columns (`importWeekPlan()`, `renderImportWeeks()`). Each week with a done
+    set then shows its dates; tapping one moves it and the weeks after it. Planned sets with
+    no reps are one line on Review, not a list. No weekdays ("Day 1"), or week numbers that
+    start over: stops at "Pick the Date column", and a date typed in front of each day's
+    heading is enough. Turned down: the question on the Columns page, and a pop-up.
+  - "\u21b3 Squat" rows count as Squat.
   - Dates: day or month first is worked out from the whole file; when nothing
     tells, the Columns step asks ("11/2/2026 is: Nov 2 / Feb 11"). No year = the
     last one that isn't in the future.

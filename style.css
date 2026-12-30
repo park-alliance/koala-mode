@@ -4230,6 +4230,40 @@ label.data-row {
     font-size: 15px;
 }
 
+.import-ask {
+    margin: 20px 0 4px;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.import-ask-why {
+    margin: 0 0 14px;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.import-date-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--card-bg);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.import-date-btn.big {
+    padding: 0 18px;
+    font-size: 16px;
+}
+
+.date-picker-wrap:active .import-date-btn {
+    background: var(--accent-tint);
+}
+
 .import-warning {
     margin: 14px 0 0;
     font-size: 14px;

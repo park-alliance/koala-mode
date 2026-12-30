@@ -21,6 +21,12 @@ for (const s of samples) {
             await expect(page.locator('#import-next:enabled')).toHaveCount(0);
             return;
         }
+        if (s.start) {
+            await expect(page.locator('#import-next')).toBeDisabled();
+            await page.locator('#import-week-first input').fill(s.start);
+            await page.locator('#import-next').click();
+            await expect(page.locator('.import-col-select').first()).toBeVisible();
+        }
         await expect(page.locator('#import-next')).toBeEnabled();
         const got = await page.evaluate(() => {
             const { records, problems, cardioRows } = importRecords();
