@@ -4,6 +4,8 @@
 // Everything runs in the browser - the file is never uploaded anywhere.
 //
 // Flow, one screen per step inside #import-flow:
+//   0. Dates     - only for a sheet with weeks and weekdays but no dates:
+//                  "When did Week 1 start?", then each week's dates.
 //   1. Columns   - guess which column is the date / exercise / weight / reps
 //                  (plus optional sets count, set number and notes); the user
 //                  fixes any guess with a plain <select>. Sheet pills when an
@@ -450,6 +452,16 @@ function importLoadSheet(idx) {
         st.notes = !!t.notes;
     }
     st.map = guessImportColumns(st.headers, st.body);
+    st.weekPlan = importWeekPlan(st);
+    if (st.weekPlan) {
+        // The dates go in a column of their own, once Week 1's is picked.
+        st.headers = ['Date', ...st.headers];
+        st.body = st.weekPlan.body.map(r => ['', ...r]);
+        st.rowSheets = st.weekPlan.rowSheets;
+        Object.keys(st.map).forEach(k => { if (st.map[k] >= 0) st.map[k]++; });
+        st.map.date = 0;
+        st.step = 'weeks'; // before the columns, and again after picking another sheet
+    }
     st.extra = importExtraColumns(st.headers);
     // From the header, else from how most of the weights are written.
     const cells = st.body.map(r => [r[st.map.weight], r[st.map.reps]].join(' '));
@@ -457,6 +469,19 @@ function importLoadSheet(idx) {
     st.unit = /kg/i.test(st.headers[st.map.weight] || '') || kg > cells.length / 2 ? 'kg' : 'lb';
     st.dayFirst = null;
     st.choices = {};
+}
+
+// Dates week `i` of a sheet without dates, and the weeks after it. False when
+// that would put it before the week above.
+function setImportWeek(i, iso) {
+    const { weekPlan, body } = importState;
+    const { weeks, when } = weekPlan;
+    const monday = importMondayOf(iso, weeks[i].days);
+    if (i && monday <= weeks[i - 1].start) return false;
+    weeks.slice(i).forEach(w => { w.start = importAddDays(monday, (w.number - weeks[i].number) * 7); });
+    const starts = new Map(weeks.map(w => [w.number, w.start]));
+    when.forEach(({ week, day }, r) => { body[r][0] = starts.get(week) && day >= 0 ? importAddDays(starts.get(week), day) : ''; });
+    return true;
 }
 
 // Columns used when they're there, without asking: warmup, failed and unit
@@ -656,7 +681,7 @@ function importRecords() {
     let skipped = 0;
     let lastDate = null, lastExercise = null;
     let lastSheet = null;
-    let badDates = 0, badDateExample = null;
+    let badDates = 0, badDateExample = null, planned = 0;
     // Rows that look like a set but couldn't be imported, shown on Review
     // and after importing so they can be fixed or added by hand.
     const problems = [];
@@ -686,10 +711,13 @@ function importRecords() {
         const exercise = get(row, 'exercise') || lastExercise;
         if (parsedDate) lastDate = parsedDate;
         if (get(row, 'exercise')) lastExercise = get(row, 'exercise');
+        if (!date && st.weekPlan && !get(row, 'reps')) { planned++; return; }
         if (!date || !exercise) { skipped++; problem(row, sheet, !date ? 'no date' : 'no exercise'); return; }
         const setRaw = get(row, 'setNum');
         // Strong puts "Rest Timer" rows between sets.
         if (setRaw && !/^(\d+|w\w*|d|f)$/i.test(setRaw)) { skipped++; return; }
+        // A planned set that was never done.
+        if (st.weekPlan && map.reps >= 0 && !get(row, 'reps')) { planned++; return; }
         const { sets: read, error } = expandImportRow(get(row, 'weight'), get(row, 'reps'), get(row, 'sets'));
         const sets = read.filter(s => s.reps > 0 || s.weight);
         if (!sets.length) {
@@ -715,7 +743,7 @@ function importRecords() {
             });
         });
     });
-    return { records, skipped, badDates, badDateExample, problems, cardioRows, otherRows, dateOrder: order };
+    return { records, skipped, badDates, badDateExample, problems, cardioRows, otherRows, planned, dateOrder: order };
 }
 
 // ---- exercise matching ----
@@ -809,7 +837,7 @@ function importChoiceFor(name) {
 // reps - counted one-for-one, so importing the same file twice adds nothing
 // but a day with two identical sets keeps both.
 function planSpreadsheetImport() {
-    const { records, skipped, badDates, badDateExample, problems, cardioRows: timedRows, otherRows } = importRecords();
+    const { records, skipped, badDates, badDateExample, problems, cardioRows: timedRows, otherRows, planned } = importRecords();
     noteSheetOf(records);
     const importId = `imp-${Date.now()}`;
     const exercises = getExercises().map(e => ({ ...e }));
@@ -879,7 +907,7 @@ function planSpreadsheetImport() {
     const keptCats = newCategories.filter(c => keptNew.some(e => e.category === c));
     const finalCategories = categories.filter(c => !newCategories.includes(c) || keptCats.includes(c));
     return {
-        importId, added, duplicates, skipped, skippedByChoice, cardioRows, otherRows, badDates, badDateExample, problems,
+        importId, added, duplicates, skipped, skippedByChoice, cardioRows, otherRows, planned, badDates, badDateExample, problems,
         newExercises: keptNew, newCategories: keptCats,
         exercises: finalExercises, categories: finalCategories,
     };
@@ -970,10 +998,77 @@ function renderImportFlow() {
     if (!st) { el.innerHTML = ''; renderImportTool(); return; }
     renderImportTool();
     if (st.step === 'paste') renderImportPaste(el);
+    else if (st.step === 'weeks') renderImportWeeks(el);
     else if (st.step === 'columns') renderImportColumns(el);
     else if (st.step === 'exercises') renderImportExercises(el);
     else renderImportReview(el);
     el.scrollIntoView({ block: 'start' });
+}
+
+// ---- a sheet with weeks and weekdays, but no dates ----
+
+const importWeekDates = w => [...w.days].sort((a, b) => a - b).map(d => importAddDays(w.start, d));
+
+function importWeekRange(w) {
+    const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const dates = importWeekDates(w);
+    return dates.length > 1 ? `${day(dates[0])} - ${day(dates[dates.length - 1])}` : day(dates[0]);
+}
+
+const importDateBtnHtml = (i, text, label, big = false) => `<span class="date-picker-wrap"><span class="import-date-btn${big ? ' big' : ''}" aria-hidden="true">${escapeHtml(text)}</span><input type="date" data-week="${i}" max="${todayStr()}" aria-label="${escapeHtml(label)}"></span>`;
+
+// "When did Week 1 start?", then every week with its dates, to move one that
+// was skipped. Nothing is redrawn under an open date picker (an iPhone's
+// closes when its field is replaced), so a pick only changes the text.
+function renderImportWeeks(el) {
+    const st = importState;
+    const { weeks } = st.weekPlan;
+    const first = weeks[0];
+    el.innerHTML = `${importNavRow(st.pasted ? 'Paste' : 'Data', 'Import')}
+        <p class="card-sub import-file-name">${escapeHtml(st.fileName)}</p>
+        <p class="import-ask">When did ${escapeHtml(first.label)} start?</p>
+        <p class="import-ask-why">Koala Mode logs sets by date, and your sheet doesn't have any.</p>
+        ${first.start ? '' : `<div id="import-week-first">${importDateBtnHtml(0, 'Pick a date', `When ${first.label} started`, true)}</div>`}
+        <div id="import-weeks"></div>
+        <p class="import-warning hidden" id="import-weeks-note"></p>
+        <div class="import-actions"><button type="button" class="primary-btn" id="import-next">Next</button></div>`;
+    const list = document.getElementById('import-weeks');
+    const wire = root => root.querySelectorAll('[data-week]').forEach(input => {
+        wireDateOverlay(input);
+        input.addEventListener('change', () => {
+            if (!input.value) return;
+            const i = Number(input.dataset.week);
+            if (!setImportWeek(i, input.value)) showToast(`${escapeHtml(weeks[i].label)} has to come after ${escapeHtml(weeks[i - 1].label)}.`);
+            show();
+        });
+    });
+    const show = () => {
+        const note = document.getElementById('import-weeks-note');
+        if (first.start) {
+            if (!list.firstChild) {
+                list.innerHTML = `<div class="import-col-list">${weeks.map((w, i) => `<div class="import-col-row">
+                    <span class="import-col-label"><span>${escapeHtml(w.label)}</span><span class="card-sub">${escapeHtml(plural(w.days.size, 'workout'))}, ${escapeHtml(plural(w.sets, 'set'))}</span></span>
+                    ${importDateBtnHtml(i, '', `When ${w.label} started`)}</div>`).join('')}</div>`;
+                wire(list);
+            }
+            list.querySelectorAll('[data-week]').forEach((input, i) => {
+                input.previousElementSibling.textContent = importWeekRange(weeks[i]);
+                if (input !== document.activeElement) input.value = importWeekDates(weeks[i])[0];
+            });
+        }
+        const late = first.start && weeks.find(w => importWeekDates(w).pop() > todayStr());
+        note.textContent = late ? `${late.label} would end after today. Pick an earlier date.` : 'Skipped a week? Tap its dates to move it and the weeks after it.';
+        note.classList.toggle('hidden', !first.start || (!late && weeks.length < 2));
+        document.getElementById('import-next').disabled = !first.start || !!late;
+    };
+    wire(el);
+    show();
+    // Week 1's row takes over from the button. After a moment, so a tap on
+    // Next that closed the picker still lands on it.
+    const pick = document.getElementById('import-week-first');
+    if (pick) pick.querySelector('input').addEventListener('blur', () => setTimeout(() => { if (first.start) pick.classList.add('hidden'); }, 400));
+    document.getElementById('import-back').addEventListener('click', () => (st.pasted ? openImportPaste(st.pasted) : closeImportFlow()));
+    document.getElementById('import-next').addEventListener('click', () => { st.step = 'columns'; renderImportFlow(); });
 }
 
 function renderImportColumns(el) {
@@ -987,8 +1082,9 @@ function renderImportColumns(el) {
         return vals.map(escapeHtml).join(', ');
     };
     const options = col => `<option value="-1"${col < 0 ? ' selected' : ''}>-</option>`
-        + st.headers.map((h, i) => `<option value="${i}"${i === col ? ' selected' : ''}>${escapeHtml(h)}</option>`).join('');
-    const rows = IMPORT_ROLES.map(role => {
+        + st.headers.map((h, i) => (st.weekPlan && !i ? '' : `<option value="${i}"${i === col ? ' selected' : ''}>${escapeHtml(h)}</option>`)).join('');
+    // A sheet that got its dates on the page before has no Date to pick.
+    const rows = IMPORT_ROLES.filter(role => !st.weekPlan || role.key !== 'date').map(role => {
         const col = st.map[role.key];
         const sample = sampleFor(col);
         return `<div class="import-col-row">
@@ -1002,7 +1098,7 @@ function renderImportColumns(el) {
     const dayFirst = st.dayFirst ?? (order && order.dayFirst);
     const dayLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     const noSets = st.map.weight < 0 && st.map.reps < 0;
-    el.innerHTML = `${importNavRow(st.pasted ? 'Paste' : 'Data', 'Import')}
+    el.innerHTML = `${importNavRow(st.weekPlan ? 'Dates' : st.pasted ? 'Paste' : 'Data', 'Import')}
         <p class="card-sub import-file-name">${escapeHtml(st.fileName)} - ${escapeHtml(plural(st.body.length, 'row'))}</p>
         ${sheetPills}
         ${st.notes ? '' : `<p class="plan-editor-section">Columns</p><div class="import-col-list">${rows}</div>`}
@@ -1017,7 +1113,9 @@ function renderImportColumns(el) {
         ${!missing.length && noSets ? '<p class="import-warning">Pick a Weight or Reps column.</p>' : ''}
         <div class="import-actions"><button type="button" class="primary-btn" id="import-next"${missing.length || noSets ? ' disabled' : ''}>Next</button></div>`;
 
-    document.getElementById('import-back').addEventListener('click', () => (st.pasted ? openImportPaste(st.pasted) : closeImportFlow()));
+    document.getElementById('import-back').addEventListener('click', () => {
+        if (st.weekPlan) { st.step = 'weeks'; renderImportFlow(); } else if (st.pasted) openImportPaste(st.pasted); else closeImportFlow();
+    });
     el.querySelectorAll('#import-date-pills .bg-option').forEach(b => b.addEventListener('click', () => {
         st.dayFirst = !!b.dataset.dayFirst;
         renderImportFlow();
@@ -1156,6 +1254,7 @@ function renderImportReview(el) {
     if (plan.skippedByChoice) lines.push(`${escapeHtml(plural(plan.skippedByChoice, 'set'))} from skipped exercises`);
     if (plan.cardioRows) lines.push(`${escapeHtml(plural(plan.cardioRows, 'cardio or timed row'))} left out (only weight and reps come in for now)`);
     if (plan.otherRows) lines.push(`${escapeHtml(plural(plan.otherRows, 'weigh-in, food or recipe row'))} left out (only sets come in for now)`);
+    if (plan.planned) lines.push(`${escapeHtml(plural(plan.planned, 'planned set'))} with no reps left out`);
     const otherSkipped = plan.skipped + plan.badDates - plan.problems.length;
     if (otherSkipped > 0) lines.push(`${escapeHtml(plural(otherSkipped, 'blank or header row'))} skipped`);
     el.innerHTML = `${importNavRow('Exercises', 'Review')}

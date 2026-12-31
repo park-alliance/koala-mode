@@ -380,3 +380,69 @@ function notesTable(sheet, rows) {
     if (dated) return table;
     return { ...table, headers: table.headers.slice(1), body: table.body.map(r => r.slice(1)) };
 }
+
+// ---- a program with weeks and weekdays, but no dates ----
+
+const IMPORT_WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const importWeekday = text => IMPORT_WEEKDAYS.indexOf((String(text || '').trim().match(/^(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|urs|ur)?(?:day)?\b/i) || ['', ''])[1].toLowerCase());
+const importWeekNumber = text => { const m = String(text || '').match(/^\s*(?:week|wk)\s*#?\s*(\d{1,2})\b/i); return m ? Number(m[1]) : null; };
+
+// "Week 1" and "MONDAY - Upper A" say when, just not from which day. Gives
+// each row its week and weekday so one start date can fill in the rest, or
+// null when any set's week or day is missing, or a week number comes up twice
+// (two blocks that each count from 1). Day headings are dropped.
+function importWeekPlan({ headers, body, rowSheets, map }) {
+    if (map.date >= 0 || map.exercise < 0 || (map.weight < 0 && map.reps < 0)) return null;
+    const col = re => headers.findIndex(h => re.test(h.trim()));
+    const dayCol = col(/^(week)?day$/i), weekCol = col(/^(week|wk)\s*#?$/i);
+    const rows = [], sheets = [], when = [], weeks = new Map(), seen = new Set();
+    const head = headers.join('|').toLowerCase();
+    let sheet = null, week = 0, day = -1;
+    for (let i = 0; i < body.length; i++) {
+        const row = body[i];
+        if (rowSheets[i] !== sheet) {
+            sheet = rowSheets[i];
+            day = -1;
+            week = importWeekNumber(sheet) || (i ? week + 1 : 0); // "Deload" follows "Week 4"
+            if (seen.has(week)) return null;
+            seen.add(week);
+        }
+        if (row.join('|').toLowerCase() === head) continue;
+        const filled = importFilled(row);
+        if (filled.length < 3) {
+            const heading = filled.join(' ');
+            const n = importWeekNumber(heading);
+            if (n && n !== week) {
+                if (seen.has(n)) return null;
+                seen.add(n);
+                week = n;
+            }
+            if (n) day = -1;
+            const d = importWeekday(n ? heading.replace(/^\s*\w+\s*#?\s*\d+\W*/, '') : heading);
+            if (d >= 0) day = d;
+            if (n || d >= 0) continue;
+        }
+        if (weekCol >= 0 && row[weekCol]) week = importWeekNumber(row[weekCol]) || Number(row[weekCol]) || week;
+        if (dayCol >= 0 && row[dayCol]) day = importWeekday(row[dayCol]);
+        const done = map.reps >= 0 ? /\d/.test(row[map.reps] || '') : /\d/.test(row[map.weight] || '');
+        if (done && (!week || day < 0)) return null;
+        if (done) {
+            const w = weeks.get(week) || { number: week, label: `Week ${week}`, days: new Set(), sets: 0, start: null };
+            w.days.add(day);
+            w.sets++;
+            weeks.set(week, w);
+        }
+        rows.push(row);
+        sheets.push(sheet);
+        when.push({ week, day });
+    }
+    return weeks.size ? { body: rows, rowSheets: sheets, when, weeks: [...weeks.values()].sort((a, b) => a.number - b.number) } : null;
+}
+
+const importAddDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// The Monday of the week a day is in. A Sunday starts the week after it,
+// unless that week has a Sunday workout.
+function importMondayOf(iso, days) {
+    const d = (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
+    return importAddDays(iso, d === 6 && !days.has(6) ? 1 : -d);
+}
